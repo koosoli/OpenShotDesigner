@@ -4,6 +4,11 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.16.0] - 2026-11-26
+
+- Scheduling, call sheets and other production workspaces open full-width, with a one-click return to working beside the plan.
+- Workspace navigation now uses labeled shortcuts tailored to the production preset.
+
 ## [1.15.2] - 2026-11-09
 
 ### Added
