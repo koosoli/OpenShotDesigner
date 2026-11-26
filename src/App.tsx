@@ -1,8 +1,6 @@
-import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { ShortcutSheet } from './components/common/ShortcutSheet';
-import { useDismiss } from './components/common/useDismiss';
-import { useFitsLabels } from './components/common/useFitsLabels';
-import { MODULE_PICKER_GROUPS } from './domain/workspace';
+import { WorkspaceNavigation } from './components/workspace/WorkspaceNavigation';
 import { FloorPlanProvider, useFloorPlan } from './context/FloorPlanContext';
 import { useScriptSetupSync } from './context/useScriptSetupSync';
 import { TopNavbar } from './components/toolbar/TopNavbar';
@@ -91,24 +89,24 @@ const PanelFallback: React.FC = () => (
 import { ProductionReadiness } from './components/dashboard/ProductionReadiness';
 import { ReviewNotes } from './components/dashboard/ReviewNotes';
 import { useBreakpoint } from './utils/useMediaQuery';
-import { AlertTriangle, Zap, Package, ListOrdered, ClipboardList, Anchor, Film, FileText, Image as ImageIcon, Sliders, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, X, Boxes, CalendarDays, Images, KanbanSquare, Coins, MapPin, Maximize2, Minimize2, Pin, PinOff, Users } from 'lucide-react';
+import { AlertTriangle, Film, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, X, Maximize2, Minimize2 } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { deriveSceneEquipment } from './utils/equipmentList';
-import { useWorkspaceUI, WorkspaceUIProvider } from './context/WorkspaceUIContext';
+import { useWorkspaceUI, WorkspaceUIProvider, type RightTab } from './context/WorkspaceUIContext';
 import { loadLibrary } from './utils/projectLibrary';
 import { lazyWithRetry, prefetchLazyChunks } from './utils/lazyChunks';
 import { saveNativeProjectFile } from './utils/nativeProjectFile';
 import { DialogProvider, useDialogs } from './components/dialog/DialogProvider';
 import { PanelIntro } from './components/common/PanelIntro';
 
-type WorkspaceModule = 'shots' | 'storyboard' | 'script' | 'equipment' | 'schedule' | 'moodboard' | 'locations' | 'power' | 'logistics' | 'run_of_show' | 'continuity' | 'rigging' | 'contacts' | 'tasks' | 'budget' | 'inspector';
-type WorkspaceGroup = 'creative' | 'production' | 'technical';
+// These tasks work on a production document rather than a canvas selection.
+const documentWorkspaces: ReadonlySet<RightTab> = new Set(['schedule', 'budget', 'contacts', 'tasks', 'continuity', 'run_of_show', 'logistics', 'moodboard']);
 
 const MainLayout: React.FC = () => {
-  const { project, activeSetup, selectedElementIds, storageWarning, dismissStorageWarning, keepThisTabsVersion, isModuleVisible, isViewfinderOpen } = useFloorPlan();
+  const { project, activeSetup, storageWarning, dismissStorageWarning, keepThisTabsVersion, isViewfinderOpen } = useFloorPlan();
   useScriptSetupSync();
-  const { activeRightTab, setActiveRightTab, theme, isExportModalOpen, isRightPanelOpen, setRightPanelOpen, isDashboardOpen } = useWorkspaceUI();
+  const { activeRightTab, theme, isExportModalOpen, isRightPanelOpen, setRightPanelOpen, isDashboardOpen } = useWorkspaceUI();
   const { notice } = useDialogs();
 
 
@@ -136,7 +134,9 @@ const MainLayout: React.FC = () => {
     window.addEventListener('keydown', saveShortcut);
     return () => window.removeEventListener('keydown', saveShortcut);
   }, [project, notice]);
-  const [isSidebarFullscreen, setIsSidebarFullscreen] = useState(false);
+  const [layoutOverrides, setLayoutOverrides] = useState<Partial<Record<RightTab, boolean>>>({});
+  const isSidebarFullscreen = isRightPanelOpen && (layoutOverrides[activeRightTab] ?? documentWorkspaces.has(activeRightTab));
+  const toggleFocus = () => setLayoutOverrides(current => ({ ...current, [activeRightTab]: !isSidebarFullscreen }));
   /**
    * Default width of the production sidebar, as a share of the viewport.
    *
@@ -181,47 +181,12 @@ const MainLayout: React.FC = () => {
   const { isCompact: isMobile } = useBreakpoint();
   // Bottom-sheet height on phones: peek (tabs only), half, or nearly full screen.
   const [sheetSize, setSheetSize] = useState<'peek' | 'half' | 'full'>('half');
-  const [isProductionMenuOpen, setIsProductionMenuOpen] = useState(false);
-  const productionMenuRef = useRef<HTMLDivElement>(null);
-  const moduleTabsRef = useRef<HTMLElement>(null);
-  useDismiss(isProductionMenuOpen, useCallback(() => setIsProductionMenuOpen(false), []), productionMenuRef);
-
   const isLight = theme === 'light';
-  const sheetHeight = sheetSize === 'peek' ? '3.25rem' : sheetSize === 'full' ? '88vh' : 'min(52vh, 520px)';
+  const sheetHeight = sheetSize === 'peek' ? '6rem' : sheetSize === 'full' ? '88vh' : 'min(52vh, 520px)';
   const sceneEquipCount = React.useMemo(
     () => deriveSceneEquipment(activeSetup).reduce((sum, item) => sum + item.quantity, 0),
     [activeSetup]
   );
-
-  const workspaceModules: Array<{
-    id: WorkspaceModule;
-    group: WorkspaceGroup;
-    label: string;
-    icon: React.ComponentType<{ className?: string }>;
-    count?: number;
-    visible: boolean;
-  }> = [
-    // Inspector leads the strip deliberately: it is the one tab no preset can
-    // hide, so anchoring it first keeps its position identical in every
-    // workspace. When it sat last, it moved from slot 1 (Blank) to slot 5
-    // (Full Production) purely by how many optional modules happened to be on.
-    { id: 'inspector', group: 'technical', label: 'Inspector', icon: Sliders, visible: true },
-    { id: 'shots', group: 'creative', label: 'Shot list', icon: Film, count: activeSetup.shots.length, visible: isModuleVisible('shots') },
-    { id: 'storyboard', group: 'creative', label: 'Storyboard', icon: ImageIcon, visible: isModuleVisible('storyboard') },
-    { id: 'script', group: 'creative', label: 'Script', icon: FileText, visible: isModuleVisible('script') },
-    { id: 'moodboard', group: 'creative', label: 'Moodboard', icon: Images, visible: isModuleVisible('moodboard') },
-    { id: 'locations', group: 'creative', label: 'Locations', icon: MapPin, visible: isModuleVisible('locations') },
-    { id: 'schedule', group: 'production', label: 'Schedule', icon: CalendarDays, visible: isModuleVisible('schedule') },
-    { id: 'equipment', group: 'production', label: 'Gear', icon: Boxes, count: sceneEquipCount, visible: isModuleVisible('equipment') },
-    { id: 'logistics', group: 'production', label: 'Logistics', icon: Package, visible: isModuleVisible('logistics') },
-    { id: 'run_of_show', group: 'production', label: 'Run of show', icon: ListOrdered, visible: isModuleVisible('run_of_show') },
-    { id: 'continuity', group: 'production', label: 'Continuity', icon: ClipboardList, visible: isModuleVisible('continuity') },
-    { id: 'contacts', group: 'production', label: 'Crew', icon: Users, count: project.people?.length || undefined, visible: isModuleVisible('contacts') },
-    { id: 'tasks', group: 'production', label: 'Tasks', icon: KanbanSquare, count: project.tasks?.length || undefined, visible: isModuleVisible('tasks') },
-    { id: 'budget', group: 'production', label: 'Budget', icon: Coins, visible: isModuleVisible('budget') },
-    { id: 'power', group: 'technical', label: 'Power', icon: Zap, visible: isModuleVisible('power') },
-    { id: 'rigging', group: 'technical', label: 'Rigging', icon: Anchor, visible: isModuleVisible('rigging') },
-  ];
 
   // Sidebar drag to resize
   const handleResizePointerDown = (e: React.PointerEvent) => {
@@ -269,35 +234,6 @@ const MainLayout: React.FC = () => {
     });
   };
 
-  // Modules pinned from the Production menu join the main tab strip (per browser).
-  const [pinnedModules, setPinnedModules] = useState<WorkspaceModule[]>(() => {
-    try {
-      return (localStorage.getItem('openshotdesigner_ui_pinned_modules') ?? '').split(',').filter(Boolean) as WorkspaceModule[];
-    } catch {
-      return [];
-    }
-  });
-  const togglePinned = (id: WorkspaceModule) => {
-    setPinnedModules((current) => {
-      const next = current.includes(id) ? current.filter((entry) => entry !== id) : [...current, id];
-      try {
-        localStorage.setItem('openshotdesigner_ui_pinned_modules', next.join(','));
-      } catch {
-        // Preference only.
-      }
-      return next;
-    });
-  };
-  const primaryModuleIds: WorkspaceModule[] = ['inspector', 'shots', 'storyboard', 'script', 'equipment', ...pinnedModules];
-  const productionToolIds: WorkspaceModule[] = ['schedule', 'locations', 'moodboard', 'contacts', 'tasks', 'budget', 'logistics', 'run_of_show', 'continuity', 'power', 'rigging'];
-  const activeProductionTool = workspaceModules.find((module) => module.id === activeRightTab && productionToolIds.includes(module.id) && !pinnedModules.includes(module.id));
-  // The Production menu used to render unconditionally, so a workspace with
-  // every production module hidden (Blank Floor Plan, Shot Planning) still
-  // showed a button that opened an empty popover.
-  const hasProductionTools = workspaceModules.some((module) => productionToolIds.includes(module.id) && module.visible);
-  const visibleTabCount = workspaceModules.filter((module) => primaryModuleIds.includes(module.id) && module.visible).length + (hasProductionTools ? 1 : 0);
-  const tabLabelsFit = useFitsLabels(moduleTabsRef, visibleTabCount);
-
   return (
     <div id="app-root" className={`flex flex-col w-screen h-screen overflow-hidden font-sans select-none transition-colors ${
       'bg-surface-sunken text-ink'
@@ -310,10 +246,10 @@ const MainLayout: React.FC = () => {
         is the one moment it is useful.
       */}
       <a
-        href="#floor-plan-region"
+        href={isSidebarFullscreen ? "#right-sidebar" : "#floor-plan-region"}
         className="sr-only focus:not-sr-only focus:absolute focus:z-[200] focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-sky-600 focus:text-white focus:text-xs focus:font-bold"
       >
-        Skip to the floor plan
+        {isSidebarFullscreen ? 'Skip to workspace' : 'Skip to the floor plan'}
       </a>
 
       {/*
@@ -341,14 +277,15 @@ const MainLayout: React.FC = () => {
       {/* 2. Main Workspace */}
       <div className="flex-1 flex overflow-hidden relative">
         {/* Left Vertical Tool Palette */}
-        <LeftToolbar />
+        <div className={isSidebarFullscreen ? 'contents invisible' : 'contents'} inert={isSidebarFullscreen}><LeftToolbar /></div>
 
         {/* Center Canvas Area with Timeline at Bottom */}
         <main
+          inert={isSidebarFullscreen}
           id="floor-plan-region"
           aria-label="Floor plan"
           tabIndex={-1}
-          className="flex-1 flex flex-col h-full overflow-hidden relative outline-none"
+          className={`flex-1 flex flex-col h-full overflow-hidden relative outline-none ${isSidebarFullscreen ? 'invisible' : ''}`}
         >
           {/* Keep workspace actions inside the canvas column so they can never
               cover the resizable production sidebar. */}
@@ -405,7 +342,9 @@ const MainLayout: React.FC = () => {
 
         {/* Right Sidebar: Synchronized Shot List & Contextual Inspector */}
         {isRightPanelOpen ? (
-          <aside
+          <div
+            role={isSidebarFullscreen ? 'main' : 'complementary'}
+            tabIndex={-1}
             id="right-sidebar"
             aria-label="Workspace panels"
             style={
@@ -413,7 +352,7 @@ const MainLayout: React.FC = () => {
                     '--sidebar-width': `${sidebarWidth}px`,
                     '--sheet-height': sheetHeight,
                     // Inline height wins over the h-full utility class on phones
-                    ...(isMobile ? { height: sheetHeight } : null),
+                    ...(isMobile && !isSidebarFullscreen ? { height: sheetHeight } : null),
                   } as React.CSSProperties)
             }
             className={`${isSidebarFullscreen ? 'is-fullscreen absolute inset-0 z-40 w-full' : 'h-full relative z-20 flex-shrink-0'} flex flex-col border-l shadow-2xl transition-colors bg-surface border-line`}
@@ -424,7 +363,8 @@ const MainLayout: React.FC = () => {
                 onPointerDown={handleResizePointerDown}
                 onDoubleClick={toggleSidebarWidth}
                 title="Drag to resize panel (Double-click to toggle Wide / UltraWide / Standard)"
-                className={`absolute -left-1.5 top-0 bottom-0 w-3 cursor-col-resize z-30 group flex items-center justify-center`}
+                hidden={isSidebarFullscreen}
+                className={`workspace-resize-edge absolute -left-1.5 top-0 bottom-0 w-3 cursor-col-resize z-30 group flex items-center justify-center`}
               >
                 <div className={`w-1 h-12 rounded-full transition-all ${
                   isResizing ? 'bg-sky-500 w-1.5' : 'bg-transparent group-hover:bg-sky-400/80'
@@ -432,43 +372,27 @@ const MainLayout: React.FC = () => {
               </div>
             )}
 
-            {/* Core tabs stay quiet; optional production modules live in one menu. */}
-            <div className={`flex items-center justify-between border-b px-2 py-1.5 gap-2 ${
-              isLight ? 'border-slate-200 bg-slate-100/70' : 'border-slate-800 bg-slate-950/60'
-            }`}>
-              <nav ref={moduleTabsRef} aria-label="Workspace modules" className="flex-1 min-w-0 flex items-center gap-1">
-                  {workspaceModules.filter((module) => primaryModuleIds.includes(module.id) && module.visible).map((module) => {
-                    const Icon = module.icon;
-                    const active = activeRightTab === module.id;
-                    return <button key={module.id} id={`tab-${module.id}`} onClick={() => { setActiveRightTab(module.id); setIsProductionMenuOpen(false); }} title={module.label} aria-label={module.label} className={`${active && !tabLabelsFit ? 'flex-none' : 'flex-1 min-w-0'} h-8 px-2.5 rounded-md flex items-center justify-center gap-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${active ? 'bg-accent text-white shadow-sm' : 'text-ink-muted hover:bg-surface-muted hover:text-ink'}`}><Icon className="w-3.5 h-3.5 shrink-0" />{(tabLabelsFit || active) && <span className="truncate">{module.label}</span>}{module.count !== undefined && <span className={`rounded px-1 font-mono text-[10px] ${active ? 'bg-white/20' : isLight ? 'bg-slate-200' : 'bg-slate-950'}`}>{module.count}</span>}{module.id === 'inspector' && selectedElementIds.length > 0 && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}</button>;
-                  })}
-                  {hasProductionTools && <div className="relative flex-1 min-w-0" ref={productionMenuRef}>
-                    <button type="button" onClick={() => setIsProductionMenuOpen((open) => !open)} aria-expanded={isProductionMenuOpen} aria-haspopup="menu" title="Production modules" aria-label={`Production modules${activeProductionTool ? ` (${activeProductionTool.label})` : ''}`} className={`w-full h-8 px-2 rounded-md flex items-center justify-center gap-1.5 text-[10px] font-semibold transition-colors ${activeProductionTool ? 'bg-accent text-white shadow-sm' : 'text-ink-muted hover:bg-surface-muted hover:text-ink'}`}>
-                      {activeProductionTool ? React.createElement(activeProductionTool.icon, { className: 'w-3.5 h-3.5 shrink-0' }) : <CalendarDays className="w-3.5 h-3.5 shrink-0" />}
-                      {tabLabelsFit && <span className="truncate">{activeProductionTool?.label ?? 'Production'}</span>}<ChevronDown className="w-3 h-3 shrink-0" />
-                    </button>
-                    {isProductionMenuOpen && <div className={`absolute top-10 right-0 z-50 w-64 max-h-[70vh] overflow-y-auto max-sm:fixed max-sm:top-auto max-sm:bottom-2 max-sm:left-2 max-sm:right-2 max-sm:w-auto rounded-xl border shadow-2xl p-2 bg-surface border-line`}>
-                      {(MODULE_PICKER_GROUPS.slice(1).map((group) => [group.label, group.modules.map((entry) => entry.id as WorkspaceModule)]) as Array<[string, WorkspaceModule[]]>).map(([label, ids]) => [label, ids.map((id) => workspaceModules.find((module) => module.id === id)).filter((module): module is NonNullable<typeof module> => Boolean(module?.visible))] as const).filter(([, modules]) => modules.length > 0).map(([label, modules]) => <section key={label} className="mb-2 last:mb-0"><div className={`px-2 py-1 text-[10px] font-black uppercase tracking-[0.16em] text-ink-subtle`}>{label}</div>{modules.map((module) => { const Icon = module.icon; const pinned = pinnedModules.includes(module.id); return <div key={module.id} className="flex items-center gap-1"><button onClick={() => { setActiveRightTab(module.id); setIsProductionMenuOpen(false); }} className={`flex-1 h-9 px-2 rounded-lg flex items-center gap-2 text-[11px] font-semibold ${activeRightTab === module.id ? 'bg-accent text-white' : 'text-ink-soft hover:bg-surface-hover'}`}><Icon className="w-4 h-4" />{module.label}</button><button type="button" onClick={() => togglePinned(module.id)} aria-pressed={pinned} title={pinned ? `Unpin ${module.label} from the tab strip` : `Pin ${module.label} to the tab strip`} aria-label={pinned ? `Unpin ${module.label}` : `Pin ${module.label}`} className={`h-9 w-8 rounded-lg flex items-center justify-center ${pinned ? 'text-accent-ink' : 'text-ink-subtle hover:text-ink'} hover:bg-surface-hover`}>{pinned ? <PinOff className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}</button></div>; })}</section>)}
-                    </div>}
-                  </div>}
-              </nav>
-
+            <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />
+            <div className="flex min-h-10 items-center justify-between gap-2 border-b border-line bg-surface-muted px-3">
+              <span className="truncate text-xs font-semibold text-ink-soft">
+                {isSidebarFullscreen ? 'Focused workspace' : 'Alongside floor plan'}
+              </span>
               {/* Panel width presets (desktop) / bottom-sheet height (mobile) & Fullscreen toggle */}
               <div className="flex items-center gap-0.5 ml-1">
                 <button
-                  onClick={() => setIsSidebarFullscreen((fullscreen) => !fullscreen)}
+                  onClick={toggleFocus}
                   title={isSidebarFullscreen ? 'Restore side panel' : 'Open side panel full screen'}
                   aria-label={isSidebarFullscreen ? 'Restore side panel' : 'Open side panel full screen'}
                   aria-pressed={isSidebarFullscreen}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`flex min-h-9 items-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition-colors ${
                     isSidebarFullscreen
                       ? 'bg-accent text-white'
                       : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
                   }`}
                 >
-                  {isSidebarFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                  {isSidebarFullscreen ? <><Minimize2 className="w-4 h-4" /> Show beside plan</> : <><Maximize2 className="w-4 h-4" /> Focus panel</>}
                 </button>
-                {isMobile ? (
+                {!isSidebarFullscreen && (isMobile ? (
                   <>
                     <button
                       onClick={() => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek'))}
@@ -503,14 +427,11 @@ const MainLayout: React.FC = () => {
                       <span className="text-[11px] font-mono font-black">{sidebarWidth > 900 ? '‹‹|››' : sidebarWidth > 650 ? '‹|›' : '›|‹'}</span>
                     </button>
                   )
-                )}
+                ))}
 
                 {/* Collapse Sidebar Button */}
                 <button
-                  onClick={() => {
-                    setIsSidebarFullscreen(false);
-                    setRightPanelOpen(false);
-                  }}
+                  onClick={() => setRightPanelOpen(false)}
                   title={isMobile ? 'Hide panel' : 'Collapse sidebar'}
                   aria-label={isMobile ? 'Hide the side panel' : 'Collapse the sidebar'}
                   className={`p-1.5 rounded-lg transition-colors ${
@@ -566,7 +487,7 @@ const MainLayout: React.FC = () => {
               )}
               </Suspense>
             </div>
-          </aside>
+          </div>
         ) : (
           /* Collapsed Reopen Button */
           <button
@@ -574,7 +495,7 @@ const MainLayout: React.FC = () => {
               setRightPanelOpen(true);
               if (isMobile) setSheetSize('half');
             }}
-            title="Expand Shot List, Script & Inspector"
+            title="Open workspace panels"
             className={
               isMobile
                 ? `absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2.5 rounded-full shadow-2xl border flex items-center gap-2 text-xs font-semibold ${
@@ -587,7 +508,7 @@ const MainLayout: React.FC = () => {
           >
             {isMobile ? <ChevronUp className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             <Film className="w-3.5 h-3.5 text-sky-500" />
-            {isMobile && <span>Shots &amp; Script</span>}
+            {isMobile && <span>Workspaces</span>}
           </button>
         )}
       </div>

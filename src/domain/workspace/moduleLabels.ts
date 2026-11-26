@@ -1,38 +1,32 @@
 import type { ModuleId } from './types';
 
-/**
- * The modules a user can show or hide, grouped exactly the way the right
- * sidebar presents them: the first group is the always-visible tab strip, the
- * rest are the sections of the Production menu. Keeping one list here means
- * the New Project picker and the Settings checklist can never drift apart.
- */
-export const MODULE_PICKER_GROUPS: Array<{
-  label: string;
-  modules: Array<{ id: ModuleId; label: string }>;
-}> = [
+/** Shared by the workspace switcher, New Project and Settings. */
+export const MODULE_PICKER_GROUPS = [
   {
-    label: 'Main tabs',
+    label: 'Create',
     modules: [
       { id: 'shots', label: 'Shot list' },
       { id: 'storyboard', label: 'Storyboard' },
       { id: 'script', label: 'Script' },
-      { id: 'equipment', label: 'Gear & DMX' },
+      { id: 'moodboard', label: 'Moodboard' },
     ],
   },
-  // The Production menu, grouped by phase in the order the work happens.
   {
-    label: 'Prep',
+    label: 'Plan',
+    modules: [{ id: 'locations', label: 'Locations & scouting' }],
+  },
+  {
+    label: 'Production office',
     modules: [
-      { id: 'locations', label: 'Locations & scouting' },
-      { id: 'moodboard', label: 'Moodboard' },
       { id: 'contacts', label: 'Crew, cast & contacts' },
       { id: 'budget', label: 'Budget' },
       { id: 'tasks', label: 'Task board' },
     ],
   },
   {
-    label: 'Plan',
+    label: 'Technical',
     modules: [
+      { id: 'equipment', label: 'Gear & DMX' },
       { id: 'power', label: 'Power' },
       { id: 'rigging', label: 'Rigging' },
     ],
@@ -42,16 +36,17 @@ export const MODULE_PICKER_GROUPS: Array<{
     modules: [
       { id: 'schedule', label: 'Schedule, call sheets & time reports' },
       { id: 'run_of_show', label: 'Run of show' },
+      { id: 'continuity', label: 'Continuity' },
     ],
   },
   {
-    label: 'Shoot',
+    label: 'Logistics',
     modules: [
-      { id: 'continuity', label: 'Continuity' },
       { id: 'logistics', label: 'Logistics' },
     ],
   },
-];
+] as const satisfies ReadonlyArray<{ label: string; modules: ReadonlyArray<{ id: ModuleId; label: string }> }>;
 
 /** Flat list of every pickable module, in group order. */
-export const PICKABLE_MODULES = MODULE_PICKER_GROUPS.flatMap((group) => group.modules);
+export type PickableModule = typeof MODULE_PICKER_GROUPS[number]['modules'][number];
+export const PICKABLE_MODULES = MODULE_PICKER_GROUPS.flatMap<PickableModule>((group) => group.modules);

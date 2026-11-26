@@ -2590,7 +2590,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
       // every shortcut in the app down with it, including undo.
       const targetElement = target instanceof Element ? target : null;
       const onCanvasSurface =
-        document.querySelector('[role="dialog"]') === null &&
+        document.querySelector('[role="dialog"], #floor-plan-region[inert]') === null &&
         targetElement?.closest('#right-sidebar, [role="dialog"]') == null;
       // Letter keys arrive upper-case while Shift is held, so compare on a
       // folded copy: `e.key === 'z'` alone never matches Ctrl+Shift+Z.

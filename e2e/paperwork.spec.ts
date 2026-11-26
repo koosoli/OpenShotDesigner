@@ -54,6 +54,19 @@ test.describe('production paperwork', () => {
     await expect(page.getByText(/meal penalty period/)).toBeVisible();
   });
 
+  test('paperwork gets the workspace and can stay alongside the plan', async ({ page }) => {
+    await openSchedule(page);
+    const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
+    await expect(plan).toBeHidden();
+    await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
+    await page.getByRole('button', { name: 'Restore side panel' }).click();
+    await expect(plan).toBeVisible();
+    await page.locator('#tab-inspector').click();
+    await openSchedule(page);
+    await expect(plan).toBeVisible();
+    await expect(page.getByRole('button', { name: 'One-liner', exact: true })).toBeVisible();
+  });
+
   test('a DOOD cell can be marked by hand and the menu closes on Escape', async ({ page }) => {
     await openSchedule(page);
     await page.getByRole('button', { name: 'DOOD', exact: true }).click();

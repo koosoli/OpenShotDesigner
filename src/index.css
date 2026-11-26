@@ -178,7 +178,7 @@ html.dark {
   }
 
   /* Drag-to-resize edge is desktop-only */
-  #right-sidebar > div:first-child {
+  #right-sidebar .workspace-resize-edge {
     display: none;
   }
 

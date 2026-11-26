@@ -200,6 +200,8 @@ export function PlanCanvasWorkspace() {
         </div>
       </div>
       {showLive3D && <>
+        {/* A movable WAI-ARIA window separator is a keyboard-operated range widget. */}
+        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <div role="separator" tabIndex={0} aria-label="Resize Live 3D panel"
           aria-orientation={sideBySide ? 'vertical' : 'horizontal'}
           aria-valuemin={25} aria-valuemax={75} aria-valuenow={panelSize}
