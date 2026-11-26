@@ -355,7 +355,7 @@ const MainLayout: React.FC = () => {
                     ...(isMobile && !isSidebarFullscreen ? { height: sheetHeight } : null),
                   } as React.CSSProperties)
             }
-            className={`${isSidebarFullscreen ? 'is-fullscreen absolute inset-0 z-40 w-full' : 'h-full relative z-20 flex-shrink-0'} flex flex-col border-l shadow-2xl transition-colors bg-surface border-line`}
+            className={`${isSidebarFullscreen ? 'is-fullscreen absolute inset-0 z-20 w-full' : 'h-full relative z-20 flex-shrink-0'} flex flex-col border-l shadow-2xl transition-colors bg-surface border-line`}
           >
             {/* Resizing left edge bar */}
             {(

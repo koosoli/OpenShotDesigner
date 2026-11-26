@@ -59,6 +59,8 @@ test.describe('production paperwork', () => {
     const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
     await expect(plan).toBeHidden();
     await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
+    await page.getByRole('button', { name: 'Viewing Options', exact: true }).click();
+    await page.getByRole('button', { name: 'Close viewing & opacity controls' }).click();
     await page.getByRole('button', { name: 'Restore side panel' }).click();
     await expect(plan).toBeVisible();
     await page.locator('#tab-inspector').click();
