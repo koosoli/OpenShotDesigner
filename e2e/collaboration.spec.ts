@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseProjectFile } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { createCollaborationRelay } from '../server/collaborationRelay';
 import type { Project } from '../src/types';
@@ -122,7 +123,7 @@ test('three isolated browsers share a real editor, retain originals, undo locall
     await b.getByRole('button', { name: 'Live collaboration', exact: true }).click();
     await b.getByRole('button', { name: 'Leave session', exact: true }).click();
     const choose = b.waitForEvent('filechooser');
-    await b.getByRole('button', { name: 'Open / Import Project JSON', exact: true }).click();
+    await chooseProjectFile(b);
     await (await choose).setFiles(packageFile!);
     await expect(b.locator('.actor-element').first()).toContainText('Offline local edit');
     expect((await snapshot(b)).setups[0].elements).toEqual(exported.setups[0].elements);

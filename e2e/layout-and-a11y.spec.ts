@@ -95,18 +95,13 @@ test.describe('accessibility', () => {
       };
 
       await scan('plan');
-      for (const id of ['shots', 'storyboard', 'script', 'equipment']) {
-        await page.locator(`#tab-${id}`).click();
-        await scan(id);
-      }
-      const trigger = page.getByRole('button', { name: /^Production modules/ });
-      const menu = page.locator('#right-sidebar div.z-50').first();
-      await trigger.click();
-      const modules = (await menu.getByRole('button').allTextContents()).map((text) => text.trim()).filter(Boolean);
-      await page.keyboard.press('Escape');
-      for (const name of modules) {
-        await trigger.click();
-        await menu.getByRole('button', { name, exact: true }).click();
+      // Every destination in the left navigator, schedule views included.
+      const navigator = page.getByRole('navigation', { name: 'Production navigator' });
+      const names = (await navigator.locator('.studio-rail-content .studio-rail-link').evaluateAll((links) =>
+        links.map((link) => link.getAttribute('aria-label') ?? ''))).filter(Boolean);
+      expect(names.length).toBeGreaterThan(15);
+      for (const name of names) {
+        await navigator.getByRole('button', { name, exact: true }).click();
         await scan(name);
       }
       expect(report).toEqual({});

@@ -694,7 +694,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
             {people.length > 0 && (
               <div className={`mb-3 rounded-lg border p-2 flex items-center gap-2 bg-surface border-line-strong`}>
                 <span className="text-[10px] font-bold uppercase text-slate-500">Personal call calendar</span>
-                <select value={calendarPersonId} onChange={(event) => setCalendarPersonId(event.target.value)} className={`${fieldClass} py-1.5 flex-1`}>
+                <select aria-label="Personal call calendar for" value={calendarPersonId} onChange={(event) => setCalendarPersonId(event.target.value)} className={`${fieldClass} py-1.5 flex-1`}>
                   <option value="">Choose crew or cast…</option>
                   {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
                 </select>

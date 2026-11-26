@@ -91,7 +91,6 @@ test('writing tools preserve styles, anchors, variants, IDs and scene structure 
   expect(reloaded.scriptLines).toEqual(after.scriptLines);
   await page.getByRole('button', { name: 'Writing tools', exact: true }).click();
   await page.setViewportSize({ width: 1280, height: 1000 });
-  await page.getByLabel('Open side panel full screen', { exact: true }).click();
   await page.getByRole('textbox', { name: 'Action', exact: true }).last().click();
   await expect(tools.getByLabel('Edit note text', { exact: true })).toHaveValue('Keep this prop');
   await tools.getByLabel('Edit note text', { exact: true }).scrollIntoViewIfNeeded();

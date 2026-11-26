@@ -70,7 +70,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
                       <button type="button" aria-current={id === activeRightTab ? 'page' : undefined}
                         className="flex min-h-10 flex-1 items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-surface-hover aria-[current=page]:bg-accent-soft"
                         onClick={() => { setActiveRightTab(id); setOpen(false); trigger.current?.focus(); }}>
-                        <Icon size={16} /> {name}
+                        <Icon className="shrink-0 size-[16px]" /> {name}
                       </button>
                       <button type="button" aria-label={`${pinned ? 'Unpin' : 'Pin'} ${name} ${pinned ? 'from' : 'to'} the tab strip`}
                         aria-pressed={pinned} onClick={() => togglePin(id)}
@@ -92,7 +92,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
           return <button key={id} type="button" id={`tab-${id}`} aria-label={name}
             aria-current={id === activeRightTab ? 'page' : undefined} onClick={() => setActiveRightTab(id)}
             className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink">
-            <Icon size={15} /> {name}
+            <Icon className="shrink-0 size-[15px]" /> {name}
             {counts[id] !== undefined && <span className="text-[10px] tabular-nums">{counts[id]}</span>}
             {id === 'inspector' && selectedElementIds.length > 0 && <span className="size-1.5 rounded-full bg-accent" />}
           </button>;

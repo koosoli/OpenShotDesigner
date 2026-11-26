@@ -1,4 +1,5 @@
 import { expect, test, type Page, type BrowserContext, type WebSocketRoute } from '@playwright/test';
+import { chooseProjectFile, openWorkspace } from './workspace';
 import { createProject } from '../src/utils/projectLibrary';
 
 const baseUrl = process.env.COLLAB_TEST_BASE_URL ?? 'http://127.0.0.1:3000/';
@@ -134,7 +135,7 @@ test('a plan with storyboard images can share an explicit media-free copy and ke
     const original = createProject({ title: 'Original with storyboards', withSampleScenes: true });
     expect(original.setups[0].shots.some((shot) => shot.storyboardImage || shot.storyboardFrames)).toBe(true);
     const chooser = a.waitForEvent('filechooser');
-    await a.getByRole('button', { name: 'Open / Import Project JSON', exact: true }).click();
+    await chooseProjectFile(a);
     await (await chooser).setFiles({ name: 'with-storyboards.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)) });
     await expect(a.getByLabel('Project title', { exact: true })).toHaveValue(original.title);
     await a.getByRole('button', { name: 'Live collaboration', exact: true }).click();
@@ -172,7 +173,7 @@ test('the whole production synchronizes scripts, crew, tasks and all scenes whil
     await create(a, 'Full production source');
     const original = createProject({ title: 'Entire production', withSampleScenes: true });
     const chooser = a.waitForEvent('filechooser');
-    await a.getByRole('button', { name: 'Open / Import Project JSON', exact: true }).click();
+    await chooseProjectFile(a);
     await (await chooser).setFiles({ name: 'production.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(original)) });
     await expect(a.getByLabel('Project title', { exact: true })).toHaveValue(original.title);
     await a.getByRole('button', { name: 'Live collaboration', exact: true }).click();
@@ -191,8 +192,7 @@ test('the whole production synchronizes scripts, crew, tasks and all scenes whil
     await b.getByRole('textbox', { name: 'Action', exact: true }).last().blur();
     await expect(a.getByRole('textbox', { name: 'Action', exact: true }).last()).toHaveValue('The guest writes another paragraph.');
     const module = async (page: Page, name: string) => {
-      await page.getByRole('button', { name: /^Production modules/ }).click();
-      await page.getByRole('button', { name, exact: true }).click();
+      await openWorkspace(page, name);
     };
     await module(a, 'Crew'); await module(b, 'Crew');
     await a.locator('#right-sidebar details').filter({ hasText: original.people![0].displayName }).locator('summary').click();
@@ -236,7 +236,7 @@ test('direct collaboration transfers a chunked thousand-object plan and applies 
     project.setups[0].elements = Array.from({ length: 1000 }, (_, i) => ({ ...actor, id: `direct-actor-${i}`, x: (i % 40) * 120, y: Math.floor(i / 40) * 120 }));
     project.setups[0].shots = [];
     const chooser = a.waitForEvent('filechooser');
-    await a.getByRole('button', { name: 'Open / Import Project JSON', exact: true }).click();
+    await chooseProjectFile(a);
     await (await chooser).setFiles({ name: 'large-direct.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
     await expect(a.getByLabel('Project title', { exact: true })).toHaveValue(project.title);
     await a.getByRole('button', { name: 'Live collaboration', exact: true }).click();

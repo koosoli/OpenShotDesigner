@@ -49,7 +49,7 @@ export function CollaborationMenu() {
       className="flex items-center gap-1 rounded-lg border border-line px-1 sm:px-2 py-1.5 text-xs text-ink">
       <Users className="w-4 h-4" /><span className="sr-only 2xl:not-sr-only" role="status">{label}</span>
     </button>
-    {open && <section aria-label="Collaboration preview" className="fixed left-3 top-16 z-50 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto space-y-3 rounded-xl border border-line bg-surface p-4 text-xs text-ink shadow-2xl">
+    {open && <section aria-label="Collaboration preview" className="fixed right-3 top-16 z-50 w-80 max-w-[90vw] max-h-[80vh] overflow-y-auto space-y-3 rounded-xl border border-line bg-surface p-4 text-xs text-ink shadow-2xl">
       <p className="font-semibold">Live production · preview</p>
       {(error || state?.error) && <p role="alert" className="text-red-600 dark:text-red-300">{error ?? state?.error}</p>}
       {collaboration.active ? <div className="space-y-2 rounded-lg border border-line p-3">

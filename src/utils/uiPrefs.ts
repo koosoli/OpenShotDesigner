@@ -54,3 +54,48 @@ export const requestScheduleView = (view: ScheduleView): void => {
   writeUiPref('schedule_view', view);
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent<ScheduleView>(SCHEDULE_VIEW_EVENT, { detail: view }));
 };
+
+/** The left navigator: full rail or icons, and the groups the person folded. */
+export const readNavigatorCollapsed = (): boolean =>
+  readUiPref<'open' | 'icons'>('navigator', ['open', 'icons'], 'open') === 'icons';
+export const writeNavigatorCollapsed = (collapsed: boolean): void =>
+  writeUiPref('navigator', collapsed ? 'icons' : 'open');
+export const readFoldedNavigatorGroups = (): string[] => {
+  try {
+    return (localStorage.getItem(PREFIX + 'navigator_folded') ?? '').split('|').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+export const writeFoldedNavigatorGroups = (labels: readonly string[]): void =>
+  writeUiPref('navigator_folded', labels.join('|'));
+
+/** Workspaces the person chose to keep beside the floor plan instead of as a full page. */
+export const readBesidePlanWorkspaces = (): string[] => {
+  try {
+    return (localStorage.getItem(PREFIX + 'beside_plan') ?? '').split('|').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+export const writeBesidePlanWorkspaces = (ids: readonly string[]): void =>
+  writeUiPref('beside_plan', ids.join('|'));
+
+/** The live shot tracker is an overlay the top bar owns; the navigator asks for it. */
+export const ON_SET_MODE_EVENT = 'openshotdesigner:on-set-mode';
+export const requestOnSetMode = (): void => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(ON_SET_MODE_EVENT));
+};
+
+/** How workspaces open: each as a full page, or as tabs in the panel beside the floor plan. */
+export type WorkspaceLayout = 'pages' | 'tabs';
+export const WORKSPACE_LAYOUT_EVENT = 'openshotdesigner:workspace-layout';
+// Held in memory too, so the choice works where storage is blocked.
+let chosenWorkspaceLayout: WorkspaceLayout | null = null;
+export const readWorkspaceLayout = (): WorkspaceLayout =>
+  chosenWorkspaceLayout ?? readUiPref<WorkspaceLayout>('workspace_layout', ['pages', 'tabs'], 'pages');
+export const writeWorkspaceLayout = (layout: WorkspaceLayout): void => {
+  chosenWorkspaceLayout = layout;
+  writeUiPref('workspace_layout', layout);
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(WORKSPACE_LAYOUT_EVENT));
+};

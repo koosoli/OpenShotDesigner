@@ -20,7 +20,7 @@ export function ProductionOverview({ onChoose, onClose }: {
   }, []);
 
   const groups = [
-    { label: 'Drawing', modules: [{ id: 'inspector' as const, label: 'Floor plan & Inspector' }] },
+    { label: 'Floor plan', modules: [{ id: 'inspector' as const, label: 'Floor plan & Inspector' }] },
     ...MODULE_PICKER_GROUPS,
   ].map(group => ({
     label: group.label,
@@ -72,7 +72,7 @@ export function ProductionOverview({ onChoose, onClose }: {
                 const Icon = workspaceIcons[id];
                 return <button key={id} onClick={() => { dialog.current?.close(); onChoose(id); }}
                   className="studio-card group flex items-start gap-3 rounded-xl border border-line p-3 text-left">
-                  <span className="studio-icon-tile"><Icon size={18} /></span>
+                  <span className="studio-icon-tile"><Icon className="shrink-0 size-[18px]" /></span>
                   <span className="min-w-0 flex-1">
                     <strong className="block text-sm">{label}</strong>
                     <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{moduleGuideFor(id)?.purpose}</span>

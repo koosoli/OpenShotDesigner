@@ -400,7 +400,7 @@ export const TaskBoardPanel: React.FC = () => {
                 }}
                 onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
                 onDrop={(e) => handleDrop(e, column.id, Number.MAX_SAFE_INTEGER)}
-                className={`w-64 flex-shrink-0 flex flex-col rounded-xl border transition-colors ${
+                className={`w-64 @5xl/workspace:w-80 flex-shrink-0 flex flex-col rounded-xl border transition-colors ${
                   isOver ? 'border-sky-400 ring-2 ring-sky-400/30' : 'border-line bg-surface-sunken'
                 }`}
               >

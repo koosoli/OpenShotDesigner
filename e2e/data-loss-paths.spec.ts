@@ -12,6 +12,7 @@
  * quietly going stale. Both were fixed; neither was verified in a browser.
  */
 import { expect, test, type Page } from '@playwright/test';
+import { openWorkspace } from './workspace';
 
 /**
  * Replace the native save picker with a recording stub.
@@ -145,11 +146,8 @@ test.describe('an issued call sheet is frozen', () => {
    * failing for reasons that have nothing to do with revisions.
    */
   const openCallSheets = async (page: Page) => {
-    const tabs = page.locator('nav[aria-label="Workspace modules"]');
-    // Scoped to the tab strip: "Production" also appears in the inspector.
-    await tabs.getByRole('button', { name: /Production/ }).click();
-    await page.getByRole('button', { name: 'Schedule', exact: true }).click();
-    await page.getByRole('button', { name: /Call sheets/i }).click();
+    await openWorkspace(page, 'Schedule');
+    await page.getByRole('button', { name: 'Call sheets', exact: true }).click();
     await expect(page.getByRole('button', { name: /Issue Rev 1/ })).toBeEnabled({
       timeout: 10_000,
     });

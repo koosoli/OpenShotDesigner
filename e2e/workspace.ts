@@ -1,0 +1,30 @@
+import type { Page } from '@playwright/test';
+
+/** Where the navigator names a destination differently from the phone menu. */
+const navigatorNames: Record<string, string> = { Schedule: 'Schedule board' };
+
+/**
+ * Open a workspace the way a person would at this screen size: from the left
+ * navigator, or from the panel's Workspaces menu where there is no room for it.
+ */
+export const openWorkspace = async (page: Page, name: string) => {
+  const link = page
+    .getByRole('navigation', { name: 'Production navigator' })
+    .getByRole('button', { name: `Open ${navigatorNames[name] ?? name}`, exact: true });
+  if (await link.count()) {
+    await link.click();
+    return;
+  }
+  await page.getByRole('button', { name: /^Production modules/ }).click();
+  await page.getByRole('button', { name, exact: true }).click();
+};
+
+/** The top bar's More menu: files, templates, theme and settings. */
+export const openMoreMenu = (page: Page) =>
+  page.getByRole('button', { name: 'More controls', exact: true }).click();
+
+/** Opens the project file picker; await `page.waitForEvent('filechooser')` around it. */
+export const chooseProjectFile = async (page: Page) => {
+  await openMoreMenu(page);
+  await page.getByRole('button', { name: 'Open project file', exact: true }).click();
+};

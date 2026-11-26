@@ -311,7 +311,7 @@ export const StoryboardPanel: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))]">
+          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))] @5xl/workspace:gap-4 @5xl/workspace:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
             {shots.map((shot: Shot, index) => {
               const camera = cameras.find((item) => item.id === shot.cameraId);
               const isSelected = selectedShotId === shot.id;

@@ -302,7 +302,7 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
                     </td>
                     <td className="px-1 py-1 whitespace-nowrap">
                       {rowWarnings && (
-                        <span title={rowWarnings.join('\n')} className="inline-flex text-warn mr-1" aria-label={rowWarnings.join('. ')}>
+                        <span role="img" title={rowWarnings.join('\n')} className="inline-flex text-warn mr-1" aria-label={rowWarnings.join('. ')}>
                           <AlertTriangle className="w-3.5 h-3.5" />
                         </span>
                       )}

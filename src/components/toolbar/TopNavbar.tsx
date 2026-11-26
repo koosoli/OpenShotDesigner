@@ -5,21 +5,10 @@ import { useDismiss } from '../common/useDismiss';
 import { LANGUAGE_SWITCHING_ENABLED } from '../../config/features';
 import { updateProductionDetailsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
-import type { CategoryOpacitySettings } from '../../context/FloorPlanContext';
-
-/**
- * The element categories with an opacity slider, keyed to the settings object
- * so a renamed field fails here rather than writing an opacity nothing reads.
- */
-const OPACITY_CATEGORIES: Array<{ key: keyof CategoryOpacitySettings; label: string }> = [
-  { key: 'actors', label: 'Actors & Talent' },
-  { key: 'cameras', label: 'Cameras & Cones' },
-  { key: 'lights', label: 'Lights & Beams' },
-  { key: 'props', label: 'Props' },
-  { key: 'architecture', label: 'Walls & Doors' },
-  { key: 'shapes', label: 'Basic Shapes' },
-];
-import { useBreakpoint } from '../../utils/useMediaQuery';
+import { useBreakpoint, useMediaQuery } from '../../utils/useMediaQuery';
+import { ON_SET_MODE_EVENT } from '../../utils/uiPrefs';
+import { RAIL_QUERY } from '../workspace/workspaceDestinations';
+import { ViewingOptionsMenu } from './ViewingOptionsMenu';
 import brandIcon from '../../assets/brand-icon.png';
 import { BRANDING } from '../../config/branding';
 import { APP_VERSION, SPONSOR_LINKS } from '../../config/version';
@@ -31,7 +20,6 @@ import {
   getLastNativeSaveAt,
   parseProjectFileBytes,
 } from '../../utils/nativeProjectFile';
-import { MODULE_PICKER_GROUPS, PICKABLE_MODULES } from '../../domain/workspace';
 import {
   ChevronDown,
   Clapperboard,
@@ -66,25 +54,19 @@ const OnSetModeOverlay = lazy(() => import('../onset/OnSetModeOverlay').then((m)
 
 
 export const TopNavbar: React.FC = () => {
-  const { project, activeSetup, historyIndex, historyLength, undo, redo, setActiveSetupId, addSetup, duplicateCurrentSetup, deleteSetup, runCommand, saveRevision, loadTemplateScene, loadExampleProductionData, loadProjectFromJson, setGridSettings, openViewfinder, displaySettings, updateDisplaySettings, isModuleVisible, setModuleVisible } = useFloorPlan();
+  const { project, activeSetup, historyIndex, historyLength, undo, redo, setActiveSetupId, addSetup, duplicateCurrentSetup, deleteSetup, runCommand, saveRevision, loadTemplateScene, loadExampleProductionData, loadProjectFromJson, setGridSettings, openViewfinder } = useFloorPlan();
   const { theme, toggleTheme, openExportModal, openDashboard } = useWorkspaceUI();
   const { confirm, notice, prompt } = useDialogs();
   const { lang, setLang, t } = useLanguage();
 
-  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
   /** Transient confirmation after filling empty modules with examples. */
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
   const [isSetupsOpen, setIsSetupsOpen] = useState(false);
-  const [isViewingOptionsOpen, setIsViewingOptionsOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   // Every dropdown closes on Escape or a click outside it (and arrows move inside).
   const setupsMenuRef = useRef<HTMLDivElement>(null);
-  const templatesMenuRef = useRef<HTMLDivElement>(null);
-  const viewingMenuRef = useRef<HTMLDivElement>(null);
   const overflowMenuRef = useRef<HTMLDivElement>(null);
   useDismiss(isSetupsOpen, useCallback(() => setIsSetupsOpen(false), []), setupsMenuRef);
-  useDismiss(isTemplatesOpen, useCallback(() => setIsTemplatesOpen(false), []), templatesMenuRef);
-  useDismiss(isViewingOptionsOpen, useCallback(() => setIsViewingOptionsOpen(false), []), viewingMenuRef);
   useDismiss(isOverflowOpen, useCallback(() => setIsOverflowOpen(false), []), overflowMenuRef);
   /** Save menu (.osd pre-selected, JSON one switch away) and its format. */
   const [isSaveMenuOpen, setIsSaveMenuOpen] = useState(false);
@@ -93,6 +75,12 @@ export const TopNavbar: React.FC = () => {
   const [isOnSetMode, setIsOnSetMode] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { isCompact } = useBreakpoint();
+  const railNavigation = useMediaQuery(RAIL_QUERY);
+  useEffect(() => {
+    const open = () => setIsOnSetMode(true);
+    window.addEventListener(ON_SET_MODE_EVENT, open);
+    return () => window.removeEventListener(ON_SET_MODE_EVENT, open);
+  }, []);
 
   const gridSettings = activeSetup?.gridSettings || { size: 30, snap: true, showGrid: false, unit: 'm', pixelsPerUnit: 30 };
 
@@ -163,9 +151,9 @@ export const TopNavbar: React.FC = () => {
   // persistence queue — distinct from shared/collaborative sync state.
   const [saveState, setSaveState] = useState<LibrarySaveState>('idle');
   useEffect(() => subscribeSaveState(setSaveState), []);
-  const overflowItemClass = `w-full px-2.5 py-2 rounded-lg text-xs flex items-center justify-between transition-colors ${
-    'hover:bg-surface-hover'
-  }`;
+  const overflowItemClass = 'w-full px-2.5 py-2 rounded-lg text-xs flex items-center justify-between transition-colors hover:bg-surface-hover';
+  const overflowTemplateClass = 'w-full px-2.5 py-1.5 rounded-lg text-xs text-left transition-colors hover:bg-surface-hover';
+  const overflowHeadingClass = 'flex items-center gap-1.5 px-2.5 pt-2.5 pb-1 mt-1 border-t border-line text-[10px] font-bold uppercase tracking-wider text-ink-muted';
 
   return (
     <header
@@ -181,35 +169,10 @@ export const TopNavbar: React.FC = () => {
           onClick={openDashboard}
           title={t('nav.dashboard')}
           aria-label={t('nav.dashboard')}
-          className="p-2 rounded-lg border border-transparent transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover flex-shrink-0"
+          className="shrink-0 rounded-xl transition-opacity hover:opacity-80"
         >
-          <LayoutGrid className="w-4 h-4" />
+          <img src={brandIcon} alt="" className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl object-cover ring-1 ring-sky-500/30" />
         </button>
-<div className="hidden sm:flex items-center gap-2">
-            <img
-              src={brandIcon}
-              alt={BRANDING.productName}
-              className="w-8 h-8 shrink-0 rounded-xl object-cover shadow-md shadow-sky-500/20 ring-1 ring-sky-500/30"
-            />
-            <div className="hidden 2xl:block">
-              <div className="flex items-center gap-1.5">
-                <span className={`text-xs font-black tracking-widest uppercase text-ink whitespace-nowrap`}>
-                  {BRANDING.productName}
-                </span>
-              </div>
-              {/* Discrete version stamp: always visible, never in the way. */}
-              <div className="flex items-center gap-1.5 -mt-0.5">
-                <span
-                  title={`Open Shot Designer v${APP_VERSION}`}
-                  className={`text-[10px] font-mono leading-none text-ink-subtle`}
-                >
-                  v{APP_VERSION}
-                </span>
-              </div>
-            </div>
-          </div>
-
-        <div className={`h-5 w-[1px] hidden sm:block bg-surface-muted`} />
 
         {/* Project Title Input */}
         <input
@@ -272,7 +235,6 @@ export const TopNavbar: React.FC = () => {
       </div>
 
       {/* 2. Scene / Setup Switcher Dropdown */}
-      <CollaborationMenu />
       <div className="flex items-center gap-2">
         <div className="relative" ref={setupsMenuRef}>
           <button
@@ -396,106 +358,12 @@ export const TopNavbar: React.FC = () => {
           )}
         </div>
 
-        <GettingStarted />
-
-        {/* Templates Dropdown */}
-        <div className="relative" ref={templatesMenuRef}>
-          <button
-            onClick={() => setIsTemplatesOpen(!isTemplatesOpen)}
-            aria-expanded={isTemplatesOpen}
-            aria-label="Templates"
-            title="Templates and example data"
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs transition-colors ${
-              'border-transparent hover:bg-surface-hover text-ink-soft'
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-ink-muted" />
-            <span className="hidden xl:inline whitespace-nowrap">Templates</span>
-            <ChevronDown className="w-3 h-3 opacity-60" />
-          </button>
-
-          {isTemplatesOpen && (
-            <div className={`absolute top-full left-0 mt-1.5 w-72 border rounded-xl shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-1 ${
-              'bg-surface border-line text-ink'
-            }`}>
-              <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1">
-                Educational Presets
-              </div>
-              <button
-                onClick={() => {
-                  loadTemplateScene(0);
-                  setIsTemplatesOpen(false);
-                }}
-                className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
-                  'hover:bg-surface-hover'
-                }`}
-              >
-                <div className="font-semibold text-accent-ink">Classic 2-Person Dialogue</div>
-                <div className="text-[11px] opacity-70">
-                  Shot-Reverse-Shot with Master wide, key/fill lighting, and sofa blocking.
-                </div>
-              </button>
-              <button
-                onClick={() => {
-                  loadTemplateScene(1);
-                  setIsTemplatesOpen(false);
-                }}
-                className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
-                  'hover:bg-surface-hover'
-                }`}
-              >
-                <div className="font-semibold text-warn">Film Noir Interrogation</div>
-                <div className="text-[11px] opacity-70">
-                  Dramatic single top light, hard rim light, low angle & Dutch angle coverage.
-                </div>
-              </button>
-
-              <div className={`mt-1 pt-1 border-t border-line-strong`}>
-                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1">
-                  Example production data
-                </div>
-                <button
-                  onClick={() => {
-                    const filled = loadExampleProductionData();
-                    setExampleFillMessage(
-                      filled.length === 0
-                        ? 'Every module already has data — nothing was changed.'
-                        : `Added example ${filled.join(', ')}.`,
-                    );
-                    setIsTemplatesOpen(false);
-                  }}
-                  className={`w-full text-left p-2 rounded-lg text-xs transition-colors ${
-                    'hover:bg-surface-hover'
-                  }`}
-                >
-                  <div className="font-semibold text-ok">Fill empty modules with examples</div>
-                  <div className="text-[11px] opacity-70">
-                    Crew, shooting days &amp; call sheets, locations, task board, mood board, run of
-                    show, logistics, rigging and power — only where this project is still empty.
-                    Nothing you already have is touched.
-                  </div>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Confirmation of what the fill actually added; dismissed by click. */}
-          {exampleFillMessage && (
-            <button
-              onClick={() => setExampleFillMessage(null)}
-              className={`absolute top-full left-0 mt-1.5 w-72 text-left border rounded-xl shadow-2xl p-2.5 z-50 text-[11px] ${
-                'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100'
-              }`}
-            >
-              {exampleFillMessage}
-              <span className="block mt-1 opacity-60">Click to dismiss · Ctrl+Z undoes it.</span>
-            </button>
-          )}
-        </div>
       </div>
 
-      {/* 3. Undo / Redo & Viewport & Theme Controls */}
+      {/* 3. History, view, sharing and the way out: save, export, more */}
       <div className={`flex items-center ${isCompact ? 'gap-1' : 'gap-2'}`}>
+        <GettingStarted />
+
         {/* Undo / Redo */}
         <div className="flex items-center">
           <button
@@ -518,333 +386,8 @@ export const TopNavbar: React.FC = () => {
           </button>
         </div>
 
-        {/* Secondary controls: inline on wide screens, in the overflow menu when narrow */}
-        {!isCompact && (
-          <>
-            {/* Snap to Grid Toggle */}
-            <button
-              onClick={() => setGridSettings({ snap: !gridSettings.snap })}
-              aria-pressed={gridSettings.snap}
-              title={gridSettings.snap ? 'Snap to Grid: ON' : 'Snap to Grid: OFF'}
-              aria-label="Snap to grid"
-              className={`p-2 rounded-lg border transition-colors ${
-                gridSettings.snap
-                  ? 'bg-accent-soft text-accent-ink border-transparent'
-                  : 'border-transparent text-ink-muted hover:text-ink hover:bg-surface-hover'
-              }`}
-            >
-              <Magnet className="w-3.5 h-3.5" />
-            </button>
-
-            {/* Light / Dark Mode Toggle */}
-            <button
-              id="btn-toggle-theme"
-              onClick={toggleTheme}
-              title={`Switch to ${isLight ? 'Dark' : 'Light'} Mode`}
-              aria-label={`Switch to ${isLight ? 'dark' : 'light'} mode`}
-              className={`p-2 rounded-lg border transition-colors ${
-                'border-transparent text-ink-muted hover:text-ink hover:bg-surface-hover'
-              }`}
-            >
-              {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            </button>
-
-            {/* Viewing Options Popover */}
-            <div className="relative" ref={viewingMenuRef}>
-              <button
-                onClick={() => setIsViewingOptionsOpen(!isViewingOptionsOpen)}
-                aria-expanded={isViewingOptionsOpen}
-                aria-label="Viewing Options"
-                title="Viewing options & category opacity"
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                  'border-transparent hover:bg-surface-hover text-ink-soft'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5 text-sky-400" />
-                <span className="hidden 2xl:inline whitespace-nowrap">Viewing Options</span>
-                <ChevronDown className="w-3 h-3 opacity-60" />
-              </button>
-
-              {isViewingOptionsOpen && (
-                <div
-                  className={`absolute right-0 top-full mt-1.5 w-80 max-h-[calc(100vh-76px)] overflow-y-auto custom-scrollbar border rounded-xl shadow-2xl p-3 z-50 animate-in fade-in slide-in-from-top-1 space-y-3.5 ${
-                    'bg-surface border-line text-ink'
-                  }`}
-                >
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <span className="text-xs font-bold uppercase tracking-wider text-accent-ink">
-                      Viewing & Opacity Controls
-                    </span>
-                    <button
-                      onClick={() => setIsViewingOptionsOpen(false)}
-                      title="Close viewing & opacity controls"
-                      aria-label="Close viewing & opacity controls"
-                      className="text-slate-400 hover:text-slate-200"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  {/* Toggles */}
-                  <div className="space-y-2 text-xs">
-                    {/* Grid toggle */}
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Canvas Grid</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showGrid}
-                        onChange={(e) => {
-                          const val = e.target.checked;
-                          updateDisplaySettings({ showGrid: val });
-                          setGridSettings({ showGrid: val });
-                        }}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    {/* Snap to grid */}
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Snap Objects to Grid</span>
-                      <input
-                        type="checkbox"
-                        checked={gridSettings.snap}
-                        onChange={(e) => setGridSettings({ snap: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    {/* Derived planning warnings — off unless asked for */}
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Planning Warnings</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showPlanningWarnings === true}
-                        onChange={(e) => updateDisplaySettings({ showPlanningWarnings: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-                    <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Coverage gaps on the shot list and schedule health on the stripboard.
-                    </p>
-
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Production Readiness</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showProductionReadiness === true}
-                        onChange={(e) => updateDisplaySettings({ showProductionReadiness: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-                    <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Floating blocker and warning summary across production departments.
-                    </p>
-
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Review Notes</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showReviewNotes === true}
-                        onChange={(e) => updateDisplaySettings({ showReviewNotes: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-                    <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Floating review-threads button over the floor plan.
-                    </p>
-
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Panel Explanations</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showPanelIntros === true}
-                        onChange={(e) => updateDisplaySettings({ showPanelIntros: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-                    <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Per-tab intro strips explaining what each panel is for.
-                    </p>
-
-                    {/* Waypoint dialogue/action cues */}
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Waypoint Cues / Dialogue</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showWaypointCues === true}
-                        onChange={(e) => updateDisplaySettings({ showWaypointCues: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Actor Speech Bubbles</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showSpeechBubbles === true}
-                        onChange={(e) => updateDisplaySettings({ showSpeechBubbles: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    {/* Lined script shot types (WS, CU...) */}
-                    <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Shot Types (WS, CU...) in Script</span>
-                      <input
-                        type="checkbox"
-                        checked={displaySettings.showShotSizeInScript !== false}
-                        onChange={(e) => updateDisplaySettings({ showShotSizeInScript: e.target.checked })}
-                        className="rounded accent-sky-500 w-4 h-4 cursor-pointer"
-                      />
-                    </label>
-
-                    {/* Light Label Details Section */}
-                    <div className="border-t pt-2 space-y-1.5">
-                      <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                        Light Label Elements
-                      </div>
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span>Light Function / Role (Key, Fill...)</span>
-                        <input
-                          type="checkbox"
-                          checked={displaySettings.showLightRoleLabels !== false}
-                          onChange={(e) => updateDisplaySettings({ showLightRoleLabels: e.target.checked })}
-                          className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer"
-                        />
-                      </label>
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span>Fixture Name / Model</span>
-                        <input
-                          type="checkbox"
-                          checked={displaySettings.showLightNameLabels !== false}
-                          onChange={(e) => updateDisplaySettings({ showLightNameLabels: e.target.checked })}
-                          className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer"
-                        />
-                      </label>
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span>Color Temp (Kelvin)</span>
-                        <input
-                          type="checkbox"
-                          checked={displaySettings.showLightKelvinLabels === true}
-                          onChange={(e) => updateDisplaySettings({ showLightKelvinLabels: e.target.checked })}
-                          className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer"
-                        />
-                      </label>
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span>Dim Level (%)</span>
-                        <input
-                          type="checkbox"
-                          checked={displaySettings.showLightIntensityLabels === true}
-                          onChange={(e) => updateDisplaySettings({ showLightIntensityLabels: e.target.checked })}
-                          className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  <div className="border-t pt-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                          Workspace tabs
-                        </div>
-                        <p className="text-[10px] opacity-60 mt-0.5">Project presets are defaults—you can expose any module.</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => PICKABLE_MODULES.forEach((module) => setModuleVisible(module.id, true))}
-                        className="px-2 py-1 rounded-md bg-accent hover:bg-accent-hover text-white text-[10px] font-bold whitespace-nowrap"
-                      >
-                        Show all
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                      {MODULE_PICKER_GROUPS.map((group) => (
-                        <section key={group.label}>
-                          <div className="text-[10px] font-black uppercase tracking-[0.14em] opacity-40 mb-1">
-                            {group.label}
-                          </div>
-                          {group.modules.map((module) => (
-                            <label key={module.id} className="flex items-center gap-2 cursor-pointer text-[11px] min-w-0 py-0.5">
-                              <input
-                                type="checkbox"
-                                checked={isModuleVisible(module.id)}
-                                onChange={(event) => setModuleVisible(module.id, event.target.checked)}
-                                className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer flex-shrink-0"
-                              />
-                              <span className="truncate">{module.label}</span>
-                            </label>
-                          ))}
-                        </section>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Category Opacity Sliders */}
-                  <div className="border-t pt-2.5 space-y-2.5">
-                    <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                      Category Opacity Sliders
-                    </div>
-
-                    {OPACITY_CATEGORIES.map(({ key, label }) => {
-                      const currentVal = Math.round(
-                        (displaySettings.categoryOpacity?.[key] ?? 1.0) * 100
-                      );
-                      return (
-                        <div key={key} className="space-y-1">
-                          <div className="flex justify-between text-[11px] font-medium">
-                            <span>{label}</span>
-                            <span className="font-mono text-sky-400">{currentVal}%</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            value={currentVal}
-                            onChange={(e) => {
-                              const val = Number(e.target.value) / 100;
-                              updateDisplaySettings({
-                                categoryOpacity: {
-                                  ...displaySettings.categoryOpacity,
-                                  [key]: val,
-                                },
-                              });
-                            }}
-                            className="w-full accent-sky-500 h-1.5 bg-slate-700 rounded-lg cursor-pointer"
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Viewfinder Button */}
-            <button
-              onClick={() => openViewfinder()}
-              title="Simulate Camera Viewfinder"
-              aria-label="Viewfinder"
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
-                'border-transparent hover:bg-surface-hover text-ink-soft'
-              }`}
-            >
-              <Eye className="w-3.5 h-3.5 text-ink-muted" />
-              <span className="hidden 2xl:inline">Viewfinder</span>
-            </button>
-          </>
-        )}
-
-        {/* Export / Call Sheet Print Button - always reachable */}
-        <button
-          id="btn-open-export"
-          onClick={() => openExportModal()}
-          title="Export & Print Studio"
-          aria-label="Open the export and print studio"
-          className="h-8 w-8 inline-flex items-center justify-center bg-accent hover:bg-accent-hover text-white rounded-md transition-colors shadow-sm"
-        >
-          <FileDown className="w-3.5 h-3.5" />
-        </button>
+        {!isCompact && <ViewingOptionsMenu />}
+        <CollaborationMenu />
 
         {!isCompact && (
           <>
@@ -922,14 +465,6 @@ export const TopNavbar: React.FC = () => {
               )}
             </div>
 
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              title="Open / Import Project JSON"
-              aria-label="Open / Import Project JSON"
-              className="p-2 rounded-lg border border-transparent transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover"
-            >
-              <FolderOpen className="w-3.5 h-3.5" />
-            </button>
           </>
         )}
 
@@ -942,10 +477,10 @@ export const TopNavbar: React.FC = () => {
           className="hidden"
         />
 
-        {/* Live shot tracker on desktop: the overflow menu that carries it on
-            phones only renders when compact, so without this the one button
-            that must be findable mid-shoot was unreachable on a laptop. */}
-        {!isCompact && (
+        {/* Live shot tracker: in the left navigator when that is showing, in
+            the More menu on phones, and here in between, so the one button
+            that must be findable mid-shoot is always one click away. */}
+        {!isCompact && !railNavigation && (
           <button
             onClick={() => setIsOnSetMode(true)}
             title="Live shot tracker — on-set mode (plan §35)"
@@ -958,146 +493,81 @@ export const TopNavbar: React.FC = () => {
           </button>
         )}
 
-        {/* Support the project — far right, past the live shot tracker */}
-        {!isCompact && (
-          <>
-            <span className="h-5 w-px bg-line mx-0.5" aria-hidden="true" />
-            <a
-              href={SPONSOR_LINKS.github}
-              target="_blank"
-              rel="noreferrer noopener"
-              title="Sponsor on GitHub"
-              aria-label="Sponsor on GitHub"
-              className={`p-2 rounded-lg border transition-colors ${
-                'border-transparent text-ink-subtle hover:text-pink-500 hover:bg-surface-hover'
-              }`}
-            >
-              <Heart className="w-3.5 h-3.5" />
-            </a>
-            <a
-              href={SPONSOR_LINKS.coffee}
-              target="_blank"
-              rel="noreferrer noopener"
-              title="Buy me a coffee"
-              aria-label="Buy me a coffee"
-              className={`p-2 rounded-lg border transition-colors ${
-                'border-transparent text-ink-subtle hover:text-warn hover:bg-surface-hover'
-              }`}
-            >
-              <Coffee className="w-3.5 h-3.5" />
-            </a>
-          </>
-        )}
+        {/* Export / Call Sheet Print Button - always reachable */}
+        <button
+          id="btn-open-export"
+          onClick={() => openExportModal()}
+          title="Export & Print Studio"
+          aria-label="Open the export and print studio"
+          className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-md transition-colors shadow-sm"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          <span className="hidden lg:inline">Export</span>
+        </button>
 
-        {/* Overflow menu for narrow screens */}
-        {isCompact && (
-          <div className="relative" ref={overflowMenuRef}>
-            <button
-              onClick={() => setIsOverflowOpen((open) => !open)}
-              title="More controls"
-              aria-expanded={isOverflowOpen}
-              aria-label="More controls"
-              className={`p-2 rounded-lg border transition-colors ${
-                'border-transparent text-ink-muted hover:text-ink hover:bg-surface-hover'
-              }`}
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
 
-            {isOverflowOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsOverflowOpen(false)} />
-                <div className={`absolute right-0 top-full mt-1.5 w-52 border rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 ${
-                  'bg-surface border-line text-ink'
-                }`}>
-                  <button
-                    onClick={() => {
-                      openDashboard();
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5" /> All projects</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      // Two sequential prompts, as before: the note stays
-                      // optional, so cancelling it still saves the revision.
-                      void (async () => {
-                        const name = await prompt({
-                          title: 'Name this revision',
-                          label: 'Revision name',
-                          defaultValue: `Revision ${(project.revisions?.length || 0) + 1}`,
-                          requireValue: true,
-                        });
-                        if (name === null) return;
-                        const note = await prompt({
-                          title: 'Add a note',
-                          message: 'Optional — leave empty or cancel to skip.',
-                          label: 'Note',
-                          confirmLabel: 'Save revision',
-                        });
-                        saveRevision(name, note ?? undefined);
-                        setIsOverflowOpen(false);
-                      })();
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><History className="w-3.5 h-3.5" /> Save revision…</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setGridSettings({ snap: !gridSettings.snap });
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><Magnet className="w-3.5 h-3.5" /> Snap to grid</span>
-                    <span className="text-[10px] font-mono opacity-70">{gridSettings.snap ? 'ON' : 'OFF'}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setGridSettings({
-                        unit: gridSettings.unit === 'm' ? 'ft' : 'm',
-                        pixelsPerUnit: gridSettings.unit === 'm' ? 25 : 30,
-                      });
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span>Grid units</span>
-                    <span className="text-[10px] font-mono opacity-70">{gridSettings.unit.toUpperCase()}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      toggleTheme();
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2">
-                      {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />} Theme
-                    </span>
-                    <span className="text-[10px] opacity-70">{isLight ? 'Light' : 'Dark'}</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setIsOnSetMode(true);
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><Clapperboard className="w-3.5 h-3.5 text-ok" /> Live shot tracker</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      openViewfinder();
-                      setIsOverflowOpen(false);
-                    }}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><Eye className="w-3.5 h-3.5 text-ink-muted" /> Viewfinder</span>
-                  </button>
+        {/* Everything that is not needed every minute lives here, at every width. */}
+        <div className="relative" ref={overflowMenuRef}>
+          <button
+            onClick={() => setIsOverflowOpen((open) => !open)}
+            title="More: files, templates, theme and settings"
+            aria-expanded={isOverflowOpen}
+            aria-label="More controls"
+            className="p-2 rounded-lg border border-transparent transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+
+          {isOverflowOpen && (
+            <div className="absolute right-0 top-full mt-1.5 w-64 max-h-[calc(100dvh-4.5rem)] overflow-y-auto border rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 bg-surface border-line text-ink">
+              {isCompact && (
+                <button
+                  onClick={() => {
+                    openDashboard();
+                    setIsOverflowOpen(false);
+                  }}
+                  className={overflowItemClass}
+                >
+                  <span className="flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5" /> All projects</span>
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  fileInputRef.current?.click();
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowItemClass}
+              >
+                <span className="flex items-center gap-2"><FolderOpen className="w-3.5 h-3.5" /> Open project file</span>
+              </button>
+              <button
+                onClick={() => {
+                  // Two sequential prompts: the note stays optional, so
+                  // cancelling it still saves the revision.
+                  void (async () => {
+                    const name = await prompt({
+                      title: 'Name this revision',
+                      label: 'Revision name',
+                      defaultValue: `Revision ${(project.revisions?.length || 0) + 1}`,
+                      requireValue: true,
+                    });
+                    if (name === null) return;
+                    const note = await prompt({
+                      title: 'Add a note',
+                      message: 'Optional — leave empty or cancel to skip.',
+                      label: 'Note',
+                      confirmLabel: 'Save revision',
+                    });
+                    saveRevision(name, note ?? undefined);
+                    setIsOverflowOpen(false);
+                  })();
+                }}
+                className={overflowItemClass}
+              >
+                <span className="flex items-center gap-2"><History className="w-3.5 h-3.5" /> Save revision…</span>
+              </button>
+              {isCompact && (
+                <>
                   <button
                     onClick={() => {
                       handleExportOsd();
@@ -1116,38 +586,142 @@ export const TopNavbar: React.FC = () => {
                   >
                     <span className="flex items-center gap-2"><Download className="w-3.5 h-3.5" /> Save JSON (experts)</span>
                   </button>
+                </>
+              )}
+
+              <div className={overflowHeadingClass}><Sparkles className="w-3 h-3" /> Templates &amp; examples</div>
+              <button
+                onClick={() => {
+                  loadTemplateScene(0);
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowTemplateClass}
+              >
+                <span className="font-semibold">Classic 2-Person Dialogue</span>
+                <span className="block text-[11px] text-ink-muted">Shot-reverse-shot with a master wide and key/fill lighting.</span>
+              </button>
+              <button
+                onClick={() => {
+                  loadTemplateScene(1);
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowTemplateClass}
+              >
+                <span className="font-semibold">Film Noir Interrogation</span>
+                <span className="block text-[11px] text-ink-muted">Single top light, hard rim, low and Dutch angle coverage.</span>
+              </button>
+              <button
+                onClick={() => {
+                  const filled = loadExampleProductionData();
+                  setExampleFillMessage(
+                    filled.length === 0
+                      ? 'Every module already has data — nothing was changed.'
+                      : `Added example ${filled.join(', ')}.`,
+                  );
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowTemplateClass}
+              >
+                <span className="font-semibold">Fill empty modules with examples</span>
+                <span className="block text-[11px] text-ink-muted">Crew, schedule, locations, tasks and more — only where this project is still empty.</span>
+              </button>
+
+              <div className={overflowHeadingClass}>Settings</div>
+              {isCompact && (
+                <button
+                  onClick={() => {
+                    setGridSettings({ snap: !gridSettings.snap });
+                    setIsOverflowOpen(false);
+                  }}
+                  className={overflowItemClass}
+                >
+                  <span className="flex items-center gap-2"><Magnet className="w-3.5 h-3.5" /> Snap to grid</span>
+                  <span className="text-[10px] font-mono opacity-70">{gridSettings.snap ? 'ON' : 'OFF'}</span>
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setGridSettings({
+                    unit: gridSettings.unit === 'm' ? 'ft' : 'm',
+                    pixelsPerUnit: gridSettings.unit === 'm' ? 25 : 30,
+                  });
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowItemClass}
+              >
+                <span>Grid units</span>
+                <span className="text-[10px] font-mono opacity-70">{gridSettings.unit.toUpperCase()}</span>
+              </button>
+              <button
+                id="btn-toggle-theme"
+                onClick={() => {
+                  toggleTheme();
+                  setIsOverflowOpen(false);
+                }}
+                className={overflowItemClass}
+              >
+                <span className="flex items-center gap-2">
+                  {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />} Theme
+                </span>
+                <span className="text-[10px] opacity-70">{isLight ? 'Light' : 'Dark'}</span>
+              </button>
+              {isCompact && (
+                <>
                   <button
                     onClick={() => {
-                      fileInputRef.current?.click();
+                      setIsOnSetMode(true);
                       setIsOverflowOpen(false);
                     }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><FolderOpen className="w-3.5 h-3.5" /> Open project file</span>
+                    <span className="flex items-center gap-2"><Clapperboard className="w-3.5 h-3.5 text-ok" /> Live shot tracker</span>
                   </button>
-                  <a
-                    href={SPONSOR_LINKS.github}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    onClick={() => setIsOverflowOpen(false)}
+                  <button
+                    onClick={() => {
+                      openViewfinder();
+                      setIsOverflowOpen(false);
+                    }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><Heart className="w-3.5 h-3.5 text-pink-500" /> Sponsor on GitHub</span>
-                  </a>
-                  <a
-                    href={SPONSOR_LINKS.coffee}
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    onClick={() => setIsOverflowOpen(false)}
-                    className={overflowItemClass}
-                  >
-                    <span className="flex items-center gap-2"><Coffee className="w-3.5 h-3.5 text-warn" /> Buy me a coffee</span>
-                  </a>
-                </div>
-              </>
-            )}
-          </div>
-        )}
+                    <span className="flex items-center gap-2"><Eye className="w-3.5 h-3.5 text-ink-muted" /> Viewfinder</span>
+                  </button>
+                </>
+              )}
+
+              <div className={overflowHeadingClass}>Support the project</div>
+              <a
+                href={SPONSOR_LINKS.github}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setIsOverflowOpen(false)}
+                className={overflowItemClass}
+              >
+                <span className="flex items-center gap-2"><Heart className="w-3.5 h-3.5 text-pink-500" /> Sponsor on GitHub</span>
+              </a>
+              <a
+                href={SPONSOR_LINKS.coffee}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={() => setIsOverflowOpen(false)}
+                className={overflowItemClass}
+              >
+                <span className="flex items-center gap-2"><Coffee className="w-3.5 h-3.5 text-warn" /> Buy me a coffee</span>
+              </a>
+              <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-mono text-ink-subtle">{BRANDING.productName} v{APP_VERSION}</p>
+            </div>
+          )}
+
+          {/* Confirmation of what the fill actually added; dismissed by click. */}
+          {exampleFillMessage && (
+            <button
+              onClick={() => setExampleFillMessage(null)}
+              className="absolute top-full right-0 mt-1.5 w-72 text-left border rounded-xl shadow-2xl p-2.5 z-50 text-[11px] bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100"
+            >
+              {exampleFillMessage}
+              <span className="block mt-1 opacity-60">Click to dismiss · Ctrl+Z undoes it.</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {isOnSetMode && <Suspense fallback={null}><OnSetModeOverlay onClose={() => setIsOnSetMode(false)} /></Suspense>}

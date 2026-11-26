@@ -8,7 +8,8 @@ import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 
 interface TargetOption { kind: ReviewTargetKind; id: string; label: string }
 
-export const ReviewNotes: React.FC = () => {
+/** `inline` sits in a bar (full-page workspaces); otherwise it floats over the plan. */
+export const ReviewNotes: React.FC<{ inline?: boolean }> = ({ inline = false }) => {
   const { project, runCommand, displaySettings } = useFloorPlan();
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState('');
@@ -58,7 +59,7 @@ export const ReviewNotes: React.FC = () => {
   if (displaySettings.showReviewNotes !== true) return null;
   return (
     <>
-      <button onClick={() => setOpen(true)} className={`absolute top-14 right-3 z-30 h-9 px-3 rounded-xl border shadow-lg backdrop-blur flex items-center gap-2 text-[11px] font-bold bg-white/90 dark:bg-slate-900/90 border-line-strong`}>
+      <button onClick={() => setOpen(true)} className={`${inline ? 'h-8 px-2.5 rounded-lg whitespace-nowrap' : 'absolute top-14 right-3 z-30 h-9 px-3 rounded-xl shadow-lg backdrop-blur'} border flex items-center gap-2 text-[11px] font-bold bg-white/90 dark:bg-slate-900/90 border-line-strong`}>
         <MessageSquareText className="w-4 h-4 text-violet-500" /> Review · {unresolved}
       </button>
       {open && (

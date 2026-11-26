@@ -3,6 +3,7 @@ import { Box, Maximize, Minimize } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
 import { buildWallPreview, projectWallPreview } from '../../domain/plan/wallPreview';
+import { CanvasQuickControls } from './CanvasQuickControls';
 import { PlanPreviewButton } from './PlanPreviewButton';
 import { SplitCanvasArea } from './SplitCanvasArea';
 import { useConstructCadFrame } from './useConstructCadFrame';
@@ -184,9 +185,10 @@ export function PlanCanvasWorkspace() {
   const resize = (size: number) => setPanelSize(Math.round(Math.max(25, Math.min(75, size))));
   return (
     <div ref={workspace} className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row print:hidden">
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+      <div className="@container/plan relative min-h-0 min-w-0 flex-1 overflow-hidden">
         <SplitCanvasArea />
         <div className="absolute right-2 top-2 z-20 flex items-center gap-2">
+          <CanvasQuickControls />
           {showLive3D && <PlanPreviewButton />}
           <button
             type="button"

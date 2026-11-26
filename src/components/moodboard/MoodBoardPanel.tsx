@@ -833,7 +833,7 @@ export const MoodBoardPanel: React.FC = () => {
                     onDragLeave={() => setDragOverSectionId((prev) => (prev === section.id ? null : prev))}
                     onDrop={(e) => handleSectionDrop(e, section.id)}
                     onClick={() => setPasteTargetSectionId(section.id)}
-                    className={`flex-shrink-0 w-64 rounded-xl border p-2 space-y-2 transition-colors ${
+                    className={`flex-shrink-0 w-64 @5xl/workspace:w-80 rounded-xl border p-2 space-y-2 transition-colors ${
                       dragOverSectionId === section.id
                         ? 'border-sky-400 ring-2 ring-sky-400/30'
                         : isPasteTarget

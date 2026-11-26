@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseProjectFile, openMoreMenu, openWorkspace } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations';
@@ -27,7 +28,7 @@ const exportProject = async (page: Page): Promise<Project> => {
 
 const importProject = async (page: Page, project: Project) => {
   const chooserPromise = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Open / Import Project JSON' }).click();
+  await chooseProjectFile(page);
   const chooser = await chooserPromise;
   await chooser.setFiles({
     name: `${project.id}.json`,
@@ -107,7 +108,7 @@ test('viewfinder visualises lens and sensor framing changes', async ({ page }) =
 test('GOOD take drives On-set coverage and the Continuity checklist', async ({ page }) => {
   await createExampleProject(page, `E2E On-set ${Date.now()}`);
 
-  await page.getByRole('button', { name: /Templates/ }).click();
+  await openMoreMenu(page);
   const fillExamples = page.getByRole('button', { name: /Fill empty modules with examples/ });
   await fillExamples.click();
   await expect(fillExamples).toBeHidden();
@@ -128,8 +129,7 @@ test('GOOD take drives On-set coverage and the Continuity checklist', async ({ p
   await expect(page.getByRole('dialog', { name: 'On-set mode' }).getByText(/1 covered/)).toBeVisible();
   await page.getByRole('dialog', { name: 'On-set mode' }).getByRole('button', { name: /Exit on-set mode/ }).click();
 
-  await page.getByRole('button', { name: /^Production modules/ }).click();
-  await page.getByRole('button', { name: 'Continuity', exact: true }).click();
+  await openWorkspace(page, 'Continuity');
   await expect(page.getByText(/(?:Shooting-day|Whole-production) checklist/)).toBeVisible();
   await expect(page.getByText('1 take', { exact: true }).first()).toBeVisible();
 });
@@ -214,8 +214,7 @@ test('a multi-role crew member has one crew row on the call sheet', async ({ pag
   fixture.castAssignments = [];
 
   await importProject(page, fixture);
-  await page.getByRole('button', { name: /^Production modules/ }).click();
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await openWorkspace(page, 'Schedule');
   await page.getByRole('button', { name: 'Call sheets', exact: true }).click();
 
   const preview = page.locator('article');
@@ -232,7 +231,7 @@ test('global command center finds production entities and readiness links to the
   await createExampleProject(page, `Command center ${Date.now()}`);
   await expect(page.getByTitle('Open production readiness')).toBeHidden();
   await showProductionReadiness(page);
-  await page.getByRole('button', { name: /Templates/ }).click();
+  await openMoreMenu(page);
   const fillExamples = page.getByRole('button', { name: /Fill empty modules with examples/ });
   await fillExamples.click();
   await expect(fillExamples).toBeHidden();

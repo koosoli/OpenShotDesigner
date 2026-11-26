@@ -6,7 +6,8 @@ import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext'
 import { buildReadinessItems, readinessFingerprint, type ReadinessDismissal, type ReadinessItem } from '../../domain/readiness';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 
-export const ProductionReadiness: React.FC = () => {
+/** `inline` sits in a bar (full-page workspaces); otherwise it floats over the plan. */
+export const ProductionReadiness: React.FC<{ inline?: boolean }> = ({ inline = false }) => {
   const { project, runCommand, displaySettings } = useFloorPlan();
   const { setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const [open, setOpen] = useState(false);
@@ -50,12 +51,12 @@ export const ProductionReadiness: React.FC = () => {
     <>
       <button
         onClick={() => setOpen(true)}
-        className={`absolute top-3 right-3 z-30 h-9 px-3 rounded-xl border shadow-lg backdrop-blur flex items-center gap-2 text-[11px] font-bold ${blockers ? 'border-rose-500/60 bg-rose-950/85 text-rose-100' : warnings ? 'border-amber-500/60 bg-amber-950/85 text-amber-100' : 'border-emerald-500/60 bg-emerald-950/85 text-emerald-100'}`}
+        className={`${inline ? 'h-8 px-2.5 rounded-lg whitespace-nowrap' : 'absolute top-3 right-3 z-30 h-9 px-3 rounded-xl shadow-lg backdrop-blur'} border flex items-center gap-2 text-[11px] font-bold ${blockers ? 'border-rose-500/60 bg-rose-950/85 text-rose-100' : warnings ? 'border-amber-500/60 bg-amber-950/85 text-amber-100' : 'border-emerald-500/60 bg-emerald-950/85 text-emerald-100'}`}
         title="Open production readiness"
       >
         {items.length ? <AlertTriangle className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
-        Readiness · {blockers} blocker{blockers === 1 ? '' : 's'} · {warnings} warning{warnings === 1 ? '' : 's'}
-        {dismissedItems.length > 0 && <span className="opacity-60">{' · '}{dismissedItems.length} hidden</span>}
+        {inline ? <>Readiness · {blockers + warnings}</> : <>Readiness · {blockers} blocker{blockers === 1 ? '' : 's'} · {warnings} warning{warnings === 1 ? '' : 's'}</>}
+        {!inline && dismissedItems.length > 0 && <span className="opacity-60">{' · '}{dismissedItems.length} hidden</span>}
       </button>
       {open && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">

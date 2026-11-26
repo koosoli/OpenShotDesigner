@@ -1,6 +1,6 @@
 import type { ModuleId } from './types';
 
-/** Shared by the workspace switcher, New Project and Settings. */
+/** One grouping for the navigator, the workspace switcher, New Project and Settings. */
 export const MODULE_PICKER_GROUPS = [
   {
     label: 'Create',
@@ -12,12 +12,9 @@ export const MODULE_PICKER_GROUPS = [
     ],
   },
   {
-    label: 'Plan',
-    modules: [{ id: 'locations', label: 'Locations & scouting' }],
-  },
-  {
     label: 'Production office',
     modules: [
+      { id: 'locations', label: 'Locations & scouting' },
       { id: 'contacts', label: 'Crew, cast & contacts' },
       { id: 'budget', label: 'Budget' },
       { id: 'tasks', label: 'Task board' },
@@ -29,6 +26,7 @@ export const MODULE_PICKER_GROUPS = [
       { id: 'equipment', label: 'Gear & DMX' },
       { id: 'power', label: 'Power' },
       { id: 'rigging', label: 'Rigging' },
+      { id: 'logistics', label: 'Logistics' },
     ],
   },
   {
@@ -37,12 +35,6 @@ export const MODULE_PICKER_GROUPS = [
       { id: 'schedule', label: 'Schedule, call sheets & time reports' },
       { id: 'run_of_show', label: 'Run of show' },
       { id: 'continuity', label: 'Continuity' },
-    ],
-  },
-  {
-    label: 'Logistics',
-    modules: [
-      { id: 'logistics', label: 'Logistics' },
     ],
   },
 ] as const satisfies ReadonlyArray<{ label: string; modules: ReadonlyArray<{ id: ModuleId; label: string }> }>;

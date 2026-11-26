@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openWorkspace } from './workspace';
 
 /**
  * Smoke tests for the production paperwork: script reports, the schedule's
@@ -16,8 +17,7 @@ const createExampleProject = async (page: Page, title: string) => {
 };
 
 const openSchedule = async (page: Page) => {
-  await page.getByRole('button', { name: /^Production modules/ }).click();
-  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await openWorkspace(page, 'Schedule');
 };
 
 test.describe('production paperwork', () => {
@@ -46,7 +46,7 @@ test.describe('production paperwork', () => {
     await expect(page.getByText(/days · .* pages\. Coloured like the board\./)).toBeVisible();
 
     await page.getByRole('button', { name: 'DOOD', exact: true }).click();
-    await expect(page.getByText('Day out of days', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Day out of days', exact: true })).toBeVisible();
     await expect(page.getByRole('cell', { name: 'Stunts' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Time report', exact: true }).click();
@@ -59,7 +59,7 @@ test.describe('production paperwork', () => {
     const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
     await expect(plan).toBeHidden();
     await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
-    await page.getByRole('button', { name: 'Restore side panel' }).click();
+    await page.getByRole('button', { name: 'Show beside plan', exact: true }).click();
     await expect(plan).toBeVisible();
     await page.locator('#tab-inspector').click();
     await openSchedule(page);
@@ -68,7 +68,7 @@ test.describe('production paperwork', () => {
   });
 
   test('production overview finds a workspace by the task it supports', async ({ page }) => {
-    const overview = page.getByRole('button', { name: 'Production overview', exact: true });
+    const overview = page.getByRole('button', { name: 'Find a workspace', exact: true });
     await overview.click();
     const dialog = page.getByRole('dialog', { name: 'Paperwork Smoke' });
     await dialog.getByRole('searchbox').fill('call sheet');
@@ -95,6 +95,21 @@ test.describe('production paperwork', () => {
     await expect(page.locator('#right-sidebar').getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('tabs layout opens workspaces beside the plan instead of as full pages', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
+    await openWorkspace(page, 'Moodboard');
+    await expect(plan).toBeHidden();
+    await page.getByRole('group', { name: 'Open workspaces as' }).getByRole('button', { name: 'Tabs' }).click();
+    await expect(plan).toBeVisible();
+    await page.getByRole('navigation', { name: 'Workspace modules' }).locator('#tab-script').click();
+    await expect(plan).toBeVisible();
+    await openWorkspace(page, 'Budget');
+    await expect(plan).toBeVisible();
+    await page.getByRole('group', { name: 'Open workspaces as' }).getByRole('button', { name: 'Pages' }).click();
+    await expect(plan).toBeHidden();
+  });
+
   test('a DOOD cell can be marked by hand and the menu closes on Escape', async ({ page }) => {
     await openSchedule(page);
     await page.getByRole('button', { name: 'DOOD', exact: true }).click();
@@ -106,8 +121,7 @@ test.describe('production paperwork', () => {
   });
 
   test('locations carry an example scouting report', async ({ page }) => {
-    await page.getByRole('button', { name: /^Production modules/ }).click();
-    await page.getByRole('button', { name: 'Locations', exact: true }).click();
+    await openWorkspace(page, 'Locations');
     await page.getByText('Riverside Diner', { exact: true }).first().click();
     await expect(page.getByText('Scouting', { exact: true }).first()).toBeVisible();
     await expect(page.getByText(/Photos \(2\)/)).toBeVisible();

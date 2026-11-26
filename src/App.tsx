@@ -89,20 +89,24 @@ const PanelFallback: React.FC = () => (
 );
 import { ProductionReadiness } from './components/dashboard/ProductionReadiness';
 import { ReviewNotes } from './components/dashboard/ReviewNotes';
-import { useBreakpoint } from './utils/useMediaQuery';
-import { AlertTriangle, Film, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, X, Maximize2, Minimize2 } from 'lucide-react';
+import { useBreakpoint, useMediaQuery } from './utils/useMediaQuery';
+import { readBesidePlanWorkspaces, writeBesidePlanWorkspaces } from './utils/uiPrefs';
+import { RAIL_QUERY } from './components/workspace/workspaceDestinations';
+import { WorkspacePageBar } from './components/workspace/WorkspacePageBar';
+import { useWorkspaceLayout } from './components/workspace/useWorkspaceLayout';
+import { AlertTriangle, Film, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider } from './i18n/LanguageContext';
 import { deriveSceneEquipment } from './utils/equipmentList';
-import { useWorkspaceUI, WorkspaceUIProvider, type RightTab } from './context/WorkspaceUIContext';
+import { useWorkspaceUI, WorkspaceUIProvider } from './context/WorkspaceUIContext';
 import { loadLibrary } from './utils/projectLibrary';
 import { lazyWithRetry, prefetchLazyChunks } from './utils/lazyChunks';
 import { saveNativeProjectFile } from './utils/nativeProjectFile';
 import { DialogProvider, useDialogs } from './components/dialog/DialogProvider';
 import { PanelIntro } from './components/common/PanelIntro';
 
-// These tasks work on a production document rather than a canvas selection.
-const documentWorkspaces: ReadonlySet<RightTab> = new Set(['schedule', 'budget', 'contacts', 'tasks', 'continuity', 'run_of_show', 'logistics', 'moodboard']);
+// Lists and forms read better in a column; boards, tables and the script use the whole page.
+const readingWorkspaces: ReadonlySet<string> = new Set(['locations', 'contacts', 'power', 'rigging', 'logistics', 'run_of_show', 'continuity']);
 
 const MainLayout: React.FC = () => {
   const { project, activeSetup, storageWarning, dismissStorageWarning, keepThisTabsVersion, isViewfinderOpen } = useFloorPlan();
@@ -135,9 +139,24 @@ const MainLayout: React.FC = () => {
     window.addEventListener('keydown', saveShortcut);
     return () => window.removeEventListener('keydown', saveShortcut);
   }, [project, notice]);
-  const [layoutOverrides, setLayoutOverrides] = useState<Partial<Record<RightTab, boolean>>>({});
-  const isSidebarFullscreen = isRightPanelOpen && (layoutOverrides[activeRightTab] ?? documentWorkspaces.has(activeRightTab));
-  const toggleFocus = () => setLayoutOverrides(current => ({ ...current, [activeRightTab]: !isSidebarFullscreen }));
+  // The floor plan's own companion stays beside it; every other workspace is a
+  // full page unless the person asked to keep it beside the plan.
+  const [besidePlan, setBesidePlan] = useState(readBesidePlanWorkspaces);
+  // In tabs layout everything opens beside the plan; a full page is then a choice for this session.
+  const tabsLayout = useWorkspaceLayout() === 'tabs';
+  const [fullPageTabs, setFullPageTabs] = useState<string[]>([]);
+  const isSidebarFullscreen = isRightPanelOpen && activeRightTab !== 'inspector'
+    && (tabsLayout ? fullPageTabs.includes(activeRightTab) : !besidePlan.includes(activeRightTab));
+  const toggleFocus = () => {
+    if (tabsLayout) {
+      setFullPageTabs((current) => current.includes(activeRightTab) ? current.filter((id) => id !== activeRightTab) : [...current, activeRightTab]);
+      return;
+    }
+    const next = isSidebarFullscreen ? [...besidePlan, activeRightTab] : besidePlan.filter((id) => id !== activeRightTab);
+    writeBesidePlanWorkspaces(next);
+    setBesidePlan(next);
+  };
+  const railNavigation = useMediaQuery(RAIL_QUERY);
   /**
    * Default width of the production sidebar, as a share of the viewport.
    *
@@ -155,9 +174,11 @@ const MainLayout: React.FC = () => {
   const calculateDefaultSidebarWidth = (): number => {
     if (typeof window === 'undefined') return 620;
     const vw = window.innerWidth;
-    if (vw >= 1920) return 700;
-    if (vw >= 1600) return 620;
-    if (vw >= 1280) return 580;
+    // From 1180px the left navigator is on screen too, and what sits beside
+    // the plan is mostly the Inspector: the plan gets the room back.
+    if (vw >= 1920) return 600;
+    if (vw >= 1600) return 520;
+    if (vw >= 1180) return 420;
     if (vw >= 1024) return 520;
     return 440;
   };
@@ -276,7 +297,7 @@ const MainLayout: React.FC = () => {
       <TopNavbar />
 
       {/* 2. Main Workspace */}
-      <div className="studio-frame">
+      <div className={railNavigation ? 'studio-frame studio-frame-rail' : 'studio-frame'}>
         <ProductionNavigator />
       <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative">
         {/* Left Vertical Tool Palette */}
@@ -290,10 +311,9 @@ const MainLayout: React.FC = () => {
           tabIndex={-1}
           className={`flex-1 flex flex-col h-full overflow-hidden relative outline-none ${isSidebarFullscreen ? 'invisible' : ''}`}
         >
-          {/* Keep workspace actions inside the canvas column so they can never
-              cover the resizable production sidebar. */}
-          <ProductionReadiness />
-          <ReviewNotes />
+          {/* Workspace actions float inside the canvas column so they can never
+              cover the production sidebar; a full page shows them in its bar. */}
+          {!isSidebarFullscreen && <><ProductionReadiness /><ReviewNotes /></>}
           <PlanCanvasWorkspace />
 
           {/* Director's Blocking Playback Timeline */}
@@ -358,8 +378,9 @@ const MainLayout: React.FC = () => {
                     ...(isMobile && !isSidebarFullscreen ? { height: sheetHeight } : null),
                   } as React.CSSProperties)
             }
-            className={`${isSidebarFullscreen ? 'is-fullscreen absolute inset-0 z-40 w-full' : 'h-full relative z-20 flex-shrink-0'} flex flex-col border-l shadow-2xl transition-colors bg-surface border-line`}
+            className={`${isSidebarFullscreen ? 'is-fullscreen absolute inset-0 z-20 w-full' : 'h-full relative z-20 flex-shrink-0'} flex flex-col border-l shadow-2xl transition-colors bg-surface border-line`}
           >
+            {/* A full page stays below the top bar (z-30) so its menus open over the page. */}
             {/* Resizing left edge bar */}
             {(
               <div
@@ -375,76 +396,14 @@ const MainLayout: React.FC = () => {
               </div>
             )}
 
-            <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />
-            <div className="flex min-h-10 items-center justify-between gap-2 border-b border-line bg-surface-muted px-3">
-              <span className="truncate text-xs font-semibold text-ink-soft">
-                {isSidebarFullscreen ? 'Focused workspace' : 'Alongside floor plan'}
-              </span>
-              {/* Panel width presets (desktop) / bottom-sheet height (mobile) & Fullscreen toggle */}
-              <div className="flex items-center gap-0.5 ml-1">
-                <button
-                  onClick={toggleFocus}
-                  title={isSidebarFullscreen ? 'Restore side panel' : 'Open side panel full screen'}
-                  aria-label={isSidebarFullscreen ? 'Restore side panel' : 'Open side panel full screen'}
-                  aria-pressed={isSidebarFullscreen}
-                  className={`flex min-h-9 items-center gap-1.5 px-2 rounded-lg text-xs font-semibold transition-colors ${
-                    isSidebarFullscreen
-                      ? 'bg-accent text-white'
-                      : 'text-ink-muted hover:text-ink hover:bg-surface-muted'
-                  }`}
-                >
-                  {isSidebarFullscreen ? <><Minimize2 className="w-4 h-4" /> Show beside plan</> : <><Maximize2 className="w-4 h-4" /> Focus panel</>}
-                </button>
-                {!isSidebarFullscreen && (isMobile ? (
-                  <>
-                    <button
-                      onClick={() => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek'))}
-                      title="Shrink panel"
-                      aria-label="Shrink the side panel"
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        'text-ink-muted hover:bg-surface-muted'
-                      }`}
-                    >
-                      <ChevronDown className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => setSheetSize((prev) => (prev === 'peek' ? 'half' : 'full'))}
-                      title="Enlarge panel"
-                      aria-label="Enlarge the side panel"
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        'text-ink-muted hover:bg-surface-muted'
-                      }`}
-                    >
-                      <ChevronUp className="w-4 h-4" />
-                    </button>
-                  </>
-                ) : (
-                  (
-                    <button
-                      onClick={toggleSidebarWidth}
-                      title="Toggle Side Panel Width (Standard / Wide / Ultra-Wide)"
-                      className={`p-1.5 rounded-lg text-xs font-bold transition-colors ${
-                        'text-ink-soft hover:text-ink hover:bg-surface-muted'
-                      }`}
-                    >
-                      <span className="text-[11px] font-mono font-black">{sidebarWidth > 900 ? '‹‹|››' : sidebarWidth > 650 ? '‹|›' : '›|‹'}</span>
-                    </button>
-                  )
-                ))}
-
-                {/* Collapse Sidebar Button */}
-                <button
-                  onClick={() => setRightPanelOpen(false)}
-                  title={isMobile ? 'Hide panel' : 'Collapse sidebar'}
-                  aria-label={isMobile ? 'Hide the side panel' : 'Collapse the sidebar'}
-                  className={`p-1.5 rounded-lg transition-colors ${
-                    'text-ink-muted hover:text-ink hover:bg-surface-muted'
-                  }`}
-                >
-                  {isMobile ? <X className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
+            {(!railNavigation || tabsLayout) && <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />}
+            <WorkspacePageBar
+              fullPage={isSidebarFullscreen}
+              onToggleFullPage={toggleFocus}
+              onClose={() => setRightPanelOpen(false)}
+              sheet={isMobile ? { shrink: () => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek')), enlarge: () => setSheetSize((prev) => (prev === 'peek' ? 'half' : 'full')) } : undefined}
+              width={isMobile ? undefined : { value: sidebarWidth, cycle: toggleSidebarWidth }}
+            />
 
             {/* Tab Content. One Suspense boundary around the whole switch: only
                 one panel is mounted at a time, and a per-panel boundary would
@@ -453,7 +412,7 @@ const MainLayout: React.FC = () => {
                 mounted at a time, and threading an intro through each panel
                 would be sixteen edits that could each drift. */}
             <PanelIntro key={activeRightTab} moduleId={activeRightTab} isLight={isLight} />
-            <div className="flex-1 overflow-hidden">
+            <div className="studio-page @container/workspace flex-1 overflow-hidden" data-measure={readingWorkspaces.has(activeRightTab) ? 'reading' : 'wide'}>
               <Suspense fallback={<PanelFallback />}>
               {activeRightTab === 'shots' ? (
                 <ShotListPanel />

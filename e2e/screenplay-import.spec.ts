@@ -41,5 +41,5 @@ test('Reports → DOOD opens the Schedule on the day out of days', async ({ page
   await page.locator('#tab-script').click();
   await page.getByRole('button', { name: 'Reports', exact: true }).click();
   await page.getByRole('button', { name: /^DOOD/ }).click();
-  await expect(page.getByText('Day out of days', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Day out of days', exact: true })).toBeVisible();
 });

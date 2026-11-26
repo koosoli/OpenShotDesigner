@@ -4,6 +4,17 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - experimental production studio
+
+- A left navigator lists every workspace and every schedule view; groups fold, and the rail collapses to icons.
+- Workspaces open as full pages, or as tabs beside the floor plan: the Pages / Tabs switch sits above each workspace.
+- The top bar keeps project, setup, history, View, Collaborate, Save and Export; files, templates, theme and support moved into More. Snap and Viewfinder sit on the plan.
+- Full pages use a centred column for lists and forms, and larger storyboard frames, task columns and moodboard sections.
+- Scrollbars follow the colour theme everywhere.
+- Top-bar menus open over a full-page workspace instead of behind it.
+- Production readiness and review notes stay reachable from a full-page workspace.
+- The personal call calendar picker and time-report warnings are named for screen readers.
+
 ## [1.16.0] - 2026-11-26
 
 - Scheduling, call sheets and other production workspaces open full-width, with a one-click return to working beside the plan.
