@@ -67,6 +67,21 @@ test.describe('production paperwork', () => {
     await expect(page.getByRole('button', { name: 'One-liner', exact: true })).toBeVisible();
   });
 
+  test('production overview finds a workspace by the task it supports', async ({ page }) => {
+    const overview = page.getByRole('button', { name: 'Production overview', exact: true });
+    await overview.click();
+    const dialog = page.getByRole('dialog', { name: 'Paperwork Smoke' });
+    await dialog.getByRole('searchbox').fill('call sheet');
+    await dialog.getByRole('button', { name: /^Schedule, call sheets/ }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
+    await overview.click();
+    await dialog.getByRole('searchbox').fill('nonexistent');
+    await expect(dialog.getByRole('status')).toContainText('No matching workspaces');
+    await page.keyboard.press('Escape');
+    await expect(overview).toBeFocused();
+  });
+
   test('a DOOD cell can be marked by hand and the menu closes on Escape', async ({ page }) => {
     await openSchedule(page);
     await page.getByRole('button', { name: 'DOOD', exact: true }).click();

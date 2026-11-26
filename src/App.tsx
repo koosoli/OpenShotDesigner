@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { ShortcutSheet } from './components/common/ShortcutSheet';
 import { WorkspaceNavigation } from './components/workspace/WorkspaceNavigation';
+import { ProductionNavigator } from './components/workspace/ProductionNavigator';
 import { FloorPlanProvider, useFloorPlan } from './context/FloorPlanContext';
 import { useScriptSetupSync } from './context/useScriptSetupSync';
 import { TopNavbar } from './components/toolbar/TopNavbar';
@@ -275,7 +276,9 @@ const MainLayout: React.FC = () => {
       <TopNavbar />
 
       {/* 2. Main Workspace */}
-      <div className="flex-1 flex overflow-hidden relative">
+      <div className="studio-frame">
+        <ProductionNavigator />
+      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative">
         {/* Left Vertical Tool Palette */}
         <div className={isSidebarFullscreen ? 'contents invisible' : 'contents'} inert={isSidebarFullscreen}><LeftToolbar /></div>
 
@@ -514,6 +517,7 @@ const MainLayout: React.FC = () => {
       </div>
 
       {/* 3. Modals — gated so their chunks load on first open, not on boot. */}
+      </div>
       <ShortcutSheet />
       {isViewfinderOpen && (
         <Suspense fallback={null}>

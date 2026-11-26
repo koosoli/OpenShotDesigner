@@ -17,15 +17,15 @@ interface PanelTitleProps {
  */
 export const PanelTitle: React.FC<PanelTitleProps> = ({ icon, title, subtitle, count, className = '' }) => (
   <div className={`flex items-center gap-2.5 min-w-0 ${className}`}>
-    <div className="w-7 h-7 shrink-0 rounded-lg bg-accent-soft text-accent-ink grid place-items-center [&_svg]:w-4 [&_svg]:h-4">{icon}</div>
+    <div className="studio-icon-tile [&_svg]:size-[18px]">{icon}</div>
     <div className="min-w-0">
-      <h2 className="text-sm font-bold text-ink flex items-center gap-1.5 truncate">
+      <h2 className="text-base font-semibold tracking-tight text-ink flex items-center gap-1.5 truncate">
         {title}
         {count !== undefined && (
           <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-surface-muted text-ink-soft">{count}</span>
         )}
       </h2>
-      {subtitle && <p className="text-[11px] text-ink-muted truncate">{subtitle}</p>}
+      {subtitle && <p className="text-xs leading-relaxed text-ink-muted truncate">{subtitle}</p>}
     </div>
   </div>
 );

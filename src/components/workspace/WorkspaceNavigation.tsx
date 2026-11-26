@@ -1,39 +1,16 @@
 import { useCallback, useRef, useState } from 'react';
-import {
-  Anchor, Boxes, CalendarDays, ChevronDown, ClipboardList, Coins, FileText, Film,
-  Image, Images, KanbanSquare, LayoutGrid, ListOrdered, MapPin, Package, Pin,
-  PinOff, Sliders, Users, Zap,
-} from 'lucide-react';
+import { ChevronDown, LayoutGrid, Pin, PinOff } from 'lucide-react';
+import { workspaceIcons, workspaceShortcuts, shortLabels } from './workspaceDestinations';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
-import type { WorkspacePresetId } from '../../domain/workspace/types';
 import { readPinnedModules, savePinnedModules } from '../../domain/workspace/localPrefs';
 import { useDismiss } from '../common/useDismiss';
-
-const icons = {
-  inspector: Sliders, shots: Film, storyboard: Image, script: FileText, equipment: Boxes,
-  schedule: CalendarDays, contacts: Users, logistics: Package, moodboard: Images,
-  power: Zap, rigging: Anchor, tasks: KanbanSquare, budget: Coins, locations: MapPin,
-  continuity: ClipboardList, run_of_show: ListOrdered,
-} satisfies Record<RightTab, typeof Film>;
-
-const defaultShortcuts: RightTab[] = ['inspector', 'shots', 'storyboard', 'script', 'equipment'];
-const presetShortcuts: Partial<Record<WorkspacePresetId, RightTab[]>> = {
-  concert: ['inspector', 'run_of_show', 'equipment', 'power', 'shots'],
-  broadcast: ['inspector', 'shots', 'run_of_show', 'equipment', 'schedule'],
-  studio: ['inspector', 'shots', 'equipment', 'run_of_show'],
-  interview: ['inspector', 'shots', 'locations', 'equipment'],
-  photo: ['inspector', 'moodboard', 'equipment', 'locations'],
-};
-const shortLabels: Partial<Record<RightTab, string>> = {
-  equipment: 'Gear', schedule: 'Schedule', tasks: 'Tasks', locations: 'Locations', contacts: 'Crew',
-};
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
   const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
   const { isModuleVisible, selectedElementIds, workspaceProfile, project } = useFloorPlan();
-  const shortcuts = presetShortcuts[workspaceProfile.preset] ?? defaultShortcuts;
+  const shortcuts = workspaceShortcuts(workspaceProfile.preset);
   const [open, setOpen] = useState(false);
   const [pins, setPins] = useState(readPinnedModules);
   const menu = useRef<HTMLDivElement>(null);
@@ -86,7 +63,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
                 return <section key={group.label} aria-label={group.label}>
                   <h2 className="px-2 pb-1 pt-2 text-xs font-semibold text-ink-muted">{group.label}</h2>
                   {modules.map(({ id, label }) => {
-                    const Icon = icons[id];
+                    const Icon = workspaceIcons[id];
                     const pinned = pins.includes(id);
                     const name = shortLabels[id] ?? label;
                     return <div key={id} className="flex gap-1">
@@ -110,7 +87,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
       )}
       <div className="flex min-w-0 gap-1 overflow-x-auto">
         {visibleShortcuts.map(({ id, label }) => {
-          const Icon = icons[id];
+          const Icon = workspaceIcons[id];
           const name = shortLabels[id] ?? label;
           return <button key={id} type="button" id={`tab-${id}`} aria-label={name}
             aria-current={id === activeRightTab ? 'page' : undefined} onClick={() => setActiveRightTab(id)}

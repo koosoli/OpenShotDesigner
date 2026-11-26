@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowUpRight, Layers, Search, X } from 'lucide-react';
+import { useFloorPlan } from '../../context/FloorPlanContext';
+import type { RightTab } from '../../context/WorkspaceUIContext';
+import { getPreset, MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { moduleGuideFor } from '../../domain/workspace/moduleGuide';
+import { shortLabels, workspaceIcons } from './workspaceDestinations';
+
+export function ProductionOverview({ onChoose, onClose }: {
+  onChoose: (id: RightTab) => void;
+  onClose: () => void;
+}) {
+  const { project, activeSetup, workspaceProfile, isModuleVisible } = useFloorPlan();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    const element = dialog.current;
+    element?.showModal();
+    return () => element?.close();
+  }, []);
+
+  const groups = [
+    { label: 'Drawing', modules: [{ id: 'inspector' as const, label: 'Floor plan & Inspector' }] },
+    ...MODULE_PICKER_GROUPS,
+  ].map(group => ({
+    label: group.label,
+    modules: group.modules.filter(({ id, label }) => {
+      const description = moduleGuideFor(id)?.purpose ?? '';
+      return (id === 'inspector' || isModuleVisible(id)) &&
+        `${group.label} ${label} ${shortLabels[id] ?? ''} ${description}`.toLowerCase().includes(query.trim().toLowerCase());
+    }),
+  })).filter(group => group.modules.length);
+
+  return (
+    <dialog ref={dialog} aria-labelledby="production-overview-title"
+      onCancel={onClose} className="studio-overview m-auto rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/65">
+      <header className="studio-masthead flex items-start justify-between gap-4 border-b border-line p-5 sm:p-7">
+        <div className="min-w-0">
+          <div className="studio-kicker">Production overview</div>
+          <h2 id="production-overview-title" className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl">{project.title || 'Untitled production'}</h2>
+          <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted"><Layers size={15} /> {getPreset(workspaceProfile.preset).label} · {project.setups.length} setups</p>
+        </div>
+        <button onClick={onClose} aria-label="Close production overview" className="studio-icon-button"><X size={18} /></button>
+      </header>
+      <div className="border-b border-line px-5 py-3">
+        <label className="flex items-center gap-2 rounded-lg border border-line-strong bg-field px-3 focus-within:outline-2 focus-within:outline-accent">
+          <Search size={16} aria-hidden="true" />
+          <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+            aria-label="Find a workspace" placeholder="Find a workspace or task, e.g. call sheet"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" />
+        </label>
+      </div>
+      <div className="min-h-0 overflow-auto p-5 sm:p-7">
+        <p className="mb-4 text-sm text-ink-muted">Current setup: <strong className="text-ink">{activeSetup.name}</strong></p>
+        {groups.map(group => (
+          <section key={group.label} aria-label={group.label} className="mb-5 last:mb-0">
+            <h3 className="studio-kicker mb-2">{group.label}</h3>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {group.modules.map(({ id, label }) => {
+                const Icon = workspaceIcons[id];
+                return <button key={id} onClick={() => onChoose(id)}
+                  className="studio-card group flex items-start gap-3 rounded-xl border border-line p-3 text-left">
+                  <span className="studio-icon-tile"><Icon size={18} /></span>
+                  <span className="min-w-0 flex-1">
+                    <strong className="block text-sm">{label}</strong>
+                    <span className="mt-1 block text-xs leading-relaxed text-ink-muted">{moduleGuideFor(id)?.purpose}</span>
+                  </span>
+                  <ArrowUpRight size={15} className="shrink-0 text-ink-muted group-hover:text-accent-ink" />
+                </button>;
+              })}
+            </div>
+          </section>
+        ))}
+        {!groups.length && <p role="status" className="py-6 text-center text-sm text-ink-muted">No matching workspaces in this preset.</p>}
+      </div>
+    </dialog>
+  );
+}

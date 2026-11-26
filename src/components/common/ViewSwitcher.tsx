@@ -40,7 +40,7 @@ export const ViewSwitcher = <T extends string>({
   const showLabels = fits || wrap;
   return (
     <div ref={ref} className={`min-w-0 flex-1 flex ${className}`}>
-      <div role="group" aria-label={label} className={`flex max-w-full rounded-lg border p-0.5 bg-surface-sunken border-line ${wrap ? 'flex-wrap gap-0.5' : 'h-8 overflow-x-auto no-scrollbar'}`}>
+      <div role="group" aria-label={label} className={`flex max-w-full rounded-lg border p-1 bg-surface-sunken border-line ${wrap ? 'flex-wrap gap-1' : 'overflow-x-auto no-scrollbar'}`}>
         {items.map((item) => {
           const active = item.id === value;
           const Icon = item.icon;
@@ -52,8 +52,8 @@ export const ViewSwitcher = <T extends string>({
               aria-pressed={active}
               aria-label={item.label}
               title={item.label}
-              className={`shrink-0 ${wrap ? 'h-7' : ''} px-2.5 rounded-md text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                active ? 'bg-surface text-ink shadow-sm ring-1 ring-line' : 'text-ink-muted hover:text-ink'
+              className={`shrink-0 min-h-8 px-2.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                active ? 'bg-accent-soft text-accent-ink ring-1 ring-line' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />

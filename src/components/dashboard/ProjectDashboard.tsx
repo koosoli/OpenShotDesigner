@@ -1,3 +1,4 @@
+import { PresetPicker } from './PresetPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
@@ -64,9 +65,6 @@ import {
 } from '../../utils/cloud/webdav';
 import { listUnreadableProjects, readProject } from '../../utils/projectLibrary';
 import {
-  MODULE_PICKER_GROUPS,
-  PICKABLE_MODULES,
-  WORKSPACE_PRESETS,
   getPreset,
   type ModuleId,
   type WorkspacePresetId,
@@ -155,11 +153,6 @@ export const ProjectDashboard: React.FC = () => {
   const chooseCustom = () => {
     setCustomModules(getPreset(presetId).enabledModules);
     setPresetId('custom');
-  };
-  const toggleCustomModule = (moduleId: ModuleId, enabled: boolean) => {
-    setCustomModules((current) =>
-      enabled ? [...new Set([...current, moduleId])] : current.filter((id) => id !== moduleId),
-    );
   };
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
@@ -681,7 +674,7 @@ export const ProjectDashboard: React.FC = () => {
               <Clapperboard className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-lg sm:text-xl font-black tracking-tight uppercase">Your productions</h1>
+              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Your productions</h1>
               <p className={`text-xs text-ink-muted`}>
                 Start a new project, or pick up where you left off. Everything is saved in this browser.
               </p>
@@ -780,92 +773,8 @@ export const ProjectDashboard: React.FC = () => {
             </span>
           </label>
 
-          {/* Workspace preset (plan §1.2): configures module visibility only */}
-          <div className="mt-4">
-            <div className="text-[10px] font-bold uppercase tracking-wide opacity-60 mb-1.5">
-              Workspace preset
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {WORKSPACE_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  onClick={() => (preset.id === 'custom' ? chooseCustom() : setPresetId(preset.id))}
-                  title={preset.description}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors ${
-                    presetId === preset.id
-                      ? 'bg-sky-700 border-sky-500 text-white'
-                      : isLight
-                        ? 'border-slate-300 text-slate-600 hover:bg-slate-100'
-                        : 'border-slate-700 text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-            {presetId === 'custom' && (
-              <div
-                className={`mt-2.5 rounded-lg border p-2.5 ${
-                  'border-line bg-surface-sunken'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="text-[10px] font-bold uppercase tracking-wide opacity-60">
-                    Modules to show
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setCustomModules(PICKABLE_MODULES.map((module) => module.id))}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                        'border-line-strong hover:bg-surface-muted'
-                      }`}
-                    >
-                      All
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setCustomModules([])}
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-                        'border-line-strong hover:bg-surface-muted'
-                      }`}
-                    >
-                      None
-                    </button>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-2">
-                  {MODULE_PICKER_GROUPS.map((group) => (
-                    <section key={group.label}>
-                      <div className="text-[10px] font-black uppercase tracking-[0.14em] opacity-40 mb-1">
-                        {group.label}
-                      </div>
-                      {group.modules.map((module) => (
-                        <label
-                          key={module.id}
-                          className="flex items-center gap-1.5 cursor-pointer text-[11px] min-w-0 py-0.5"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={customModules.includes(module.id)}
-                            onChange={(event) => toggleCustomModule(module.id, event.target.checked)}
-                            className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer flex-shrink-0"
-                          />
-                          <span className="truncate">{module.label}</span>
-                        </label>
-                      ))}
-                    </section>
-                  ))}
-                </div>
-                <p className={`mt-2 text-[10px] text-ink-subtle`}>
-                  The floor plan and Inspector are always available.
-                </p>
-              </div>
-            )}
-            <p className={`mt-2 text-[10px] text-ink-subtle`}>
-              {getPreset(presetId).description} Presets only change which tools are shown — you can enable or hide modules at any time.
-            </p>
-          </div>
+          <PresetPicker presetId={presetId} modules={customModules} onModules={setCustomModules}
+            onPreset={id => { if (id === 'custom' && presetId !== 'custom') chooseCustom(); else setPresetId(id); }} />
         </div>
 
         {/* Cloud export lives behind the Google button in the header now. */}
