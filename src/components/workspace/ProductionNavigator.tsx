@@ -1,23 +1,49 @@
-import { useRef, useState } from 'react';
-import { ChevronRight, Clapperboard, FolderOpen, Layers, LayoutGrid, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronRight, Clapperboard, FileText, FolderOpen, Layers, LayoutGrid, PanelLeftClose, PanelLeftOpen, Printer } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { getPreset, PICKABLE_MODULES } from '../../domain/workspace';
+import { MODULE_PICKER_GROUPS, getPreset } from '../../domain/workspace';
+import { SCHEDULE_VIEW_EVENT, readScheduleView, requestScheduleView, type ScheduleView } from '../../utils/uiPrefs';
 import { ProductionOverview } from './ProductionOverview';
-import { shortLabels, workspaceIcons, workspaceShortcuts } from './workspaceDestinations';
+import { shortLabels, workspaceIcons } from './workspaceDestinations';
+
+const scheduleDestinations = [
+  ['stripboard', 'Schedule board'],
+  ['callsheets', 'Call sheets'],
+  ['calendar', 'Timeline'],
+  ['oneliner', 'One-liner'],
+  ['dood', 'Day out of days (DOOD)'],
+  ['coverage', 'Coverage'],
+  ['timereport', 'Time report'],
+  ['dpr', 'Day report'],
+] as const satisfies ReadonlyArray<readonly [ScheduleView, string]>;
+
+function subscribeScheduleView(callback: () => void) {
+  window.addEventListener(SCHEDULE_VIEW_EVENT, callback);
+  return () => window.removeEventListener(SCHEDULE_VIEW_EVENT, callback);
+}
 
 /** Project-level navigation stays reachable even with the document panel closed. */
 export function ProductionNavigator() {
   const { project, activeSetup, workspaceProfile, setActiveSetupId, isModuleVisible } = useFloorPlan();
-  const { openDashboard, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
+  const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const [overview, setOverview] = useState(false);
   const overviewTrigger = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const preset = getPreset(workspaceProfile.preset);
+  const scheduleView = useSyncExternalStore(subscribeScheduleView, readScheduleView);
   function choose(id: RightTab) {
     setActiveRightTab(id);
     setRightPanelOpen(true);
     setOverview(false);
+  }
+  function link(id: RightTab, name: string) {
+    const Icon = workspaceIcons[id];
+    return <button key={id} className="studio-rail-link" title={name} aria-label={`Open ${name}`}
+      aria-current={isRightPanelOpen && activeRightTab === id && id !== 'schedule' ? 'page' : undefined}
+      onClick={() => choose(id)}>
+      <Icon size={17} /><span>{name}</span>
+    </button>;
   }
   const overviewButton = (
     <button ref={overviewTrigger} type="button" onClick={() => setOverview(true)} title="Production overview"
@@ -35,13 +61,24 @@ export function ProductionNavigator() {
       <div className="studio-context-line"><ChevronRight size={13} /><span className="truncate">{activeSetup.name}</span></div>
       <div className="studio-rail-content">
         <div className="studio-kicker px-2 pb-2" title={preset.label}>{preset.label}</div>
-        {workspaceShortcuts(preset.id).filter(id => id === 'inspector' || isModuleVisible(id)).map(id => {
-          const Icon = workspaceIcons[id];
-          const name = id === 'inspector' ? 'Floor plan' : shortLabels[id] ?? PICKABLE_MODULES.find(item => item.id === id)?.label;
-          return <button key={id} className="studio-rail-link" title={name} aria-label={`Open ${name} workspace`}
-            aria-current={isRightPanelOpen && activeRightTab === id ? 'page' : undefined} onClick={() => choose(id)}>
-            <Icon size={17} /><span>{name}</span>
-          </button>;
+        {link('inspector', 'Floor plan')}
+        {MODULE_PICKER_GROUPS.map(group => {
+          const modules = group.modules.filter(module => isModuleVisible(module.id));
+          if (!modules.length) return null;
+          return <section key={group.label} aria-label={group.label} className="studio-rail-group">
+            <h2 className="studio-kicker px-2 pb-1">{group.label}</h2>
+            {modules.map(({ id, label }) => id === 'schedule' ? (
+              <div key={id}>
+                {scheduleDestinations.map(([view, name]) => (
+                  <button key={view} className="studio-rail-link" title={name} aria-label={`Open ${name}`}
+                    aria-current={isRightPanelOpen && activeRightTab === 'schedule' && scheduleView === view ? 'page' : undefined}
+                    onClick={() => { requestScheduleView(view); choose('schedule'); }}>
+                    <FileText size={16} /><span>{name}</span>
+                  </button>
+                ))}
+              </div>
+            ) : link(id, shortLabels[id] ?? label))}
+          </section>;
         })}
         <div className="studio-setups">
           <div className="studio-kicker mb-2">Setups · {project.setups.length}</div>
@@ -56,6 +93,7 @@ export function ProductionNavigator() {
       </div>
       <div className="studio-rail-footer">
         <button className="studio-rail-link" title="Project library" onClick={openDashboard}><FolderOpen size={17} /><span>Project library</span></button>
+        <button className="studio-rail-link" title="Export & print" onClick={() => openExportModal()}><Printer size={17} /><span>Export &amp; print</span></button>
         <button className="studio-rail-link" aria-label={collapsed ? 'Expand production navigator' : 'Collapse production navigator'}
           onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}<span>Collapse</span></button>
       </div>

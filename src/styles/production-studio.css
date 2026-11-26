@@ -43,6 +43,8 @@
   .studio-context-line { display: none; }
   .studio-project-identity { display: flex; align-items: center; gap: .5rem; min-width: 0; padding: .25rem 0 .6rem; }
   .studio-rail-content { display: block; flex: 1; overflow: auto; min-height: 0; }
+  .studio-rail-group { margin-top: .85rem; padding-top: .65rem; border-top: 1px solid var(--osd-line); }
+  .studio-rail-link span { min-width: 0; overflow-wrap: anywhere; }
   .studio-setups, .studio-rail-footer { border-top: 1px solid var(--osd-line); padding-top: .6rem; }
   .studio-setups { margin-top: 1.15rem; }
   .studio-rail-footer { display: block; }
@@ -50,5 +52,6 @@
   .studio-navigator-small :is(.studio-rail-link, .studio-overview-trigger) { justify-content: center; width: 2.55rem; }
   .studio-navigator-small .studio-kicker, .studio-navigator-small .studio-setups,
   .studio-navigator-small .studio-project-identity div, .studio-navigator-small button span { display: none; }
+  .studio-navigator-small .studio-rail-content { display: none; }
 }
 @media print { .studio-navigator, .studio-overview { display: none !important; } }

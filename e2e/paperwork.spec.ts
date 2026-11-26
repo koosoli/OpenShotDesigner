@@ -82,6 +82,19 @@ test.describe('production paperwork', () => {
     await expect(overview).toBeFocused();
   });
 
+  test('desktop navigator opens individual production tools and schedule views', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const navigator = page.getByRole('navigation', { name: 'Production navigator' });
+    await navigator.getByRole('button', { name: 'Open Moodboard', exact: true }).click();
+    await expect(navigator.getByRole('button', { name: 'Open Moodboard', exact: true })).toHaveAttribute('aria-current', 'page');
+    const callSheets = navigator.getByRole('button', { name: 'Open Call sheets', exact: true });
+    await callSheets.click();
+    await expect(callSheets).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('#right-sidebar').getByRole('button', { name: 'Call sheets', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await navigator.getByRole('button', { name: 'Open Schedule board', exact: true }).click();
+    await expect(page.locator('#right-sidebar').getByRole('button', { name: 'Board', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   test('a DOOD cell can be marked by hand and the menu closes on Escape', async ({ page }) => {
     await openSchedule(page);
     await page.getByRole('button', { name: 'DOOD', exact: true }).click();
