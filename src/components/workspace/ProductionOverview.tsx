@@ -31,16 +31,28 @@ export function ProductionOverview({ onChoose, onClose }: {
     }),
   })).filter(group => group.modules.length);
 
+  function close() {
+    dialog.current?.close();
+    onClose();
+  }
+
   return (
     <dialog ref={dialog} aria-labelledby="production-overview-title"
-      onCancel={onClose} className="studio-overview m-auto rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/65">
+      onCancel={event => { event.preventDefault(); close(); }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+      }}
+      className="studio-overview m-auto rounded-2xl border border-line bg-surface text-ink shadow-2xl backdrop:bg-black/65">
       <header className="studio-masthead flex items-start justify-between gap-4 border-b border-line p-5 sm:p-7">
         <div className="min-w-0">
           <div className="studio-kicker">Production overview</div>
           <h2 id="production-overview-title" className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl">{project.title || 'Untitled production'}</h2>
           <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted"><Layers size={15} /> {getPreset(workspaceProfile.preset).label} · {project.setups.length} setups</p>
         </div>
-        <button onClick={onClose} aria-label="Close production overview" className="studio-icon-button"><X size={18} /></button>
+        <button onClick={close} aria-label="Close production overview" className="studio-icon-button"><X size={18} /></button>
       </header>
       <div className="border-b border-line px-5 py-3">
         <label className="flex items-center gap-2 rounded-lg border border-line-strong bg-field px-3 focus-within:outline-2 focus-within:outline-accent">
@@ -58,7 +70,7 @@ export function ProductionOverview({ onChoose, onClose }: {
             <div className="grid gap-2 sm:grid-cols-2">
               {group.modules.map(({ id, label }) => {
                 const Icon = workspaceIcons[id];
-                return <button key={id} onClick={() => onChoose(id)}
+                return <button key={id} onClick={() => { dialog.current?.close(); onChoose(id); }}
                   className="studio-card group flex items-start gap-3 rounded-xl border border-line p-3 text-left">
                   <span className="studio-icon-tile"><Icon size={18} /></span>
                   <span className="min-w-0 flex-1">

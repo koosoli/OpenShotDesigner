@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ChevronRight, Clapperboard, FolderOpen, Layers, LayoutGrid, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
@@ -11,6 +11,7 @@ export function ProductionNavigator() {
   const { project, activeSetup, workspaceProfile, setActiveSetupId, isModuleVisible } = useFloorPlan();
   const { openDashboard, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const [overview, setOverview] = useState(false);
+  const overviewTrigger = useRef<HTMLButtonElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const preset = getPreset(workspaceProfile.preset);
   function choose(id: RightTab) {
@@ -19,7 +20,7 @@ export function ProductionNavigator() {
     setOverview(false);
   }
   const overviewButton = (
-    <button type="button" onClick={() => setOverview(true)} title="Production overview"
+    <button ref={overviewTrigger} type="button" onClick={() => setOverview(true)} title="Production overview"
       className="studio-overview-trigger" aria-haspopup="dialog" aria-label="Production overview">
       <LayoutGrid size={17} /><span>Overview</span>
     </button>
@@ -59,6 +60,9 @@ export function ProductionNavigator() {
           onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}<span>Collapse</span></button>
       </div>
     </nav>
-    {overview && <ProductionOverview onChoose={choose} onClose={() => setOverview(false)} />}
+    {overview && <ProductionOverview onChoose={choose} onClose={() => {
+      setOverview(false);
+      overviewTrigger.current?.focus();
+    }} />}
   </>;
 }
