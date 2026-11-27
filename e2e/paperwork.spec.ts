@@ -25,6 +25,26 @@ test.describe('production paperwork', () => {
     await createExampleProject(page, 'Paperwork Smoke');
   });
 
+  test('Shift Space opens workspace pages by name and screenplay alias', async ({ page }) => {
+    for (const [query, destination] of [
+      ['screenplay', 'Open Script'],
+      ['storyboard', 'Open Storyboard'],
+      ['call sheets', 'Open Call sheets'],
+    ]) {
+      await page.keyboard.press('Shift+Space');
+      const search = page.getByRole('dialog', { name: 'Global command center' });
+      await expect(search).toBeVisible();
+      await search.getByRole('textbox').fill(query);
+      await expect(search.getByText(destination, { exact: true })).toBeVisible();
+      await search.getByRole('textbox').press('Enter');
+      await expect(search).toBeHidden();
+      await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
+      await expect(page.getByRole('navigation', { name: 'Production navigator' })
+        .getByRole('button', { name: destination, exact: true })).toHaveAttribute('aria-current', 'page');
+      await page.getByRole('main', { name: 'Workspace panels' }).click({ position: { x: 5, y: 5 } });
+    }
+  });
+
   test('script reports show page counts, breakdown sheets and props', async ({ page }) => {
     await page.locator('#tab-script').click();
     await page.getByRole('button', { name: 'Reports', exact: true }).click();

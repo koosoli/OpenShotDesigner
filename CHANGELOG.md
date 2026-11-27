@@ -4,6 +4,11 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.18.0] - 2026-11-27
+
+- Shift+Space and Ctrl/Cmd+K can find and open every workspace page and schedule view.
+- Search accepts aliases such as screenplay for Script and prioritizes exact page names.
+
 ## [1.17.0] - 2026-11-27
 
 - A left navigator lists every workspace and every schedule view; groups fold, and the rail collapses to icons.

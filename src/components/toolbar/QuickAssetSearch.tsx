@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toggleShortcutSheet } from '../common/ShortcutSheet';
+import { useQuickSearchCommands, type QuickSearchCommand } from './useQuickSearchCommands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { LIGHT_KEYWORDS, PROP_KEYWORDS } from './quickAssetKeywords';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
@@ -28,19 +28,8 @@ import {
   X,
   Zap,
   Mic2,
-  CalendarDays,
-  Clapperboard,
-  Command,
-  FileOutput,
-  FileInput,
-  ListChecks,
-  MapPinned,
-  Users,
 } from 'lucide-react';
-import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { useDialogs } from '../dialog/DialogProvider';
-import { exportProjectMvr, importProjectMvr } from '../../domain/technical/mvrExport';
-import { downloadBlob, safeFileName } from '../../utils/download';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 
 const ArchitecturalWindowIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4 text-accent-ink' }) => (
   <svg
@@ -410,28 +399,15 @@ function symbolResults(query: string, category: 'all' | QuickAsset['categoryTag'
 type ResultItem =
   | { kind: 'asset'; key: string; asset: QuickAsset }
   | { kind: 'symbol'; key: string; symbol: PlanSymbolDefinition }
-  | {
-      kind: 'command';
-      key: string;
-      label: string;
-      detail: string;
-      keywords: string;
-      icon: React.ReactNode;
-      run: () => void;
-    };
+  | QuickSearchCommand;
 
 export const QuickAssetSearch: React.FC = () => {
-  const { project, activeSetup, allShots, quickAddElement, setActiveSetupId, selectShot, commitProject } = useFloorPlan();
+  const { activeSetup, quickAddElement } = useFloorPlan();
   const {
     quickSearchOpen,
     setQuickSearchOpen,
     theme,
-    setActiveRightTab,
-    setRightPanelOpen,
-    openDashboard,
-    openExportModal,
   } = useWorkspaceUI();
-  const { notice } = useDialogs();
   const [query, setQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | QuickAsset['categoryTag']>('all');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -443,79 +419,7 @@ export const QuickAssetSearch: React.FC = () => {
 
   const isLight = theme === 'light';
 
-  const openModule = useCallback((tab: RightTab) => {
-    setActiveRightTab(tab);
-    setRightPanelOpen(true);
-  }, [setActiveRightTab, setRightPanelOpen]);
-
-  const commandItems = useMemo((): ResultItem[] => {
-    const commands: ResultItem[] = [
-      { kind: 'command', key: 'command-shortcuts', label: 'Keyboard shortcuts', detail: 'Command · ?', keywords: 'keyboard shortcuts keys hotkeys help cheat sheet', icon: <Command className="w-4 h-4" />, run: toggleShortcutSheet },
-      { kind: 'command', key: 'command-projects', label: 'Open projects', detail: 'Command', keywords: 'project library dashboard open switch', icon: <Command className="w-4 h-4" />, run: openDashboard },
-      { kind: 'command', key: 'command-export', label: 'Open print & export studio', detail: 'Command', keywords: 'print export pdf report download', icon: <FileOutput className="w-4 h-4" />, run: () => openExportModal() },
-      { kind: 'command', key: 'command-mvr', label: 'Export current setup as MVR', detail: 'Command · Technical', keywords: 'export current setup mvr gdtf dmx lighting console previs truss', icon: <Zap className="w-4 h-4" />, run: async () => {
-        const result = await exportProjectMvr(project, { setupIds: [activeSetup.id] });
-        downloadBlob(result.blob, `${safeFileName(`${project.title}-${activeSetup.name}`, 'production').toLowerCase()}.mvr`);
-        if (result.warnings.length) await notice({ title: 'MVR exported with warnings', message: `MVR exported with ${result.warnings.length} warning(s):\n\n${result.warnings.join('\n')}` });
-      } },
-      { kind: 'command', key: 'command-mvr-all', label: 'Export all setups as MVR layers', detail: 'Command · Technical · Advanced', keywords: 'export all setups layers mvr gdtf dmx lighting console previs truss', icon: <Zap className="w-4 h-4" />, run: async () => {
-        const result = await exportProjectMvr(project);
-        downloadBlob(result.blob, `${safeFileName(project.title, 'production').toLowerCase()}-all-setups.mvr`);
-        if (result.warnings.length) await notice({ title: 'MVR exported with warnings', message: `MVR exported with ${result.warnings.length} warning(s):\n\n${result.warnings.join('\n')}` });
-      } },
-      { kind: 'command', key: 'command-import-mvr', label: 'Import MVR scene', detail: 'Command · Technical', keywords: 'import open mvr gdtf dmx lighting console previs truss', icon: <FileInput className="w-4 h-4" />, run: () => {
-        const picker = document.createElement('input');
-        picker.type = 'file';
-        picker.accept = '.mvr,application/zip';
-        picker.onchange = () => {
-          const file = picker.files?.[0];
-          if (!file) return;
-          void importProjectMvr(file).then((result) => {
-            commitProject((previous) => ({
-              setups: [...previous.setups, ...result.setups],
-              activeSetupId: result.setups[0]?.id ?? previous.activeSetupId,
-              trussProfiles: [...(previous.trussProfiles ?? []), ...result.trussProfiles],
-              trussElements: [...(previous.trussElements ?? []), ...result.trussElements],
-            }), { label: `Import MVR (${file.name})`, domain: 'technical' });
-            void notice({ title: 'MVR imported', message: `Imported ${result.fixtureCount} fixtures, ${result.trussCount} trusses and ${result.importedResourceCount} embedded resources.${result.warnings.length ? `\n\nWarnings:\n${result.warnings.join('\n')}` : ''}` });
-          }).catch((error: unknown) => {
-            void notice({ title: 'MVR import failed', message: error instanceof Error ? error.message : 'The MVR file could not be imported.' });
-          });
-        };
-        picker.click();
-      } },
-      { kind: 'command', key: 'command-camera', label: 'Add camera', detail: 'Command · Floor plan', keywords: 'add create camera floor plan', icon: CAMERA_ICON, run: () => quickAddElement({ type: 'camera', rigType: 'Tripod' }) },
-      { kind: 'command', key: 'command-schedule', label: 'Open schedule', detail: 'Command', keywords: 'shooting day stripboard schedule call sheet', icon: <CalendarDays className="w-4 h-4" />, run: () => openModule('schedule') },
-      { kind: 'command', key: 'command-continuity', label: 'Open continuity & takes', detail: 'Command', keywords: 'log take good ng mos pickup coverage continuity', icon: <Clapperboard className="w-4 h-4" />, run: () => openModule('continuity') },
-      { kind: 'command', key: 'command-tasks', label: 'Open production tasks', detail: 'Command', keywords: 'tasks permit todo blocker', icon: <ListChecks className="w-4 h-4" />, run: () => openModule('tasks') },
-    ];
-    const entities: ResultItem[] = [];
-    allShots.forEach((shot) => entities.push({
-      kind: 'command', key: `shot-${shot.id}`, label: `${shot.shotNumber} — ${shot.name || 'Untitled shot'}`, detail: 'Shot', keywords: `shot ${shot.shotNumber} ${shot.name ?? ''}`, icon: CAMERA_ICON,
-      run: () => { selectShot(shot.id); openModule('shots'); },
-    }));
-    (project.setups ?? []).forEach((setup) => entities.push({
-      kind: 'command', key: `setup-${setup.id}`, label: `${setup.sceneNumber || '—'} — ${setup.name}`, detail: 'Scene / setup', keywords: `scene setup ${setup.sceneNumber} ${setup.name} ${setup.location}`, icon: <Clapperboard className="w-4 h-4" />,
-      run: () => setActiveSetupId(setup.id),
-    }));
-    (project.people ?? []).forEach((person) => entities.push({
-      kind: 'command', key: `person-${person.id}`, label: person.displayName, detail: person.kind === 'crew' ? `Crew · ${person.role || person.department || ''}` : `Cast · ${person.role || ''}`, keywords: `${person.displayName} ${person.role ?? ''} ${person.department ?? ''} ${person.kind}`, icon: <Users className="w-4 h-4" />,
-      run: () => openModule('contacts'),
-    }));
-    (project.locations ?? []).forEach((location) => entities.push({
-      kind: 'command', key: `location-${location.id}`, label: location.name, detail: 'Location', keywords: `location ${location.name} ${location.address ?? ''}`, icon: <MapPinned className="w-4 h-4" />,
-      run: () => openModule('locations'),
-    }));
-    (project.productionDays ?? []).forEach((day) => entities.push({
-      kind: 'command', key: `day-${day.id}`, label: day.name, detail: `Shooting day${day.date ? ` · ${day.date}` : ''}`, keywords: `shooting day schedule ${day.name} ${day.date ?? ''}`, icon: <CalendarDays className="w-4 h-4" />,
-      run: () => openModule('schedule'),
-    }));
-    (project.tasks ?? []).forEach((task) => entities.push({
-      kind: 'command', key: `task-${task.id}`, label: task.title, detail: 'Task', keywords: `task ${task.title} ${task.description ?? ''}`, icon: <ListChecks className="w-4 h-4" />,
-      run: () => openModule('tasks'),
-    }));
-    return [...commands, ...entities];
-  }, [activeSetup, allShots, commitProject, notice, openDashboard, openExportModal, openModule, project, quickAddElement, selectShot, setActiveSetupId]);
+  const commandItems = useQuickSearchCommands(CAMERA_ICON);
 
   const filtered = useMemo((): ResultItem[] => {
     const q = query.trim();
@@ -537,6 +441,8 @@ export const QuickAssetSearch: React.FC = () => {
       commandItems
         .filter((item): item is Extract<ResultItem, { kind: 'command' }> => item.kind === 'command')
         .filter((item) => normalizeText(`${item.label} ${item.detail} ${item.keywords}`).includes(normalizedQuery))
+        .sort((a, b) => Number(normalizeText(b.label.replace(/^Open /, '')) === normalizedQuery)
+          - Number(normalizeText(a.label.replace(/^Open /, '')) === normalizedQuery))
         .slice(0, 18)
         .forEach((item) => items.push(item));
     }
@@ -562,6 +468,7 @@ export const QuickAssetSearch: React.FC = () => {
   // Autofocus the search box whenever the palette opens.
   useEffect(() => {
     if (quickSearchOpen) {
+      setActiveCategory('all');
       const t = setTimeout(() => inputRef.current?.focus(), 10);
       return () => clearTimeout(t);
     }
@@ -689,7 +596,7 @@ export const QuickAssetSearch: React.FC = () => {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search shots, scenes, people, days, locations, tasks, commands and assets…"
+            placeholder="Search shots, scenes, people, days, locations, tasks, pages, commands and assets…"
             className={`flex-1 bg-transparent outline-none text-sm font-medium placeholder:opacity-45 ${
               'text-ink placeholder:text-ink-subtle'
             }`}
