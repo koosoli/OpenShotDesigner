@@ -4,7 +4,7 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - experimental production studio
+## [1.17.0] - 2026-11-27
 
 - A left navigator lists every workspace and every schedule view; groups fold, and the rail collapses to icons.
 - Workspaces open as full pages, or as tabs beside the floor plan: the Pages / Tabs switch sits above each workspace.
@@ -14,6 +14,9 @@ follow [Semantic Versioning](https://semver.org/).
 - Top-bar menus open over a full-page workspace instead of behind it.
 - Production readiness and review notes stay reachable from a full-page workspace.
 - The personal call calendar picker and time-report warnings are named for screen readers.
+## [1.16.1] - 2026-11-26
+
+- Fixed top-bar menus opening behind full-width workspaces.
 
 ## [1.16.0] - 2026-11-26
 
