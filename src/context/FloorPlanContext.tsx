@@ -101,14 +101,6 @@ import { useAutosave } from './useAutosave';
 import { migrateProject } from '../domain/migrations';
 import { cloneSetupWithNewIds } from '../domain/clone';
 import { validateProject } from '../domain/validation';
-import {
-  createWorkspaceProfile,
-  setWorkspaceProfile as persistWorkspaceProfile,
-  isModuleEnabled as isModuleEnabledIn,
-  type ModuleId,
-  type WorkspaceProfile,
-} from '../domain/workspace';
-import { useWorkspaceProfile } from './useWorkspaceProfile';
 
 /** Sections available in the export / print studio. */
 // `ExportSection` moved to WorkspaceUIContext, with the export-modal state
@@ -163,9 +155,6 @@ interface FloorPlanContextType {
   setShapeType: (shape: ShapeType) => void;
   setCableType: (cable: CableType) => void;
   /** Workspace profile of the open project (module visibility, plan §1.2). */
-  workspaceProfile: WorkspaceProfile;
-  isModuleVisible: (moduleId: ModuleId) => boolean;
-  setModuleVisible: (moduleId: ModuleId, visible: boolean) => void;
   selectElement: (id: string | null, multi?: boolean, force?: boolean) => void;
   selectElements: (ids: string[]) => void;
   clearSelection: () => void;
@@ -573,11 +562,6 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const activeSetup =
     project.setups.find((s) => s.id === project.activeSetupId) || project.setups[0];
 
-  // Workspace module visibility (plan §1.2): a local preference keyed by the
-  // project id. Projects without a stored preset show every module so legacy
-  // behavior is preserved.
-  const { workspaceProfile, isModuleVisible, setModuleVisible } = useWorkspaceProfile(project.id);
-
   // Selection & UI state
   const [selectedElementIds, setSelectedElementIds] = useState<string[]>([]);
   const [selectedShotId, setSelectedShotId] = useState<string | null>(null);
@@ -597,32 +581,6 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   // Right Sidebar Tab State
   const [scriptLinkShotId, setScriptLinkShotId] = useState<string | null>(null);
-
-  // If the open project's workspace hides the current tab's module, fall back
-  // to the always-available Inspector (plan §1.2: hidden module ≠ deleted data).
-  useEffect(() => {
-    const tabModules: Record<string, ModuleId> = {
-      shots: 'shots',
-      storyboard: 'storyboard',
-      script: 'script',
-      equipment: 'equipment',
-      schedule: 'schedule',
-      power: 'power',
-      rigging: 'rigging',
-      logistics: 'logistics',
-      run_of_show: 'run_of_show',
-      continuity: 'continuity',
-      moodboard: 'moodboard',
-      locations: 'locations',
-      contacts: 'contacts',
-      tasks: 'tasks',
-      budget: 'budget',
-    };
-    const mod = tabModules[activeRightTab];
-    if (mod && !isModuleEnabledIn(workspaceProfile, mod)) {
-      setActiveRightTab('inspector');
-    }
-  }, [workspaceProfile, activeRightTab, setActiveRightTab]);
 
   // Playback engine (context/usePlayback).
   const { isPlaying, setIsPlaying, currentBeat, setCurrentBeat, playbackSpeed, setPlaybackSpeed, isLooping, setIsLooping } = usePlayback(activeSetup.totalBeats);
@@ -2811,14 +2769,6 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const createNewProject = (options?: NewProjectOptions) => {
     const created = buildProject(options);
     writeProject(created);
-    // The workspace preset is a local preference about module visibility,
-    // stored outside the project document (plan §1.2, §5.7).
-    if (options?.workspacePreset) {
-      persistWorkspaceProfile(
-        created.id,
-        createWorkspaceProfile(options.workspacePreset, options.workspaceModules),
-      );
-    }
     setProjects(loadLibrary());
     loadProjectIntoWorkspace(created);
   };
@@ -3242,9 +3192,6 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         isViewfinderOpen,
         viewfinderCameraId,
 
-        workspaceProfile,
-        isModuleVisible,
-        setModuleVisible,
 
         addCustomEquipmentItem,
         updateEquipmentItem,

@@ -599,20 +599,11 @@ export interface NewProjectOptions {
   cinematographer?: string;
   /** Start from the bundled example scenes instead of an empty stage. */
   withSampleScenes?: boolean;
-  /**
-   * Workspace preset id (plan §1.2). Presets configure module visibility only.
-   * The `blank` preset also skips the Camera A + Actor A + Shot 1 bootstrap so
-   * a new floor-plan workspace starts genuinely empty.
-   */
-  workspacePreset?: import('../domain/workspace').WorkspacePresetId;
-  /**
-   * Explicit module visibility, overriding the preset's own list. The Custom
-   * preset's module picker fills this in; every other preset leaves it unset.
-   */
-  workspaceModules?: import('../domain/workspace').ModuleId[];
+  /** Start with nothing on the plan: no Camera A, Actor A and Shot 1. */
+  emptyStage?: boolean;
 }
 
-/** An empty setup with no bootstrap elements — used by the Blank preset. */
+/** An empty setup with no bootstrap elements. */
 export const emptySetup = (name = 'Scene 1'): SceneSetup => ({
   id: createId('setup'),
   name,
@@ -631,10 +622,9 @@ export const emptySetup = (name = 'Scene 1'): SceneSetup => ({
 
 export const createProject = (options: NewProjectOptions = {}): Project => {
   const withSamples = !!options.withSampleScenes;
-  const isBlankPreset = options.workspacePreset === 'blank';
   const setups = withSamples
     ? (JSON.parse(JSON.stringify(SAMPLE_SCENES)) as SceneSetup[])
-    : isBlankPreset
+    : options.emptyStage
       ? [emptySetup()]
       : [blankSetup()];
 
@@ -691,7 +681,7 @@ export const createProject = (options: NewProjectOptions = {}): Project => {
   // name the people actually holding those roles instead of a placeholder.
   const sampleHeads = scheduleMeta ? projectHeadFieldsFor(scheduleMeta.people) : {};
 
-  const initialAVRows = withSamples || isBlankPreset
+  const initialAVRows = withSamples || options.emptyStage
     ? []
     : [
         {

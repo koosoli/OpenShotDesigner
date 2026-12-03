@@ -49,7 +49,7 @@ Examples: remote cursors, live viewport of other users, their current selection,
 Do not assume one giant CRDT document (rule 25). Candidate split, refined by the Batch 3A spike:
 
 ```text
-project-meta        → metadata, workspace preset, permissions summary
+project-meta        → metadata, permissions summary
 people              → contacts/cast assignments
 script              → screenplay text, scenes, characters, breakdown
 locations           → location/venue entities (+ master plans later)

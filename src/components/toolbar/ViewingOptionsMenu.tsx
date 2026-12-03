@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import { ChevronDown, Eye } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { CategoryOpacitySettings } from '../../context/FloorPlanContext';
-import { MODULE_PICKER_GROUPS, PICKABLE_MODULES } from '../../domain/workspace';
 import { useDismiss } from '../common/useDismiss';
 
 /**
@@ -17,9 +16,9 @@ const OPACITY_CATEGORIES: Array<{ key: keyof CategoryOpacitySettings; label: str
   { key: 'architecture', label: 'Walls & Doors' },
   { key: 'shapes', label: 'Basic Shapes' },
 ];
-/** What the plan, the panels and the navigator show: display toggles, visible workspaces, opacity. */
+/** What the plan and the panels show: display toggles and opacity. */
 export function ViewingOptionsMenu() {
-  const { activeSetup, setGridSettings, displaySettings, updateDisplaySettings, isModuleVisible, setModuleVisible } = useFloorPlan();
+  const { activeSetup, setGridSettings, displaySettings, updateDisplaySettings } = useFloorPlan();
   const [isViewingOptionsOpen, setIsViewingOptionsOpen] = useState(false);
   const viewingMenuRef = useRef<HTMLDivElement>(null);
   useDismiss(isViewingOptionsOpen, useCallback(() => setIsViewingOptionsOpen(false), []), viewingMenuRef);
@@ -215,44 +214,6 @@ export function ViewingOptionsMenu() {
                           className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer"
                         />
                       </label>
-                    </div>
-                  </div>
-
-                  <div className="border-t pt-2.5 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                          Workspaces shown
-                        </div>
-                        <p className="text-[10px] opacity-60 mt-0.5">Project presets are defaults—you can expose any module.</p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => PICKABLE_MODULES.forEach((module) => setModuleVisible(module.id, true))}
-                        className="px-2 py-1 rounded-md bg-accent hover:bg-accent-hover text-white text-[10px] font-bold whitespace-nowrap"
-                      >
-                        Show all
-                      </button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-x-3 gap-y-2">
-                      {MODULE_PICKER_GROUPS.map((group) => (
-                        <section key={group.label}>
-                          <div className="text-[10px] font-black uppercase tracking-[0.14em] opacity-40 mb-1">
-                            {group.label}
-                          </div>
-                          {group.modules.map((module) => (
-                            <label key={module.id} className="flex items-center gap-2 cursor-pointer text-[11px] min-w-0 py-0.5">
-                              <input
-                                type="checkbox"
-                                checked={isModuleVisible(module.id)}
-                                onChange={(event) => setModuleVisible(module.id, event.target.checked)}
-                                className="rounded accent-sky-500 w-3.5 h-3.5 cursor-pointer flex-shrink-0"
-                              />
-                              <span className="truncate">{module.label}</span>
-                            </label>
-                          ))}
-                        </section>
-                      ))}
                     </div>
                   </div>
 

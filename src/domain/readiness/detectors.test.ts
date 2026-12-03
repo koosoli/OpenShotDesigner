@@ -5,7 +5,7 @@ import type { LightElement, Project, Shot } from '../../types';
 
 // Blank preset: one setup with no elements and no shots, so each test only
 // sees the findings its own fixtures produce.
-const blankProject = (): Project => createProject({ workspacePreset: 'blank' });
+const blankProject = (): Project => createProject({ emptyStage: true });
 
 const makeLight = (overrides: Partial<LightElement> & { id: string; name: string }): LightElement => ({
   type: 'light',

@@ -14,7 +14,6 @@ const createExampleProject = async (page: Page, title: string) => {
   await page.goto('/');
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).check();
-  await page.getByRole('button', { name: 'Full Production', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
 };

@@ -11,11 +11,10 @@ const dismissedKey = (projectId: string) => `openshotdesigner_ui_getting_started
 /**
  * A navbar button with the workflow checklist. Shows progress until every
  * step is done or it is hidden for this project; steps tick themselves off
- * from the project data, and "Go" opens the module (switching it on if the
- * workspace preset hid it).
+ * from the project data, and "Go" opens the module.
  */
 export const GettingStarted: React.FC = () => {
-  const { project, isModuleVisible, setModuleVisible, loadExampleProductionData } = useFloorPlan();
+  const { project, loadExampleProductionData } = useFloorPlan();
   const { setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const [open, setOpen] = useState(false);
   const [hidden, setHidden] = useState(() => {
@@ -43,7 +42,6 @@ export const GettingStarted: React.FC = () => {
   };
 
   const go = (module: (typeof steps)[number]['module']) => {
-    if (!isModuleVisible(module)) setModuleVisible(module, true);
     setActiveRightTab(module as RightTab);
     setRightPanelOpen(true);
     setOpen(false);

@@ -7,7 +7,6 @@ test('renders the 3D camera frame, reframes with the lens and saves it to the st
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('3D Viewfinder');
   await page.getByLabel(/Start with the example scenes/).check();
-  await page.getByRole('button', { name: 'Full Production', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('button', { name: 'Viewfinder', exact: true }).click();
   const finder = page.getByRole('dialog', { name: /Director's Optical Viewfinder/ });

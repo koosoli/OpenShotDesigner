@@ -23,7 +23,7 @@
  *  - `output`   — what leaves the app because of it. Optional, because not
  *                 every module produces paperwork.
  *
- * Kept beside the preset definitions rather than in the components so the
+ * Kept in the domain layer rather than in the components so the
  * wording is reviewable in one place and cannot drift per panel.
  */
 import type { ModuleId } from './types';

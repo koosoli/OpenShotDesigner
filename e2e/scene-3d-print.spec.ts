@@ -9,7 +9,6 @@ test('simulates lighting, retains orbit settings and includes an optional 3D she
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Lighting and 3D print');
   await page.getByLabel(/Start with the example scenes/).check();
-  await page.getByRole('button', { name: 'Full Production', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
   const live = page.getByRole('region', { name: 'Live 3D view' });

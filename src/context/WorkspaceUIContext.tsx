@@ -177,7 +177,7 @@ export const WorkspaceUIProvider = ({
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
 
-  // Inspector is the landing tab: it is the only one no workspace preset can
+  // Inspector is the landing tab: every project opens on the plan, and it
   // hide, so it is the single choice that is valid for every project — a
   // Blank Floor Plan has no shot list to open onto.
   const [activeRightTab, setActiveRightTab] = useState<RightTab>('inspector');

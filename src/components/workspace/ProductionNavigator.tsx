@@ -6,6 +6,7 @@ import {
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import {
   readFoldedNavigatorGroups, readNavigatorCollapsed, requestOnSetMode, requestScheduleView, writeFoldedNavigatorGroups, writeNavigatorCollapsed,
@@ -36,7 +37,7 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
 
 /** Every workspace of the production, one click away; below the rail width it is a single bar. */
 export function ProductionNavigator() {
-  const { project, activeSetup, isModuleVisible } = useFloorPlan();
+  const { project, activeSetup } = useFloorPlan();
   const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
   const [overview, setOverview] = useState(false);
@@ -87,10 +88,7 @@ export function ProductionNavigator() {
     </>;
   }
 
-  const groups = MODULE_PICKER_GROUPS.map(group => ({
-    label: group.label,
-    modules: group.modules.filter(module => isModuleVisible(module.id)),
-  })).filter(group => group.modules.length);
+  const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
 
   return <>
     <nav aria-label="Production navigator" className={`studio-navigator studio-navigator-rail ${collapsed ? 'studio-navigator-small' : ''}`}>

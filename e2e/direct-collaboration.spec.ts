@@ -8,7 +8,6 @@ async function create(page: Page, title: string, url = baseUrl) {
   await page.goto(url);
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).uncheck();
-  await page.getByRole('button', { name: 'Full Production', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page.getByLabel('Project title', { exact: true })).toHaveValue(title);
 }

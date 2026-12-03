@@ -21,7 +21,6 @@ async function openScript(page: Page) {
   await page.goto(process.env.WRITING_TEST_BASE_URL ?? '/');
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Writing smoke test');
   await page.getByLabel(/Start with the example scenes/).uncheck();
-  await page.getByRole('button', { name: 'Full Production', exact: true }).click();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.locator('#tab-script').click();
   await page.locator('input[type="file"][accept*=".celtx"]').setInputFiles({ name: 'writing.fdx', mimeType: 'application/xml', buffer: Buffer.from(SOURCE) });

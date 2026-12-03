@@ -1,26 +1,23 @@
 import { useCallback, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid, Pin, PinOff } from 'lucide-react';
-import { workspaceIcons, workspaceShortcuts, shortLabels } from './workspaceDestinations';
+import { workspaceIcons, tabShortcuts as shortcuts, shortLabels } from './workspaceDestinations';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { readPinnedModules, savePinnedModules } from '../../domain/workspace/localPrefs';
 import { useDismiss } from '../common/useDismiss';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
   const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
-  const { isModuleVisible, selectedElementIds, workspaceProfile, project } = useFloorPlan();
-  const shortcuts = workspaceShortcuts(workspaceProfile.preset);
+  const { selectedElementIds, project } = useFloorPlan();
   const [open, setOpen] = useState(false);
   const [pins, setPins] = useState(readPinnedModules);
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useDismiss(open, useCallback(() => setOpen(false), []), menu);
 
-  const groups = MODULE_PICKER_GROUPS.map(group => ({
-    label: group.label,
-    modules: group.modules.filter(module => isModuleVisible(module.id)),
-  }));
+  const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
   const destinations = [
     { id: 'inspector' as const, label: 'Inspector' },
     ...groups.flatMap(group => group.modules),

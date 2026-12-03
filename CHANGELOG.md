@@ -4,6 +4,11 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - experimental open project
+
+- Every project has every workspace. New Project no longer asks for a production type, and View no longer has a list of workspaces to show or hide.
+- Projects created with a preset show all workspaces again; nothing in a project file changes.
+
 ## [1.18.0] - 2026-11-27
 
 - Shift+Space and Ctrl/Cmd+K can find and open every workspace page and schedule view.

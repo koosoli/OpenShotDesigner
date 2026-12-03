@@ -488,7 +488,7 @@ board — in one print job, with your production logo on the paperwork.
 - **Dark & light themes** — dark by default, in neutral greys with a muted violet accent; your choice and everything else persists locally in your browser.
 - **Exports** — lined script, storyboard, blueprint PNG, print/PDF, CSV, JSON and a complete production package; see the table below.
 - **Works offline** — a service worker caches the app shell, and nothing needs a server.
-- **Show only what you need** — workspace presets and per-tab switches hide the modules a given production does not use.
+- **Every workspace in every project** - there is no project type to choose; the left navigator lists them all and folds the groups you do not use.
 
 ## Usage
 

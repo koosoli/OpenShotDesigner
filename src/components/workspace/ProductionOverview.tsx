@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Layers, Search, X } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { RightTab } from '../../context/WorkspaceUIContext';
-import { getPreset, MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import { moduleGuideFor } from '../../domain/workspace/moduleGuide';
 import { shortLabels, workspaceIcons } from './workspaceDestinations';
 
@@ -10,7 +10,7 @@ export function ProductionOverview({ onChoose, onClose }: {
   onChoose: (id: RightTab) => void;
   onClose: () => void;
 }) {
-  const { project, activeSetup, workspaceProfile, isModuleVisible } = useFloorPlan();
+  const { project, activeSetup } = useFloorPlan();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -26,8 +26,7 @@ export function ProductionOverview({ onChoose, onClose }: {
     label: group.label,
     modules: group.modules.filter(({ id, label }) => {
       const description = moduleGuideFor(id)?.purpose ?? '';
-      return (id === 'inspector' || isModuleVisible(id)) &&
-        `${group.label} ${label} ${shortLabels[id] ?? ''} ${description}`.toLowerCase().includes(query.trim().toLowerCase());
+      return `${group.label} ${label} ${shortLabels[id] ?? ''} ${description}`.toLowerCase().includes(query.trim().toLowerCase());
     }),
   })).filter(group => group.modules.length);
 
@@ -50,7 +49,7 @@ export function ProductionOverview({ onChoose, onClose }: {
         <div className="min-w-0">
           <div className="studio-kicker">Production overview</div>
           <h2 id="production-overview-title" className="mt-1 break-words text-2xl font-semibold tracking-tight sm:text-3xl">{project.title || 'Untitled production'}</h2>
-          <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted"><Layers size={15} /> {getPreset(workspaceProfile.preset).label} · {project.setups.length} setups</p>
+          <p className="mt-2 flex items-center gap-2 text-sm text-ink-muted"><Layers size={15} /> {project.setups.length} setups</p>
         </div>
         <button onClick={close} aria-label="Close production overview" className="studio-icon-button"><X size={18} /></button>
       </header>
@@ -83,7 +82,7 @@ export function ProductionOverview({ onChoose, onClose }: {
             </div>
           </section>
         ))}
-        {!groups.length && <p role="status" className="py-6 text-center text-sm text-ink-muted">No matching workspaces in this preset.</p>}
+        {!groups.length && <p role="status" className="py-6 text-center text-sm text-ink-muted">No matching workspaces.</p>}
       </div>
     </dialog>
   );

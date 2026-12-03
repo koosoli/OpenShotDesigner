@@ -127,6 +127,8 @@ The important rule is:
 
 ## 1.2 Workspace presets, not separate applications
 
+> **Superseded 2026-12-03.** Presets and per-project module visibility were removed: every project is an open floor-plan project with every workspace. The text below is kept as history; the rule that survives is that no workspace may be required for another to work.
+
 The suite should support project/workspace presets that configure which modules are visible by default without changing what the underlying project is allowed to contain.
 
 Initial presets should include:
@@ -5328,7 +5330,7 @@ Keep this table updated when a deferred architectural choice is actually made.
 | Decision | Status | Notes |
 |---|---|---|
 | Product remains script-optional | LOCKED | Core requirement |
-| Modular workspace presets | LOCKED | Presets affect UX, not data validity |
+| Modular workspace presets | SUPERSEDED 2026-12-03 | Owner decision: every project shows every workspace; there is no project type. The navigator's foldable groups replace per-project module visibility |
 | Standalone/static mode remains first-class | LOCKED | GitHub Pages-compatible where technically reasonable |
 | IndexedDB replaces localStorage as primary project/media store | LOCKED DIRECTION | Migration implementation still required |
 | Collaboration is self-hostable and does not require external SaaS | LOCKED | Exact stack deferred |

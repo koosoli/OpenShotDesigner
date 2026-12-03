@@ -6,7 +6,6 @@ import {
 } from 'lucide-react';
 import { DoodIcon, StripboardIcon, TimeSheetIcon } from '../icons/ProductionIcons';
 import type { RightTab } from '../../context/WorkspaceUIContext';
-import type { WorkspacePresetId } from '../../domain/workspace/types';
 import type { ScheduleView } from '../../utils/uiPrefs';
 
 type DestinationIcon = ComponentType<{ className?: string }>;
@@ -33,18 +32,8 @@ export const scheduleDestinations: ReadonlyArray<{ view: ScheduleView; label: st
   { view: 'dpr', label: 'Day report', icon: ClipboardCheck },
 ];
 
-const defaultShortcuts: RightTab[] = ['inspector', 'shots', 'storyboard', 'script', 'equipment'];
-const presetShortcuts: Partial<Record<WorkspacePresetId, RightTab[]>> = {
-  concert: ['inspector', 'run_of_show', 'equipment', 'power', 'shots'],
-  broadcast: ['inspector', 'shots', 'run_of_show', 'equipment', 'schedule'],
-  studio: ['inspector', 'shots', 'equipment', 'run_of_show'],
-  interview: ['inspector', 'shots', 'locations', 'equipment'],
-  photo: ['inspector', 'moodboard', 'equipment', 'locations'],
-};
+/** The tabs always on the panel's strip; the rest are in its Workspaces menu. */
+export const tabShortcuts: RightTab[] = ['inspector', 'shots', 'storyboard', 'script', 'equipment'];
 export const shortLabels: Partial<Record<RightTab, string>> = {
   equipment: 'Gear', schedule: 'Schedule', tasks: 'Tasks', locations: 'Locations', contacts: 'Crew',
 };
-
-export function workspaceShortcuts(preset: WorkspacePresetId) {
-  return presetShortcuts[preset] ?? defaultShortcuts;
-}

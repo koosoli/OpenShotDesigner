@@ -1,4 +1,3 @@
-import { PresetPicker } from './PresetPicker';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
@@ -65,9 +64,6 @@ import {
 } from '../../utils/cloud/webdav';
 import { listUnreadableProjects, readProject } from '../../utils/projectLibrary';
 import {
-  getPreset,
-  type ModuleId,
-  type WorkspacePresetId,
 } from '../../domain/workspace';
 import { useDialogs } from '../dialog/DialogProvider';
 import {
@@ -141,19 +137,6 @@ export const ProjectDashboard: React.FC = () => {
   // registry is filled by readProject as the library hydrates, so any memo key
   // would be a guess about when that finished.
   const unreadable = isDashboardOpen ? listUnreadableProjects() : [];
-  const [presetId, setPresetId] = useState<WorkspacePresetId>('shot_planning');
-  /**
-   * Module selection for the Custom preset. Seeded from whichever preset was
-   * highlighted when Custom was picked, so "Narrative minus budget" is two
-   * clicks rather than fifteen.
-   */
-  const [customModules, setCustomModules] = useState<ModuleId[]>(
-    () => getPreset('shot_planning').enabledModules,
-  );
-  const chooseCustom = () => {
-    setCustomModules(getPreset(presetId).enabledModules);
-    setPresetId('custom');
-  };
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -232,8 +215,6 @@ export const ProjectDashboard: React.FC = () => {
     createNewProject({
       title: newTitle.trim() || 'Untitled production',
       withSampleScenes: startWithSamples,
-      workspacePreset: presetId,
-      workspaceModules: presetId === 'custom' ? customModules : undefined,
     });
     setNewTitle('');
   };
@@ -773,8 +754,6 @@ export const ProjectDashboard: React.FC = () => {
             </span>
           </label>
 
-          <PresetPicker presetId={presetId} modules={customModules} onModules={setCustomModules}
-            onPreset={id => { if (id === 'custom' && presetId !== 'custom') chooseCustom(); else setPresetId(id); }} />
         </div>
 
         {/* Cloud export lives behind the Google button in the header now. */}
