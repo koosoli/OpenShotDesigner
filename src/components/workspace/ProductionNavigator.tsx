@@ -1,6 +1,6 @@
 import { useRef, useState, type ComponentType } from 'react';
 import {
-  ChevronDown, ChevronRight, Clapperboard, FolderOpen, PanelLeftClose, PanelLeftOpen,
+  ChevronDown, Clapperboard, FolderOpen, PanelLeftClose, PanelLeftOpen,
   PencilRuler, Printer, Radio, Search,
 } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
@@ -35,9 +35,9 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
   );
 }
 
-/** Every workspace of the production, one click away; below the rail width it is a single bar. */
+/** Every workspace of the production, one click away, on screens wide enough for a rail. */
 export function ProductionNavigator() {
-  const { project, activeSetup } = useFloorPlan();
+  const { project } = useFloorPlan();
   const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
   const [overview, setOverview] = useState(false);
@@ -75,18 +75,9 @@ export function ProductionNavigator() {
     }} />
   );
 
-  if (!rail) {
-    return <>
-      <nav aria-label="Production navigator" className="studio-navigator studio-navigator-bar">
-        <button ref={overviewTrigger} type="button" onClick={() => setOverview(true)}
-          className="studio-search-trigger" aria-haspopup="dialog">
-          <Search className="studio-rail-icon" /><span>Find a workspace</span>
-        </button>
-        <div className="studio-context-line"><ChevronRight className="size-3.5 shrink-0" /><span className="truncate">{activeSetup.name}</span></div>
-      </nav>
-      {overviewDialog}
-    </>;
-  }
+  // Narrower screens navigate from the panel's own tab strip and Workspaces menu;
+  // a second bar there only took a row from the plan.
+  if (!rail) return null;
 
   const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
 

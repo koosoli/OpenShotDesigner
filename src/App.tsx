@@ -179,8 +179,7 @@ const MainLayout: React.FC = () => {
     if (vw >= 1920) return 600;
     if (vw >= 1600) return 520;
     if (vw >= 1180) return 420;
-    if (vw >= 1024) return 520;
-    return 440;
+    return 400;
   };
 
   const [sidebarWidth, setSidebarWidth] = useState<number>(() => {
@@ -306,6 +305,9 @@ const MainLayout: React.FC = () => {
         {/* Center Canvas Area with Timeline at Bottom */}
         <main
           inert={isSidebarFullscreen}
+          // On a phone the panel is a sheet over the plan: give the plan the
+          // room above it, so fitting and the canvas controls stay in view.
+          style={isMobile && isRightPanelOpen && !isSidebarFullscreen && sheetSize !== 'full' ? { paddingBottom: sheetHeight } : undefined}
           id="floor-plan-region"
           aria-label="Floor plan"
           tabIndex={-1}

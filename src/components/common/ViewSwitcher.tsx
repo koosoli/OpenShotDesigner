@@ -35,8 +35,9 @@ export const ViewSwitcher = <T extends string>({
   const ref = useRef<HTMLDivElement>(null);
   const width = useElementWidth(ref);
   const fits = width === 0 || width >= items.length * widthPerLabel;
-  // Two labelled rows are fine; four are not. Below that, icons.
-  const wrap = !fits && width >= (items.length * widthPerLabel) / 2;
+  // Two labelled rows are fine; three are not. Below that, icons. Labels vary
+  // in width, so two rows need more than half of the one-row estimate.
+  const wrap = !fits && width >= items.length * widthPerLabel * 0.62;
   const showLabels = fits || wrap;
   return (
     <div ref={ref} className={`min-w-0 flex-1 flex ${className}`}>

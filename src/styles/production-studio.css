@@ -19,10 +19,6 @@
 /* Navigator */
 .studio-navigator { flex: none; min-width: 0; color: var(--osd-ink); background: var(--osd-surface); }
 .studio-navigator :focus-visible { outline: 2px solid var(--osd-accent); outline-offset: 1px; }
-.studio-navigator-bar {
-  display: flex; align-items: center; gap: .6rem; padding: .35rem .75rem;
-  border-bottom: 1px solid var(--osd-line);
-}
 .studio-navigator-rail {
   display: flex; flex-direction: column; gap: .6rem;
   width: clamp(11.5rem, 13vw, 14rem); padding: .75rem .5rem .5rem;
@@ -41,10 +37,6 @@
   color: var(--osd-ink-muted); font-size: .8rem; text-align: left;
 }
 .studio-search-trigger:hover { border-color: var(--osd-line-strong); color: var(--osd-ink); }
-.studio-context-line {
-  display: flex; align-items: center; gap: .4rem; min-width: 0;
-  font-size: .8rem; color: var(--osd-ink-muted);
-}
 .studio-rail-content { flex: 1; min-height: 0; overflow-y: auto; margin-right: -.35rem; padding-right: .35rem; }
 .studio-rail-group { margin-top: .35rem; }
 .studio-rail-heading {

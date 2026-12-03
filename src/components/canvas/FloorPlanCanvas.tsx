@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAutoFit } from './useAutoFit';
 import { copyElementsToSetupCommand, updateTrussElementsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import {
@@ -553,6 +554,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
     lastFittedSetupId.current = activeSetup.id;
     if (fitOnSceneChange) fitToContent();
   }, [fitToContent, activeSetup.id, fitOnSceneChange]);
+
+  useAutoFit(containerRef, fitToContent, { scale: canvasScale, x: canvasOffset.x, y: canvasOffset.y }, fitOnSceneChange, `${project.id}:${activeSetup.id}`);
 
   // Opening or closing the split screen halves (or doubles) the canvas, and
   // "Edit here" brings a scene in whose saved view was for the other size:
