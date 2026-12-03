@@ -11,6 +11,64 @@ import {
   SAMPLE_SCREENPLAY,
 } from '../sampleContent';
 import { createProject } from '../projectLibrary';
+import { instantiateSampleSetup } from '../instantiateSampleSetup';
+import type { SceneSetup } from '../../types';
+
+const setupEntityIds = (setup: SceneSetup) => [
+  setup.id,
+  ...setup.shots.map(({ id }) => id),
+  ...setup.elements.flatMap((element) => [
+    element.id,
+    ...('path' in element ? element.path?.map(({ id }) => id) ?? [] : []),
+  ]),
+  ...(setup.scriptMarks ?? []).map(({ id }) => id),
+];
+
+describe('instantiating bundled plans', () => {
+  it('creates independent example projects with valid plan, screenplay and schedule links', () => {
+    const first = createProject({ withSampleScenes: true });
+    const second = createProject({ withSampleScenes: true });
+    const ids = [...SAMPLE_SCENES, ...first.setups, ...second.setups].flatMap(setupEntityIds);
+    expect(new Set(ids).size).toBe(ids.length);
+
+    for (const project of [first, second]) {
+      expect(project.activeSetupId).toBe(project.setups[0].id);
+      for (const setup of project.setups) {
+        expect(setup.scriptMarks).toHaveLength(setup.shots.length);
+        for (const shot of setup.shots) {
+          expect(setup.elements).toContainEqual(expect.objectContaining({
+            id: shot.cameraId, type: 'camera', associatedShotId: shot.id,
+          }));
+          for (const actorId of shot.subjectActorIds ?? []) {
+            expect(setup.elements).toContainEqual(expect.objectContaining({ id: actorId, type: 'actor' }));
+          }
+        }
+        for (const mark of setup.scriptMarks ?? []) {
+          expect(setup.shots.some((shot) => shot.id === mark.shotId)).toBe(true);
+          expect(project.scriptLines?.some((line) => line.id === mark.startLineId)).toBe(true);
+          expect(project.scriptLines?.some((line) => line.id === mark.endLineId)).toBe(true);
+        }
+      }
+      const blocks = project.scheduleBlocks ?? [];
+      expect(blocks.filter((block) => block.kind === 'setup').map((block) => block.setupId))
+        .toEqual(project.setups.map(({ id }) => id));
+      expect(blocks.filter((block) => block.kind === 'shots').flatMap((block) => block.shotIds))
+        .toEqual(project.setups.map((setup) => setup.shots.at(-1)?.id));
+    }
+  });
+
+  it('gives each insertion of the same template fresh IDs and independent data', () => {
+    const template = SAMPLE_SCENES[0];
+    const first = instantiateSampleSetup(template);
+    const second = instantiateSampleSetup(template);
+    const ids = [template, first.setup, second.setup].flatMap(setupEntityIds);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(first.ids.get(template.shots[0].id)).toBe(first.setup.shots[0].id);
+    expect(second.ids.get(template.shots[0].id)).toBe(second.setup.shots[0].id);
+    first.setup.gridSettings.size++;
+    expect(second.setup.gridSettings.size).toBe(template.gridSettings.size);
+  });
+});
 
 describe('starter template screenplay', () => {
   it('ships a short screenplay with valid lining for both templates', () => {

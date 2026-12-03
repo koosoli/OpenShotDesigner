@@ -1,5 +1,6 @@
 import type { ActorElement, CameraElement, Project, SceneSetup, Shot } from '../types';
 import { withSampleStoryboards } from './sampleStoryboards';
+import { instantiateSampleSetup } from './instantiateSampleSetup';
 import { SAMPLE_SCENES, SAMPLE_SCREENPLAY } from '../constants/presets';
 import { calculateFovAngle } from './geometry';
 import {
@@ -622,8 +623,10 @@ export const emptySetup = (name = 'Scene 1'): SceneSetup => ({
 
 export const createProject = (options: NewProjectOptions = {}): Project => {
   const withSamples = !!options.withSampleScenes;
+  const sampleSetups = withSamples ? SAMPLE_SCENES.map(instantiateSampleSetup) : [];
+  const sampleIds = new Map(sampleSetups.flatMap(({ ids }) => [...ids]));
   const setups = withSamples
-    ? (JSON.parse(JSON.stringify(SAMPLE_SCENES)) as SceneSetup[])
+    ? sampleSetups.map(({ setup }) => setup)
     : options.emptyStage
       ? [emptySetup()]
       : [blankSetup()];
@@ -633,7 +636,7 @@ export const createProject = (options: NewProjectOptions = {}): Project => {
   // same example production, and the other module pages (locations, run of
   // show, tasks, mood board, logistics) ship matching examples — every page
   // demonstrates how it works.
-  const scheduleMeta = withSamples ? sampleScheduleMeta() : null;
+  const scheduleMeta = withSamples ? sampleScheduleMeta(sampleIds) : null;
   const planningMeta =
     withSamples && scheduleMeta ? samplePlanningMeta(scheduleMeta.people) : null;
   const technicalMeta = withSamples ? sampleTechnicalMeta() : null;
@@ -646,8 +649,8 @@ export const createProject = (options: NewProjectOptions = {}): Project => {
   let castAssignments;
   if (withSamples) {
     scriptLines = parseSampleScreenplay();
-    setups.forEach((setup) => {
-      setup.scriptMarks = sampleMarksFor(setup.id, scriptLines!, setup.sceneNumber);
+    setups.forEach((setup, index) => {
+      setup.scriptMarks = sampleMarksFor(SAMPLE_SCENES[index].id, scriptLines!, setup.sceneNumber, (id) => sampleIds.get(id));
       // Sketch boards, so the shot list's storyboard view has frames to show.
       setup.shots = withSampleStoryboards(setup.shots);
     });

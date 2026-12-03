@@ -141,13 +141,13 @@ export const sampleMarksFor = (
   const idOf = (needle: string) => lines.find((line) => line.text.includes(needle))?.id;
 
   return SAMPLE_LININGS.filter((lining) => lining.templateId === templateId)
-    .map((lining, index) => {
+    .map((lining) => {
       const startLineId = idOf(lining.from);
       const endLineId = idOf(lining.to);
       const shotId = mapShotId(lining.shotId);
       if (!startLineId || !endLineId || !shotId) return null;
       return {
-        id: `sample-mark-${templateId}-${index}-${Date.now().toString(36)}`,
+        id: createId('mark'),
         shotId,
         startLineId,
         endLineId,
@@ -238,7 +238,7 @@ const isoFromToday = (offset: number): string => {
   return `${date.getFullYear()}-${month}-${day}`;
 };
 
-export const sampleScheduleMeta = (): SampleScheduleMeta => {
+export const sampleScheduleMeta = (templateIds?: ReadonlyMap<string, string>): SampleScheduleMeta => {
   // Departments use the canonical PRODUCTION_DEPARTMENTS names so the crew list
   // groups them, and the crew roles use the canonical KEY_CREW_ROLES titles so
   // the Key crew block on the Crew page resolves every head.
@@ -266,12 +266,13 @@ export const sampleScheduleMeta = (): SampleScheduleMeta => {
     people.find((person) => (person.role ?? '').includes(`"${characterName}"`))?.id ?? '';
 
   const bRehearsal: ScheduleBlock = { id: createId('block'), kind: 'manual', label: 'Blocking rehearsal', manualType: 'rehearsal', estimatedMinutes: 30 };
-  const bScene1: ScheduleBlock = { id: createId('block'), kind: 'setup', setupId: 'setup-dialogue-classic', estimatedMinutes: 180 };
-  const bPickups1: ScheduleBlock = { id: createId('block'), kind: 'shots', shotIds: ['shot-1c'], estimatedMinutes: 30 };
+  const resolve = (id: string) => templateIds?.get(id) ?? id;
+  const bScene1: ScheduleBlock = { id: createId('block'), kind: 'setup', setupId: resolve('setup-dialogue-classic'), estimatedMinutes: 180 };
+  const bPickups1: ScheduleBlock = { id: createId('block'), kind: 'shots', shotIds: [resolve('shot-1c')], estimatedMinutes: 30 };
   const bLunch: ScheduleBlock = { id: createId('block'), kind: 'manual', label: 'Lunch', manualType: 'meal', estimatedMinutes: 45 };
-  const bScene2: ScheduleBlock = { id: createId('block'), kind: 'setup', setupId: 'setup-noir-interrogation', estimatedMinutes: 150 };
+  const bScene2: ScheduleBlock = { id: createId('block'), kind: 'setup', setupId: resolve('setup-noir-interrogation'), estimatedMinutes: 150 };
   const bMove: ScheduleBlock = { id: createId('block'), kind: 'manual', label: 'Company move to studio', manualType: 'move', estimatedMinutes: 30 };
-  const bPickups2: ScheduleBlock = { id: createId('block'), kind: 'shots', shotIds: ['shot-2b'], estimatedMinutes: 25 };
+  const bPickups2: ScheduleBlock = { id: createId('block'), kind: 'shots', shotIds: [resolve('shot-2b')], estimatedMinutes: 25 };
 
   const productionDays: ProductionDay[] = [
     {

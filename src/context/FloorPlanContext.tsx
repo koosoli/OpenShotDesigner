@@ -100,6 +100,7 @@ import {
 import { useAutosave } from './useAutosave';
 import { migrateProject } from '../domain/migrations';
 import { cloneSetupWithNewIds } from '../domain/clone';
+import { instantiateSampleSetup } from '../utils/instantiateSampleSetup';
 import { validateProject } from '../domain/validation';
 
 /** Sections available in the export / print studio. */
@@ -2953,35 +2954,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const template = SAMPLE_SCENES[templateIndex];
     if (!template) return;
 
-    const newSetupId = `setup-${Date.now().toString(36)}`;
-    const clone: SceneSetup = JSON.parse(JSON.stringify(template));
-    const suffix = Date.now().toString(36);
-
-    // Fresh ids, with every reference remapped
-    const elementIdMap = new Map<string, string>();
-    clone.elements.forEach((element) => elementIdMap.set(element.id, `${element.id}-${suffix}`));
-    const shotIdMap = new Map<string, string>();
-    clone.shots.forEach((shot) => shotIdMap.set(shot.id, `${shot.id}-${suffix}`));
-
-    clone.id = newSetupId;
-    clone.elements = clone.elements.map((element) => {
-      // The two reference fields any element type may carry. Named rather
-      // than reached through `any`, so renaming either one breaks here instead
-      // of silently leaving the clone pointing at the original's shot.
-      const next = { ...element, id: elementIdMap.get(element.id)! } as FloorPlanElement & {
-        associatedShotId?: string;
-        lookAtTargetId?: string;
-      };
-      if (next.associatedShotId) next.associatedShotId = shotIdMap.get(next.associatedShotId) || next.associatedShotId;
-      if (next.lookAtTargetId) next.lookAtTargetId = elementIdMap.get(next.lookAtTargetId) || next.lookAtTargetId;
-      return next;
-    });
-    clone.shots = clone.shots.map((shot) => ({
-      ...shot,
-      id: shotIdMap.get(shot.id)!,
-      cameraId: elementIdMap.get(shot.cameraId) || shot.cameraId,
-      subjectActorIds: (shot.subjectActorIds || []).map((id) => elementIdMap.get(id) || id),
-    }));
+    const { setup: clone, ids } = instantiateSampleSetup(template);
 
     // Decided outside the updater: React may run a state updater twice, and a
     // second parse would hand the linings line ids that aren't in the script.
@@ -3007,7 +2980,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         : actor;
     });
     clone.scriptMarks = sampleMarksFor(template.id, lines, clone.sceneNumber, (shotId) =>
-      shotIdMap.get(shotId)
+      ids.get(shotId)
     );
 
     setRecordedProject((prev) => ({
@@ -3022,7 +2995,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       characters: templateBreakdown.characters,
       scriptScenes: withSamplePageEighths(templateBreakdown.scenes),
       setups: [...prev.setups, clone],
-      activeSetupId: newSetupId,
+      activeSetupId: clone.id,
     }));
   };
 
