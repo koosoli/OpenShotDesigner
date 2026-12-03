@@ -4,13 +4,14 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - experimental GUI polish
+## [1.19.1] - 2026-12-03
 
 - The plan is fitted to the canvas when a project is created or opened, and stays fitted while panels open, the navigator collapses or the window resizes, until you zoom or pan yourself.
 - On phones and tablets the plan, its zoom controls and the timeline stay above the panel sheet instead of behind it.
 - Below the navigator width the extra "Find a workspace" bar is gone; the panel's tabs and Workspaces menu navigate.
 - View switchers stay on one row of icons on a phone instead of wrapping to three rows.
 - The side panel opens narrower on tablet-width screens.
+- New example projects and template inserts receive unique IDs while retaining their camera, script and schedule links.
 
 ## [1.19.0] - 2026-12-03
 
