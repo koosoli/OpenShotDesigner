@@ -11,6 +11,7 @@ export type ModuleId =
   | 'annotations'
   // Create family
   | 'script'
+  | 'documents'
   | 'av_script'
   | 'breakdown'
   | 'shots'

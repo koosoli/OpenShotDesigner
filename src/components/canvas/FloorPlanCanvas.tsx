@@ -1,3 +1,4 @@
+import { posePlanGroups } from '../../domain/plan/poseAtBeat';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAutoFit } from './useAutoFit';
 import { copyElementsToSetupCommand, updateTrussElementsCommand } from '../../domain/commands';
@@ -54,7 +55,6 @@ import { ShapesLayer } from './ShapesLayer';
 import { FreehandStrokeLayer } from './FreehandStrokeLayer';
 import { FreehandToolOptions } from './FreehandToolOptions';
 import {
-  computeGroupPoseOverrides,
   getFreehandToolPreferences,
   groupPivotOf,
   hasWaypointPath,
@@ -67,7 +67,7 @@ import {
   translatePath,
   translateStrokePoints,
 } from '../../domain/plan';
-import type { ElementPose, FreehandToolSettings } from '../../domain/plan';
+import type { FreehandToolSettings } from '../../domain/plan';
 import { calibrateBackgroundImage } from '../../domain/plan';
 import { createId } from '../../domain/ids';
 import { CableLayer } from './CableLayer';
@@ -145,7 +145,7 @@ interface FloorPlanCanvasProps {
 
 export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = false, onToggleSplit, fitRequested = false, onFitted, fitOnSceneChange = true, pendingPress = null, onPendingPressHandled }) => {
   const { activeSetup, project, selectedElementIds, selectedShotId, highlightedElementId, activeTool, activeShapeType, activeCableType, playback, selectElement, selectElements, clearSelection, addElement, updateElement, updateShot, updateSetupMeta, updateMultipleElements, deleteSelectedElements, updateBackgroundImage, removeBackgroundImage, runCommand, backgroundImages, selectedBackgroundId, setSelectedBackgroundId, calibratingBackgroundId, cancelBackgroundCalibration, undo, redo, setTool, setCanvasOffset, setCanvasTransform, zoomIn, zoomOut, resetZoom, openViewfinder, displaySettings, updateDisplaySettings, setGridSettings, duplicateSelected, copySelectedElements, pasteElements, commitCurrentState, setCanvasViewport } = useFloorPlan();
-  const { theme, setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
+  const { theme, setActiveRightTab, setRightPanelOpen, setViewfinderFrame } = useWorkspaceUI();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -595,33 +595,12 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
   // Poses are suppressed mid-drag so editing targets base data — except while
   // dragging a group keyframe, where the whole point is to watch the group
   // follow the dot.
-  const renderedElements = useMemo(() => {
-    const groupPoseOverrides = new Map<string, ElementPose>();
-    if (!dragState || dragState.type === 'group_waypoint') {
-      for (const group of activeSetup.groups || []) {
-        if (!group.path || group.path.length === 0) continue;
-        computeGroupPoseOverrides(visibleElements, group, playback.currentBeat).forEach((pose, id) =>
-          groupPoseOverrides.set(id, pose),
-        );
-      }
-    }
-    if (groupPoseOverrides.size === 0) return visibleElements;
-    return visibleElements.map((el) => {
-      const pose = groupPoseOverrides.get(el.id);
-      if (!pose) return el;
-      const merged: Record<string, unknown> = { ...el, x: pose.x, y: pose.y, rotation: pose.rotation };
-      if ('x2' in el) {
-        merged.x2 = pose.x2;
-        merged.y2 = pose.y2;
-      }
-      if (el.type === 'stroke') {
-        merged.points = pose.strokePoints;
-      } else if (pose.pathPoints && 'path' in el) {
-        merged.path = pose.pathPoints;
-      }
-      return merged as unknown as FloorPlanElement;
-    });
-  }, [visibleElements, activeSetup.groups, dragState, playback.currentBeat]);
+  const renderedElements = useMemo(
+    () => !dragState || dragState.type === 'group_waypoint'
+      ? posePlanGroups(visibleElements, activeSetup.groups, playback.currentBeat)
+      : visibleElements,
+    [visibleElements, activeSetup.groups, dragState, playback.currentBeat],
+  );
 
   /**
    * Sun for this scene (plan §37): the linked location's map pin, on the date
@@ -2880,15 +2859,12 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         setRightPanelOpen(true);
       }}
     >
-      {/* The plan is the app's primary content and was previously invisible to
-          assistive tech: an unlabelled <svg> is announced, if at all, as
-          "graphic". role="img" plus a summary at least says what is on the
-          plan and how much of it; the per-element detail lives in the
-          inspector and the shot list, which are real DOM. */}
+      {/* Keep the plan summary and the keyboard-accessible storyboard buttons
+          exposed together. The inspector and shot list provide element details. */}
       <svg
         ref={svgRef}
         id="floor-plan-svg"
-        role="img"
+        role="group"
         aria-label={planSummaryLabel}
         className="w-full h-full block"
         {...scenePaneAttributes(activeSetup.id, canvasScale, canvasOffset)}
@@ -3360,7 +3336,10 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
             // Select only — going through handleElementSelect would also start a
             // camera move drag, which fought with the thumbnail's own drag.
             onSelectCamera={selectElement}
-            onDoubleClickCamera={handleElementDoubleClick}
+            onOpenFrame={(cameraId, shotId, slotKey) => {
+              setViewfinderFrame({ cameraId, shotId, slotKey });
+              openViewfinder(cameraId);
+            }}
             onDropToCamera={handleDropBoardToCamera}
           />
           )}

@@ -12,7 +12,8 @@ Concrete examples in this codebase:
 - Script text, script lines/marks, AV script rows, lined-script ranges
 - Shots (incl. status, storyboard frame references), camera↔shot links
 - Equipment list items, cable plan elements, DMX patch data, power planning data
-- Production metadata (title, logo reference), comments (future)
+- Production metadata, production documents and cover layout, production-folder section and page order, removed page references, document positions, section options and imported PDF metadata. An explicitly chosen 3D print frame is shared as a section option. The Live 3D camera and controls are local session state. The PDF bytes travel in the native project package and stay in the local asset store, like document images. A collaborator can replace a missing attachment from the section's preview.
+- The photo cover's frame, crop and title position are shared project data. The uncropped photo is a referenced asset in the local store and travels in the native project package. A collaborator without the asset sees the shared title and can attach a photo locally.
 
 ## 2. Persistent local user/device preferences
 
@@ -34,7 +35,7 @@ Concrete examples:
 
 - `selectedElementIds` (current selection on canvas)
 - `activeRightTab` / which inspector tab is open
-- Open/closed modal state, export dialog state, context-menu open state
+- Open/closed modal state, active document and editor selection, export dialog state, context-menu open state
 - In-progress drag gesture, transient text selection
 - Current playback cursor for blocking animation
 

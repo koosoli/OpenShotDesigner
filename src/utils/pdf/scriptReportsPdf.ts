@@ -117,6 +117,7 @@ export interface ScriptReportsPdfSections {
 }
 
 export interface ScriptReportsPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   scenes?: ScriptReportPdfScene[];
   characters?: ScriptReportPdfCharacter[];
@@ -473,6 +474,7 @@ export const createScriptReportsPdf = async (input: ScriptReportsPdfInput): Prom
   const doodColumns = input.doodColumns ?? [];
   const doodRows = input.doodRows ?? [];
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Script Breakdown - ${input.productionTitle}`,
     subject: 'Script breakdown',
     pageSize: input.pageSize ?? 'A4',

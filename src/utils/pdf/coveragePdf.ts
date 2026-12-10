@@ -35,6 +35,7 @@ export interface CoveragePdfRow {
 }
 
 export interface CoveragePdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading; defaults to the camera/row counts. */
   subtitle?: string;
@@ -74,6 +75,7 @@ export const coverageRowsFromPrintable = (rows: PrintableCoverageRow[]): Coverag
 /** Render the coverage matrix and return the finished PDF bytes. */
 export const createCoveragePdf = async (input: CoveragePdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Coverage Matrix - ${input.productionTitle}`,
     subject: 'Coverage matrix',
     pageSize: input.pageSize ?? 'A4',

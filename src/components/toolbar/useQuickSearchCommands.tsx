@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { CalendarDays, Clapperboard, Command, FileOutput, FileInput, ListChecks, MapPinned, Users, Zap } from 'lucide-react';
+import { CalendarDays, Clapperboard, Command, FileOutput, FileInput, LayoutTemplate, ListChecks, MapPinned, Users, Zap } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { useDialogs } from '../dialog/DialogProvider';
@@ -9,6 +9,7 @@ import { downloadBlob, safeFileName } from '../../utils/download';
 import { PICKABLE_MODULES } from '../../domain/workspace/moduleLabels';
 import { scheduleDestinations, workspaceIcons } from '../workspace/workspaceDestinations';
 import { requestScheduleView } from '../../utils/uiPrefs';
+import { useAssemblyLibrary, useInsertAssembly } from '../canvas/useAssemblyLibrary';
 
 export interface QuickSearchCommand {
   kind: 'command';
@@ -18,6 +19,7 @@ export interface QuickSearchCommand {
   keywords: string;
   icon: ReactNode;
   run: () => void;
+  action?: 'place';
 }
 
 const aliases: Partial<Record<RightTab, string>> = {
@@ -36,6 +38,8 @@ export function useQuickSearchCommands(cameraIcon: ReactNode): QuickSearchComman
   const { project, activeSetup, allShots, quickAddElement, setActiveSetupId, selectShot, commitProject } = useFloorPlan();
   const { setActiveRightTab, setRightPanelOpen, openDashboard, openExportModal } = useWorkspaceUI();
   const { notice } = useDialogs();
+  const templates = useAssemblyLibrary();
+  const insertTemplate = useInsertAssembly();
   const openModule = useCallback((tab: RightTab) => {
     setActiveRightTab(tab);
     setRightPanelOpen(true);
@@ -121,7 +125,12 @@ export function useQuickSearchCommands(cameraIcon: ReactNode): QuickSearchComman
       kind: 'command', key: `task-${task.id}`, label: task.title, detail: 'Task', keywords: `task ${task.title} ${task.description ?? ''}`, icon: <ListChecks className="w-4 h-4" />,
       run: () => openModule('tasks'),
     }));
-    return [...pages, ...commands, ...entities];
-  }, [cameraIcon, activeSetup, allShots, commitProject, notice, openDashboard, openExportModal, openModule, project, quickAddElement, selectShot, setActiveSetupId]);
+    const assemblies = templates.map((template): QuickSearchCommand => ({
+      kind: 'command', key: template.id, label: `Insert ${template.name}`, detail: 'Floor plan template',
+      keywords: `template vorlage assembly ${template.keywords ?? ''}`, icon: <LayoutTemplate className="size-4" />,
+      run: () => insertTemplate(template), action: 'place',
+    }));
+    return [...assemblies, ...pages, ...commands, ...entities];
+  }, [cameraIcon, activeSetup, allShots, commitProject, notice, openDashboard, openExportModal, openModule, project, quickAddElement, selectShot, setActiveSetupId, templates, insertTemplate]);
 
 }

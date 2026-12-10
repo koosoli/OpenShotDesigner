@@ -5,6 +5,9 @@
  * data), so every access is guarded and falls back to the default.
  */
 
+import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from '../domain/printing/shotListPresentation';
+export { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize };
+
 const PREFIX = 'openshotdesigner_ui_';
 
 export const readUiPref = <T extends string>(key: string, allowed: readonly T[], fallback: T): T => {
@@ -25,8 +28,6 @@ export const writeUiPref = (key: string, value: string): void => {
 };
 
 /** The shot list's storyboard view, shared with its print and PDF exports. */
-export type ShotListBoardSize = 'S' | 'M' | 'L' | 'XL';
-export const SHOT_LIST_BOARD_SIZES: readonly ShotListBoardSize[] = ['S', 'M', 'L', 'XL'];
 export const readShotListBoardSize = (): ShotListBoardSize =>
   readUiPref<ShotListBoardSize>('shotlist_board_size', SHOT_LIST_BOARD_SIZES, 'M');
 /** 'on' / 'off' once the person has chosen; 'auto' = follow whether boards exist. */

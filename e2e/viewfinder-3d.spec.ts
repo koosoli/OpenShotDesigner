@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
-test('renders the 3D camera frame, reframes with the lens and saves it to the storyboard', async ({ page }) => {
+test('renders, edits and reloads a captured 3D storyboard frame', async ({ page, browser }, testInfo) => {
   test.slow(); // Software WebGL and canvas readback can take longer on shared runners.
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('3D Viewfinder');
@@ -75,6 +75,47 @@ test('renders the 3D camera frame, reframes with the lens and saves it to the st
   await expect(scene).toBeVisible();
   expect(await image()).toBe(capturedSource);
   await finder.getByRole('button', { name: 'Close the viewfinder', exact: true }).click();
+  const thumb = page.getByRole('button', { name: /^Edit storyboard for shot/ }).first();
+  await expect(thumb).toBeVisible();
+  await thumb.dblclick();
+  await expect(board).toBeVisible();
+  await finder.getByLabel('Image fit').selectOption('contain');
+  await expect(board).toHaveCSS('object-fit', 'contain');
+  await finder.getByRole('button', { name: 'Close the viewfinder', exact: true }).click();
+  await thumb.focus();
+  await thumb.press('Enter');
+  await expect(board).toHaveCSS('object-fit', 'contain');
+  await finder.getByRole('button', { name: 'Close the viewfinder', exact: true }).click();
   await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Live 3D view' }).getByLabel('Simulate lighting', { exact: true })).toBeChecked();
+  const live = page.getByRole('region', { name: 'Live 3D view' });
+  await expect(live.getByLabel('Simulate lighting', { exact: true })).toBeChecked();
+  const liveCanvas = live.getByRole('img', { name: '3D scene preview', exact: true });
+  await expect(liveCanvas).toBeVisible();
+  const livePixels = () => liveCanvas.evaluate((element) => (element as HTMLCanvasElement).toDataURL());
+  const firstBeat = await livePixels();
+  await page.getByRole('button', { name: 'Next Beat', exact: true }).click();
+  await expect.poll(livePixels).not.toBe(firstBeat);
+
+  await page.getByRole('button', { name: 'Save project file', exact: true }).click();
+  const saved = page.waitForEvent('download');
+  await page.getByRole('dialog', { name: 'Save project file format' }).getByRole('button', { name: 'Save', exact: true }).click();
+  const path = testInfo.outputPath('captured-storyboard.osd');
+  await (await saved).saveAs(path);
+  const fresh = await browser.newContext();
+  try {
+    const restored = await fresh.newPage();
+    await restored.goto(new URL(page.url()).origin);
+    const file = restored.waitForEvent('filechooser');
+    await restored.getByRole('button', { name: 'Import project file', exact: true }).click();
+    await (await file).setFiles(path);
+    await expect(restored.getByRole('textbox', { name: 'Project title' })).toHaveValue('3D Viewfinder');
+    await restored.getByRole('button', { name: /^Edit storyboard for shot/ }).first().dblclick();
+    const reopened = restored.getByRole('dialog', { name: /Director's Optical Viewfinder/ });
+    const savedImage = reopened.getByRole('img', { name: /^Storyboard for shot/ });
+    await expect(savedImage).toBeVisible();
+    await expect(savedImage).toHaveCSS('object-fit', 'contain');
+    await expect.poll(() => savedImage.evaluate((element) => (element as HTMLImageElement).naturalWidth)).toBe(720);
+  } finally {
+    await fresh.close();
+  }
 });

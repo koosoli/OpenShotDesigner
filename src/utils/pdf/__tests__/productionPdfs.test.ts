@@ -438,6 +438,16 @@ describe('run of show PDF', () => {
 });
 
 describe('crew sheet PDF', () => {
+  it('includes producer rates only on opted-in contact copies', async () => {
+    const makeCopy = (showRates: boolean) => createCrewSheetPdf({
+      productionTitle: 'My Film', documentKind: 'contact', showRates,
+      departments: [{ name: 'Camera', members: [{ name: 'Camera operator', rate: 'EUR 500/day' }] }],
+    });
+    const [producer, crew] = await Promise.all([makeCopy(true), makeCopy(false)]);
+    expect(inflateContentStreams(producer).join('\n')).toContain(pdfHexToken('EUR 500/day'));
+    expect(inflateContentStreams(crew).join('\n')).not.toContain(pdfHexToken('EUR 500/day'));
+  });
+
   it('starts with %PDF- and reloads with one page and the metadata title', async () => {
     const pdf = await createCrewSheetPdf({
       productionTitle: 'My Film',

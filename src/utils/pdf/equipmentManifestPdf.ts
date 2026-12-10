@@ -18,6 +18,7 @@ import { getCategoryMeta } from '../equipmentList';
 import { addPdfPage, createPdfDocument, drawDocumentHeader, embedProductionLogoPng, finalizePdfDocument } from './document';
 import type { PdfOrientation, PdfPageSize } from './document';
 import { drawPdfTable } from './tables';
+import { sanitizePdfText } from './text';
 import type { PdfTableColumn } from './tables';
 
 export interface EquipmentManifestPdfItem {
@@ -32,6 +33,7 @@ export interface EquipmentManifestPdfItem {
 }
 
 export interface EquipmentManifestPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line, e.g. "Scene 4 - Night Diner" or "Master package - 6 scenes". */
   scopeLabel?: string;
@@ -46,7 +48,6 @@ export interface EquipmentManifestPdfInput {
 }
 
 const MANIFEST_COLUMNS: PdfTableColumn[] = [
-  { header: 'Department', widthFrac: 13 },
   { header: 'Item', widthFrac: 23 },
   { header: 'Brand / Model', widthFrac: 18 },
   { header: 'Qty', widthFrac: 6, align: 'center' },
@@ -76,6 +77,7 @@ export const equipmentManifestItemsFromEquipmentItems = (
 /** Render the equipment manifest and return the finished PDF bytes. */
 export const createEquipmentManifestPdf = async (input: EquipmentManifestPdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Equipment Manifest - ${input.productionTitle}`,
     subject: 'Equipment manifest',
     pageSize: input.pageSize ?? 'A4',
@@ -102,16 +104,28 @@ export const createEquipmentManifestPdf = async (input: EquipmentManifestPdfInpu
       font: ctx.regular,
     });
   } else {
-    const tableRows = input.items.map((item) => [
-      item.department,
-      item.name,
-      [item.brand, item.model].filter((part) => part !== '').join(' '),
-      String(item.quantity),
-      item.role,
-      item.specs,
-      item.usage,
-    ]);
-    drawPdfTable(ctx, page, cursorY, MANIFEST_COLUMNS, tableRows);
+    const groups = new Map<string, EquipmentManifestPdfItem[]>();
+    for (const item of input.items) {
+      const group = groups.get(item.department);
+      if (group) group.push(item);
+      else groups.set(item.department, [item]);
+    }
+    const columns = MANIFEST_COLUMNS;
+    let nextPage = page;
+    let y = cursorY;
+    for (const [department, group] of groups) {
+      if (y - 54 < ctx.margins.bottom) {
+        nextPage = addPdfPage(ctx);
+        y = ctx.contentTop;
+      }
+      nextPage.drawText(sanitizePdfText(department), { x: ctx.margins.left, y: y - 10, size: 10, font: ctx.bold });
+      const result = drawPdfTable(ctx, nextPage, y - 16, columns, group.map((item) => [
+        item.name, [item.brand, item.model].filter(Boolean).join(' '),
+        String(item.quantity), item.role, item.specs, item.usage,
+      ]));
+      nextPage = result.page;
+      y = result.cursorY - 12;
+    }
   }
   return finalizePdfDocument(ctx);
 };

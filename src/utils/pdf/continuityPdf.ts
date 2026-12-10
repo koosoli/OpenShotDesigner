@@ -91,6 +91,7 @@ export interface ContinuityPdfTotals {
 }
 
 export interface ContinuityPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   company?: string;
   director?: string;
@@ -285,6 +286,7 @@ export const createContinuityPdf = async (input: ContinuityPdfInput): Promise<Ui
   const missing = input.gaps.notShot.length + input.gaps.noGoodTake.length;
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Continuity Report - ${input.productionTitle}`,
     subject: 'Continuity report',
     pageSize: input.pageSize ?? 'A4',

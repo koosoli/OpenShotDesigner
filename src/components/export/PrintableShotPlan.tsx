@@ -40,7 +40,7 @@ import { TitlePageView } from '../script/TitlePageView';
 import { AvScriptPrintView } from '../reports/AvScriptPrintView';
 import { hasTitlePageContent } from '../../domain/script';
 import { orderedStoryboardShots } from '../../utils/storyboardOrder';
-import { slotsOf, boardedFrames, visibleStoryboardSlots } from '../../utils/storyboardFrames';
+import { boardedFrames, visibleStoryboardSlots } from '../../utils/storyboardFrames';
 import { effectiveMovement } from '../../utils/cameraMovement';
 import { exportEquipmentToCsv } from '../../utils/exportEquipmentCsv';
 import {
@@ -67,12 +67,11 @@ import {
   Plus,
   Printer,
   Sparkles,
-  Sun,
-  User,
   X,
 } from 'lucide-react';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
-import { elementsBounds, padBounds, selectPrintablePlanElements } from '../../domain/plan';
+import { selectPrintablePlanElements } from '../../domain/plan';
+import { blueprintViewport } from '../../domain/printing/blueprintViewport';
 import { describeSceneUsage, isMasterEquipmentItem } from '../../domain/equipment';
 import { MoodboardPrintView } from '../reports/MoodboardPrintView';
 import { ContactListPrintView } from '../reports/ContactListPrintView';
@@ -81,7 +80,6 @@ import { DmxPatchPrintView } from '../reports/DmxPatchPrintView';
 import { collectFixturePatches, findConflicts, sortedPatchRows } from '../../utils/dmxPatch';
 import { deriveCharacterReport, deriveDood } from '../../domain/reports';
 import { ScriptSidesPrintView } from '../reports/ScriptSidesPrintView';
-import { StripboardPrintView } from '../reports/StripboardPrintView';
 import { PowerPrintView, buildPowerPrintModel } from '../reports/PowerPrintView';
 import { RiggingPrintView, buildRiggingPrintModel } from '../reports/RiggingPrintView';
 import { LogisticsPrintView, buildLogisticsPrintModel } from '../reports/LogisticsPrintView';
@@ -98,11 +96,6 @@ import {
 } from '../reports/DailyProgressPrintView';
 import { RunOfShowPrintView, buildRunOfShowPrintModel } from '../reports/RunOfShowPrintView';
 import { useFixtureCatalog } from '../inspector/useFixtureCatalog';
-import { CoverageMatrixPrintView } from '../reports/CoverageMatrixPrintView';
-import {
-  buildPrintableCoverageRows,
-  buildPrintableStripboardDays,
-} from '../../domain/scheduling';
 import { useMoodboardImageSrcs } from '../moodboard/moodboardAssets';
 import { buildScriptSides, sidesCharacterOptions, splitScenes } from '../../domain/script';
 import { attachBreakdownItemsToScenes, autoContdCueIds, screenplayLayoutOptions } from '../../domain/script';
@@ -116,18 +109,35 @@ import type { ShotListBoardSize } from '../../utils/uiPrefs';
 
 /** Printed board width (px) per shot-list size. */
 const PRINT_BOARD_WIDTH: Record<ShotListBoardSize, number> = { S: 48, M: 84, L: 144, XL: 220 };
-import { castNumbersScheduledOn } from '../../domain/reports';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useDialogs } from '../dialog/DialogProvider';
-import { downloadProductionPackPdfZip, downloadSectionPdf } from '../../utils/pdf/exportStudio';
+import { downloadProductionPackPdfZip, renderPacketPdf, renderFolderSection, type SectionPdfContext, type PacketSection } from '../../utils/pdf/exportStudio';
+import { bytesToBlob, downloadBlob } from '../../utils/download';
+import { printPdfBytes } from '../../utils/printPdf';
+import { ProductionWriting } from '../workspace/ProductionWriting';
+import { PrintPacketOrder, printSectionLabels } from './PrintPacketOrder';
+import { moveArrangedSection } from '../../domain/printing/pageArrangement';
+import { PrintPageLayout } from './PrintPageLayout';
+import { PrintSectionSettings, type PrintSettings } from './PrintSectionSettings';
+import { useProductionFolder } from './useProductionFolder';
+import { useSceneView } from '../canvas/useSceneView';
+import { importFolderPdf } from '../../utils/pdf/folderPdfAssets';
+import { WRITING_PRINT_SECTIONS, type WritingKind } from '../../domain/productionWriting/document';
+import type { FolderPdf, FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { updatePrintPageLayout, type PrintPageLayoutOverride } from '../../domain/printing/pageLayout';
+import { PrintSectionSourceButton } from './PrintSectionSourceButton';
+import { CallSheetPrintSettings } from './CallSheetPrintSettings';
+import { filterManifest } from '../../domain/equipment/manifestFilter';
+import { defaultCalendarMonth } from '../../domain/scheduling/monthGrid';
+import { todayIso } from '../../domain/scheduling/calendarDate';
 import { PrintSectionTabs } from './PrintSectionTabs';
-import { Scene3DPrintOptions, Scene3DPrintPage } from './Scene3DPrint';
+import { Scene3DPrintPage } from './Scene3DPrint';
 import { readScene3DPrintSnapshot } from '../../utils/scene3DPrintSnapshot';
 import { formatDocumentDate } from '../../domain/documentFormat';
 
 export const PrintableShotPlan: React.FC = () => {
   const { project, activeSetup, scriptLines, allScriptMarks, allShots, avScriptRows, displaySettings } = useFloorPlan();
-  const { isExportModalOpen, closeExportModal, exportSection } = useWorkspaceUI();
+  const { isExportModalOpen, closeExportModal, exportSection, setExportSection } = useWorkspaceUI();
   const { notice } = useDialogs();
   // The power sheet reads the same two things the power panel does: the lights
   // standing on the plan, and the live fixture catalogue that gives them a
@@ -138,25 +148,38 @@ export const PrintableShotPlan: React.FC = () => {
     [activeSetup.elements],
   );
   const [pngScale, setPngScale] = useState<2 | 3>(2);
-  const [showStoryboards, setShowStoryboards] = useState(false);
+  const [defaultShowStoryboards, setDefaultShowStoryboards] = useState(false);
   // Board size follows the shot list's S/M/L/XL, and changing it here changes it there.
-  const [boardSize, setBoardSizeState] = useState<ShotListBoardSize>(readShotListBoardSize);
+  const [defaultBoardSize, setDefaultBoardSize] = useState<ShotListBoardSize>(readShotListBoardSize);
+  const { folder, updateFolder } = useProductionFolder();
+  const sceneView = useSceneView(project.id + ':' + activeSetup.id);
+  const settings: PrintSettings = {
+    calendar: folder.options?.calendar ?? { views: ['list'] },
+    floorplan: folder.options?.floorplan ?? { blueprint: true, scene3d: sceneView.includeInPrint },
+    linedscript: folder.options?.linedscript ?? { scope: allScriptMarks.length ? 'lined' : 'full', titlePage: project.titlePage?.enabled ?? false, bold: false, sceneNumbers: true },
+    equipment: folder.options?.equipment ?? { scope: 'current', contents: 'all' },
+    storyboard: folder.options?.storyboard ?? { omitBlank: displaySettings.hideBlankStoryboardWaypoints ?? false },
+    shotlist: folder.options?.shotlist ?? { thumbnails: defaultShowStoryboards, thumbnailSize: defaultBoardSize },
+  };
+  const changeSettings = (patch: FolderPrintOptions) =>
+    updateFolder((current) => ({ ...current, options: { ...current.options, ...patch } }), 'Change print section settings');
+  const { thumbnails: showStoryboards, thumbnailSize: boardSize } = settings.shotlist;
   const setBoardSize = (size: ShotListBoardSize) => {
-    setBoardSizeState(size);
+    changeSettings({ shotlist: { ...settings.shotlist, thumbnailSize: size } });
     writeUiPref('shotlist_board_size', size);
   };
-  const [omitBlankWaypoints, setOmitBlankWaypoints] = useState(
-    displaySettings.hideBlankStoryboardWaypoints ?? false
-  );
-  const [equipmentScope, setEquipmentScope] = useState<'current' | 'all'>('current');
+  const monthInPrint = settings.calendar.month || defaultCalendarMonth(project.productionCalendarEvents ?? [], project.productionDays ?? [], todayIso());
+  const writingKind = WRITING_PRINT_SECTIONS[exportSection as keyof typeof WRITING_PRINT_SECTIONS] as WritingKind | undefined;
+  const folderMode = exportSection === 'combined';
+  const sections = folderMode ? folder.sections : [exportSection];
+  const hasDetail = !folderMode && !writingKind && !['calendar', 'callsheets', 'shootingschedule', 'locationreport', 'budgetreport', 'taskreport'].includes(exportSection);
+  const includes = (section: PacketSection) => sections.includes(section);
+  const { scope: scriptScope, bold: boldScriptCharacters, sceneNumbers: showSceneNumbers, titlePage: showScriptTitlePage } = settings.linedscript;
+  const { scope: equipmentScope, contents: equipmentContents } = settings.equipment;
+  const { omitBlank: omitBlankWaypoints } = settings.storyboard;
   const [exportViewMode, setExportViewMode] = useState<'full' | 'canvas'>('full');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [customOverrides, setCustomOverrides] = useState<Partial<DisplaySettings>>({});
-  const [scriptScope, setScriptScope] = useState<'lined' | 'full'>('lined');
-  /** Screenplay character cues in bold, for print and PDF alike (off by default). */
-  const [boldScriptCharacters, setBoldScriptCharacters] = useState(false);
-  /** Scene numbers in both screenplay margins, for print and PDF alike (on by default). */
-  const [showSceneNumbers, setShowSceneNumbers] = useState(true);
   // Zoom/pan viewport over the floor plan: z scales the printed region around the
   // scene center, panX/panY shift it in scene units so the user can choose exactly
   // which portion of the canvas gets printed (and exported as PNG).
@@ -192,19 +215,8 @@ export const PrintableShotPlan: React.FC = () => {
     () => buildScriptSides(scriptLines, { sceneIds: sidesSceneIds ?? undefined, character: sidesCharacter || undefined }),
     [scriptLines, sidesSceneIds, sidesCharacter],
   );
-  const packageSides = React.useMemo(() => buildScriptSides(scriptLines), [scriptLines]);
   /* The complete package prints the same board and coverage grid the Schedule
      tab does — same domain builders, so the two can never disagree. */
-  const packageBoardDays = React.useMemo(() => buildPrintableStripboardDays(
-    project,
-    undefined,
-    (block) => castNumbersScheduledOn([block.id], [block], {
-      scriptScenes: project.scriptScenes,
-      setups: project.setups,
-      castAssignments: project.castAssignments,
-    }),
-  ), [project]);
-  const packageCoverageRows = React.useMemo(() => buildPrintableCoverageRows(project), [project]);
   const sidesDay = (project.productionDays ?? []).find((day) => day.id === sidesDayId);
   const applySidesDay = (dayId: string) => {
     setSidesDayId(dayId);
@@ -286,12 +298,11 @@ export const PrintableShotPlan: React.FC = () => {
       // Follow the shot list: shown there means shown here.
       const chosen = readShotListBoardsShown();
       const hasBoards = activeSetup.shots.some((s) => !!keyFrameImage(s));
-      setShowStoryboards(chosen === 'auto' ? hasBoards : chosen === 'on' && hasBoards);
-      setBoardSizeState(readShotListBoardSize());
-      setOmitBlankWaypoints(displaySettings.hideBlankStoryboardWaypoints ?? false);
+      setDefaultShowStoryboards(chosen === 'auto' ? hasBoards : chosen === 'on' && hasBoards);
+      setDefaultBoardSize(readShotListBoardSize());
       setFloorPlanZoom({ z: 1, panX: 0, panY: 0 });
     }
-  }, [isExportModalOpen, activeSetup, displaySettings.hideBlankStoryboardWaypoints]);
+  }, [isExportModalOpen, activeSetup]);
 
   // Close export modal on Escape key press
   useEffect(() => {
@@ -505,10 +516,10 @@ export const PrintableShotPlan: React.FC = () => {
 
   const exportEquipmentItems = React.useMemo(
     () =>
-      equipmentScope === 'all'
+      filterManifest(equipmentScope === 'all'
         ? deriveAllScenesEquipment(project.setups || [activeSetup])
-        : deriveSceneEquipment(activeSetup),
-    [equipmentScope, project.setups, activeSetup]
+        : deriveSceneEquipment(activeSetup), equipmentContents),
+    [equipmentContents, equipmentScope, project.setups, activeSetup]
   );
 
   // Above the early return: hooks must run in the same order on every render,
@@ -520,6 +531,12 @@ export const PrintableShotPlan: React.FC = () => {
     (activeSetup.backgroundImages ?? []).filter((img) => img.visible).map((img) => img.url),
   );
 
+  const previewRevision = useMemo(() => ({
+    project, activeSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
+    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates,
+  }), [project, activeSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
+    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates]);
+  const [detailSection, setDetailSection] = useState<PacketSection>();
   if (!isExportModalOpen) return null;
 
   const printableElements = selectPrintablePlanElements(activeSetup.elements, activeSetup.layers);
@@ -580,46 +597,78 @@ export const PrintableShotPlan: React.FC = () => {
     }
   };
 
-  const handlePrint = async () => {
-    // Images (production logo, storyboard frames, reference plans) must be
-    // decoded before the browser snapshots the page, or they print blank.
-    try {
-      if (exportSection === 'floorplan' || exportSection === 'combined') await readScene3DPrintSnapshot(project.id + ':' + activeSetup.id);
-      await waitForImages(document.body);
-      window.print();
-    } catch (error) {
-      await notice({ title: 'Print is not ready', message: error instanceof Error ? error.message : 'The image could not be prepared.' });
-    }
+  const pdfContext = async (needsFloorPlan = includes('floorplan')): Promise<SectionPdfContext> => {
+    const scene3dSnapshot = needsFloorPlan && settings.floorplan.scene3d ? await readScene3DPrintSnapshot() : undefined;
+    if (floorPlanSvgRef.current && needsFloorPlan && settings.floorplan.blueprint) await waitForImages(floorPlanSvgRef.current);
+    return {
+      project, activeSetup, scriptLines, avScriptRows, allShots,
+      callSheetDayIds: folder.callSheetDayIds,
+      linedScriptLines: printedScriptLines,
+      boldScriptCharacters, showSceneNumbers, showScriptTitlePage, sidesSceneIds, sidesCharacter: sidesCharacter || undefined,
+      equipmentScope, equipmentContents, calendarViews: settings.calendar.views, calendarMonth: monthInPrint,
+      moodboardId: exportBoardId, floorPlanSvg: floorPlanSvgRef.current, scene3dSnapshot, includeBlueprint: settings.floorplan.blueprint,
+      blueprintFormat: settings.floorplan.format, blueprintHasCustomViewport: floorPlanZoom.z > 1,
+      omitBlankStoryboardFrames: omitBlankWaypoints,
+      ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
+      scriptReportSections: reportSections, crewShowRates,
+    };
   };
 
-  const handleDownloadPdf = async () => {
-    if (exportSection === 'combined') return;
+  const getPreview = async (section: string) => (await renderFolderSection(section, {
+    ...await pdfContext(section === 'floorplan'),
+    showPageNumbers: folderMode ? false : undefined,
+    coverTitle: folderMode ? folder.presentation?.title : undefined,
+  })).bytes;
+  const getFolderPdf = async () => renderPacketPdf(sections, await pdfContext(), folder.placements, folder.presentation ?? {});
+  const changePageLayout = (section: string, page: number, layout: PrintPageLayoutOverride) => {
+    updateFolder((current) => ({
+      ...current, pageLayouts: updatePrintPageLayout(current.pageLayouts, section, page, layout),
+    }), 'Format print page');
+  };
+  const sectionSettings = (section: string) => <>
+    <PrintSectionSourceButton section={section} />
+    {section === 'callsheets' && <CallSheetPrintSettings days={project.productionDays ?? []} selected={folder.callSheetDayIds}
+      onChange={(callSheetDayIds) => updateFolder((current) => ({ ...current, callSheetDayIds }), 'Select call sheet days')} />}
+    <PrintSectionSettings section={section} options={settings} calendarMonth={monthInPrint} onChange={changeSettings}
+      folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize} />
+    {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
+      <legend className="px-1 text-sm font-semibold">Section settings</legend>
+      <label className="flex items-center gap-1.5"><input type="checkbox" checked={crewShowRates}
+        onChange={(event) => setCrewShowRates(event.target.checked)} /> Include rates (producer copy)</label>
+    </fieldset>}
+  </>;
+
+  const addPdfs = async (files: File[], slot?: number, replaceId?: string) => {
+    const imports = await Promise.allSettled((replaceId ? files.slice(0, 1) : files).map(importFolderPdf));
+    const documents: FolderPdf[] = [];
+    const errors: string[] = [];
+    for (const result of imports) {
+      if (result.status === 'fulfilled') documents.push(result.value);
+      else errors.push(result.reason instanceof Error ? result.reason.message : 'A selected PDF could not be imported.');
+    }
+    if (documents.length) updateFolder((current) => {
+      if (replaceId) return { ...current, pdfs: current.pdfs?.map((pdf) => pdf.id === replaceId ? { ...documents[0], id: pdf.id } : pdf) };
+      const index = slot ?? current.sections.length;
+      return {
+        ...current, pdfs: [...(current.pdfs ?? []), ...documents],
+        sections: [...current.sections.slice(0, index), ...documents.map((pdf) => pdf.id), ...current.sections.slice(index)],
+      };
+    }, replaceId ? 'Replace imported PDF' : 'Import PDFs to production folder');
+    if (errors.length) await notice({ title: 'Some PDFs could not be imported', message: errors.join('\n') });
+    return replaceId ?? documents[0]?.id;
+  };
+
+  const handlePdf = async (print: boolean, selection = sections) => {
     setIsDownloadingPdf(true);
     try {
-      await downloadSectionPdf(exportSection, {
-        project,
-        activeSetup,
-        scriptLines,
-        avScriptRows,
-        allShots,
-        boldScriptCharacters,
-        showSceneNumbers,
-        sidesSceneIds,
-        sidesCharacter: sidesCharacter || undefined,
-        equipmentScope,
-        moodboardId: exportBoardId,
-        floorPlanSvg: floorPlanSvgRef.current,
-        scene3dSnapshot: exportSection === 'floorplan'
-          ? await readScene3DPrintSnapshot(project.id + ':' + activeSetup.id) : undefined,
-        omitBlankStoryboardFrames: omitBlankWaypoints,
-        ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
-        // The section ticks in the studio decide what the PDF holds too, so
-        // "just the DOOD" is one untick away rather than a separate report.
-        scriptReportSections: reportSections,
-      });
+      const { bytes, filename } = folderMode && selection === sections
+        ? await getFolderPdf()
+        : await renderPacketPdf(selection, await pdfContext(selection.includes('floorplan')), folderMode ? folder.placements : undefined);
+      if (print) printPdfBytes(bytes);
+      else downloadBlob(bytesToBlob(bytes, 'application/pdf'), filename);
     } catch (error) {
       await notice({
-        title: 'PDF export failed',
+        title: print ? 'Print is not ready' : 'PDF export failed',
         message: error instanceof Error ? error.message : 'The PDF could not be created.',
       });
     } finally {
@@ -630,17 +679,7 @@ export const PrintableShotPlan: React.FC = () => {
   const handleDownloadProductionPack = async () => {
     setIsDownloadingPdf(true);
     try {
-      const { failures } = await downloadProductionPackPdfZip({
-        project,
-        activeSetup,
-        scriptLines,
-        avScriptRows,
-        allShots,
-        floorPlanSvg: floorPlanSvgRef.current,
-        scene3dSnapshot: exportSection === 'floorplan' || exportSection === 'combined'
-          ? await readScene3DPrintSnapshot(project.id + ':' + activeSetup.id) : undefined,
-        omitBlankStoryboardFrames: omitBlankWaypoints,
-      });
+      const { failures } = await downloadProductionPackPdfZip(await pdfContext(), { sections, placements: folderMode ? folder.placements : undefined });
       // A partial pack must announce itself. Silence here means the producer
       // hands out an archive believing it is complete, and finds the gap on
       // the day. The ZIP still downloaded — this is the receipt, not an error.
@@ -666,57 +705,11 @@ export const PrintableShotPlan: React.FC = () => {
     }
   };
 
-  // Bounding box of everything on the plan, to auto-fit the printable
-  // blueprint. `includePath` keeps blocking beats in frame: they live away
-  // from the element itself, and a camera move that runs off the page is the
-  // one thing a printed plan must not silently lose. The default box is used
-  // only for a plan with nothing on it.
-  let fullMinX = 100, fullMinY = 100, fullMaxX = 900, fullMaxY = 600;
-  const elementBox = elementsBounds(activeSetup.elements, {
-    includePath: true,
-    markerHalfExtent: 40,
+  const { fullMinX, fullMinY, fullWidth, fullHeight, viewportWidth, viewportHeight, viewBoxMinX, viewBoxMinY } = blueprintViewport({
+    elements: activeSetup.elements, images: backgroundImages,
+    storyboards: showStoryboards ? { shots: activeSetup.shots, cameras } : undefined,
+    zoom: floorPlanZoom, fillPage: settings.floorplan.format?.fit === 'full',
   });
-  if (elementBox) {
-    const padded = padBounds(elementBox, 60);
-    fullMinX = padded.minX;
-    fullMinY = padded.minY;
-    fullMaxX = padded.maxX;
-    fullMaxY = padded.maxY;
-  }
-  for (const img of backgroundImages) {
-    fullMinX = Math.min(fullMinX, img.x - 20);
-    fullMinY = Math.min(fullMinY, img.y - 20);
-    fullMaxX = Math.max(fullMaxX, img.x + img.width + 20);
-    fullMaxY = Math.max(fullMaxY, img.y + img.height + 20);
-  }
-  if (showStoryboards) {
-    for (const shot of activeSetup.shots) {
-      const cam = cameras.find((c) => c.id === shot.cameraId);
-      if (!cam) continue;
-      slotsOf(shot, cam).forEach((slot, index) => {
-        if (!slot.frame?.image) return;
-        const pos =
-          slot.frame.canvasPosition || { x: slot.anchor.x + 110, y: slot.anchor.y - 60 + index * 20 };
-        fullMinX = Math.min(fullMinX, pos.x - 60);
-        fullMinY = Math.min(fullMinY, pos.y - 60);
-        fullMaxX = Math.max(fullMaxX, pos.x + 60);
-        fullMaxY = Math.max(fullMaxY, pos.y + 60);
-      });
-    }
-  }
-  const fullWidth = Math.max(800, fullMaxX - fullMinX);
-  const fullHeight = Math.max(500, fullMaxY - fullMinY);
-
-  // Zoom/pan viewport: the printed portion of the canvas. Zoom scales the visible
-  // region around the scene center; pan shifts it. The viewport is clamped so it
-  // never leaves the auto-fit scene bounds entirely.
-  const { z: zoom, panX, panY } = floorPlanZoom;
-  const viewportWidth = fullWidth / zoom;
-  const viewportHeight = fullHeight / zoom;
-  const maxPanX = Math.max(0, (fullWidth - viewportWidth) / 2);
-  const maxPanY = Math.max(0, (fullHeight - viewportHeight) / 2);
-  const viewBoxMinX = fullMinX + (fullWidth - viewportWidth) / 2 + Math.min(maxPanX, Math.max(-maxPanX, panX));
-  const viewBoxMinY = fullMinY + (fullHeight - viewportHeight) / 2 + Math.min(maxPanY, Math.max(-maxPanY, panY));
 
   const handleFloorPlanZoom = (dir: 1 | -1) => {
     setFloorPlanZoom((prev) => ({
@@ -749,74 +742,54 @@ export const PrintableShotPlan: React.FC = () => {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="export-modal-title"
+        aria-label="Export & Print Studio"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-[98vw] xl:max-w-[1600px] bg-white text-slate-900 border border-slate-700/60 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[96vh] cursor-default outline-hidden"
+        className="relative flex h-[94dvh] max-h-[96vh] w-full max-w-[98vw] cursor-default flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl outline-hidden xl:max-w-[1600px]"
       >
         <style>{`@media print { html body #app-root { display: block !important; } }`}</style>
         {/* Top Control Bar (Hidden when printing) */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 bg-slate-900 text-white border-b border-slate-800 print:hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface px-5 py-3 text-ink print:hidden">
           {/* Brand & Studio Title */}
           <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30">
-              <Printer className="w-4 h-4" />
-            </div>
+            <div className="studio-icon-tile"><Printer className="size-4" /></div>
             <div>
               <div className="flex items-center gap-2">
-                <h3 id="export-modal-title" className="text-xs font-bold text-white tracking-wide uppercase">
+                <h3 className="text-sm font-semibold">
                   Export & Print Studio
                 </h3>
-                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-slate-800 text-slate-400 border border-slate-700">
-                  ESC to close
-                </span>
               </div>
-              <p className="text-[10px] text-slate-400">
-                Production-ready call sheets, blueprints, gear manifests & script packages
-              </p>
             </div>
           </div>
 
           <PrintSectionTabs />
 
-          {/* What "everything" actually means, and what is missing from this
-              project so an empty section never looks like a lost section. */}
-          {exportSection === 'combined' && (
-            <p className="text-[10px] text-slate-400 leading-relaxed max-w-3xl">
-              Includes: floor plan · shot list · equipment &amp; gear manifest · DMX patch ·
-              storyboards · lined script · script breakdown reports · sides · stripboard ·
-              coverage matrix · contact list · mood board. Sections with no data in this
-              project are skipped.
-            </p>
-          )}
-
           {/* Quick Action Buttons */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Print / Save PDF */}
             <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 bg-sky-700 hover:bg-sky-500 text-white rounded-lg text-xs font-semibold shadow-md transition-colors"
+              onClick={() => void handlePdf(true)}
+              disabled={isDownloadingPdf || !sections.length}
+              className="flex items-center gap-1.5 px-3.5 py-1.5 border border-line bg-surface hover:bg-surface-hover text-ink rounded-lg text-xs font-semibold transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>Print / Save PDF</span>
             </button>
 
-            {exportSection !== 'combined' && (
               <button
-                onClick={() => void handleDownloadPdf()}
-                disabled={isDownloadingPdf}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-violet-600 hover:bg-violet-500 disabled:bg-violet-900 disabled:text-violet-300 text-white rounded-lg text-xs font-semibold shadow-md transition-colors"
+                onClick={() => void handlePdf(false)}
+                disabled={isDownloadingPdf || !sections.length}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent hover:brightness-110 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{isDownloadingPdf ? 'Creating PDF...' : 'Download PDF'}</span>
+                <span>Download PDF</span>
               </button>
-            )}
 
             {exportSection === 'combined' && (
               <button
                 onClick={() => void handleDownloadProductionPack()}
-                disabled={isDownloadingPdf}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 bg-violet-600 hover:bg-violet-500 disabled:bg-violet-900 disabled:text-violet-300 text-white rounded-lg text-xs font-semibold shadow-md transition-colors"
+                disabled={isDownloadingPdf || !sections.length}
+                className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>{isDownloadingPdf ? 'Creating Pack...' : 'Download Production Pack'}</span>
@@ -824,7 +797,7 @@ export const PrintableShotPlan: React.FC = () => {
             )}
 
             {/* PNG Export for Blueprint */}
-            {(exportSection === 'floorplan' || exportSection === 'combined') && (
+            {exportSection === 'floorplan' && (
               <div className="flex items-center gap-1">
                 <select
                   value={pngScale}
@@ -847,7 +820,7 @@ export const PrintableShotPlan: React.FC = () => {
             )}
 
             {/* CSV for Shot List */}
-            {(exportSection === 'shotlist' || exportSection === 'combined') && (
+            {(exportSection === 'shotlist') && (
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => exportShotListToCsv(activeSetup, project.title)}
@@ -869,31 +842,8 @@ export const PrintableShotPlan: React.FC = () => {
             )}
 
             {/* Equipment Scope Switcher & CSV Export */}
-            {(exportSection === 'equipment' || exportSection === 'combined') && (
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center bg-slate-800 p-0.5 rounded-lg border border-slate-700 text-xs font-semibold">
-                  <button
-                    onClick={() => setEquipmentScope('current')}
-                    className={`px-2 py-1 rounded transition-colors ${
-                      equipmentScope === 'current'
-                        ? 'bg-sky-700 text-white shadow-xs'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    Scene {activeSetup.sceneNumber || '1'} Gear
-                  </button>
-                  <button
-                    onClick={() => setEquipmentScope('all')}
-                    className={`px-2 py-1 rounded transition-colors ${
-                      equipmentScope === 'all'
-                        ? 'bg-violet-600 text-white shadow-xs'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    All Scenes Master Truck
-                  </button>
-                </div>
-
+            {exportSection === 'equipment' && (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   onClick={() =>
                     exportEquipmentToCsv(
@@ -914,9 +864,9 @@ export const PrintableShotPlan: React.FC = () => {
               </div>
             )}
 
-            {/* Storyboards toggle */}
-            <button
-              onClick={() => setShowStoryboards((prev) => !prev)}
+            {/* Story board overlays for the blueprint */}
+            {exportSection === 'floorplan' && <><button
+              onClick={() => changeSettings({ shotlist: { ...settings.shotlist, thumbnails: !showStoryboards } })}
               title={showStoryboards ? 'Hide storyboard thumbnails' : 'Show storyboard thumbnails on the floor plan and in the shot list'}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                 showStoryboards
@@ -943,40 +893,14 @@ export const PrintableShotPlan: React.FC = () => {
               >
                 {SHOT_LIST_BOARD_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
               </select>
-            )}
-
-            {/* Omit blank waypoints toggle */}
-            {(exportSection === 'storyboard' || (exportSection === 'combined' && showStoryboards)) && (
-              <button
-                onClick={() => setOmitBlankWaypoints((prev) => !prev)}
-                title={
-                  omitBlankWaypoints
-                    ? 'Show all waypoint keyframes (including unboarded waypoints) on the exported storyboard'
-                    : 'Omit blank waypoint keyframes (only print waypoints with attached art)'
-                }
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                  omitBlankWaypoints
-                    ? 'bg-violet-600 text-white border-violet-500'
-                    : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
-                }`}
-              >
-                <span
-                  className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] ${
-                    omitBlankWaypoints ? 'bg-white text-violet-700 border-white' : 'border-slate-500'
-                  }`}
-                >
-                  {omitBlankWaypoints ? '✓' : ''}
-                </span>
-                Omit Blank
-              </button>
-            )}
+            )}</>}
 
             {/* Close Button */}
             <button
               onClick={closeExportModal}
               title="Close (Esc or click outside)"
               aria-label="Close (Esc or click outside)"
-              className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ml-1"
+              className="studio-ghost-button ml-1"
             >
               <X className="w-5 h-5" />
             </button>
@@ -984,7 +908,7 @@ export const PrintableShotPlan: React.FC = () => {
         </div>
 
         {/* Floor Plan Layer Customization Bar (Hidden when printing) */}
-        {(exportSection === 'floorplan' || exportSection === 'combined') && (
+        {exportSection === 'floorplan' && settings.floorplan.blueprint && (
           <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-2 bg-slate-950 text-white border-b border-slate-800 text-xs print:hidden">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
@@ -1207,23 +1131,45 @@ export const PrintableShotPlan: React.FC = () => {
           </div>
         )}
 
-        {/* Contact-list options */}
-        {exportSection === 'crew' && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <label className="flex items-center gap-1.5 text-[11px] text-slate-300">
-              <input type="checkbox" checked={crewShowRates} onChange={(e) => setCrewShowRates(e.target.checked)} className="accent-sky-600" />
-              Include rates (producer copy)
-            </label>
-            <span className="text-[10px] text-slate-500">{(project.people ?? []).length} contacts · edited in the Contacts module.</span>
+        {folderMode && <PrintPacketOrder title={project.title} folder={folder} revision={previewRevision}
+          onChange={(next, moved) => updateFolder((current) => ({
+            ...current, sections: next, pageArrangement: moved ? moveArrangedSection(current.pageArrangement, moved, next) : current.pageArrangement,
+          }), 'Arrange production folder')}
+          onArrangePages={(change) => updateFolder((current) => ({ ...current, pageArrangement: change(current.pageArrangement) }), 'Arrange folder pages')}
+          onSingle={setExportSection} onPrintPdf={(id) => void handlePdf(true, [id])} onImport={addPdfs}
+          onPlacement={(id, placement) => updateFolder((current) => ({ ...current, placements: { ...current.placements, [id]: placement } }), 'Position print section')}
+          onPreview={getPreview} onPreviewFolder={getFolderPdf} onPageLayout={changePageLayout}
+          onFormat={(patch) => updateFolder((current) => ({ ...current, presentation: { ...current.presentation, ...patch } }), 'Format production folder')}
+        >{(id) => <>
+            {sectionSettings(id)}
+            {WRITING_PRINT_SECTIONS[id as keyof typeof WRITING_PRINT_SECTIONS] &&
+              <ProductionWriting initialKind={WRITING_PRINT_SECTIONS[id as keyof typeof WRITING_PRINT_SECTIONS]} />}
+          </>}</PrintPacketOrder>}
+
+        {hasDetail && <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-1.5 text-ink">
+          <div className="studio-segmented" role="group" aria-label="Document view">
+            <button type="button" aria-pressed={detailSection !== exportSection} onClick={() => setDetailSection(undefined)}>PDF preview</button>
+            <button type="button" aria-pressed={detailSection === exportSection} onClick={() => setDetailSection(exportSection as PacketSection)}>
+              {exportSection === 'floorplan' ? 'Blueprint controls' : 'On-screen report'}
+            </button>
           </div>
-        )}
+        </div>}
+        {!folderMode && detailSection !== exportSection && <div className="min-h-0 flex-1 overflow-auto bg-surface">
+          <PrintPageLayout key={exportSection} title={printSectionLabels[exportSection as PacketSection]}
+            revision={previewRevision} onPreview={async () => renderPacketPdf([exportSection], await pdfContext())}
+            section={exportSection} layouts={folder.pageLayouts} onPageLayout={changePageLayout}>
+            {sectionSettings(exportSection)}
+            {writingKind && <ProductionWriting initialKind={writingKind} />}
+          </PrintPageLayout>
+        </div>}
 
-        {(exportSection === 'floorplan' || exportSection === 'combined') && <Scene3DPrintOptions />}
-
-        {/* Printable Document Paper View (Strictly Pure White for Ink Saving) */}
+        {/* The floor plan SVG stays measurable when building the folder PDF. */}
         <div
           id="printable-content"
-          className="flex-1 overflow-y-auto p-8 bg-white text-slate-900 print:p-2 print:overflow-visible"
+          aria-hidden={detailSection !== exportSection || folderMode || undefined}
+          className={detailSection !== exportSection || folderMode
+            ? 'invisible pointer-events-none absolute -left-[200vw] w-[min(1000px,90vw)] bg-white p-8 text-slate-900'
+            : 'flex-1 overflow-y-auto bg-white p-8 text-slate-900 print:p-2 print:overflow-visible'}
         >
           {/* 1. Header Block (Standard Film Production Slate) */}
           <div className="border-b-2 border-slate-900 pb-4 mb-6">
@@ -1422,7 +1368,7 @@ export const PrintableShotPlan: React.FC = () => {
           {/* ========================================================================= */}
           {/* SECTION A: 2D FLOOR PLAN BLUEPRINT GRAPHIC                                */}
           {/* ========================================================================= */}
-          {(exportSection === 'floorplan' || exportSection === 'combined') && (
+          {includes('floorplan') && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -1448,7 +1394,7 @@ export const PrintableShotPlan: React.FC = () => {
                     <Minus className="w-3.5 h-3.5" />
                   </button>
                   <span className="w-10 text-center text-[10px] font-mono text-slate-700 select-none">
-                    {Math.round(zoom * 100)}%
+                    {Math.round(floorPlanZoom.z * 100)}%
                   </span>
                   <button
                     type="button"
@@ -1520,7 +1466,7 @@ export const PrintableShotPlan: React.FC = () => {
                     </pattern>
                   </defs>
                   {eff.showGrid && (
-                    <rect x={fullMinX} y={fullMinY} width={fullWidth} height={fullHeight} fill="url(#print-grid)" />
+                    <rect data-print-grid x={fullMinX} y={fullMinY} width={fullWidth} height={fullHeight} fill="url(#print-grid)" />
                   )}
 
                   {/* 0. Reference / Background Images (scout photo, blueprint, screenshot) */}
@@ -1720,12 +1666,12 @@ export const PrintableShotPlan: React.FC = () => {
             </div>
           )}
 
-          {(exportSection === 'floorplan' || exportSection === 'combined') && <Scene3DPrintPage />}
+          {includes('floorplan') && settings.floorplan.scene3d && <Scene3DPrintPage view={settings.floorplan.sceneView ?? sceneView} />}
 
           {/* ========================================================================= */}
           {/* SECTION B: COVERAGE SHOT LIST BREAKDOWN TABLE                              */}
           {/* ========================================================================= */}
-          {(exportSection === 'shotlist' || exportSection === 'combined') && (
+          {(exportSection === 'shotlist') && (
             <div className="mb-8 print-section">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -1833,7 +1779,7 @@ export const PrintableShotPlan: React.FC = () => {
           {/* ========================================================================= */}
           {/* SECTION E: PRODUCTION EQUIPMENT PACKAGE & GEAR MANIFEST                   */}
           {/* ========================================================================= */}
-          {(exportSection === 'equipment' || exportSection === 'combined') && (
+          {(exportSection === 'equipment') && (
             <div className="mb-8 print-section">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -1957,30 +1903,7 @@ export const PrintableShotPlan: React.FC = () => {
             </div>
           )}
 
-          {exportSection === 'combined' && dmxRows.length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <Sun className="w-4 h-4 text-sky-600" />
-                  <span>DMX Patch Sheet</span>
-                </h3>
-                <span className="font-mono text-xs font-bold text-slate-700">
-                  {dmxRows.length} PATCHED FIXTURE{dmxRows.length === 1 ? '' : 'S'}
-                </span>
-              </div>
-              <DmxPatchPrintView
-                rows={dmxRows}
-                productionTitle={project.title}
-                sceneName={`Scene ${activeSetup.sceneNumber || ''}: ${activeSetup.name}`}
-                embedded
-              />
-            </div>
-          )}
-
-          {/* ========================================================================= */}
-          {/* SECTION S: STORYBOARD CONTACT SHEET                                        */}
-          {/* ========================================================================= */}
-          {(exportSection === 'storyboard' || (exportSection === 'combined' && showStoryboards)) && (
+          {(exportSection === 'storyboard') && (
             <div className="mb-8">
               <div className="flex items-center justify-between mb-2">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
@@ -2090,7 +2013,7 @@ export const PrintableShotPlan: React.FC = () => {
               screenplay-shaped condition on a document that has no screenplay in
               it, so a production with an AV script could not print one without
               flipping a mode that has nothing to do with the document. */}
-          {(exportSection === 'avscript' || (exportSection === 'combined' && (avScriptRows || []).length > 0)) && (
+          {(exportSection === 'avscript') && (
             <div className="mb-8 print-section">
               <AvScriptPrintView rows={avScriptRows || []} shots={allShots} />
             </div>
@@ -2099,7 +2022,7 @@ export const PrintableShotPlan: React.FC = () => {
           {/* ========================================================================= */}
           {/* SECTION L2: LINED SHOOTING SCRIPT                                          */}
           {/* ========================================================================= */}
-          {(exportSection === 'linedscript' || (exportSection === 'combined' && scriptLines.length > 0)) && (
+          {(exportSection === 'linedscript') && (
             <div className="mb-8">
               <div>
                 <div className="flex items-center justify-between mb-2">
@@ -2108,42 +2031,6 @@ export const PrintableShotPlan: React.FC = () => {
                     <span>Lined Shooting Script</span>
                   </h3>
                   <div className="flex items-center gap-2">
-                    <div className="flex items-center rounded-lg border border-slate-300 p-0.5 print:hidden">
-                      <button
-                        onClick={() => setScriptScope('lined')}
-                        className={`px-2 py-0.5 text-[11px] font-semibold rounded ${
-                          scriptScope === 'lined' ? 'bg-sky-700 text-white' : 'text-slate-600'
-                        }`}
-                      >
-                        Lined portions
-                      </button>
-                      <button
-                        onClick={() => setScriptScope('full')}
-                        className={`px-2 py-0.5 text-[11px] font-semibold rounded ${
-                          scriptScope === 'full' ? 'bg-sky-700 text-white' : 'text-slate-600'
-                        }`}
-                      >
-                        Full screenplay
-                      </button>
-                    </div>
-                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer print:hidden" title="Set character cues in bold">
-                      <input
-                        type="checkbox"
-                        checked={boldScriptCharacters}
-                        onChange={(event) => setBoldScriptCharacters(event.target.checked)}
-                        className="accent-violet-600 w-3.5 h-3.5 cursor-pointer"
-                      />
-                      Bold characters
-                    </label>
-                    <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer print:hidden" title="Print scene numbers in both margins">
-                      <input
-                        type="checkbox"
-                        checked={showSceneNumbers}
-                        onChange={(event) => setShowSceneNumbers(event.target.checked)}
-                        className="accent-violet-600 w-3.5 h-3.5 cursor-pointer"
-                      />
-                      Scene numbers
-                    </label>
                     <span className="font-mono text-xs font-bold text-slate-700">
                       {allScriptMarks.length} LINED SHOT{allScriptMarks.length === 1 ? '' : 'S'}
                     </span>
@@ -2157,7 +2044,7 @@ export const PrintableShotPlan: React.FC = () => {
                   <div className="border border-slate-300 rounded-lg p-3 bg-white">
                     {/* The cover, when the production has asked for one. It is
                         a page of its own, so it breaks before the script. */}
-                    {project.titlePage?.enabled && hasTitlePageContent(project.titlePage, project.scriptTitle) && (
+                    {showScriptTitlePage && project.titlePage && hasTitlePageContent(project.titlePage, project.scriptTitle) && (
                       <TitlePageView page={project.titlePage} fallbackTitle={project.scriptTitle} fontSize={11} print isLight />
                     )}
                     {printedScriptLines.length === 0 ? (
@@ -2183,93 +2070,6 @@ export const PrintableShotPlan: React.FC = () => {
                   </div>
                 )}
               </div>
-            </div>
-          )}
-
-          {exportSection === 'combined' && reportBreakdown.scenes.length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <FileText className="w-4 h-4 text-violet-600" />
-                  <span>Script Breakdown Reports</span>
-                </h3>
-                <span className="font-mono text-xs font-bold text-slate-700">
-                  {reportBreakdown.scenes.length} SCENES · {reportCharacterEntries.length} CHARACTERS · {reportDood.columns.length} SHOOTING DAYS
-                </span>
-              </div>
-              <ScriptReportsPrintView
-                productionTitle={project.title}
-                scenes={reportBreakdown.scenes}
-                characters={reportBreakdown.characters}
-                characterReports={reportCharacterEntries}
-                locations={reportBreakdown.locations}
-                dood={reportDood}
-                breakdownItems={project.breakdownItems}
-                sections={{ scenes: true, characters: true, locations: true, elements: true, dood: true }}
-                logo={project.logo}
-              />
-            </div>
-          )}
-
-          {exportSection === 'combined' && packageSides.scenes.length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <ScriptSidesPrintView
-                sides={packageSides}
-                title={project.title}
-                subtitle={project.date}
-                logo={project.logo}
-              />
-            </div>
-          )}
-
-          {exportSection === 'combined' && packageBoardDays.length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <StripboardPrintView
-                productionTitle={project.title}
-                company={project.productionCompany}
-                logo={project.logo}
-                days={packageBoardDays}
-              />
-            </div>
-          )}
-
-          {exportSection === 'combined' && packageCoverageRows.length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <CoverageMatrixPrintView
-                productionTitle={project.title}
-                company={project.productionCompany}
-                logo={project.logo}
-                cameras={project.coverageMatrix?.cameraIds ?? []}
-                rows={packageCoverageRows}
-              />
-            </div>
-          )}
-
-          {exportSection === 'combined' && (project.people ?? []).length > 0 && (
-            <div className="mb-8 print-section break-before-page">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
-                  <User className="w-4 h-4 text-emerald-600" />
-                  <span>Production Contact List</span>
-                </h3>
-                <span className="font-mono text-xs font-bold text-slate-700">
-                  {(project.people ?? []).length} CONTACT{(project.people ?? []).length === 1 ? '' : 'S'}
-                </span>
-              </div>
-              <ContactListPrintView
-                people={project.people ?? []}
-                characters={crewCharacters}
-                castAssignments={project.castAssignments ?? []}
-                logo={project.logo}
-              />
-            </div>
-          )}
-
-          {exportSection === 'combined' && exportBoard && (
-            exportCards.length > 0 || (exportBoard.palette ?? []).length > 0
-          ) && (
-            <div className="mb-8 print-section break-before-page">
-              <MoodboardPrintView board={exportBoard} srcs={exportImageSrcs} />
             </div>
           )}
 

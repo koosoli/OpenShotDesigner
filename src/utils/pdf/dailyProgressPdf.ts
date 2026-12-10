@@ -29,6 +29,7 @@ import type { DailyProgressReport } from '../../domain/reports';
 import type { PDFPage } from 'pdf-lib';
 
 export interface DailyProgressPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   company?: string;
   director?: string;
@@ -187,6 +188,7 @@ export const createDailyProgressPdf = async (input: DailyProgressPdfInput): Prom
   if (input.company && input.company.trim() !== '') scopeBits.unshift(input.company.trim());
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Daily Progress - ${input.productionTitle} - ${report.dayName}`,
     subject: 'Daily progress report',
     pageSize: input.pageSize ?? 'A4',

@@ -26,6 +26,7 @@ export interface LocationScoutPdfPage {
 }
 
 export interface LocationReportPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   locations: LocationReportPdfRow[];
   /** Scout pages, one per scouted location, after the overview table. */
@@ -47,6 +48,7 @@ const COLUMNS: PdfTableColumn[] = [
 
 export const createLocationReportPdf = async (input: LocationReportPdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Location Report - ${input.productionTitle}`,
     subject: 'Production locations',
     pageSize: input.pageSize ?? 'A4',

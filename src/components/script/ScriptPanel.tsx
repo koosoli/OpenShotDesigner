@@ -37,7 +37,6 @@ import {
 import { LinedScriptPage, LANE_WIDTH, PAGE_COLUMNS } from './LinedScriptPage';
 import {
   buildCharacterCatalog,
-  mergeCharacterCatalogs,
   parseSceneHeading,
   sceneHeadingLocationQuery,
   suggestCharacters,
@@ -244,13 +243,6 @@ export const ScriptPanel: React.FC = () => {
   );
 
   // Script intelligence: character/location autocomplete (plan §12)
-  const characterCatalog = useMemo(
-    () => mergeCharacterCatalogs(
-      project.characters || [],
-      buildCharacterCatalog(lines.map((l) => ({ text: l.text || '', type: l.type }))),
-    ),
-    [lines, project.characters]
-  );
   const locationCatalog = useMemo(() => {
     const seen = new Map<string, { name: string; aliases?: string[] }>();
     (project.locations || []).forEach((location) => {
@@ -300,7 +292,7 @@ export const ScriptPanel: React.FC = () => {
           }
         : {
             lineId: line.id, label: 'Characters', tone: 'emerald', uppercase: true,
-            items: suggestCharacters(characterCatalog, text)
+            items: suggestCharacters(buildCharacterCatalog(lines.filter(({ id }) => id !== line.id)), text)
               .filter((c) => c.canonicalName !== text.trim().toUpperCase())
               .map((c) => ({
                 key: c.id, label: c.canonicalName, apply: c.canonicalName,
@@ -324,7 +316,7 @@ export const ScriptPanel: React.FC = () => {
       };
     }
     return list.items.length > 0 ? list : null;
-  }, [suggest, activeEditingLineId, lines, characterCatalog, locationCatalog]);
+  }, [suggest, activeEditingLineId, lines, locationCatalog]);
 
   /*
    * Enter on an empty line opens the element list, as in Final Draft: ↑ ↓ or

@@ -15,6 +15,7 @@ import { formatPageEighths } from '../../domain/reports/dailyProgress';
 import { STRIP_COLORS } from '../../domain/scheduling/stripboardPrint';
 
 export interface ShootingSchedulePdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   days: OneLinerDay[];
   /** Category id -> printed label ("props" -> "Props"). */
@@ -41,6 +42,7 @@ const groupLines = (ctx: PdfDocumentContext, group: Group, width: number): strin
 
 export const createShootingSchedulePdf = async (input: ShootingSchedulePdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Shooting Schedule - ${input.productionTitle}`,
     subject: 'Shooting schedule',
     pageSize: 'A4',

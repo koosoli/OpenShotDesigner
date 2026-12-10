@@ -1,0 +1,132 @@
+import { CALENDAR_PRINT_VIEWS, togglePrintView, type FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { Scene3DPrintOptions } from './Scene3DPrint';
+import { BlueprintFormatFields } from './PrintFormatFields';
+import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from '../../domain/printing/shotListPresentation';
+import type { SceneRenderView } from '../../domain/printing/sceneRenderView';
+import type { SceneViewSettings } from '../../utils/sceneViewSession';
+
+export type PrintSettings = Required<FolderPrintOptions>;
+
+const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
+const floorViews = ['blueprint', 'scene3d'] as const;
+const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
+
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize }: {
+  section: string;
+  options: PrintSettings;
+  onChange: (patch: FolderPrintOptions) => void;
+  calendarMonth: string;
+  folderMode?: boolean;
+  liveSceneView: SceneViewSettings;
+  onThumbnailSize: (size: ShotListBoardSize) => void;
+}) {
+  let content;
+  switch (section) {
+    case 'calendar': {
+      const { calendar } = options;
+      content = <>
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="mb-1 font-medium">Calendar views</legend>
+          {CALENDAR_PRINT_VIEWS.map((view) => <label key={view} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={calendar.views.includes(view)}
+              disabled={calendar.views.length === 1 && calendar.views.includes(view)}
+              onChange={() => onChange({ calendar: { ...calendar, views: togglePrintView(calendar.views, view, CALENDAR_PRINT_VIEWS) } })} />
+            {viewLabels[view]}
+          </label>)}
+        </fieldset>
+        {calendar.views.includes('month') && <label className="flex flex-wrap items-center gap-2">Calendar month
+          <input type="month" className={fieldClass} value={calendarMonth}
+            onChange={(event) => onChange({ calendar: { ...calendar, month: event.target.value || undefined } })} />
+        </label>}
+      </>;
+      break;
+    }
+    case 'floorplan': {
+      const { floorplan } = options;
+      const { includeInPrint: _liveInPrint, ...liveFraming } = liveSceneView;
+      const framing = floorplan.sceneView ?? liveFraming;
+      const changeFraming = (patch: Partial<SceneRenderView>) =>
+        onChange({ floorplan: { ...floorplan, sceneView: { ...framing, ...patch } } });
+      content = <>
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="mb-1 font-medium">Plan pages</legend>
+          {floorViews.map((view) => <label key={view} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={floorplan[view]}
+              disabled={floorplan[view] && !(floorplan.blueprint && floorplan.scene3d)}
+              onChange={() => onChange({ floorplan: { ...floorplan, [view]: !floorplan[view],
+                ...(view === 'scene3d' && !floorplan.scene3d ? { sceneView: framing } : {}) } })} />
+            {view === 'blueprint' ? '2D blueprint' : '3D view'}
+          </label>)}
+        </fieldset>
+        {floorplan.scene3d && <Scene3DPrintOptions view={framing} onChange={changeFraming} />}
+        <BlueprintFormatFields format={floorplan.format} folderMode={folderMode}
+          onChange={(patch) => onChange({ floorplan: { ...floorplan, format: { ...floorplan.format, ...patch } } })} />
+      </>;
+      break;
+    }
+    case 'linedscript': {
+      const { linedscript } = options;
+      content = <>
+        <label className="flex flex-wrap items-center gap-2">Screenplay scope
+          <select className={fieldClass} value={linedscript.scope}
+            onChange={(event) => onChange({ linedscript: { ...linedscript, scope: event.target.value === 'full' ? 'full' : 'lined' } })}>
+            <option value="lined">Lined portions</option><option value="full">Full screenplay</option>
+          </select>
+        </label>
+        {([['titlePage', 'Screenplay title page'], ['bold', 'Bold characters'], ['sceneNumbers', 'Scene numbers']] as const).map(([field, label]) =>
+          <label key={field} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={linedscript[field]}
+              onChange={(event) => onChange({ linedscript: { ...linedscript, [field]: event.target.checked } })} />
+            {label}
+          </label>)}
+      </>;
+      break;
+    }
+    case 'equipment': {
+      const { equipment } = options;
+      content = <>
+        <label className="flex flex-wrap items-center gap-2">Scope
+          <select className={fieldClass} value={equipment.scope}
+            onChange={(event) => onChange({ equipment: { ...equipment, scope: event.target.value === 'all' ? 'all' : 'current' } })}>
+            <option value="current">Current scene</option><option value="all">All scenes</option>
+          </select>
+        </label>
+        <label className="flex flex-wrap items-center gap-2">Manifest contents
+          <select className={fieldClass} value={equipment.contents}
+            onChange={(event) => onChange({ equipment: { ...equipment, contents: event.target.value as typeof equipment.contents } })}>
+            <option value="all">Gear and props</option><option value="gear">Gear only</option><option value="props">Props only</option>
+          </select>
+        </label>
+      </>;
+      break;
+    }
+    case 'storyboard':
+      content = <label className="flex items-center gap-1.5">
+        <input type="checkbox" checked={options.storyboard.omitBlank}
+          onChange={(event) => onChange({ storyboard: { omitBlank: event.target.checked } })} />
+        Hide empty waypoints
+      </label>;
+      break;
+    case 'shotlist':
+      content = <>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={options.shotlist.thumbnails}
+            onChange={(event) => onChange({ shotlist: { ...options.shotlist, thumbnails: event.target.checked } })} />
+          Include storyboard thumbnails
+        </label>
+        {options.shotlist.thumbnails && <label className="flex items-center gap-2">Thumbnail size
+          <select aria-label="Thumbnail size" className={fieldClass} value={options.shotlist.thumbnailSize}
+            onChange={(event) => onThumbnailSize(event.target.value as ShotListBoardSize)}>
+            {SHOT_LIST_BOARD_SIZES.map((size) => <option key={size}>{size}</option>)}
+          </select>
+        </label>}
+      </>;
+      break;
+    default:
+      return null;
+  }
+  return <section aria-label="Section settings" className="grid gap-2 rounded-lg border border-line bg-surface-muted p-3 text-xs">
+    <h4 className="text-sm font-semibold">Section settings</h4>
+    {content}
+  </section>;
+}

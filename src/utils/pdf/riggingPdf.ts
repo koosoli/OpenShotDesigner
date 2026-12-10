@@ -75,6 +75,7 @@ export interface RiggingPdfRun {
 }
 
 export interface RiggingPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   scopeLabel?: string;
   runs: RiggingPdfRun[];
@@ -277,6 +278,7 @@ export const createRiggingPdf = async (input: RiggingPdfInput): Promise<Uint8Arr
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Rigging Plan - ${input.productionTitle}`,
     subject: 'Rigging plan',
     pageSize: input.pageSize ?? 'A4',

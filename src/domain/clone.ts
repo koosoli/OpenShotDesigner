@@ -19,6 +19,8 @@ import type {
   ScriptMark,
   Shot,
 } from '../types';
+import { cloneProductionFolder } from './printing/productionFolder';
+import { mapWritingDocuments } from './productionWriting/collections';
 import { createId } from './ids';
 
 /** Remap helper: returns the new id for `oldId`, or `oldId` itself when unknown. */
@@ -446,7 +448,21 @@ export const cloneProjectWithNewIds = (
     setups,
     activeSetupId: remap(setupIdMap, project.activeSetupId) ?? setups[0]?.id ?? '',
     ...cloneProductionCollections(project, lineIdMap),
+    ...(project.productionDocuments ? {
+      productionDocuments: mapWritingDocuments(project.productionDocuments, (blocks) =>
+        structuredClone(blocks).map((block) => 'id' in block ? { ...block, id: createId('document-block') } : block)),
+    } : {}),
   };
+  const coverImage = next.productionDocuments?.photoCover?.image;
+  if (coverImage) coverImage.id = createId('cover-image');
+
+  const dayIdMap = new Map<string, string>();
+  project.productionDays?.forEach((day, index) => {
+    const cloned = next.productionDays?.[index];
+    if (cloned) dayIdMap.set(day.id, cloned.id);
+  });
+
+  if (project.productionFolder) next.productionFolder = cloneProductionFolder(project.productionFolder, dayIdMap);
 
   // Actor markers and binder notes both reference project-level script
   // characters; follow the character id remap (same collection order, so zip
@@ -474,14 +490,6 @@ export const cloneProjectWithNewIds = (
   // reference the ORIGINAL project, so every take in the duplicate would read
   // as orphaned — a log of footage that appears to belong to no shot.
   if (project.takes) {
-    // Same-order zip, the idiom used for characters above: the collections are
-    // cloned positionally, so index i in one is index i in the other.
-    const dayIdMap = new Map<string, string>();
-    project.productionDays?.forEach((day, index) => {
-      const cloned = next.productionDays?.[index];
-      if (cloned) dayIdMap.set(day.id, cloned.id);
-    });
-
     next.takes = project.takes.map((take) => ({
       ...take,
       id: createId('take'),

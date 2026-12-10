@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
+import { OSM_TILE_REFERRER_POLICY, tileUrl } from '../../domain/locations/staticMap';
 import type { GeoPoint } from '../../domain/locations';
 
 /**
@@ -43,6 +44,7 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
   const [center, setCenter] = useState<GeoPoint>(point ?? { lat: 51.165691, lng: 10.451526 }); // DE centroid default
   const [size, setSize] = useState({ w: 300, h: height });
   const [dragging, setDragging] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<{ startX: number; startY: number; startCenter: GeoPoint; moved: boolean } | null>(null);
 
@@ -80,7 +82,7 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
         const wrappedX = ((tx % n) + n) % n;
         out.push({
           key: `${zoom}/${tx}/${ty}`,
-          url: `https://tile.openstreetmap.org/${zoom}/${wrappedX}/${Math.min(ty, n - 1)}.png`,
+          url: tileUrl(wrappedX, ty, zoom),
           left: tx * TILE_SIZE - originX,
           top: ty * TILE_SIZE - originY,
         });
@@ -159,9 +161,12 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
         <img
           key={tile.key}
           src={tile.url}
+          referrerPolicy={OSM_TILE_REFERRER_POLICY}
           alt=""
           draggable={false}
           loading="lazy"
+          onLoad={() => setUnavailable(false)}
+          onError={() => setUnavailable(true)}
           style={{ position: 'absolute', left: tile.left, top: tile.top, width: TILE_SIZE, height: TILE_SIZE, pointerEvents: 'none', userSelect: 'none' }}
         />
       ))}
@@ -199,10 +204,10 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
         Click to drop the pin · Map data © OpenStreetMap contributors
       </div>
 
-      {!navigator.onLine && (
-        <div className="absolute inset-0 grid place-items-center bg-slate-100/90 text-[10px] text-slate-500 z-10">
-          Map tiles unavailable offline — coordinates still editable below.
-        </div>
+      {(unavailable || !navigator.onLine) && (
+        <p role="status" className="pointer-events-none absolute bottom-5 left-2 right-10 z-10 rounded bg-white/95 p-1 text-[10px] text-slate-700">
+          {navigator.onLine ? 'Some OpenStreetMap tiles could not load.' : 'Map tiles are unavailable offline.'} The pin can still be edited.
+        </p>
       )}
     </div>
   );

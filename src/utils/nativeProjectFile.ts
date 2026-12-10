@@ -92,13 +92,13 @@ export const saveNativeProjectFile = async (
   options: { saveAs?: boolean; downloadFallback?: boolean; bindHandle?: boolean; format?: OsdFormat } = {},
 ): Promise<'native' | 'download'> => {
   const format = options.format ?? 'v2';
-  const blob = format === 'v2' ? await exportProjectPackageV2(project) : await exportProjectPackage(project);
+  const exportPackage = () => format === 'v2' ? exportProjectPackageV2(project) : exportProjectPackage(project);
   const fileName = `${safeFileName(project.title, 'project').toLowerCase()}.osd`;
   const picker = (window as PickerWindow).showSaveFilePicker;
   if (picker) {
     let handle = options.saveAs ? undefined : handlesByProjectId.get(project.id);
     if (!handle) {
-      handle = await picker({
+      handle = await picker.call(window, {
         suggestedName: fileName,
         types: [
           {
@@ -107,12 +107,15 @@ export const saveNativeProjectFile = async (
           },
         ],
       });
-      if (options.bindHandle !== false) handlesByProjectId.set(project.id, handle);
     }
+    const blob = await exportPackage();
     const writable = await handle.createWritable();
     await writable.write(blob);
     await writable.close();
-    if (options.bindHandle !== false) recordRecentFile(project.id, handle.name ?? fileName);
+    if (options.bindHandle !== false) {
+      handlesByProjectId.set(project.id, handle);
+      recordRecentFile(project.id, handle.name ?? fileName);
+    }
     else {
       lastNativeSaveAtByProjectId.set(project.id, new Date().toISOString());
       fileNamesByProjectId.set(project.id, handle.name ?? fileName);
@@ -121,7 +124,7 @@ export const saveNativeProjectFile = async (
     return 'native';
   }
   if (options.downloadFallback !== false) {
-    downloadBlob(blob, fileName);
+    downloadBlob(await exportPackage(), fileName);
   }
   recordBackup();
   return 'download';
@@ -162,7 +165,7 @@ export const parseProjectFileBytes = async (buffer: ArrayBuffer): Promise<Parsed
   } catch {
     throw new Error('That file could not be read as a project.');
   }
-  const manifest = (parsed as { manifest?: { formatVersion?: number } }).manifest;
+  const manifest = (parsed as { manifest?: { formatVersion?: number } } | null)?.manifest;
   if (manifest && typeof manifest.formatVersion === 'number') {
     const { project, assets } = await parseProjectPackage(new Blob([text]));
     return {
@@ -203,12 +206,12 @@ export const openNativeProjectFile = async (): Promise<{
 } | null> => {
   const picker = (window as PickerWindow).showOpenFilePicker;
   if (!picker) return null;
-  const [handle] = await picker({
+  const [handle] = await picker.call(window, {
     multiple: false,
     types: [
       {
         description: 'OpenShotDesigner project',
-        accept: { 'application/zip': ['.osd'], 'application/json': ['.osd', '.json'] },
+        accept: { 'application/zip': ['.osd'], 'application/json': ['.json'] },
       },
     ],
   });

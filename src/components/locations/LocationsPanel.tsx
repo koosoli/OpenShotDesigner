@@ -22,6 +22,7 @@ import {
   reverseGeocode,
 } from '../../domain/locations';
 import type { LocationType } from '../../domain/locations';
+import { LOCATION_TYPE_LABELS as TYPE_LABELS } from '../../domain/locations/scoutFields';
 import { machineTimeZone, supportedTimeZones } from '../../domain/sun';
 import { buildUsageIndex, usagesFor } from '../../domain/usage';
 import { UsageList } from '../common/UsageList';
@@ -29,24 +30,14 @@ import { OsmMiniMap } from './OsmMiniMap';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { buildPdfFilename, createLocationReportPdf } from '../../utils/pdf';
-import { resolvePdfRasterBytes } from '../../utils/pdf/imageBytes';
+import { fromLocationReportProject } from '../../utils/pdf/locationReportData';
 import { bytesToBlob, downloadBlob } from '../../utils/download';
 import { removeLocationCommand, setLocationsCommand } from '../../domain/commands';
 import type { Location } from '../../domain/locations';
 import { parseSceneHeading } from '../../domain/script/logic';
-import { LocationScoutSection, SCOUT_FIELDS, SCOUT_STATUS } from './LocationScoutSection';
+import { LocationScoutSection, SCOUT_STATUS } from './LocationScoutSection';
 
 const LOCATION_TYPES: LocationType[] = ['location', 'studio', 'stage', 'venue', 'arena', 'outdoor', 'other'];
-
-const TYPE_LABELS: Record<LocationType, string> = {
-  location: 'Location',
-  studio: 'Studio',
-  stage: 'Stage',
-  venue: 'Venue',
-  arena: 'Arena',
-  outdoor: 'Outdoor',
-  other: 'Other',
-};
 
 /**
  * The zones this browser can offer, read once. Engines without
@@ -223,61 +214,8 @@ export const LocationsPanel: React.FC = () => {
     setActiveRightTab('shots');
   };
 
-  /** A page per location that has been scouted or photographed. */
-  const scoutPdfPages = async () => {
-    const pages = [];
-    for (const location of locations) {
-      const scout = location.scout ?? {};
-      const fields = SCOUT_FIELDS.flatMap((field) => {
-        const value = scout[field.key];
-        return typeof value === 'string' && value ? [[field.label, value] as [string, string]] : [];
-      });
-      if (scout.scoutedOn || scout.scoutedBy) fields.unshift(['Scouted', [scout.scoutedOn, scout.scoutedBy].filter(Boolean).join(' · ')]);
-      if (location.address) fields.unshift(['Address', location.address]);
-      const photoIds = location.referenceAssetIds ?? [];
-      if (!scout.status && fields.length <= 1 && photoIds.length === 0) continue;
-      const photos = [];
-      for (const assetId of photoIds) {
-        const resolved = await resolvePdfRasterBytes(assetId);
-        const meta = scout.photos?.[assetId];
-        photos.push({
-          ...(resolved ? { imageBytes: resolved.bytes, mimeType: resolved.mimeType } : {}),
-          caption: [meta?.caption, meta?.takenAt?.replace('T', ' ').slice(0, 16), meta?.heading !== undefined ? `facing ${meta.heading}°` : undefined].filter(Boolean).join(' · '),
-        });
-      }
-      pages.push({
-        name: location.name,
-        summary: [
-          scout.status ? SCOUT_STATUS[scout.status].label : undefined,
-          scout.rating ? `${scout.rating}/5` : undefined,
-          scout.candidateFor ? `candidate for ${scout.candidateFor}` : undefined,
-        ].filter(Boolean).join(' · ') || undefined,
-        fields,
-        photos,
-      });
-    }
-    return pages;
-  };
-
   const exportPdf = async () => {
-    const personById = new Map(people.map((person) => [person.id, person.displayName] as const));
-    const bytes = await createLocationReportPdf({
-      productionTitle: project.title,
-      locations: locations.map((location) => ({
-        name: location.name,
-        type: TYPE_LABELS[location.type],
-        address: location.address ?? '—',
-        timeZone: location.timeZone ?? MACHINE_TIME_ZONE,
-        contacts: (location.contactIds ?? []).map((id) => personById.get(id)).filter(Boolean).join(', ') || '—',
-        scenes: String(setupsUsingLocation.get(location.id) ?? 0),
-        mapPin: location.lat !== undefined && location.lng !== undefined ? `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}` : '—',
-        notes: [
-          location.notes,
-          location.scout?.status ? `Scout: ${SCOUT_STATUS[location.scout.status].label}${location.scout.rating ? ` (${location.scout.rating}/5)` : ''}` : undefined,
-        ].filter(Boolean).join(' · '),
-      })),
-      scoutPages: await scoutPdfPages(),
-    });
+    const bytes = await createLocationReportPdf({ productionTitle: project.title, ...await fromLocationReportProject(project) });
     downloadBlob(bytesToBlob(bytes, 'application/pdf'), buildPdfFilename({ production: project.title, document: 'locations' }));
   };
 

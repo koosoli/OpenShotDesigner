@@ -115,10 +115,12 @@ describe('theme', () => {
 });
 
 describe('the export modal', () => {
-  it('starts closed on the floor plan', () => {
+  it('starts closed and opens the production folder by default', () => {
     const { result } = renderUI();
     expect(result.current.isExportModalOpen).toBe(false);
-    expect(result.current.exportSection).toBe('floorplan');
+    act(() => result.current.openExportModal());
+    expect(result.current.isExportModalOpen).toBe(true);
+    expect(result.current.exportSection).toBe('combined');
   });
 
   it('opens on the section it was asked for', () => {

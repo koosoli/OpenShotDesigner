@@ -56,6 +56,7 @@ export interface LinedScriptPdfLine {
 }
 
 export interface LinedScriptPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line, e.g. "White draft - 2026-09-04". */
   subtitle?: string;
@@ -298,6 +299,7 @@ const drawTitlePageCover = (
 export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<Uint8Array> => {
   const layout = screenplayLayoutOptions(input.layout);
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Screenplay - ${input.productionTitle}`,
     subject: 'Screenplay',
     pageSize: input.pageSize ?? (layout.paper === 'a4' ? 'A4' : 'Letter'),

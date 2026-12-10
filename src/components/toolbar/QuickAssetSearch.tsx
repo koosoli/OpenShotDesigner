@@ -739,7 +739,7 @@ export const QuickAssetSearch: React.FC = () => {
                         )}
                       </div>
                     </div>
-                    {active && <span className="text-[10px] font-mono opacity-70 px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 flex-shrink-0">{item.kind === 'command' ? 'Open ↵' : 'Place ↵'}</span>}
+                    {active && <span className="text-[10px] font-mono opacity-70 px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 flex-shrink-0">{item.kind === 'command' && item.action !== 'place' ? 'Open ↵' : 'Place ↵'}</span>}
                   </button>
                 </div>
               );

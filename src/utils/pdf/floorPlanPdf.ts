@@ -25,6 +25,7 @@ import {
 import type { PdfOrientation, PdfPageSize, PdfDocumentContext, PdfHeaderLogo } from './document';
 import { buildPdfFilename } from './filenames';
 import { sanitizePdfText } from './text';
+import type { BlueprintPresentation } from '../../domain/printing/presentation';
 
 export interface FloorPlanPdfInput {
   productionTitle: string;
@@ -37,6 +38,8 @@ export interface FloorPlanPdfInput {
   imageBytes?: Uint8Array;
   /** Optional second sheet from the export studio's current 3D preview. */
   scene3dSnapshot?: { bytes: Uint8Array; caption: string };
+  includeBlueprint?: boolean;
+  format?: BlueprintPresentation;
   /** Image codec hint; defaults to PNG. */
   mimeType?: string;
   pageSize?: PdfPageSize;
@@ -98,6 +101,9 @@ const embedFloorPlanImage = async (
 
 /** Render the floor plan sheet and return the finished PDF bytes. */
 export const createFloorPlanPdf = async (input: FloorPlanPdfInput): Promise<Uint8Array> => {
+  const format = input.format;
+  const large = format?.fit === 'full';
+  const title = format?.title?.trim() || 'Floor Plan';
   const subtitleBits = [
     input.sceneName && input.sceneName.trim() !== '' ? input.sceneName.trim() : null,
     input.scale && input.scale.trim() !== '' ? `Scale ${input.scale.trim()}` : null,
@@ -105,29 +111,34 @@ export const createFloorPlanPdf = async (input: FloorPlanPdfInput): Promise<Uint
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
-    title: `Floor Plan - ${input.productionTitle}`,
+    title: `${title} - ${input.productionTitle}`,
     subject: 'Floor plan',
-    pageSize: input.pageSize ?? 'A4',
-    orientation: input.orientation ?? 'landscape',
+    pageSize: format?.paper ?? input.pageSize ?? 'A4',
+    orientation: format?.orientation ?? input.orientation ?? 'landscape',
+    marginsPt: large ? { top: 24, bottom: 32, left: 22, right: 22 } : undefined,
+    showPageNumbers: format?.showPageNumbers,
+    startPage: format?.startPage,
     productionTitle: input.productionTitle,
     generatedAt: input.generatedAt,
     draft: input.draft,
     confidentialityLine: input.confidentialityLine,
   });
   const logo = await embedProductionLogoPng(ctx.doc, input.logoPngBytes);
-  const planImage = await embedFloorPlanImage(ctx.doc, input.imageBytes, input.mimeType);
-  drawRasterSheet(ctx, planImage, input.productionTitle, 'Floor Plan', subtitleBits.join('  |  '), logo);
+  if (input.includeBlueprint !== false) {
+    const planImage = await embedFloorPlanImage(ctx.doc, input.imageBytes, input.mimeType);
+    drawRasterSheet(ctx, planImage, input.productionTitle, title, subtitleBits.join('  |  '), logo, format);
+  }
   if (input.scene3dSnapshot) {
     const snapshot = await embedFloorPlanImage(ctx.doc, input.scene3dSnapshot.bytes, 'image/png');
-    drawRasterSheet(ctx, snapshot, input.productionTitle, '3D View', input.scene3dSnapshot.caption, logo);
+    drawRasterSheet(ctx, snapshot, input.productionTitle, '3D View', input.scene3dSnapshot.caption, logo, format);
   }
   return finalizePdfDocument(ctx);
 };
 
 function drawRasterSheet(ctx: PdfDocumentContext, planImage: FittedImage | null, productionTitle: string,
-  documentTitle: string, subtitle: string, logo: PdfHeaderLogo | null) {
+  documentTitle: string, subtitle: string, logo: PdfHeaderLogo | null, format?: BlueprintPresentation) {
   const page = addPdfPage(ctx);
-  const cursorY = drawDocumentHeader(ctx, page, ctx.contentTop, {
+  const cursorY = format?.showTitle === false ? ctx.contentTop : drawDocumentHeader(ctx, page, ctx.contentTop, {
     productionTitle: productionTitle,
     documentTitle,
     subtitle,
@@ -151,7 +162,7 @@ function drawRasterSheet(ctx: PdfDocumentContext, planImage: FittedImage | null,
   }
 
   // Contain-fit into the frame between the title block and the footer zone.
-  const scale = Math.min(1, ctx.contentWidth / planImage.width, frameHeight / planImage.height);
+  const scale = Math.min(ctx.contentWidth / planImage.width, frameHeight / planImage.height);
   const width = planImage.width * scale;
   const height = planImage.height * scale;
   const x = ctx.margins.left + (ctx.contentWidth - width) / 2;

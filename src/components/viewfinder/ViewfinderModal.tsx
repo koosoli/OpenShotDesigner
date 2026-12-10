@@ -41,6 +41,9 @@ import {
   X,
 } from 'lucide-react';
 
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { formatPlanDistance } from '../../domain/plan/gridUnits';
+
 export const ViewfinderModal: React.FC = () => {
   const {
     activeSetup,
@@ -49,17 +52,29 @@ export const ViewfinderModal: React.FC = () => {
     openViewfinder,
     closeViewfinder,
     updateElement,
+    commitCurrentState,
     updateShot,
     addShot,
     selectedShotId,
   } = useFloorPlan();
+
+  const { viewfinderFrame, setViewfinderFrame } = useWorkspaceUI();
+  const [openedFrame, setOpenedFrame] = useState(viewfinderFrame);
+  useEffect(() => {
+    if (viewfinderFrame && isViewfinderOpen) {
+      setOpenedFrame(viewfinderFrame);
+      setCaptureSlot(viewfinderFrame.slotKey);
+      setShowStoryboard(true);
+      setViewfinderFrame(null);
+    }
+  }, [isViewfinderOpen, viewfinderFrame, setViewfinderFrame]);
 
   const [showRuleOfThirds, setShowRuleOfThirds] = useState(true);
   const [showCrosshair, setShowCrosshair] = useState(true);
   const [showSafeAreas, setShowSafeAreas] = useState(true);
   const [savedFeedback, setSavedFeedback] = useState(false);
   const [photoFeedback, setPhotoFeedback] = useState(false);
-  const [showStoryboard, setShowStoryboard] = useState(false);
+  const [showStoryboard, setShowStoryboard] = useState(viewfinderFrame !== null);
   const [sceneReady, setSceneReady] = useState(false);
   const sceneCanvas = useRef<HTMLCanvasElement>(null);
   const [opticalReference, setOpticalReference] = useState<(OpticalSetting & { cameraId: string }) | null>(null);
@@ -74,7 +89,7 @@ export const ViewfinderModal: React.FC = () => {
   /** The still grabbed on capture: the finder freezes on it until retake. */
   const [frozenFrame, setFrozenFrame] = useState<string | null>(null);
   /** Which keyframe a capture lands on (camera start, a waypoint, the end). */
-  const [captureSlot, setCaptureSlot] = useState<string>(START_SLOT);
+  const [captureSlot, setCaptureSlot] = useState(viewfinderFrame?.slotKey ?? START_SLOT);
   /** Set once the live <video> has real pixels (metadata loaded). */
   const [videoReady, setVideoReady] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -236,6 +251,8 @@ export const ViewfinderModal: React.FC = () => {
         sensorFormat: camera.sensorFormat,
       });
     }
+    setOpenedFrame(null);
+    setCaptureSlot(START_SLOT);
     setShowStoryboard(false);
     openViewfinder(cameraId);
   };
@@ -290,9 +307,12 @@ export const ViewfinderModal: React.FC = () => {
 
   // The shot this camera covers — where storyboard art is read from and saved to.
   const targetShot =
-    activeSetup.shots.find((shot) => shot.id === selectedCamera.associatedShotId) ||
-    activeSetup.shots.find((shot) => shot.cameraId === selectedCamera.id) ||
-    activeSetup.shots.find((shot) => shot.id === selectedShotId);
+    (openedFrame?.cameraId === selectedCamera.id
+      ? activeSetup.shots.find((shot) => shot.id === openedFrame.shotId)
+      : undefined) ||
+    activeSetup.shots.find((shot) => shot.id === selectedShotId && shot.cameraId === selectedCamera.id) ||
+    activeSetup.shots.find((shot) => shot.id === selectedCamera.associatedShotId && shot.cameraId === selectedCamera.id) ||
+    activeSetup.shots.find((shot) => shot.cameraId === selectedCamera.id);
 
   // Exposure / recording settings: stored on the camera (and the shot's frame
   // rate) so they survive, print, and travel with the project.
@@ -315,7 +335,7 @@ export const ViewfinderModal: React.FC = () => {
   // was omitted from the storyboard, walk outward to the nearest kept slot.
   // START_SLOT is never omitted, so it stays the final fallback.
   const resolveWriteSlotKey = (preferred: string): string => {
-    if (!targetShot) return preferred;
+    if (!targetShot || openedFrame?.slotKey === preferred) return preferred;
     const startIndex = frameSlots.findIndex((slot) => slot.key === preferred);
     if (startIndex < 0) return START_SLOT;
     for (let offset = 0; offset < frameSlots.length; offset += 1) {
@@ -329,6 +349,7 @@ export const ViewfinderModal: React.FC = () => {
     return START_SLOT;
   };
   const currentSlotKey = activeSlot ? resolveWriteSlotKey(activeSlot.key) : START_SLOT;
+  const aimWaypoint = selectedCamera.path?.find((waypoint) => waypoint.id === currentSlotKey);
   const resolvedSlot = frameSlots.find((slot) => slot.key === currentSlotKey) || activeSlot;
   const shownStoryboard = resolvedSlot?.frame?.image || (targetShot ? keyFrameImage(targetShot) : undefined);
   const showsRealImage = !!liveStream || !!frozenFrame || (showStoryboard && !!shownStoryboard);
@@ -350,7 +371,7 @@ export const ViewfinderModal: React.FC = () => {
     })),
     ...visibleActors.map(({ actor, normalizedX, distance }) => ({
       kind: 'actor' as const,
-      label: `${actor.name || actor.characterLetter} · ${(distance / 50).toFixed(1)}m`,
+      label: `${actor.name || actor.characterLetter} · ${formatPlanDistance(distance, activeSetup.gridSettings)}`,
       normalizedX,
       distance,
       color: actor.color || '#3b82f6',
@@ -396,7 +417,7 @@ export const ViewfinderModal: React.FC = () => {
           cameraLabel: selectedCamera.cameraLabel,
           lensMm: focal,
           framingDescription: framingNotes(),
-          ...(ref ? { storyboardImage: ref, storyboardFit: 'cover' } : {}),
+          ...(ref ? { storyboardFrames: { [START_SLOT]: { image: ref, fit: 'cover' } } } : {}),
         });
         if (ref) setShowStoryboard(true);
         if (image && !ref) setLiveError('The shot was created. The frame could not be saved to local media storage.');
@@ -566,8 +587,7 @@ export const ViewfinderModal: React.FC = () => {
         cameraLabel: selectedCamera.cameraLabel,
         lensMm: focal,
         framingDescription: framingNotes(),
-        storyboardImage: ref,
-        storyboardFit: 'cover',
+        storyboardFrames: { [START_SLOT]: { image: ref, fit: 'cover' } },
       });
       setSaveNote(`Created a shot for Cam ${selectedCamera.cameraLabel} and saved the storyboard to it.`);
     }
@@ -769,7 +789,7 @@ export const ViewfinderModal: React.FC = () => {
               />
             </div>
             {!showsRealImage && !sceneReady && (
-              <BlockingPreview visibleActors={visibleActors} visibleProps={visibleProps} simulatedMagnification={simulatedMagnification} />
+              <BlockingPreview visibleActors={visibleActors} visibleProps={visibleProps} simulatedMagnification={simulatedMagnification} grid={activeSetup.gridSettings} />
             )}
 
             {/* Rule of Thirds Grid Overlay */}
@@ -964,12 +984,19 @@ export const ViewfinderModal: React.FC = () => {
           </div>
 
           <CameraOrientationControls
-            camera={selectedCamera}
+            camera={aimWaypoint ? { ...selectedCamera, rotation: aimWaypoint.rotation ?? selectedCamera.rotation } : selectedCamera}
             tiltDisabled={!sceneReady || !!liveStream}
-            onPan={(rotation) => updateElement(selectedCamera.id, { rotation })}
-            onTilt={(tiltDeg) => {
+            onCommit={commitCurrentState}
+            onPan={(rotation, record) => {
               setShowStoryboard(false);
-              updateElement(selectedCamera.id, { tiltDeg });
+              const patch = aimWaypoint ? {
+                path: selectedCamera.path.map((waypoint) => waypoint.id === aimWaypoint.id ? { ...waypoint, rotation } : waypoint),
+              } : { rotation };
+              updateElement(selectedCamera.id, patch, record);
+            }}
+            onTilt={(tiltDeg, record) => {
+              setShowStoryboard(false);
+              updateElement(selectedCamera.id, { tiltDeg }, record);
             }}
           />
 
@@ -1108,6 +1135,26 @@ export const ViewfinderModal: React.FC = () => {
               <Smartphone className="w-3.5 h-3.5" />
               <span>Photo file</span>
             </button>
+
+            {targetShot && shownStoryboard && showStoryboard && !liveStream && (
+              <label className="flex items-center gap-1 text-xs text-slate-300">
+                Image fit
+                <select
+                  className="rounded border border-slate-700 bg-slate-950 p-1"
+                  value={resolvedSlot?.frame?.fit ?? 'cover'}
+                  onChange={(event) => {
+                    const image = resolvedSlot?.frame?.image;
+                    if (!image) return;
+                    const fit = event.currentTarget.value === 'contain' ? 'contain' : 'cover';
+                    updateShot(targetShot.id, setFramePatch(targetShot, currentSlotKey, { image, fit }));
+                  }}
+                  disabled={!resolvedSlot?.frame?.image}
+                >
+                  <option value="cover">Fill frame</option>
+                  <option value="contain">Fit image</option>
+                </select>
+              </label>
+            )}
 
             {targetShot && keyFrameImage(targetShot) && !liveStream && (
               <button

@@ -1,5 +1,6 @@
 import { Eye, User } from 'lucide-react';
-import type { ActorElement, PropElement } from '../../types';
+import { formatPlanDistance } from '../../domain/plan/gridUnits';
+import type { ActorElement, PropElement, GridSettings } from '../../types';
 
 type Framed<T, K extends string> = Record<K, T> & { normalizedX: number; distance: number };
 
@@ -7,9 +8,10 @@ interface Props {
   visibleActors: Framed<ActorElement, 'actor'>[];
   visibleProps: Framed<PropElement, 'prop'>[];
   simulatedMagnification: number;
+  grid: GridSettings;
 }
 
-export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnification }: Props) {
+export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnification, grid }: Props) {
   return (
     <>
       {/* Cinematic Studio Horizon & Perspective Grid */}
@@ -37,7 +39,7 @@ export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnific
             }}
           >
             <div className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-800 text-slate-300 border border-slate-700 shadow mb-1">
-              {prop.name || prop.propType} ({(distance / 50).toFixed(1)}m)
+              {prop.name || prop.propType} ({formatPlanDistance(distance, grid)})
             </div>
             <div className="w-24 h-16 rounded-lg bg-slate-700/80 border-2 border-slate-600 shadow-xl flex items-center justify-center text-xs font-semibold text-slate-300">
               {prop.name || prop.propType}
@@ -61,7 +63,6 @@ export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnific
           const scale = Math.max(0.35, Math.min(4, (190 / distance) * simulatedMagnification));
           const leftPercent = 50 + normalizedX * 44;
           const color = actor.color || '#3b82f6';
-          const meters = (distance / 50).toFixed(1);
 
           return (
             <div
@@ -79,7 +80,7 @@ export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnific
                 style={{ backgroundColor: color }}
               >
                 <User className="w-2.5 h-2.5" />
-                <span>{actor.name} ({actor.characterLetter}) • {meters}m</span>
+                <span>{actor.name} ({actor.characterLetter}) • {formatPlanDistance(distance, grid)}</span>
               </div>
 
               {/* Actor Silhouette Figure */}

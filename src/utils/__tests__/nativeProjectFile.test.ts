@@ -14,7 +14,8 @@ import { parseProjectPackageV2 } from '../projectPackageV2';
 
 const mockSavePicker = (writes: Blob[][], names: (string | undefined)[] = []) => {
   let pickerCalls = 0;
-  (window as Window & { showSaveFilePicker?: () => Promise<unknown> }).showSaveFilePicker = vi.fn(async () => {
+  (window as Window & { showSaveFilePicker?: () => Promise<unknown> }).showSaveFilePicker = vi.fn(async function (this: Window) {
+    expect(this).toBe(window);
     const index = pickerCalls++;
     return {
       name: names[index] ?? `production-${index}.osd`,
@@ -94,11 +95,14 @@ describe('native project file binding', () => {
   it('binds a picked file to the final project id on open', async () => {
     const project = createProject({ title: 'Opened' });
     const bytes = new TextEncoder().encode(JSON.stringify(project));
-    (window as Window & { showOpenFilePicker?: () => Promise<unknown> }).showOpenFilePicker = vi.fn(async () => [{
-      name: 'opened.osd',
-      getFile: async () => new File([bytes], 'opened.osd'),
-      createWritable: async () => ({ write: async () => undefined, close: async () => undefined }),
-    }]);
+    (window as Window & { showOpenFilePicker?: () => Promise<unknown> }).showOpenFilePicker = vi.fn(async function (this: Window) {
+      expect(this).toBe(window);
+      return [{
+        name: 'opened.osd',
+        getFile: async () => new File([bytes], 'opened.osd'),
+        createWritable: async () => ({ write: async () => undefined, close: async () => undefined }),
+      }];
+    });
     const { openNativeProjectFile } = await import('../nativeProjectFile');
     const opened = await openNativeProjectFile();
     expect(opened?.fileName).toBe('opened.osd');

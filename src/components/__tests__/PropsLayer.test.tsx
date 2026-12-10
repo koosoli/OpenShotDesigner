@@ -146,6 +146,15 @@ describe('PropsLayer — label visibility', () => {
     expect(textsOf(container).join(' ')).toContain('Armchair');
   });
 
+  it('draws classroom furniture without its label while other prop labels remain visible', () => {
+    const { container } = renderLayer({ propsList: [
+      prop({ id: 'classroom-desk', propType: 'desk', name: 'Student desk 1', showLabel: false }),
+      prop({ id: 'lounge-chair', name: 'Armchair' }),
+    ] });
+    expect(textsOf(container)).toEqual(['Armchair']);
+    expect(container.querySelectorAll('g.cursor-pointer')).toHaveLength(2);
+  });
+
   it('hides prop labels when the category switch is off', () => {
     const { container } = renderLayer({
       propsList: [prop({ name: 'Armchair' })],

@@ -1310,7 +1310,7 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
             )}
 
             {/* Prop Label (always upright, positioned cleanly below the icon) */}
-            {showPropLabel && (
+            {showPropLabel && prop.showLabel !== false && (
               <g
                 transform={`rotate(${-rotation}) translate(0, ${Math.max(h / 2 + 14, 28)}) scale(${propLabelScale})`}
                 opacity={propLabelOpacity}

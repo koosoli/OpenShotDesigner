@@ -32,11 +32,11 @@ export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, w
 
   return (
     <div className="studio-pagebar">
-      <p className="studio-breadcrumb">
+      <p className="studio-breadcrumb" title={section && section !== label ? `${section} / ${label}` : label}>
         {section && section !== label && <><span>{section}</span><ChevronRight className="size-3 shrink-0" aria-hidden="true" /></>}
         <strong>{label}</strong>
       </p>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="studio-pagebar-actions">
         {fullPage && <><ProductionReadiness inline /><ReviewNotes inline /></>}
         {!sheet && (
           <div role="group" aria-label="Open workspaces as" className="studio-segmented">
@@ -48,6 +48,7 @@ export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, w
         )}
         {activeRightTab !== 'inspector' && (
           <button type="button" className="studio-ghost-button" onClick={onToggleFullPage}
+            aria-label={fullPage ? 'Show beside plan' : 'Full page'}
             title={fullPage ? 'Keep the floor plan visible next to this workspace' : 'Give this workspace the whole page'}>
             {fullPage ? <Columns2 className="size-4" /> : <Maximize2 className="size-4" />}
             <span>{fullPage ? 'Show beside plan' : 'Full page'}</span>

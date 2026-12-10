@@ -14,6 +14,7 @@ export const MODULE_PICKER_GROUPS = [
   {
     label: 'Production office',
     modules: [
+      { id: 'documents', label: 'Production documents' },
       { id: 'locations', label: 'Locations & scouting' },
       { id: 'contacts', label: 'Crew, cast & contacts' },
       { id: 'budget', label: 'Budget' },

@@ -358,6 +358,8 @@ export interface PropElement extends BaseElement {
   height: number;
   color?: string;
   label?: string;
+  /** Suppress the canvas label even when plan-wide prop labels are shown. */
+  showLabel?: boolean;
   /** Optional movement path (cars, trucks, furniture moves) — same beats as actors & cameras. */
   path?: Waypoint[];
 }
@@ -1017,6 +1019,8 @@ export interface EquipmentItem {
   notes?: string;
   isCustom?: boolean;
   elementId?: string; // Links to canvas element if overridden
+  /** Keep a linked placement off the equipment manifest. */
+  excludedFromManifest?: boolean;
   /**
    * The catalogue fixture this row came from, when the plan element named one.
    *
@@ -1126,6 +1130,9 @@ export interface Project {
    */
   schemaVersion?: number;
   title: string;
+  /** Editable cover and intent documents for the production dossier. */
+  productionDocuments?: import('../domain/productionWriting/document').ProductionDocuments;
+  productionFolder?: import('../domain/printing/productionFolder').ProductionFolder;
   /** ISO timestamp of the last persisted save; stamped by the project library. */
   updatedAt?: string;
   /**

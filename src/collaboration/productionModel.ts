@@ -1,3 +1,4 @@
+import { mapWritingDocuments } from '../domain/productionWriting/collections';
 import type { Project } from '../types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../domain/migrations';
 import { collectProjectAssetIds } from '../domain/media/projectAssetReferences';
@@ -24,6 +25,16 @@ export function productionProject(project: Project, omitMedia = true, title = `$
     delete value.updatedAt;
     if (omitMedia) {
       delete value.logo;
+      for (const pdf of value.productionFolder?.pdfs ?? []) delete pdf.assetId;
+      if (value.productionDocuments) {
+        const coverImage = value.productionDocuments.photoCover?.image;
+        if (coverImage) delete coverImage.assetId;
+        value.productionDocuments = mapWritingDocuments(value.productionDocuments, (blocks) => blocks.map((block) => {
+          if (block.kind !== 'image') return block;
+          delete block.assetId;
+          return block;
+        }));
+      }
       for (const setup of value.setups) {
         delete setup.backgroundImage; delete setup.backgroundImages;
         for (const shot of setup.shots) {
@@ -265,6 +276,17 @@ export function productionView(shared: Project, local?: Project): Project {
     const byId = new Map(old?.map((value) => [value.id, value]));
     return remote?.map((value) => merge(value, byId.get(value.id)));
   };
+  const documents = mapWritingDocuments(shared.productionDocuments, (blocks, kind) => {
+    const previous = local?.productionDocuments?.[kind] ?? [];
+    return blocks.map((block) => {
+      if (block.kind !== 'image') return block;
+      const original = previous.find((item) => item.kind === 'image' && item.id === block.id);
+      return original?.kind === 'image' ? attachment(block, original, ['assetId']) : block;
+    });
+  });
+  const photo = documents?.photoCover;
+  const previousPhoto = local?.productionDocuments?.photoCover?.image;
+  if (photo?.image && photo.image.id === previousPhoto?.id) photo.image = attachment(photo.image, previousPhoto, ['assetId']);
   return { ...attachment(shared, local, ['logo']), ...projectReferences(shared, id), id, ...(local?.updatedAt ? { updatedAt: local.updatedAt } : {}), activeSetupId,
     setups: shared.setups.map((setup) => {
       const old = local?.setups.find((candidate) => candidate.id === setup.id);
@@ -282,6 +304,13 @@ export function productionView(shared: Project, local?: Project): Project {
     moodBoards: records(projectReferences(shared, id).moodBoards ?? shared.moodBoards, local?.moodBoards, (board, previous) => ({ ...board, cards: records(board.cards, previous?.cards, (card, old) => attachment(card, old, ['assetId']))! })),
     productionDays: records(shared.productionDays, local?.productionDays, (day, previous) => ({ ...day, ...(day.callSheet ? { callSheet: attachment(day.callSheet, previous?.callSheet, ['mapAssetId', 'locationMaps']) } : {}) })),
     trussProfiles: records(shared.trussProfiles, local?.trussProfiles, (profile, previous) => attachment(profile, previous, ['gdtfAssetId', 'geometryAssetId'])),
+    ...(shared.productionFolder ? {
+      productionFolder: {
+        ...shared.productionFolder,
+        pdfs: records(shared.productionFolder.pdfs, local?.productionFolder?.pdfs, (pdf, previous) => attachment(pdf, previous, ['assetId'])),
+      },
+    } : {}),
+    ...(documents ? { productionDocuments: documents } : {}),
     revisions: records(shared.revisions, local?.revisions, (revision, previous) => ({ ...revision, snapshot: productionView(revision.snapshot, previous?.snapshot) })),
   };
 }

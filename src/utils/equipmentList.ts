@@ -14,6 +14,7 @@ import {
 import { CABLE_TYPES } from '../constants/presets';
 import { cableRunLength, pxToMetres } from '../domain/cable';
 import { getLightModifierDefinition, lightModifierSpecs } from '../domain/lighting';
+import { cameraPackageLetter, cameraPackageLink } from '../domain/equipment/cameraEquipmentLink';
 
 export interface CategoryMeta {
   key: EquipmentCategory;
@@ -1415,7 +1416,7 @@ export const deriveSceneEquipment = (setup: SceneSetup): EquipmentItem[] => {
   const cameraByLetter = new Map<string, CameraElement[]>();
 
   cameras.forEach((cam) => {
-    const letter = (cam.cameraLabel || 'A').toUpperCase().trim();
+    const letter = cameraPackageLetter(cam.cameraLabel);
     const existing = cameraByLetter.get(letter) || [];
     existing.push(cam);
     cameraByLetter.set(letter, existing);
@@ -1423,22 +1424,22 @@ export const deriveSceneEquipment = (setup: SceneSetup): EquipmentItem[] => {
 
   cameraByLetter.forEach((camsInLetter, letter) => {
     const primaryCam = camsInLetter[0];
-    const cameraModel = camsInLetter.find((c) => !!c.cameraModel)?.cameraModel || primaryCam.cameraModel;
+    const cameraModel = camsInLetter.find((camera) => camera.cameraModel?.trim())?.cameraModel?.trim();
     
     // Collect all focal lengths used by this camera letter in the scene
     const focalLengths = Array.from(new Set(camsInLetter.map((c) => c.focalLength || 35))).sort((a, b) => a - b);
     const rigs = Array.from(new Set(camsInLetter.map((c) => (c.rigType || 'Tripod'))));
     const sensor = camsInLetter.find((c) => !!c.sensorFormat)?.sensorFormat || primaryCam.sensorFormat || 'FullFrame';
 
-    const brand = cameraModel ? (cameraModel.startsWith('Grass Valley') ? 'Grass Valley' : cameraModel.split(' ')[0]) : 'Sony / ARRI';
-    const model = cameraModel || `Cinema Camera (Cam ${letter})`;
+    const brand = cameraModel ? (cameraModel.startsWith('Grass Valley') ? 'Grass Valley' : cameraModel.split(' ')[0]) : '';
+    const model = cameraModel || 'Generic camera';
     const lensStr = focalLengths.length === 1 ? `Prime Lens ${focalLengths[0]}mm` : `Lenses: ${focalLengths.map((f) => `${f}mm`).join(', ')}`;
     const rigStr = `Rig: ${rigs.map((r) => r.toUpperCase()).join(' / ')}`;
 
     // 1A. Primary Camera Package (Expandable Kit with Batteries, Media, Monitor, Wireless TX, Follow Focus)
     autoItems.push({
       id: `auto-cam-letter-${letter}`,
-      elementId: `cam-letter-${letter}`,
+      elementId: cameraPackageLink(letter),
       category: 'camera',
       name: `Camera ${letter} Package`,
       brand,
@@ -1591,7 +1592,9 @@ export const deriveSceneEquipment = (setup: SceneSetup): EquipmentItem[] => {
 
   // 1. Process auto-derived items, checking for overrides
   autoItems.forEach((autoItem) => {
-    const override = customList.find((c) => c.elementId === autoItem.elementId || c.id === autoItem.id);
+    const override = customList.find((item) => item.id === autoItem.id)
+      ?? customList.find((item) => item.elementId !== undefined && item.elementId === autoItem.elementId);
+    if (override?.excludedFromManifest) return;
     if (override) {
       result.push({
         ...autoItem,
@@ -1607,7 +1610,7 @@ export const deriveSceneEquipment = (setup: SceneSetup): EquipmentItem[] => {
 
   // 2. Append purely custom items (not tied to any canvas element)
   customList.forEach((customItem) => {
-    if (!customItem.elementId && !result.some((r) => r.id === customItem.id)) {
+    if (!customItem.excludedFromManifest && !customItem.elementId && !result.some((r) => r.id === customItem.id)) {
       result.push({
         ...customItem,
         isCustom: true,

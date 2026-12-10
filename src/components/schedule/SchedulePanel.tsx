@@ -65,8 +65,6 @@ import { ScheduleHealth } from './ScheduleHealth';
 import { CallSheetPrintView } from '../reports/CallSheetPrintView';
 import { StripboardPrintView } from '../reports/StripboardPrintView';
 import type { PrintableStripboardDay } from '../reports/StripboardPrintView';
-import { ScheduleCalendarPrintView } from '../reports/ScheduleCalendarPrintView';
-import type { PrintableCalendarDay, PrintableCalendarEvent } from '../reports/ScheduleCalendarPrintView';
 import { CoverageMatrixPrintView } from '../reports/CoverageMatrixPrintView';
 import type { PrintableCoverageRow } from '../reports/CoverageMatrixPrintView';
 import { CallSheetWorkspace } from './CallSheetWorkspace';
@@ -187,7 +185,7 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
   // Call-sheet printing: the derived sheet for the day being printed, or null.
   const [printSheet, setPrintSheet] = useState<CallSheetData | null>(null);
   // Whole-view printing for the other tabs: stripboard, calendar, coverage.
-  const [printView, setPrintView] = useState<'stripboard' | 'calendar' | 'coverage' | null>(null);
+  const [printView, setPrintView] = useState<'stripboard' | 'coverage' | null>(null);
 
   const shotEntries = useMemo(
     () => project.setups.flatMap((setup) => setup.shots.map((shot) => ({ shot, setup }))),
@@ -464,32 +462,6 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     [project, labelCtx],
   );
 
-  const printableCalendarEvents = useMemo<PrintableCalendarEvent[]>(
-    () =>
-      [...calendarEvents].sort((a, b) => a.startDate.localeCompare(b.startDate)).map((event) => ({
-        title: event.title,
-        startDate: event.startDate,
-        endDate: event.endDate,
-        category: event.category,
-        status: event.status,
-        color: event.color,
-      })),
-    [calendarEvents]
-  );
-
-  const printableCalendarDays = useMemo<PrintableCalendarDay[]>(
-    () =>
-      days.map((day) => ({
-        name: day.name,
-        date: day.date,
-        crewCall: day.crewCall,
-        plannedWrap: day.plannedWrap,
-        totalMinutes: deriveDaySummary(day, blocks).totalEstimatedMinutes,
-        items: printableBoardDays.find((printDay) => printDay.id === day.id)?.items.map((item) => item.label) ?? [],
-      })),
-    [days, blocks, printableBoardDays]
-  );
-
   const printableCoverageRows = useMemo<PrintableCoverageRow[]>(
     () => buildPrintableCoverageRows(project),
     [project],
@@ -502,7 +474,7 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
    */
   const pdfSection = (): 'stripboard' | 'calendar' | 'coverage' | null =>
     workspaceView === 'stripboard' || workspaceView === 'calendar' || workspaceView === 'coverage' ? workspaceView : null;
-  const sectionContext = () => ({ project, activeSetup, scriptLines, avScriptRows, allShots });
+  const sectionContext = () => ({ project, activeSetup, scriptLines, avScriptRows, allShots, calendarMode, calendarMonth });
 
   const handlePrintCurrent = () => {
     if (workspaceView === 'callsheets') {
@@ -514,13 +486,18 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     void import('../../utils/pdf/exportStudio')
       .then(({ renderSectionPdf }) => renderSectionPdf(section, sectionContext()))
       .then(({ bytes }) => printPdfBytes(bytes))
-      .catch(() => setPrintView(section));
+      .catch((error: unknown) => {
+        if (section !== 'calendar') setPrintView(section);
+        else void notice({ title: 'Calendar print failed', message: error instanceof Error ? error.message : 'The calendar PDF could not be created.' });
+      });
   };
 
   const handleDownloadCurrent = () => {
     const section = pdfSection();
     if (!section) return;
-    void import('../../utils/pdf/exportStudio').then(({ downloadSectionPdf }) => downloadSectionPdf(section, sectionContext()));
+    void import('../../utils/pdf/exportStudio')
+      .then(({ downloadSectionPdf }) => downloadSectionPdf(section, sectionContext()))
+      .catch((error: unknown) => notice({ title: 'PDF export failed', message: error instanceof Error ? error.message : 'The PDF could not be created.' }));
   };
 
   const addScheduledBlock = (block: ScheduleBlock, dayId: string | null, index?: number) => {
@@ -984,12 +961,6 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
       {printView === 'stripboard' && createPortal(
         <div className="schedule-print-host">
           <StripboardPrintView productionTitle={project.title} company={project.productionCompany} logo={project.logo} days={printableBoardDays} />
-        </div>,
-        document.body
-      )}
-      {printView === 'calendar' && createPortal(
-        <div className="schedule-print-host">
-          <ScheduleCalendarPrintView productionTitle={project.title} company={project.productionCompany} logo={project.logo} events={printableCalendarEvents} days={printableCalendarDays} mode={calendarMode} yearMonth={calendarMonth} />
         </div>,
         document.body
       )}

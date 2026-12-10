@@ -60,6 +60,7 @@ export interface StripboardPdfDay {
 }
 
 export interface StripboardPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading; defaults to the day/estimate summary. */
   subtitle?: string;
@@ -275,6 +276,7 @@ const drawDay = (
 export const createStripboardPdf = async (input: StripboardPdfInput): Promise<Uint8Array> => {
   const grandTotal = input.days.reduce((sum, day) => sum + day.totalMinutes, 0);
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Stripboard - ${input.productionTitle}`,
     subject: 'Stripboard',
     pageSize: input.pageSize ?? 'A4',

@@ -31,6 +31,7 @@ import { formatDocumentMoney } from '../../domain/documentFormat';
 import type { PDFPage } from 'pdf-lib';
 
 export interface BudgetPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   company?: string;
   summary: BudgetSummary;
@@ -168,6 +169,7 @@ export const createBudgetPdf = async (input: BudgetPdfInput): Promise<Uint8Array
       : 'Total';
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Budget - ${input.productionTitle}`,
     subject: 'Budget',
     pageSize: input.pageSize ?? 'A4',

@@ -40,6 +40,9 @@ const ViewfinderModal = lazyWithRetry(() =>
 const PrintableShotPlan = lazyWithRetry(() =>
   import('./components/export/PrintableShotPlan').then((m) => ({ default: m.PrintableShotPlan })),
 );
+const ProductionWriter = lazyWithRetry(() =>
+  import('./components/workspace/ProductionWriting').then((m) => ({ default: m.ProductionWriter })),
+);
 const EquipmentPanel = lazyWithRetry(() =>
   import('./components/equipment/EquipmentPanel').then((m) => ({ default: m.EquipmentPanel })),
 );
@@ -422,6 +425,8 @@ const MainLayout: React.FC = () => {
                 <StoryboardPanel />
               ) : activeRightTab === 'script' ? (
                 <ScriptPanel />
+              ) : activeRightTab === 'documents' ? (
+                <ProductionWriter key={project.id} />
               ) : activeRightTab === 'equipment' ? (
                 <EquipmentPanel />
               ) : activeRightTab === 'schedule' ? (

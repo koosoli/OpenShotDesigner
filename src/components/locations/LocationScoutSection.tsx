@@ -5,27 +5,14 @@ import { ScoutIcon } from '../icons/ProductionIcons';
 import type { Location, LocationScout, LocationScoutPhoto, LocationScoutStatus } from '../../domain/locations';
 import { forgetAssetUrl, storeImageAsset, useImageRefSrc } from '../../utils/assetImages';
 import { readPhotoExif } from '../../utils/exif';
+import { SCOUT_FIELDS, SCOUT_STATUS_LABELS } from '../../domain/locations/scoutFields';
 
 export const SCOUT_STATUS: Record<LocationScoutStatus, { label: string; className: string }> = {
-  candidate: { label: 'Candidate', className: 'bg-slate-500/15 text-slate-500' },
-  shortlisted: { label: 'Shortlisted', className: 'bg-amber-500/15 text-warn' },
-  approved: { label: 'Approved', className: 'bg-emerald-500/15 text-ok' },
-  rejected: { label: 'Rejected', className: 'bg-rose-500/15 text-rose-500' },
+  candidate: { label: SCOUT_STATUS_LABELS.candidate, className: 'bg-slate-500/15 text-slate-500' },
+  shortlisted: { label: SCOUT_STATUS_LABELS.shortlisted, className: 'bg-amber-500/15 text-warn' },
+  approved: { label: SCOUT_STATUS_LABELS.approved, className: 'bg-emerald-500/15 text-ok' },
+  rejected: { label: SCOUT_STATUS_LABELS.rejected, className: 'bg-rose-500/15 text-rose-500' },
 };
-
-/** The practical questions of a recce, in the order a tech scout asks them. */
-export const SCOUT_FIELDS: Array<{ key: keyof LocationScout & string; label: string; placeholder: string }> = [
-  { key: 'power', label: 'Power', placeholder: 'House power, distro, generator spot' },
-  { key: 'parking', label: 'Parking', placeholder: 'Trucks, crew cars, permits' },
-  { key: 'restrooms', label: 'Restrooms', placeholder: 'On site, honeywagon needed?' },
-  { key: 'holding', label: 'Holding / base camp', placeholder: 'Cast holding, catering, green room' },
-  { key: 'access', label: 'Access / load-in', placeholder: 'Stairs, lifts, door widths, hours' },
-  { key: 'sound', label: 'Sound', placeholder: 'Traffic, flight path, HVAC, neighbours' },
-  { key: 'light', label: 'Light', placeholder: 'Window directions, sun path, practicals' },
-  { key: 'cellSignal', label: 'Cell signal / wifi', placeholder: 'Carrier bars, wifi' },
-  { key: 'permits', label: 'Permits', placeholder: 'Film office, police, road closures' },
-  { key: 'fee', label: 'Fee / terms', placeholder: 'Day rate, prep/wrap days, deposit' },
-];
 
 interface LocationScoutSectionProps {
   location: Location;

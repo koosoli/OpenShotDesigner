@@ -80,6 +80,7 @@ export interface LogisticsPdfFleetSummary {
 }
 
 export interface LogisticsPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Single-day scope, e.g. "Day 3 - Warehouse"; absent means the whole production. */
   scopeLabel?: string;
@@ -257,6 +258,7 @@ export const createLogisticsPdf = async (input: LogisticsPdfInput): Promise<Uint
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Logistics Plan - ${input.productionTitle}`,
     subject: 'Logistics plan',
     pageSize: input.pageSize ?? 'A4',

@@ -19,6 +19,8 @@ import type { PDFImage } from 'pdf-lib';
 import { drawPdfTable } from './tables';
 import type { PdfTableColumn } from './tables';
 import type { SceneSetup } from '../../types';
+import type { ShotListBoardSize } from '../../domain/printing/shotListPresentation';
+export type { ShotListBoardSize } from '../../domain/printing/shotListPresentation';
 
 export interface ShotListPdfRow {
   scene: string;
@@ -33,6 +35,7 @@ export interface ShotListPdfRow {
 }
 
 export interface ShotListPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading, e.g. "Scene 4 - Night Diner". */
   subtitle?: string;
@@ -55,8 +58,6 @@ export interface ShotListPdfInput {
     frames: ReadonlyArray<{ imageBytes?: Uint8Array; mimeType?: string } | undefined>;
   };
 }
-
-export type ShotListBoardSize = 'S' | 'M' | 'L' | 'XL';
 
 /** Board column width in points per size — the shot list's S/M/L/XL. */
 export const SHOT_LIST_PDF_BOARD_WIDTH: Record<ShotListBoardSize, number> = { S: 46, M: 80, L: 140, XL: 220 };
@@ -100,6 +101,7 @@ export const shotListRowsFromSetups = (setups: SceneSetup[]): ShotListPdfRow[] =
 /** Render the shot list and return the finished PDF bytes. */
 export const createShotListPdf = async (input: ShotListPdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Shot List - ${input.productionTitle}`,
     subject: 'Shot list',
     pageSize: input.pageSize ?? 'A4',

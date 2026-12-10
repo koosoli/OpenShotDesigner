@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import type { SceneSetup } from '../../types';
-import type { SceneViewSettings } from '../../utils/sceneViewSession';
+import type { SceneRenderView } from '../../domain/printing/sceneRenderView';
 import type { ViewfinderPose } from '../../domain/camera/viewfinderScene';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
 import { buildWallPreview, projectWallPreview } from '../../domain/plan/wallPreview';
@@ -14,7 +14,7 @@ const NO_IDS: readonly string[] = [];
 
 export interface BeamAim { beamPanDeg: number; beamTiltDeg: number }
 interface Props {
-  setup: SceneSetup; view: SceneViewSettings; width: number; height: number;
+  setup: SceneSetup; view: SceneRenderView; width: number; height: number;
   onSnapshot?: (png: string | undefined, lightingApplied: boolean) => void;
   /** Selected elements. Selected lights get a beam handle while simulated lighting is on. */
   selectedIds?: readonly string[];

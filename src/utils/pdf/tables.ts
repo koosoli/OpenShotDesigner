@@ -21,6 +21,7 @@ import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib';
 import { addPdfPage } from './document';
 import type { PdfDocumentContext } from './document';
 import { sanitizePdfText } from './text';
+import { PRINT_TABLE_COLORS } from '../../domain/printing/tableAppearance';
 
 export interface PdfTableColumn {
   header: string;
@@ -223,10 +224,10 @@ export const drawPdfTable = (
   const contentHeight = cursorY - ctx.margins.bottom;
   const pagePlans = paginateTableRows(rowHeights, headerHeight, contentHeight);
 
-  const gridColor = rgb(0.72, 0.72, 0.72);
-  const headerFill = rgb(0.92, 0.92, 0.92);
-  const altFill = rgb(0.965, 0.965, 0.965);
-  const ink = rgb(0.12, 0.12, 0.12);
+  const gridColor = hexToPdfRgb(PRINT_TABLE_COLORS.line);
+  const headerFill = hexToPdfRgb(PRINT_TABLE_COLORS.header);
+  const altFill = hexToPdfRgb(PRINT_TABLE_COLORS.stripe);
+  const ink = hexToPdfRgb(PRINT_TABLE_COLORS.ink);
 
   let page = startPage;
   let pageTop = cursorY;

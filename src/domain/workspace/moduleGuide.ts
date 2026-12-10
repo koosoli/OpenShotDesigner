@@ -55,6 +55,11 @@ export const MODULE_GUIDE: Partial<Record<ModuleId | 'inspector', ModuleGuide>> 
     feeds: 'One slot per shot and per waypoint, so a moving shot can carry a frame at each beat.',
     output: 'Storyboard pages in the export studio.',
   },
+  documents: {
+    purpose: 'Write the production cover and note of intent.',
+    feeds: 'Both documents save with the production.',
+    output: 'Print each document or include it in the production folder.',
+  },
   script: {
     purpose: 'The screenplay, and the lines each shot covers.',
     feeds: 'Lining a passage links it to a shot; scene numbers flow into the schedule and the breakdown.',

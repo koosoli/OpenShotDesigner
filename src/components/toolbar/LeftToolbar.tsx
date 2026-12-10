@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { toggleShortcutSheet } from '../common/ShortcutSheet';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useDialogs } from '../dialog/DialogProvider';
@@ -6,6 +6,7 @@ import { ActiveTool, CableType, ShapeType } from '../../types';
 import { CABLE_TYPES, CAMERA_RIGS, LIGHT_FIXTURES, PROP_CATALOG } from '../../constants/presets';
 import { loadBackgroundImageFile } from '../../utils/image';
 import { useBreakpoint } from '../../utils/useMediaQuery';
+import { AssemblyLibrary } from '../canvas/AssembliesPanel';
 import { CStandIcon, DollyIcon, FresnelLightIcon, MovieCameraIcon } from '../icons/ProductionIcons';
 import {
   Cable,
@@ -29,6 +30,7 @@ import {
   Shapes,
   Circle,
   Keyboard,
+  LayoutTemplate,
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 
@@ -65,6 +67,7 @@ type Submenu =
   | 'camera'
   | 'shape'
   | 'cable'
+  | 'templates'
   | 'overflow';
 
 /**
@@ -133,6 +136,27 @@ export const LeftToolbar: React.FC = () => {
   // whatever doesn't fit moves into the overflow flyout.
   const [fitCount, setFitCount] = useState(Infinity);
 
+  useEffect(() => {
+    if (!openSubmenu) return;
+    const dismissOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !asideRef.current?.contains(event.target)) setOpenSubmenu(null);
+    };
+    const dismissOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpenSubmenu(null);
+      const trigger = asideRef.current?.querySelector<HTMLButtonElement>('[aria-expanded="true"]');
+      trigger?.focus();
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('keydown', dismissOnEscape, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside, true);
+      document.removeEventListener('keydown', dismissOnEscape, true);
+    };
+  }, [openSubmenu]);
+
   // Buttons shrink on tablets; on phones the palette keeps only the primary
   // tools and moves the rest into an overflow flyout.
   const buttonSize = isTiny ? 'w-9 h-9' : isCompact ? 'w-9 h-9' : 'w-10 h-10';
@@ -157,7 +181,7 @@ export const LeftToolbar: React.FC = () => {
       const buttonPx = isCompact ? 36 : 40;
       const gapPx = isCompact ? 4 : 6;
       // Quick search + divider + overflow button + upload button keep their slots.
-      const reserved = (buttonPx + gapPx) * 3 + 24;
+      const reserved = (buttonPx + gapPx) * 4 + 24;
       const available = aside.clientHeight - reserved;
       setFitCount(Math.max(3, Math.floor(available / (buttonPx + gapPx))));
     };
@@ -169,11 +193,11 @@ export const LeftToolbar: React.FC = () => {
   }, [isCompact]);
 
   const toggleSubmenu = (tool: ToolItem) => {
-    setTool(tool.id);
     const key = tool.submenuKey ?? (tool.id as Submenu);
     if (tool.hasSubmenu) {
       setOpenSubmenu((prev) => (prev === key ? null : key));
     } else {
+      setTool(tool.id);
       setOpenSubmenu(null);
     }
   };
@@ -348,12 +372,13 @@ export const LeftToolbar: React.FC = () => {
     : tools;
   let visibleTools = ordered.slice(0, capacity);
   const overflowTools = ordered.slice(capacity);
-  // The active tool is always on the bar, even if it normally lives in overflow.
-  if (overflowTools.some((tool) => tool.id === activeTool)) {
-    const active = overflowTools.find((tool) => tool.id === activeTool)!;
+  // Temporarily bring an opened picker out of overflow without placing an item.
+  const promoted = overflowTools.find((tool) => openSubmenu && (tool.submenuKey ?? tool.id) === openSubmenu)
+    ?? overflowTools.find((tool) => tool.id === activeTool && !visibleTools.some((shown) => shown.id === activeTool));
+  if (promoted) {
     const displaced = visibleTools[visibleTools.length - 1];
-    visibleTools = [...visibleTools.slice(0, -1), active];
-    overflowTools.splice(overflowTools.indexOf(active), 1, displaced);
+    visibleTools = [...visibleTools.slice(0, -1), promoted];
+    overflowTools.splice(overflowTools.indexOf(promoted), 1, displaced);
   }
 
   const [propSearch, setPropSearch] = useState('');
@@ -427,6 +452,17 @@ export const LeftToolbar: React.FC = () => {
         </div>
       </div>
 
+      <button type="button" aria-label="Templates" title="Templates and reusable assemblies"
+        aria-expanded={openSubmenu === 'templates'} aria-controls={openSubmenu === 'templates' ? 'drawing-templates' : undefined}
+        onClick={() => setOpenSubmenu((current) => current === 'templates' ? null : 'templates')}
+        className={`${buttonSize} flex shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-hover aria-expanded:bg-accent-soft aria-expanded:text-accent-ink`}>
+        <LayoutTemplate size={17} aria-hidden="true" />
+      </button>
+      {openSubmenu === 'templates' && <section id="drawing-templates" aria-label="Floor plan templates" className={`${flyoutBase} w-72`}>
+        <h2 className="px-3 py-2 text-sm font-semibold">Templates</h2>
+        <AssemblyLibrary onInsert={() => setOpenSubmenu(null)} />
+      </section>}
+
       <div className={`w-8 border-t my-0.5 border-line`} />
 
       {visibleTools.map((tool, index) => {
@@ -443,6 +479,7 @@ export const LeftToolbar: React.FC = () => {
               title={`${tool.label} (${tool.shortcut})`}
               aria-label={`${tool.label} (${tool.shortcut})`}
               aria-pressed={isActive}
+              aria-expanded={tool.hasSubmenu ? openSubmenu === (tool.submenuKey ?? tool.id) : undefined}
               className={`${buttonSize} ${iconScale} rounded-xl flex items-center justify-center transition-all ${
                 isActive
                   ? 'bg-accent text-white shadow-md shadow-sky-600/30 scale-105'
@@ -742,12 +779,8 @@ export const LeftToolbar: React.FC = () => {
               <div className="space-y-1">
                 {overflowTools.map((tool) => (
                   <button
-                    key={tool.id}
-                    onClick={() => {
-                      setTool(tool.id);
-                      // Tools with their own palette open it straight away.
-                      setOpenSubmenu(tool.hasSubmenu ? (tool.id as Submenu) : null);
-                    }}
+                    key={tool.submenuKey ?? tool.id}
+                    onClick={() => toggleSubmenu(tool)}
                     className={listButtonClass(activeTool === tool.id)}
                   >
                     <span className="flex items-center gap-2">

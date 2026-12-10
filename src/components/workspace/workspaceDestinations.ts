@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import {
   Anchor, Boxes, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Coins,
   FileCheck2, FileText, Film, Image, Images, KanbanSquare, ListOrdered, MapPin,
-  Package, Sliders, Users, Zap,
+  NotebookPen, Package, Sliders, Users, Zap,
 } from 'lucide-react';
 import { DoodIcon, StripboardIcon, TimeSheetIcon } from '../icons/ProductionIcons';
 import type { RightTab } from '../../context/WorkspaceUIContext';
@@ -15,7 +15,7 @@ export const RAIL_QUERY = '(min-width: 1180px)';
 
 export const workspaceIcons: Record<RightTab, DestinationIcon> = {
   inspector: Sliders, shots: Film, storyboard: Image, script: FileText, equipment: Boxes,
-  schedule: CalendarDays, contacts: Users, logistics: Package, moodboard: Images,
+  documents: NotebookPen, schedule: CalendarDays, contacts: Users, logistics: Package, moodboard: Images,
   power: Zap, rigging: Anchor, tasks: KanbanSquare, budget: Coins, locations: MapPin,
   continuity: ClipboardList, run_of_show: ListOrdered,
 };
@@ -35,5 +35,5 @@ export const scheduleDestinations: ReadonlyArray<{ view: ScheduleView; label: st
 /** The tabs always on the panel's strip; the rest are in its Workspaces menu. */
 export const tabShortcuts: RightTab[] = ['inspector', 'shots', 'storyboard', 'script', 'equipment'];
 export const shortLabels: Partial<Record<RightTab, string>> = {
-  equipment: 'Gear', schedule: 'Schedule', tasks: 'Tasks', locations: 'Locations', contacts: 'Crew',
+  documents: 'Documents', equipment: 'Gear', schedule: 'Schedule', tasks: 'Tasks', locations: 'Locations', contacts: 'Crew',
 };

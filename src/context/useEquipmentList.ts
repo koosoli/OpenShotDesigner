@@ -35,8 +35,8 @@ export const useEquipmentList = (input: {
     // First edit of a derived item: keep all of its auto attributes.
     const baseItem = deriveSceneEquipment(activeSetup).find((item) => matches(item, id));
     const newItem: EquipmentItem = {
-      id,
-      elementId: id.startsWith('auto-') ? id.replace(/^auto-[a-z]+-/, '') : undefined,
+      ...baseItem,
+      id: baseItem?.id ?? id,
       category: updates.category || baseItem?.category || 'other',
       name: updates.name !== undefined ? updates.name : (baseItem?.name || 'Equipment Item'),
       brand: updates.brand !== undefined ? updates.brand : baseItem?.brand,
@@ -52,11 +52,18 @@ export const useEquipmentList = (input: {
   };
 
   const deleteEquipmentItem = (id: string) => {
-    updateSetupMeta({ customEquipment: custom().filter((item) => !matches(item, id)) });
+    const base = deriveSceneEquipment(activeSetup).find((item) => matches(item, id));
+    if (base && !base.isCustom) {
+      updateEquipmentItem(base.id, { excludedFromManifest: true });
+    } else {
+      updateSetupMeta({ customEquipment: custom().filter((item) => !matches(item, id)) });
+    }
   };
 
   const resetSceneEquipment = () => {
-    updateSetupMeta({ customEquipment: [] });
+    updateSetupMeta({
+      customEquipment: custom().filter((item) => item.isCustom !== false && !item.elementId && !item.id.startsWith('auto-')),
+    });
   };
 
   /** A package's contents: the override's if edited, else what the plan derived. */

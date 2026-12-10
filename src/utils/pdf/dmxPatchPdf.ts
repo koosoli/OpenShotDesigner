@@ -46,6 +46,7 @@ export interface DmxPatchPdfRow {
 }
 
 export interface DmxPatchPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   sceneName?: string;
   rows: DmxPatchPdfRow[];
@@ -171,6 +172,7 @@ export const createDmxPatchPdf = async (input: DmxPatchPdfInput): Promise<Uint8A
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `DMX Patch - ${input.productionTitle}`,
     subject: 'DMX patch sheet',
     pageSize: input.pageSize ?? 'A4',

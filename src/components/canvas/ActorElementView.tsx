@@ -3,6 +3,7 @@ import { ActorElement, Vector2D } from '../../types';
 import { getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../utils/geometry';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
 import { speechCueAtBeat, wrapSpeechText } from '../../domain/plan';
+import { ACTOR_MARKER_HALF_SHOULDERS, ACTOR_MARKER_SHOULDER_RADIUS } from '../../domain/plan/actorMarker';
 
 interface ActorElementViewProps {
   actor: ActorElement;
@@ -159,8 +160,8 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
           strokeWidth={2}
         />
 
-        <circle cx={-1} cy={-15} r={5} fill={color} opacity={0.6} />
-        <circle cx={-1} cy={15} r={5} fill={color} opacity={0.6} />
+        <circle cx={-1} cy={-ACTOR_MARKER_HALF_SHOULDERS} r={ACTOR_MARKER_SHOULDER_RADIUS} fill={color} opacity={0.6} />
+        <circle cx={-1} cy={ACTOR_MARKER_HALF_SHOULDERS} r={ACTOR_MARKER_SHOULDER_RADIUS} fill={color} opacity={0.6} />
 
         {!isStanding && (
           <g opacity={0.85}>

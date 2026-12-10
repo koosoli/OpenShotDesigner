@@ -47,6 +47,7 @@ export interface CrewSheetPdfMember {
   role?: string;
   phone?: string;
   email?: string;
+  rate?: string;
 }
 
 export interface CrewSheetPdfDepartment {
@@ -62,11 +63,14 @@ export interface CrewSheetPdfCastEntry {
 }
 
 export interface CrewSheetPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   dayName?: string;
   date?: string;
   venue?: string;
   timeline?: CrewSheetPdfTimelineEntry[];
+  showRates?: boolean;
+  documentKind?: 'crew' | 'contact';
   departments: CrewSheetPdfDepartment[];
   /** Cast list (character <-> performer links); empty prints as one line. */
   cast?: CrewSheetPdfCastEntry[];
@@ -190,6 +194,14 @@ const CAST_COLUMNS: PdfTableColumn[] = [
   { header: 'Email', widthFrac: 22 },
 ];
 
+const CREW_RATE_COLUMNS: PdfTableColumn[] = [
+  { header: 'Name', widthFrac: 22 },
+  { header: 'Role', widthFrac: 20 },
+  { header: 'Phone', widthFrac: 17 },
+  { header: 'Email', widthFrac: 24 },
+  { header: 'Rate', widthFrac: 17 },
+];
+
 interface PageCursor {
   page: PDFPage;
   cursorY: number;
@@ -243,13 +255,15 @@ const drawTableBlock = (
 
 /** Render the crew + cast contact sheet and return the finished PDF bytes. */
 export const createCrewSheetPdf = async (input: CrewSheetPdfInput): Promise<Uint8Array> => {
+  const documentTitle = input.documentKind === 'contact' ? 'Contact List' : 'Crew Sheet';
   const scopeBits = [
     input.dayName && input.dayName.trim() !== '' ? input.dayName.trim() : null,
     input.date && input.date.trim() !== '' ? input.date.trim() : null,
     input.venue && input.venue.trim() !== '' ? input.venue.trim() : null,
   ].filter((bit): bit is string => bit !== null);
   const ctx = await createPdfDocument({
-    title: `Crew Sheet - ${input.productionTitle}`,
+    showPageNumbers: input.showPageNumbers,
+    title: `${documentTitle} - ${input.productionTitle}`,
     subject: 'Crew sheet',
     pageSize: input.pageSize ?? 'A4',
     orientation: input.orientation ?? 'portrait',
@@ -262,29 +276,28 @@ export const createCrewSheetPdf = async (input: CrewSheetPdfInput): Promise<Uint
   const page = addPdfPage(ctx);
   const headerY = drawDocumentHeader(ctx, page, ctx.contentTop, {
     productionTitle: input.productionTitle,
-    documentTitle: 'Crew Sheet',
+    documentTitle,
     subtitle: scopeBits.join('  |  '),
     logo,
   });
   let cursor: PageCursor = { page, cursorY: headerY };
 
-  cursor = drawSectionTitle(ctx, cursor, 'Show day timeline');
-  cursor = drawTableBlock(
-    ctx,
-    cursor,
-    TIMELINE_COLUMNS,
-    (input.timeline ?? []).map((entry) => [entry.start ?? '-', entry.label]),
-    'No run-of-show cues for this day.',
-  );
-  cursor = { page: cursor.page, cursorY: cursor.cursorY - SECTION_GAP + BLOCK_GAP };
+  if (input.documentKind !== 'contact') {
+    cursor = drawSectionTitle(ctx, cursor, 'Show day timeline');
+    cursor = drawTableBlock(ctx, cursor, TIMELINE_COLUMNS,
+      (input.timeline ?? []).map((entry) => [entry.start ?? '-', entry.label]),
+      'No run-of-show cues for this day.');
+    cursor = { page: cursor.page, cursorY: cursor.cursorY - SECTION_GAP + BLOCK_GAP };
+  }
 
   for (const department of input.departments) {
     cursor = drawSectionTitle(ctx, cursor, department.name);
     cursor = drawTableBlock(
       ctx,
       cursor,
-      CREW_COLUMNS,
-      department.members.map((member) => [member.name, member.role ?? '-', member.phone ?? '-', member.email ?? '-']),
+      input.showRates ? CREW_RATE_COLUMNS : CREW_COLUMNS,
+      department.members.map((member) => [member.name, member.role ?? '-', member.phone ?? '-', member.email ?? '-',
+        ...(input.showRates ? [member.rate || '-'] : [])]),
       'No crew in this department.',
     );
     cursor = { page: cursor.page, cursorY: cursor.cursorY - SECTION_GAP + BLOCK_GAP };

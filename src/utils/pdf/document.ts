@@ -18,10 +18,12 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import type { PDFFont, PDFImage, PDFPage } from 'pdf-lib';
 import { sanitizePdfText } from './text';
+import { printPageLabel } from '../../domain/printing/presentation';
 
 /** Page trims in PDF points (1/72 inch). */
 export const PDF_PAGE_DIMENSIONS = {
   A4: { width: 595.28, height: 841.89 },
+  A3: { width: 841.89, height: 1190.55 },
   Letter: { width: 612, height: 792 },
 } as const;
 
@@ -56,6 +58,7 @@ export interface PdfDocumentSettings {
   confidentialityLine?: string;
   /** Defaults to true. */
   showPageNumbers?: boolean;
+  startPage?: number;
 }
 
 export interface PdfDocumentContext {
@@ -77,6 +80,7 @@ export interface PdfDocumentContext {
   draftText: string | null;
   confidentialityLine: string | null;
   showPageNumbers: boolean;
+  startPage: number;
 }
 
 const FOOTER_FONT_SIZE = 7.5;
@@ -128,6 +132,7 @@ export const createPdfDocument = async (settings: PdfDocumentSettings): Promise<
     draftText: resolveDraftText(settings.draft),
     confidentialityLine: settings.confidentialityLine?.trim() ? settings.confidentialityLine.trim() : null,
     showPageNumbers: settings.showPageNumbers ?? true,
+    startPage: settings.startPage ?? 1,
   };
 };
 
@@ -276,7 +281,7 @@ const drawPdfFooter = (ctx: PdfDocumentContext, page: PDFPage, pageNumber: numbe
     color: gray,
   });
   if (ctx.showPageNumbers) {
-    const label = (ctx.sanitizeText ?? sanitizePdfText)(`Page ${pageNumber} of ${pageCount}`);
+    const label = printPageLabel(pageNumber - 1, pageCount, ctx.startPage);
     const width = ctx.regular.widthOfTextAtSize(label, FOOTER_FONT_SIZE);
     page.drawText(label, {
       x: ctx.pageWidth - ctx.margins.right - width,
@@ -309,8 +314,10 @@ const drawPdfFooter = (ctx: PdfDocumentContext, page: PDFPage, pageNumber: numbe
  * Object streams stay off so each content stream is individually flate-coded
  * and stays inspectable; the size cost on text paperwork is negligible.
  */
-export const finalizePdfDocument = async (ctx: PdfDocumentContext): Promise<Uint8Array> => {
+export const finalizePdfDocument = async (ctx: PdfDocumentContext, { skipFirstPageFooter = false } = {}): Promise<Uint8Array> => {
   const pages = ctx.doc.getPages();
-  pages.forEach((page, index) => drawPdfFooter(ctx, page, index + 1, pages.length));
+  pages.forEach((page, index) => {
+    if (index !== 0 || !skipFirstPageFooter) drawPdfFooter(ctx, page, index + 1, pages.length);
+  });
   return ctx.doc.save({ useObjectStreams: false });
 };

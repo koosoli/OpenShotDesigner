@@ -48,6 +48,7 @@ export type RightTab =
   | 'shots'
   | 'storyboard'
   | 'script'
+  | 'documents'
   | 'equipment'
   | 'schedule'
   | 'moodboard'
@@ -63,27 +64,7 @@ export type RightTab =
   | 'inspector';
 
 /** Which sheet the export & print studio opens on. */
-export type ExportSection =
-  | 'floorplan'
-  | 'shotlist'
-  | 'storyboard'
-  | 'linedscript'
-  | 'avscript'
-  | 'sides'
-  | 'scriptreports'
-  | 'equipment'
-  | 'dmx'
-  | 'power'
-  | 'rigging'
-  | 'logistics'
-  | 'runofshow'
-  | 'continuity'
-  | 'camerareport'
-  | 'soundreport'
-  | 'dailyprogress'
-  | 'moodboard'
-  | 'crew'
-  | 'combined';
+export type ExportSection = import('../domain/printing/productionFolder').BuiltInPrintSection | 'combined';
 
 export type Theme = 'dark' | 'light';
 
@@ -111,6 +92,9 @@ export interface WorkspaceUIContextType {
   openDashboard: () => void;
   closeDashboard: () => void;
 
+
+  viewfinderFrame: { cameraId: string; shotId: string; slotKey: string } | null;
+  setViewfinderFrame: (frame: WorkspaceUIContextType['viewfinderFrame']) => void;
 
   isExportModalOpen: boolean;
   exportSection: ExportSection;
@@ -184,8 +168,9 @@ export const WorkspaceUIProvider = ({
   const [isRightPanelOpen, setRightPanelOpen] = useState(true);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(startOnDashboard);
+  const [viewfinderFrame, setViewfinderFrame] = useState<WorkspaceUIContextType['viewfinderFrame']>(null);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [exportSection, setExportSection] = useState<ExportSection>('floorplan');
+  const [exportSection, setExportSection] = useState<ExportSection>('combined');
 
   const openDashboard = useCallback(() => setIsDashboardOpen(true), []);
   const closeDashboard = useCallback(() => setIsDashboardOpen(false), []);
@@ -213,6 +198,8 @@ export const WorkspaceUIProvider = ({
       isDashboardOpen,
       openDashboard,
       closeDashboard,
+      viewfinderFrame,
+      setViewfinderFrame,
       isExportModalOpen,
       exportSection,
       openExportModal,
@@ -229,6 +216,7 @@ export const WorkspaceUIProvider = ({
       isDashboardOpen,
       openDashboard,
       closeDashboard,
+      viewfinderFrame,
       isExportModalOpen,
       exportSection,
       openExportModal,

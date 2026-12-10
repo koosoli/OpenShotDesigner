@@ -9,6 +9,7 @@
  * their numbers: production identifiers are never renumbered by a delete.
  */
 import type { Project, Shot } from '../../types';
+import { repairCameraShotLinks } from '../shots/repairCameraShotLinks';
 import { removeShotReferences } from '../integrity';
 import { rowsAfterShotRemoval } from '../script';
 import type { CommandResult } from './types';
@@ -64,6 +65,7 @@ export const deleteShotCommand = (
       (element) => element.id !== removed.cameraId,
     );
   }
+  nextOwner.elements = repairCameraShotLinks(nextOwner);
   if (nextOwner.storyboardOrder) {
     nextOwner.storyboardOrder = nextOwner.storyboardOrder.filter((id) => id !== shotId);
   }

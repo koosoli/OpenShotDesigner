@@ -1,5 +1,6 @@
 import {
   OSM_ATTRIBUTION,
+  OSM_TILE_REFERRER_POLICY,
   tileGridFor,
   tileUrl,
 } from '../domain/locations/staticMap';
@@ -22,6 +23,7 @@ import { assetImageStore } from './assetImages';
 const loadTile = (url: string): Promise<HTMLImageElement | null> =>
   new Promise((resolve) => {
     const img = new Image();
+    img.referrerPolicy = OSM_TILE_REFERRER_POLICY;
     // Required for a canvas we intend to read back; without it the canvas is
     // tainted and toBlob throws a SecurityError.
     img.crossOrigin = 'anonymous';

@@ -34,6 +34,7 @@ export interface StoryboardPdfFrame {
 }
 
 export interface StoryboardPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading, e.g. "Scene 4 - Night Diner". */
   subtitle?: string;
@@ -178,6 +179,7 @@ const drawFrameCell = (
 export const createStoryboardPdf = async (input: StoryboardPdfInput): Promise<Uint8Array> => {
   const columns = input.columns === 2 ? 2 : 3;
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Storyboard - ${input.productionTitle}`,
     subject: 'Storyboard',
     pageSize: input.pageSize ?? 'A4',

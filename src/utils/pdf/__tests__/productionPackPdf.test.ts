@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createProject } from '../../projectLibrary';
 import { buildProductionPackZipFilename } from '../index';
 import {
   renderProductionPackPdfs,
@@ -6,6 +7,11 @@ import {
   type SectionPdfContext,
   type SectionPdfKind,
 } from '../exportStudio';
+
+function printContext(): SectionPdfContext {
+  const project = createProject({ title: 'My film' });
+  return { project, activeSetup: project.setups[0], scriptLines: [], avScriptRows: [], allShots: [] };
+}
 
 describe('Production Pack ZIP filenames', () => {
   it('uses a canonical safe outer archive filename', () => {
@@ -26,7 +32,7 @@ describe('Production Pack rendering', () => {
     };
 
     const { documents, failures } = await renderProductionPackPdfs(
-      {} as SectionPdfContext,
+      printContext(),
       undefined,
       render,
     );
@@ -60,7 +66,7 @@ describe('Production Pack reports what it could not render', () => {
 
   it('names every section it dropped, and why', async () => {
     const { documents, failures } = await renderProductionPackPdfs(
-      {} as SectionPdfContext,
+      printContext(),
       undefined,
       failingRender(['floorplan', 'storyboard']),
     );
@@ -75,7 +81,7 @@ describe('Production Pack reports what it could not render', () => {
 
   it('reports an empty failure list when the pack is complete', async () => {
     const { failures } = await renderProductionPackPdfs(
-      {} as SectionPdfContext,
+      printContext(),
       undefined,
       failingRender([]),
     );
@@ -84,7 +90,7 @@ describe('Production Pack reports what it could not render', () => {
 
   it('turns a non-Error throw into a readable reason', async () => {
     const { failures } = await renderProductionPackPdfs(
-      {} as SectionPdfContext,
+      printContext(),
       undefined,
       async (section) => {
         if (section === 'equipment') throw 'not an Error object';

@@ -26,6 +26,7 @@
  */
 
 export const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+export const OSM_TILE_REFERRER_POLICY = 'strict-origin-when-cross-origin';
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
 const TILE_SIZE = 256;

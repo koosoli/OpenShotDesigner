@@ -1,11 +1,12 @@
 import type { Project } from '../../types';
+import { productionWritingKinds } from '../productionWriting/collections';
 import { isAssetRef } from './imageRef';
 
 /** One typed project field that owns an asset-store reference. */
 export interface ProjectAssetReference {
   id: string;
   path: string;
-  kind: 'image' | 'map' | 'headshot' | 'location' | 'moodboard' | 'gdtf' | 'geometry';
+  kind: 'image' | 'map' | 'headshot' | 'location' | 'moodboard' | 'gdtf' | 'geometry' | 'pdf';
 }
 
 /**
@@ -18,6 +19,19 @@ export const collectProjectAssetReferences = (project: Project): ProjectAssetRef
   const add = (id: string | undefined, path: string, kind: ProjectAssetReference['kind']) => {
     if (id && isAssetRef(id)) found.push({ id, path, kind });
   };
+  const collectWriting = (source: Project | undefined, prefix = '') => {
+    source?.productionFolder?.pdfs?.forEach((pdf, index) => add(pdf.assetId, `${prefix}productionFolder.pdfs[${index}].assetId`, 'pdf'));
+    add(source?.productionDocuments?.photoCover?.image?.assetId, `${prefix}productionDocuments.photoCover.image.assetId`, 'image');
+    for (const kind of productionWritingKinds) {
+      const blocks = source?.productionDocuments?.[kind];
+      if (!Array.isArray(blocks)) continue;
+      blocks.forEach((block, index) => {
+        if (block?.kind === 'image') add(block.assetId, `${prefix}productionDocuments.${kind}[${index}].assetId`, 'image');
+      });
+    }
+  };
+  collectWriting(project);
+  (project.revisions ?? []).forEach((revision, index) => collectWriting(revision.snapshot, `revisions[${index}].snapshot.`));
   add(project.logo, 'logo', 'image');
   (project.setups ?? []).forEach((setup, setupIndex) => {
     add(setup.backgroundImage?.url, `setups[${setupIndex}].backgroundImage.url`, 'image');
@@ -75,6 +89,18 @@ export const remapProjectAssetIds = (
       applied += 1;
     }
   };
+  const remapWriting = (value: Project) => {
+    for (const pdf of value.productionFolder?.pdfs ?? []) rewrite(pdf.assetId, (next) => { pdf.assetId = next; });
+    const coverImage = value.productionDocuments?.photoCover?.image;
+    if (coverImage) rewrite(coverImage.assetId, (next) => { coverImage.assetId = next; });
+    for (const kind of productionWritingKinds) {
+      for (const block of value.productionDocuments?.[kind] ?? []) {
+        if (block.kind === 'image') rewrite(block.assetId, (next) => { block.assetId = next; });
+      }
+    }
+  };
+  remapWriting(working);
+  (working.revisions ?? []).forEach(({ snapshot }) => remapWriting(snapshot));
   if (working.logo) rewrite(working.logo, (next) => { working.logo = next; });
   for (const setup of working.setups ?? []) {
     if (setup.backgroundImage?.url) {

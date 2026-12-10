@@ -50,6 +50,7 @@ import type { DailyProgressReport } from '../../domain/reports';
 export type SetReportPdfVariant = 'daily' | 'camera' | 'sound';
 
 interface SetReportPdfBase {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Day scope, e.g. "Day 04 - 2026-09-04". */
   scopeLabel?: string;
@@ -483,6 +484,7 @@ export const createSetReportPdf = async (input: SetReportPdfInput): Promise<Uint
     `${totalRows} takes - ${totalGood} good`,
   ].filter((bit): bit is string => bit !== null);
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `${documentTitle} - ${input.productionTitle}`,
     subject: documentTitle,
     pageSize: input.pageSize ?? 'A4',

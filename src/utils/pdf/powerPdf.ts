@@ -77,6 +77,7 @@ export interface PowerPdfSource {
 }
 
 export interface PowerPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   sceneName?: string;
   consumers: PowerPdfConsumer[];
@@ -245,6 +246,7 @@ export const createPowerPdf = async (input: PowerPdfInput): Promise<Uint8Array> 
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Power Plan - ${input.productionTitle}`,
     subject: 'Power plan',
     pageSize: input.pageSize ?? 'A4',

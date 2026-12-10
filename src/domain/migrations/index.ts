@@ -51,6 +51,17 @@ import { migrateV38ToV39 } from './v38-to-v39';
 import { migrateV39ToV40 } from './v39-to-v40';
 import { migrateV40ToV41 } from './v40-to-v41';
 import { migrateV41ToV42 } from './v41-to-v42';
+import { migrateV42ToV43 } from './v42-to-v43';
+import { migrateV43ToV44 } from './v43-to-v44';
+import { migrateV44ToV45 } from './v44-to-v45';
+import { migrateV45ToV46 } from './v45-to-v46';
+import { migrateV46ToV47 } from './v46-to-v47';
+import { migrateV47ToV48 } from './v47-to-v48';
+import { migrateV48ToV49 } from './v48-to-v49';
+import { migrateV49ToV50 } from './v49-to-v50';
+import { migrateV50ToV51 } from './v50-to-v51';
+import { migrateV51ToV52 } from './v51-to-v52';
+import { migrateV52ToV53 } from './v52-to-v53';
 import { migrateV37ToV38 } from './v37-to-v38';
 
 export { CURRENT_PROJECT_SCHEMA_VERSION, MigrationError } from './types';
@@ -228,6 +239,39 @@ export const migrateProject = (raw: unknown): MigrationResult => {
         break;
       case 41:
         current = migrateV41ToV42(current) as unknown as UnknownRecord;
+        break;
+      case 42:
+        current = migrateV42ToV43(current) as unknown as UnknownRecord;
+        break;
+      case 43:
+        current = migrateV43ToV44(current) as unknown as UnknownRecord;
+        break;
+      case 44:
+        current = migrateV44ToV45(current) as unknown as UnknownRecord;
+        break;
+      case 45:
+        current = migrateV45ToV46(current) as unknown as UnknownRecord;
+        break;
+      case 46:
+        current = migrateV46ToV47(current) as unknown as UnknownRecord;
+        break;
+      case 47:
+        current = migrateV47ToV48(current) as unknown as UnknownRecord;
+        break;
+      case 48:
+        current = migrateV48ToV49(current) as unknown as UnknownRecord;
+        break;
+      case 49:
+        current = migrateV49ToV50(current) as unknown as UnknownRecord;
+        break;
+      case 50:
+        current = migrateV50ToV51(current) as unknown as UnknownRecord;
+        break;
+      case 51:
+        current = migrateV51ToV52(current) as unknown as UnknownRecord;
+        break;
+      case 52:
+        current = migrateV52ToV53(current) as unknown as UnknownRecord;
         break;
       default:
         throw new MigrationError(`No migration path from schema version ${v}.`, [

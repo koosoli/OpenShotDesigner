@@ -1,3 +1,4 @@
+import { CompactManifest } from './CompactManifest';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ViewSwitcher } from '../common/ViewSwitcher';
 import { PanelTitle } from '../common/PanelHeader';
@@ -43,7 +44,8 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useDialogs } from '../dialog/DialogProvider';
 import { useFixtureCatalog } from '../inspector/useFixtureCatalog';
 import { waitForImages } from '../../utils/image';
-import { CameraElement, EquipmentCategory, EquipmentItem, LightElement, MasterEquipmentItem } from '../../types';
+import { EquipmentCategory, EquipmentItem, LightElement, MasterEquipmentItem } from '../../types';
+import { cameraPackageLetter, linkedCameraEquipmentLetter } from '../../domain/equipment/cameraEquipmentLink';
 import {
   CAMERA_PACKAGE_PRESETS,
   EQUIPMENT_CATEGORIES,
@@ -168,7 +170,7 @@ export const EquipmentPanel: React.FC = () => {
   // Scope: 'current' scene or 'all' scenes master manifest
   const [scope, setScope] = useState<'current' | 'all'>('current');
   // View style: 'spreadsheet' (default) or 'cards'
-  const [viewStyle, setViewStyle] = useState<'spreadsheet' | 'cards'>('spreadsheet');
+  const [viewStyle, setViewStyle] = usePersistentUiState<'manifest' | 'spreadsheet' | 'cards'>('gear.layout', 'manifest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<EquipmentCategory | 'all'>('all');
   const [isPresetDrawerOpen, setIsPresetDrawerOpen] = useState(false);
@@ -265,11 +267,10 @@ export const EquipmentPanel: React.FC = () => {
     const id = item.elementId;
     if (!id) return null;
     if (activeSetup.elements.some((el) => el.id === id)) return id;
-    if (id.startsWith('cam-letter-')) {
-      const letter = id.slice('cam-letter-'.length).toUpperCase();
+    const letter = linkedCameraEquipmentLetter(id);
+    if (letter !== undefined) {
       const cam = activeSetup.elements.find(
-        (el): el is CameraElement =>
-          el.type === 'camera' && (el as CameraElement).cameraLabel?.toUpperCase() === letter
+        (el) => el.type === 'camera' && cameraPackageLetter(el.cameraLabel) === letter
       );
       if (cam) return cam.id;
     }
@@ -666,7 +667,8 @@ export const EquipmentPanel: React.FC = () => {
               className="flex-none"
               widthPerLabel={60}
               items={[
-                { id: 'spreadsheet', icon: Table, label: 'Table' },
+                { id: 'manifest', icon: FileText, label: 'List' },
+                { id: 'spreadsheet', icon: Table, label: 'Details' },
                 { id: 'cards', icon: LayoutGrid, label: 'Cards' },
               ]}
             />
@@ -773,7 +775,7 @@ export const EquipmentPanel: React.FC = () => {
                 <button onClick={() => { handleExportCsv(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />CSV export</button>
                 <button onClick={() => { void handleDownloadPdf(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileText className="w-3.5 h-3.5 text-sky-600" />PDF export</button>
                 <button onClick={() => { openExportModal('equipment'); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><Printer className="w-3.5 h-3.5 text-sky-600" />Print preview</button>
-                {scope === 'current' && (activeSetup.customEquipment || []).length > 0 && <button onClick={() => { void confirm({ title: 'Reset scene equipment?', message: 'Reset this scene’s equipment list to live floor plan elements?', confirmLabel: 'Reset', danger: true }).then((confirmed) => { if (confirmed) resetSceneEquipment(); }); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30`}><RotateCcw className="w-3.5 h-3.5" />Reset overrides</button>}
+                {scope === 'current' && (activeSetup.customEquipment || []).length > 0 && <button onClick={() => { void confirm({ title: 'Reset scene equipment?', message: 'Clear overrides and restore equipment excluded from this scene’s manifest? Hand-added items are kept.', confirmLabel: 'Reset', danger: true }).then((confirmed) => { if (confirmed) resetSceneEquipment(); }); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30`}><RotateCcw className="w-3.5 h-3.5" />Reset overrides</button>}
               </div>
             )}
           </div>
@@ -828,8 +830,17 @@ export const EquipmentPanel: React.FC = () => {
           </div>
         )}
 
-        {/* 3. Department Rubrics Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 pt-0.5">
+        {viewStyle === 'manifest' ? (
+          <label className="flex items-center gap-2 text-xs font-medium">
+            Department
+            <select value={selectedCategory}
+              onChange={(event) => setSelectedCategory(event.target.value as EquipmentCategory | 'all')}
+              className="rounded border border-line-strong bg-field px-2 py-1.5">
+              <option value="all">All departments</option>
+              {EQUIPMENT_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{category.label}</option>)}
+            </select>
+          </label>
+        ) : <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 pt-0.5">
           <button
             onClick={() => setSelectedCategory('all')}
             aria-pressed={selectedCategory === 'all'}
@@ -891,7 +902,7 @@ export const EquipmentPanel: React.FC = () => {
               </button>
             );
           })}
-        </div>
+        </div>}
 
         {/* 4. Interactive editing hint — teaches one thing, once.
              Dismissible and persisted: it was a permanent full-width band
@@ -911,13 +922,13 @@ export const EquipmentPanel: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <Info className="w-4 h-4 flex-shrink-0 text-sky-600 dark:text-sky-400" />
             <span>
-              {scope === 'current'
-                ? 'Use “Kit” or “Add to kit” on a camera package to attach batteries, media, monitors and accessories.'
-                : 'All scenes: the whole production’s truck, summed across every scene.'}
+              {scope === 'all' ? 'Peak quantity is the most needed in a single scene.'
+                : viewStyle === 'manifest' ? 'Open Details to edit kit contents or fixture settings.'
+                : 'Use “Kit” or “Add to kit” to attach batteries, media, monitors and accessories.'}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            {scope === 'current' && (
+            {scope === 'current' && viewStyle !== 'manifest' && (
               <span className="text-[10px] font-bold opacity-80 hidden sm:inline text-slate-700 dark:text-slate-300">
                 Double-click row to open full editor
               </span>
@@ -1159,6 +1170,10 @@ export const EquipmentPanel: React.FC = () => {
               </div>
             )}
           </div>
+        ) : viewStyle === 'manifest' ? (
+          <CompactManifest items={filteredItems} editable={scope === 'current'} department={(item) => getCategoryMeta(item.category).label}
+            onEdit={openEditModal} onRemove={deleteEquipmentItem} onLocate={locateGearOnPlan}
+            wrapRef={tableWrapRef} highlighted={highlightedItemIds} groupByDepartment={selectedCategory === 'all'} />
         ) : viewStyle === 'spreadsheet' ? (
           /* ========================================================================= */
           /* SPREADSHEET DATA GRID VIEW (WITH PROMINENT OPENABLE CAMERA PACKAGES)      */
@@ -1186,7 +1201,7 @@ export const EquipmentPanel: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {filteredItems.map((item) => {
+                  {filteredItems.map((item, index) => {
                     const meta = getCategoryMeta(item.category);
                     const isMaster = 'usedInSetups' in item;
                     const masterItem = isMaster ? (item as MasterEquipmentItem) : null;
@@ -1214,6 +1229,11 @@ export const EquipmentPanel: React.FC = () => {
 
                     return (
                       <React.Fragment key={item.id}>
+                        {selectedCategory === 'all' && filteredItems[index - 1]?.category !== item.category && (
+                          <tr><th scope="row" colSpan={8} className="border-y border-line bg-surface-sunken px-3 py-2 text-sm font-semibold text-ink">
+                            {meta.label}
+                          </th></tr>
+                        )}
                         {/* MAIN ITEM ROW */}
                         <tr
                           data-elem-id={resolveItemElementId(item) ?? undefined}
@@ -1607,8 +1627,8 @@ export const EquipmentPanel: React.FC = () => {
                                 </button>
                                 <button
                                   onClick={() => deleteEquipmentItem(item.id)}
-                                  title="Delete item"
-                                  aria-label="Delete item"
+                                  title="Remove from manifest"
+                                  aria-label="Remove from manifest"
                                   className="p-1.5 rounded hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 text-slate-700 dark:text-slate-400 transition-colors"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -2239,8 +2259,8 @@ export const EquipmentPanel: React.FC = () => {
                                   </button>
                                   <button
                                     onClick={() => deleteEquipmentItem(item.id)}
-                                    title="Delete item"
-                                    aria-label="Delete item"
+                                    title="Remove from manifest"
+                                    aria-label="Remove from manifest"
                                     className="p-1.5 rounded hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 text-slate-700 dark:text-slate-400 transition-colors"
                                   >
                                     <Trash2 className="w-4 h-4" />

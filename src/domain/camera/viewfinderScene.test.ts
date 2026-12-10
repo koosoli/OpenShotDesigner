@@ -48,7 +48,7 @@ describe('3D viewfinder scene', () => {
     const legacy = { schemaVersion: 39, setups: [{ elements: [legacyCamera, { id: 'wall', type: 'wall' }] }] };
     const { project, migratedFrom } = migrateProject(legacy);
     expect(migratedFrom).toBe(39);
-    expect(project).toEqual({ ...legacy, schemaVersion: 42 });
+    expect(project).toEqual({ ...legacy, schemaVersion: 53 });
     expect(getViewfinderTilt(legacyCamera)).toBe(-24);
   });
 

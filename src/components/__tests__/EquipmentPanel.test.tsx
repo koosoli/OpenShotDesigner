@@ -33,6 +33,23 @@ describe('EquipmentPanel', () => {
     expect(/camera/i.test(text)).toBe(true);
   });
 
+  it('gives each department its own group in the full manifest', async () => {
+    await mount();
+    expect(screen.getByRole('rowgroup', { name: /camera/i })).toBeTruthy();
+    expect(screen.getByRole('rowgroup', { name: /light/i })).toBeTruthy();
+  });
+
+  it('excludes a derived camera package and leaves the plan placements intact', async () => {
+    const user = userEvent.setup();
+    const { project } = await mount();
+    const original = activeSetupOf(project()).elements.map(({ id }) => id);
+    const remove = screen.getByRole('button', { name: 'Remove Camera A Package from the manifest' });
+    await user.click(remove);
+    expect(screen.queryByRole('button', { name: 'Remove Camera A Package from the manifest' })).toBeNull();
+    expect(activeSetupOf(project()).elements.map(({ id }) => id)).toEqual(original);
+    expect(activeSetupOf(project()).customEquipment?.some((item) => item.excludedFromManifest)).toBe(true);
+  });
+
   it('filters the list without changing the project', async () => {
     const user = userEvent.setup();
     const { project } = await mount();

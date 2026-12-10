@@ -45,6 +45,7 @@ export interface TaskReportPdfTask {
 }
 
 export interface TaskReportPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   subtitle?: string;
   tasks: TaskReportPdfTask[];
@@ -188,6 +189,7 @@ export const createTaskReportPdf = async (input: TaskReportPdfInput): Promise<Ui
   const overdue = input.tasks.filter((task) => task.overdue);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Task Report - ${input.productionTitle}`,
     subject: 'Task report',
     pageSize: input.pageSize ?? 'A4',

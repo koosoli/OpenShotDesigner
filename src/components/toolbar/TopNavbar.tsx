@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { changeGridDisplayUnit } from '../../domain/plan/gridUnits';
 import { GettingStarted } from './GettingStarted';
 import { CollaborationMenu } from './CollaborationMenu';
 import { useDismiss } from '../common/useDismiss';
@@ -641,10 +642,7 @@ export const TopNavbar: React.FC = () => {
               )}
               <button
                 onClick={() => {
-                  setGridSettings({
-                    unit: gridSettings.unit === 'm' ? 'ft' : 'm',
-                    pixelsPerUnit: gridSettings.unit === 'm' ? 25 : 30,
-                  });
+                  setGridSettings(changeGridDisplayUnit(gridSettings, gridSettings.unit === 'm' ? 'ft' : 'm'));
                   setIsOverflowOpen(false);
                 }}
                 className={overflowItemClass}

@@ -10,6 +10,9 @@ import type {
   SceneSetup,
   ScriptLine,
 } from '../../types';
+import { isProductionDocuments } from '../productionWriting/validation';
+import { isProductionFolder } from '../printing/productionFolder';
+import { linkedCameraEquipmentLetter } from '../equipment/cameraEquipmentLink';
 import { scriptMetadataError } from '../script/editing';
 import { issue, type ValidationIssue } from './types';
 import {
@@ -136,7 +139,9 @@ export const validateSetup = (
 
   // --- Custom equipment ----------------------------------------------------
   for (const item of setup.customEquipment || []) {
-    if (item.elementId && !elementIds.has(item.elementId)) {
+    // Keep an override even when all placements of its camera letter have been removed.
+    const cameraLink = item.isCustom === false && item.elementId && linkedCameraEquipmentLetter(item.elementId) !== undefined;
+    if (item.elementId && !elementIds.has(item.elementId) && !cameraLink) {
       issues.push(issue('error', 'DANGLING_EQUIPMENT_ELEMENT', `Equipment "${item.name}" references missing element "${item.elementId}".`, item.id));
     }
   }
@@ -154,6 +159,12 @@ export const validateProject = (project: Project): ValidationIssue[] => {
       if (line.omittedBody?.length) validateWriting(line.omittedBody, depth + 1);
     }
   };
+  if (project.productionDocuments !== undefined && !isProductionDocuments(project.productionDocuments)) {
+    issues.push(issue('error', 'INVALID_PRODUCTION_DOCUMENTS', 'A production document contains invalid formatting.', project.id));
+  }
+  if (project.productionFolder !== undefined && !isProductionFolder(project.productionFolder)) {
+    issues.push(issue('error', 'INVALID_PRODUCTION_FOLDER', 'The production folder contains an invalid section or setting.', project.id));
+  }
   validateWriting(project.scriptLines ?? []);
   for (const setup of project.setups) validateWriting(setup.scriptLines ?? []);
   const setupIds = new Set<string>();

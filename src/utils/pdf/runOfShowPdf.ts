@@ -57,6 +57,7 @@ export interface RunOfShowPdfIssue {
 }
 
 export interface RunOfShowPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading; defaults to the cue count + run time. */
   subtitle?: string;
@@ -186,6 +187,7 @@ const cueNotesCell = (cue: RunOfShowPdfCue): string => {
 export const createRunOfShowPdf = async (input: RunOfShowPdfInput): Promise<Uint8Array> => {
   const total = input.totalRunTimeSeconds ?? null;
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Run of Show - ${input.productionTitle}`,
     subject: 'Run of show',
     pageSize: input.pageSize ?? 'A4',

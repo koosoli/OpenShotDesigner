@@ -6,10 +6,10 @@ describe('workspaces', () => {
     const ids = PICKABLE_MODULES.map((module) => module.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(expect.arrayContaining([
-      'shots', 'storyboard', 'script', 'moodboard', 'locations', 'contacts', 'budget', 'tasks',
+      'shots', 'storyboard', 'script', 'moodboard', 'documents', 'locations', 'contacts', 'budget', 'tasks',
       'equipment', 'power', 'rigging', 'logistics', 'schedule', 'run_of_show', 'continuity',
     ]));
-    expect(ids).toHaveLength(15);
+    expect(ids).toHaveLength(16);
   });
 
   it('has no group with a single workspace', () => {

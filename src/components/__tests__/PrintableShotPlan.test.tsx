@@ -21,6 +21,15 @@ import { cleanup, screen, waitFor } from '@testing-library/react';
 import { renderPanel } from './renderPanel';
 import type { ExportSection } from '../../context/WorkspaceUIContext';
 
+// Chromium covers rendering through the PDF.js worker in e2e/print-folder.spec.ts.
+vi.mock('../../utils/pdf/printPreview', () => ({
+  openPrintPreview: async () => ({
+    pages: 1,
+    close: async () => {},
+    render: async () => ({ source: 'data:image/png;base64,', width: 595, height: 842 }),
+  }),
+}));
+
 afterEach(cleanup);
 
 /**
@@ -50,6 +59,19 @@ const SECTIONS: ExportSection[] = [
   'dailyprogress',
   'moodboard',
   'crew',
+  'calendar',
+  'stripboard',
+  'coverage',
+  'productioncover',
+  'noteofintent',
+  'synopsis',
+  'treatment',
+  'productionnotes',
+  'callsheets',
+  'shootingschedule',
+  'locationreport',
+  'budgetreport',
+  'taskreport',
   'combined',
 ];
 
@@ -136,6 +158,19 @@ describe('export studio — section coverage is exhaustive', () => {
       dailyprogress: true,
       moodboard: true,
       crew: true,
+      calendar: true,
+      stripboard: true,
+      coverage: true,
+      productioncover: true,
+      noteofintent: true,
+      synopsis: true,
+      treatment: true,
+      productionnotes: true,
+      callsheets: true,
+      shootingschedule: true,
+      locationreport: true,
+      budgetreport: true,
+      taskreport: true,
       combined: true,
     };
     expect(SECTIONS.slice().sort()).toEqual(Object.keys(covered).sort());

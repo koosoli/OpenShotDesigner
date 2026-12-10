@@ -10,7 +10,7 @@ interface StoryboardThumbProps {
   isInteractive: boolean;
   onDragThumb?: (shotId: string, slotKey: string, pos: Vector2D) => void;
   onSelectCamera: (cameraId: string) => void;
-  onDoubleClickCamera?: (cameraId: string) => void;
+  onOpenFrame?: (cameraId: string, shotId: string, slotKey: string) => void;
   onDropToCamera?: (shot: Shot, center: Vector2D) => void;
 }
 
@@ -27,7 +27,7 @@ const StoryboardThumbLayerImpl: React.FC<StoryboardThumbProps> = ({
   isInteractive,
   onDragThumb,
   onSelectCamera,
-  onDoubleClickCamera,
+  onOpenFrame,
   onDropToCamera,
 }) => {
   const ratio = aspectRatio > 0 ? aspectRatio : 16 / 9;
@@ -141,11 +141,19 @@ const StoryboardThumbLayerImpl: React.FC<StoryboardThumbProps> = ({
             <g
               transform={`translate(${pos.x}, ${pos.y})`}
               onPointerDown={handlePointerDown}
-              onDoubleClick={(e) => {
-                e.stopPropagation();
-                onSelectCamera(camera.id);
-                onDoubleClickCamera?.(camera.id);
-              }}
+              onDoubleClick={canDrag && onOpenFrame ? (event) => {
+                event.stopPropagation();
+                onOpenFrame(camera.id, shot.id, slot.key);
+              } : undefined}
+              role={canDrag && onOpenFrame ? 'button' : undefined}
+              tabIndex={canDrag && onOpenFrame ? 0 : undefined}
+              aria-label={canDrag && onOpenFrame ? `Edit storyboard for shot ${shot.shotNumber}, ${slot.label}` : undefined}
+              onKeyDown={canDrag && onOpenFrame ? (event) => {
+                if (event.key !== 'Enter' && event.key !== ' ') return;
+                event.preventDefault();
+                event.stopPropagation();
+                onOpenFrame(camera.id, shot.id, slot.key);
+              } : undefined}
               style={{
                 pointerEvents: canDrag ? 'auto' : 'none',
                 cursor: canDrag ? 'move' : 'default',

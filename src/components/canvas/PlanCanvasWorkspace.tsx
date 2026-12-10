@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box, Maximize, Minimize } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { posePlanElements } from '../../domain/plan/poseAtBeat';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
 import { buildWallPreview, projectWallPreview } from '../../domain/plan/wallPreview';
 import { CanvasQuickControls } from './CanvasQuickControls';
@@ -14,7 +15,7 @@ import { readSceneView, updateSceneView } from '../../utils/sceneViewSession';
 const NO_SOLIDS: ReturnType<typeof buildAssetPreview> = [];
 
 function LiveWallView({ size }: { size: number }) {
-  const { activeSetup, project, selectedElementIds, updateElement, commitCurrentState } = useFloorPlan();
+  const { activeSetup, project, selectedElementIds, updateElement, commitCurrentState, playback } = useFloorPlan();
   const viewKey = project.id + ':' + activeSetup.id;
   const view = useSceneView(viewKey);
   const { angle, tilt, zoom } = view;
@@ -49,12 +50,20 @@ function LiveWallView({ size }: { size: number }) {
     return () => observer.disconnect();
   }, [zoom]);
   const drag = useRef<{ id: number; x: number; y: number; orbit: boolean } | null>(null);
-  const { elements, layers, gridSettings } = activeSetup;
+  const { layers, gridSettings } = activeSetup;
+  const elements = useMemo(
+    () => posePlanElements(activeSetup.elements, activeSetup.groups, playback.currentBeat),
+    [activeSetup.elements, activeSetup.groups, playback.currentBeat],
+  );
+  const posedSetup = useMemo(
+    () => elements === activeSetup.elements ? activeSetup : { ...activeSetup, elements },
+    [activeSetup, elements],
+  );
   const solids = useMemo(() => [
     ...buildWallPreview(elements, layers, gridSettings, true),
     ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt }),
   ], [elements, layers, gridSettings, view.lightTilt]);
-  const nativeFrame = useConstructCadFrame(view.lighting ? NO_SOLIDS : solids, angle, tilt, orbiting, viewportPixels);
+  const nativeFrame = useConstructCadFrame(view.lighting || playback.isPlaying ? NO_SOLIDS : solids, angle, tilt, orbiting, viewportPixels);
   const nativeCanvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     if (nativeFrame) nativeCanvas.current?.getContext('2d')?.putImageData(nativeFrame, 0, 0);
@@ -130,12 +139,12 @@ function LiveWallView({ size }: { size: number }) {
         }}
       >
         {view.lighting ? (
-          <Scene3DCanvas setup={activeSetup} view={view}
+          <Scene3DCanvas setup={posedSetup} view={view}
             selectedIds={selectedElementIds}
             onAimLive={(id, aim) => updateElement(id, aim, false)}
             onAimCommit={commitCurrentState}
-            width={Math.max(1, Math.round((orbiting ? 256 : 1600) * Math.min(1, viewportSize.width / viewportSize.height)))}
-            height={Math.max(1, Math.round((orbiting ? 256 : 1600) * Math.min(1, viewportSize.height / viewportSize.width)))} />
+            width={Math.max(1, Math.round((orbiting || playback.isPlaying ? 512 : 1600) * Math.min(1, viewportSize.width / viewportSize.height)))}
+            height={Math.max(1, Math.round((orbiting || playback.isPlaying ? 512 : 1600) * Math.min(1, viewportSize.height / viewportSize.width)))} />
         ) : nativeFrame ? (
           <canvas
             ref={nativeCanvas}

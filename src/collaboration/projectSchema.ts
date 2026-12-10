@@ -1814,6 +1814,19 @@ export const PROJECT_SCHEMA = {
           "label": {
             "kind": "string"
           },
+          "showLabel": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": false
+              },
+              {
+                "kind": "literal",
+                "value": true
+              }
+            ]
+          },
           "path": {
             "kind": "array",
             "item": {
@@ -4475,6 +4488,19 @@ export const PROJECT_SCHEMA = {
             "elementId": {
               "kind": "string"
             },
+            "excludedFromManifest": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "literal",
+                  "value": false
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            },
             "fixtureProfileId": {
               "kind": "string"
             },
@@ -5214,6 +5240,1823 @@ export const PROJECT_SCHEMA = {
       },
       "title": {
         "kind": "string"
+      },
+      "productionDocuments": {
+        "kind": "object",
+        "properties": {
+          "cover": {
+            "kind": "array",
+            "item": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "paragraph"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "heading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "subheading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "bullet"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "numbered"
+                        }
+                      ]
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    },
+                    "runs": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "object",
+                        "properties": {
+                          "text": {
+                            "kind": "string"
+                          },
+                          "bold": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "italic": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "underline": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "image"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "assetId": {
+                      "kind": "string"
+                    },
+                    "alt": {
+                      "kind": "string"
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "alt",
+                    "width"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "table"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "rows": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "rows",
+                    "width"
+                  ]
+                }
+              ]
+            }
+          },
+          "coverStyle": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "classic"
+              },
+              {
+                "kind": "literal",
+                "value": "pitch"
+              },
+              {
+                "kind": "literal",
+                "value": "crew"
+              },
+              {
+                "kind": "literal",
+                "value": "photo"
+              }
+            ]
+          },
+          "photoCover": {
+            "kind": "object",
+            "properties": {
+              "image": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string"
+                  },
+                  "assetId": {
+                    "kind": "string"
+                  },
+                  "name": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              },
+              "crop": {
+                "kind": "object",
+                "properties": {
+                  "x": {
+                    "kind": "number"
+                  },
+                  "y": {
+                    "kind": "number"
+                  },
+                  "zoom": {
+                    "kind": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "zoom"
+                ]
+              },
+              "title": {
+                "kind": "object",
+                "properties": {
+                  "x": {
+                    "kind": "number"
+                  },
+                  "y": {
+                    "kind": "number"
+                  },
+                  "size": {
+                    "kind": "number"
+                  },
+                  "tone": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "light"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "dark"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "size",
+                  "tone"
+                ]
+              },
+              "frame": {
+                "kind": "object",
+                "properties": {
+                  "x": {
+                    "kind": "number"
+                  },
+                  "y": {
+                    "kind": "number"
+                  },
+                  "width": {
+                    "kind": "number"
+                  },
+                  "height": {
+                    "kind": "number"
+                  }
+                },
+                "required": [
+                  "x",
+                  "y",
+                  "width",
+                  "height"
+                ]
+              },
+              "includeText": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  {
+                    "kind": "literal",
+                    "value": true
+                  }
+                ]
+              }
+            },
+            "required": [
+              "crop",
+              "title"
+            ]
+          },
+          "intent": {
+            "kind": "array",
+            "item": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "paragraph"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "heading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "subheading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "bullet"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "numbered"
+                        }
+                      ]
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    },
+                    "runs": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "object",
+                        "properties": {
+                          "text": {
+                            "kind": "string"
+                          },
+                          "bold": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "italic": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "underline": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "image"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "assetId": {
+                      "kind": "string"
+                    },
+                    "alt": {
+                      "kind": "string"
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "alt",
+                    "width"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "table"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "rows": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "rows",
+                    "width"
+                  ]
+                }
+              ]
+            }
+          },
+          "synopsis": {
+            "kind": "array",
+            "item": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "paragraph"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "heading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "subheading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "bullet"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "numbered"
+                        }
+                      ]
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    },
+                    "runs": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "object",
+                        "properties": {
+                          "text": {
+                            "kind": "string"
+                          },
+                          "bold": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "italic": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "underline": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "image"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "assetId": {
+                      "kind": "string"
+                    },
+                    "alt": {
+                      "kind": "string"
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "alt",
+                    "width"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "table"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "rows": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "rows",
+                    "width"
+                  ]
+                }
+              ]
+            }
+          },
+          "treatment": {
+            "kind": "array",
+            "item": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "paragraph"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "heading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "subheading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "bullet"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "numbered"
+                        }
+                      ]
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    },
+                    "runs": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "object",
+                        "properties": {
+                          "text": {
+                            "kind": "string"
+                          },
+                          "bold": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "italic": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "underline": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "image"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "assetId": {
+                      "kind": "string"
+                    },
+                    "alt": {
+                      "kind": "string"
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "alt",
+                    "width"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "table"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "rows": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "rows",
+                    "width"
+                  ]
+                }
+              ]
+            }
+          },
+          "notes": {
+            "kind": "array",
+            "item": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "paragraph"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "heading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "subheading"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "bullet"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "numbered"
+                        }
+                      ]
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    },
+                    "runs": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "object",
+                        "properties": {
+                          "text": {
+                            "kind": "string"
+                          },
+                          "bold": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "italic": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          },
+                          "underline": {
+                            "kind": "union",
+                            "choices": [
+                              {
+                                "kind": "literal",
+                                "value": false
+                              },
+                              {
+                                "kind": "literal",
+                                "value": true
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "runs"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "image"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "assetId": {
+                      "kind": "string"
+                    },
+                    "alt": {
+                      "kind": "string"
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "alt",
+                    "width"
+                  ]
+                },
+                {
+                  "kind": "object",
+                  "properties": {
+                    "kind": {
+                      "kind": "literal",
+                      "value": "table"
+                    },
+                    "id": {
+                      "kind": "string"
+                    },
+                    "rows": {
+                      "kind": "array",
+                      "item": {
+                        "kind": "array",
+                        "item": {
+                          "kind": "string"
+                        }
+                      }
+                    },
+                    "width": {
+                      "kind": "number"
+                    },
+                    "align": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "left"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "right"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "center"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "id",
+                    "rows",
+                    "width"
+                  ]
+                }
+              ]
+            }
+          },
+          "fonts": {
+            "kind": "object",
+            "properties": {
+              "cover": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": "sans"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "serif"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "mono"
+                  }
+                ]
+              },
+              "intent": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": "sans"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "serif"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "mono"
+                  }
+                ]
+              },
+              "synopsis": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": "sans"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "serif"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "mono"
+                  }
+                ]
+              },
+              "treatment": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": "sans"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "serif"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "mono"
+                  }
+                ]
+              },
+              "notes": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": "sans"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "serif"
+                  },
+                  {
+                    "kind": "literal",
+                    "value": "mono"
+                  }
+                ]
+              }
+            },
+            "required": []
+          }
+        },
+        "required": []
+      },
+      "productionFolder": {
+        "kind": "object",
+        "properties": {
+          "sections": {
+            "kind": "array",
+            "item": {
+              "kind": "string"
+            }
+          },
+          "pdfs": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "name": {
+                  "kind": "string"
+                },
+                "pages": {
+                  "kind": "number"
+                },
+                "assetId": {
+                  "kind": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "pages"
+              ]
+            }
+          },
+          "placements": {
+            "kind": "object",
+            "properties": {},
+            "required": [],
+            "additional": {
+              "kind": "object",
+              "properties": {
+                "scale": {
+                  "kind": "number"
+                },
+                "x": {
+                  "kind": "number"
+                },
+                "y": {
+                  "kind": "number"
+                }
+              },
+              "required": [
+                "scale",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "options": {
+            "kind": "object",
+            "properties": {
+              "calendar": {
+                "kind": "object",
+                "properties": {
+                  "views": {
+                    "kind": "array",
+                    "item": {
+                      "kind": "union",
+                      "choices": [
+                        {
+                          "kind": "literal",
+                          "value": "list"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "timeline"
+                        },
+                        {
+                          "kind": "literal",
+                          "value": "month"
+                        }
+                      ]
+                    }
+                  },
+                  "month": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "views"
+                ]
+              },
+              "floorplan": {
+                "kind": "object",
+                "properties": {
+                  "blueprint": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "scene3d": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "format": {
+                    "kind": "object",
+                    "properties": {
+                      "orientation": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": "portrait"
+                          },
+                          {
+                            "kind": "literal",
+                            "value": "landscape"
+                          }
+                        ]
+                      },
+                      "paper": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": "A4"
+                          },
+                          {
+                            "kind": "literal",
+                            "value": "A3"
+                          },
+                          {
+                            "kind": "literal",
+                            "value": "Letter"
+                          }
+                        ]
+                      },
+                      "fit": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": "standard"
+                          },
+                          {
+                            "kind": "literal",
+                            "value": "full"
+                          }
+                        ]
+                      },
+                      "showTitle": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": false
+                          },
+                          {
+                            "kind": "literal",
+                            "value": true
+                          }
+                        ]
+                      },
+                      "title": {
+                        "kind": "string"
+                      },
+                      "showPageNumbers": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": false
+                          },
+                          {
+                            "kind": "literal",
+                            "value": true
+                          }
+                        ]
+                      },
+                      "startPage": {
+                        "kind": "number"
+                      }
+                    },
+                    "required": []
+                  },
+                  "sceneView": {
+                    "kind": "object",
+                    "properties": {
+                      "angle": {
+                        "kind": "number"
+                      },
+                      "tilt": {
+                        "kind": "number"
+                      },
+                      "zoom": {
+                        "kind": "number"
+                      },
+                      "panX": {
+                        "kind": "number"
+                      },
+                      "panY": {
+                        "kind": "number"
+                      },
+                      "lighting": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": false
+                          },
+                          {
+                            "kind": "literal",
+                            "value": true
+                          }
+                        ]
+                      },
+                      "bounce": {
+                        "kind": "union",
+                        "choices": [
+                          {
+                            "kind": "literal",
+                            "value": false
+                          },
+                          {
+                            "kind": "literal",
+                            "value": true
+                          }
+                        ]
+                      },
+                      "ambient": {
+                        "kind": "number"
+                      },
+                      "lightTilt": {
+                        "kind": "number"
+                      }
+                    },
+                    "required": [
+                      "angle",
+                      "tilt",
+                      "zoom",
+                      "panX",
+                      "panY",
+                      "lighting",
+                      "bounce",
+                      "ambient",
+                      "lightTilt"
+                    ]
+                  }
+                },
+                "required": [
+                  "blueprint",
+                  "scene3d"
+                ]
+              },
+              "linedscript": {
+                "kind": "object",
+                "properties": {
+                  "scope": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "full"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "lined"
+                      }
+                    ]
+                  },
+                  "titlePage": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "bold": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "sceneNumbers": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "scope",
+                  "titlePage",
+                  "bold",
+                  "sceneNumbers"
+                ]
+              },
+              "equipment": {
+                "kind": "object",
+                "properties": {
+                  "scope": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "current"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "all"
+                      }
+                    ]
+                  },
+                  "contents": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "props"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "all"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "gear"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "scope",
+                  "contents"
+                ]
+              },
+              "storyboard": {
+                "kind": "object",
+                "properties": {
+                  "omitBlank": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "omitBlank"
+                ]
+              },
+              "shotlist": {
+                "kind": "object",
+                "properties": {
+                  "thumbnails": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "thumbnailSize": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "S"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "M"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "L"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "XL"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "thumbnails",
+                  "thumbnailSize"
+                ]
+              }
+            },
+            "required": []
+          },
+          "presentation": {
+            "kind": "object",
+            "properties": {
+              "title": {
+                "kind": "string"
+              },
+              "contents": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  {
+                    "kind": "literal",
+                    "value": true
+                  }
+                ]
+              },
+              "showPageNumbers": {
+                "kind": "union",
+                "choices": [
+                  {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  {
+                    "kind": "literal",
+                    "value": true
+                  }
+                ]
+              },
+              "startPage": {
+                "kind": "number"
+              }
+            },
+            "required": []
+          },
+          "pageLayouts": {
+            "kind": "object",
+            "properties": {},
+            "required": [],
+            "additional": {
+              "kind": "object",
+              "properties": {},
+              "required": [],
+              "additional": {
+                "kind": "object",
+                "properties": {
+                  "orientation": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "portrait"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "landscape"
+                      }
+                    ]
+                  },
+                  "scale": {
+                    "kind": "number"
+                  }
+                },
+                "required": []
+              }
+            }
+          },
+          "callSheetDayIds": {
+            "kind": "array",
+            "item": {
+              "kind": "string"
+            }
+          },
+          "pageArrangement": {
+            "kind": "object",
+            "properties": {
+              "order": {
+                "kind": "array",
+                "item": {
+                  "kind": "object",
+                  "properties": {
+                    "section": {
+                      "kind": "string"
+                    },
+                    "page": {
+                      "kind": "number"
+                    },
+                    "dayId": {
+                      "kind": "string"
+                    }
+                  },
+                  "required": [
+                    "section",
+                    "page"
+                  ]
+                }
+              },
+              "removed": {
+                "kind": "array",
+                "item": {
+                  "kind": "object",
+                  "properties": {
+                    "section": {
+                      "kind": "string"
+                    },
+                    "page": {
+                      "kind": "number"
+                    },
+                    "dayId": {
+                      "kind": "string"
+                    }
+                  },
+                  "required": [
+                    "section",
+                    "page"
+                  ]
+                }
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "sections"
+        ]
       },
       "updatedAt": {
         "kind": "string"
@@ -8721,11 +10564,11 @@ export const PROJECT_SCHEMA = {
                     },
                     {
                       "kind": "literal",
-                      "value": "location"
+                      "value": "crew"
                     },
                     {
                       "kind": "literal",
-                      "value": "crew"
+                      "value": "location"
                     },
                     {
                       "kind": "literal",
@@ -8870,11 +10713,11 @@ export const PROJECT_SCHEMA = {
                     },
                     {
                       "kind": "literal",
-                      "value": "location"
+                      "value": "crew"
                     },
                     {
                       "kind": "literal",
-                      "value": "crew"
+                      "value": "location"
                     },
                     {
                       "kind": "literal",

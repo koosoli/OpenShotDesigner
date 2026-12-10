@@ -7,7 +7,7 @@
  * browser refuses that (some mobile browsers), it opens in a new tab instead,
  * where the viewer's print button does the same job.
  */
-export const printPdfBytes = (bytes: Uint8Array): void => {
+export const printPdfBytes = (bytes: Uint8Array, host: HTMLElement = document.body): void => {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/pdf' }));
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
@@ -29,5 +29,5 @@ export const printPdfBytes = (bytes: Uint8Array): void => {
     }
   };
   frame.src = url;
-  document.body.appendChild(frame);
+  host.appendChild(frame);
 };

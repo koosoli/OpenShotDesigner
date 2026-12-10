@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import type { ProductionCalendarEvent, ProductionDay } from '../../domain/scheduling';
+import { shootingDayTimes, timelineColumns } from '../../domain/scheduling/timelineColumns';
 import {
   dayNumberToIso,
   eventSpan,
@@ -23,7 +24,9 @@ export const EVENT_COLOR_SWATCHES = [
   '#14b8a6',
 ];
 const DEFAULT_EVENT_COLOR = EVENT_COLOR_SWATCHES[0];
-const MS_PER_DAY = 86_400_000;
+const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' });
+const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const timelineGrid = 'grid grid-cols-[218px_minmax(0,1fr)]';
 
 type ClipMode = 'move' | 'resize-start' | 'resize-end';
 
@@ -188,33 +191,27 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
   const cardClass = 'bg-surface border-line';
   const mutedText = 'text-ink-muted';
   const laneBg = 'bg-surface-sunken';
+  const dateColumns = timelineColumns(bounds.start, bounds.days);
 
   const renderLaneHeader = () => (
-    <div className="grid grid-cols-[170px_1fr] bg-slate-900 text-white h-9 items-center">
-      <div className="px-3 text-[10px] font-black uppercase tracking-wider">Production timeline</div>
-      <div ref={laneRef} className="relative h-full overflow-hidden">
-        {Array.from({ length: bounds.days }, (_, index) => {
-          const date = new Date((bounds.start + index) * MS_PER_DAY);
-          return (
-            <span
-              key={index}
-              className="absolute inset-y-0 border-l border-slate-700 px-1 pt-2 text-[10px] font-mono text-slate-400"
-              style={{ left: `${index * pctPerDay}%` }}
-            >
-              {index === 0 || date.getUTCDate() === 1
-                ? `${date.toLocaleString(undefined, { month: 'short', timeZone: 'UTC' })} ${date.getUTCDate()}`
-                : date.getUTCDate()}
-            </span>
-          );
-        })}
+    <div className={`${timelineGrid} border-b border-line bg-surface-muted text-ink`}>
+      <div className="sticky left-0 z-10 flex items-center bg-surface-muted px-3 text-xs font-semibold">Production timeline</div>
+      <div ref={laneRef} className="flex">
+        {dateColumns.map(({ iso, weekend, date }) => (
+          <div key={iso} className={`min-w-0 flex-1 border-l border-line-strong px-2 py-1.5 ${weekend ? 'bg-surface-sunken' : ''}`}>
+            <time dateTime={iso} className="block text-xs font-semibold tabular-nums">{monthDay.format(date)}</time>
+            <span className="block text-[10px] text-ink-muted">{weekday.format(date)}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
 
   const renderRowFrame = (key: React.Key, label: React.ReactNode, lane: React.ReactNode) => (
-    <div key={key} className={`grid grid-cols-[170px_1fr] min-h-11 items-center border-b border-line`}>
-      <div className="px-3 flex items-center gap-2 min-w-0">{label}</div>
-      <div className={`relative h-7 overflow-hidden ${laneBg}`}>
+    <div key={key} className={`${timelineGrid} min-h-12 border-b border-line`}>
+      <div className="sticky left-0 z-10 flex min-w-0 items-center gap-2 bg-surface px-3 py-1">{label}</div>
+      <div className={`relative min-h-12 overflow-hidden ${laneBg}`}
+        style={{ backgroundImage: 'linear-gradient(to right, var(--osd-line-strong) 1px, transparent 1px)', backgroundSize: `${pctPerDay}% 100%` }}>
         {showTodayMarker && (
           <div
             className="absolute inset-y-0 w-px bg-cyan-400/70"
@@ -229,7 +226,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
 
   return (
     <div className={`rounded-lg border overflow-x-auto custom-scrollbar ${cardClass}`}>
-      <div style={{ minWidth: Math.max(680, bounds.days * 30 + 180) }}>
+      <div style={{ minWidth: Math.max(680, bounds.days * 100 + 218) }}>
         {renderLaneHeader()}
 
         {!effectiveEvents.length && !effectiveDays.length && (
@@ -304,6 +301,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
         {/* Shooting-day clips (one day wide; drag horizontally to re-date) */}
         {effectiveDays.map((day, index) => {
           const span = productionDaySpan(day);
+          const { start, wrap, nextDay } = shootingDayTimes(day);
           const dragging = drag?.kind === 'day' && drag.id === day.id;
           return renderRowFrame(
             day.id,
@@ -314,26 +312,30 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-[10px] font-black truncate">{day.name}</div>
-                <div className={`text-[10px] uppercase ${mutedText}`}>{day.date ?? 'undated'}</div>
+                <div className="flex flex-wrap gap-x-2 text-[10px] tabular-nums text-ink-muted">
+                  <span>Start <strong className="text-ink">{start}</strong></span>
+                  <span>Wrap <strong className="text-ink">{wrap}{nextDay ? ' (+1 day)' : ''}</strong></span>
+                </div>
               </div>
             </>,
             span && (
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={`${day.name}: drag to change its date`}
+                aria-label={`${day.name}: start ${start}, wrap ${wrap}${nextDay ? ' next day' : ''}. Drag to change its date`}
                 onPointerDown={startDrag('day', day.id, 'move')}
                 onKeyDown={(e) => {
                   if (!day.date) return;
                   if (e.key === 'ArrowLeft') onUpdateDay(day.id, { date: dayNumberToIso((isoDayNumber(day.date) as number) - (e.shiftKey ? 7 : 1)) });
                   if (e.key === 'ArrowRight') onUpdateDay(day.id, { date: dayNumberToIso((isoDayNumber(day.date) as number) + (e.shiftKey ? 7 : 1)) });
                 }}
-                className={`absolute top-1 bottom-1 rounded bg-cyan-700 text-white text-[10px] font-black flex items-center justify-center select-none cursor-grab active:cursor-grabbing ${
+                className={`absolute top-1 bottom-1 flex cursor-grab select-none flex-col justify-center rounded border-x-2 border-cyan-300 bg-cyan-800 px-1.5 text-left text-white active:cursor-grabbing ${
                   dragging ? 'ring-2 ring-cyan-300 opacity-90' : ''
                 }`}
                 style={clipStyle(span)}
               >
-                <span className="truncate px-2 pointer-events-none">{day.name}</span>
+                <span className="pointer-events-none truncate text-[10px] font-bold">{day.name}</span>
+                <span className="pointer-events-none truncate text-[10px] tabular-nums">{start} → {wrap}{nextDay ? ' +1' : ''}</span>
               </div>
             )
           );

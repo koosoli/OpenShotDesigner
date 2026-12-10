@@ -1,20 +1,5 @@
-/**
- * Production calendar PDF (roadmap Phase 3: schedule report).
- *
- * Printable data model (mirrors `PrintableCalendarEvent` /
- * `PrintableCalendarDay` from `ScheduleCalendarPrintView`):
- * - Calendar lines (milestones) with title, start/end dates, category and
- *   status, plus the dated shooting days with call/wrap, totals and schedule
- *   items. The on-screen month grid and timeline bars are layout, not data:
- *   on paper the same facts render as the two tables the print view already
- *   carries ("Production calendar lines" and "Shooting days"), so paper and
- *   screen cannot disagree.
- *
- * Landscape A4 by default (both tables are wide); StandardFonts only
- * (offline); every drawn string passes through `sanitizePdfText` via the
- * shared shell and table renderer.
- */
-
+/** Production calendar as a list, month grid or timeline. */
+import { drawCalendarGraphic } from './calendarGraphics';
 import {
   addPdfPage,
   createPdfDocument,
@@ -40,6 +25,7 @@ export interface CalendarPdfEvent {
   endDate: string;
   category: string;
   status?: string;
+  color?: string;
 }
 
 /** One shooting day as the calendar prints it. */
@@ -53,6 +39,7 @@ export interface CalendarPdfDay {
 }
 
 export interface CalendarPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line under the heading; defaults to the line/day counts. */
   subtitle?: string;
@@ -62,6 +49,7 @@ export interface CalendarPdfInput {
   mode?: 'timeline' | 'month' | 'list';
   /** Month in view (YYYY-MM) when mirroring the month tab. */
   yearMonth?: string;
+  includeDetails?: boolean;
   pageSize?: PdfPageSize;
   orientation?: PdfOrientation;
   generatedAt?: Date;
@@ -94,6 +82,7 @@ export const calendarEventsFromPrintable = (events: PrintableCalendarEvent[]): C
     endDate: event.endDate,
     category: event.category,
     ...(event.status === undefined ? {} : { status: event.status }),
+    ...(event.color === undefined ? {} : { color: event.color }),
   }));
 
 export const calendarDaysFromPrintable = (days: PrintableCalendarDay[]): CalendarPdfDay[] =>
@@ -208,6 +197,7 @@ export const createCalendarPdf = async (input: CalendarPdfInput): Promise<Uint8A
   const modeBit = input.mode !== undefined ? `  |  ${input.mode}` : '';
   const monthBit = input.yearMonth !== undefined && input.yearMonth.trim() !== '' ? `  |  ${input.yearMonth.trim()}` : '';
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Production Calendar - ${input.productionTitle}`,
     subject: 'Production calendar',
     pageSize: input.pageSize ?? 'A4',
@@ -227,7 +217,9 @@ export const createCalendarPdf = async (input: CalendarPdfInput): Promise<Uint8A
       `${input.events.length} calendar line${input.events.length === 1 ? '' : 's'}  |  ${input.days.length} shooting day${input.days.length === 1 ? '' : 's'}${modeBit}${monthBit}`,
     logo,
   });
-  let cursor: PageCursor = { page, cursorY: headerY };
+  const graphical = input.mode === 'month' || input.mode === 'timeline';
+  let cursor: PageCursor = graphical ? drawCalendarGraphic(ctx, page, headerY, input) : { page, cursorY: headerY };
+  if (graphical && !input.includeDetails) return finalizePdfDocument(ctx);
 
   cursor = drawSectionTitle(ctx, cursor, 'Production calendar lines');
   cursor = drawTableBlock(
@@ -250,7 +242,7 @@ export const createCalendarPdf = async (input: CalendarPdfInput): Promise<Uint8A
     ctx,
     cursor,
     DAY_COLUMNS,
-    input.days.map((day, index) => [
+    [...input.days].sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999')).map((day, index) => [
       String(index + 1),
       day.name,
       day.date ?? '-',

@@ -71,6 +71,7 @@ export interface CallSheetPdfPickup {
 }
 
 export interface CallSheetPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   dayName: string;
   date?: string;
@@ -355,6 +356,7 @@ export const createCallSheetPdf = async (input: CallSheetPdfInput): Promise<Uint
   ].filter((bit): bit is string => bit !== null);
 
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Call Sheet - ${input.productionTitle} - ${input.dayName}`,
     subject: 'Call sheet',
     pageSize: input.pageSize ?? 'A4',

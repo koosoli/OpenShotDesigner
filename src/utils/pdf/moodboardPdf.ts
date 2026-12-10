@@ -29,6 +29,7 @@ export interface MoodboardPdfCard {
 }
 
 export interface MoodboardPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   boardTitle?: string;
   cards: MoodboardPdfCard[];
@@ -88,6 +89,7 @@ const embedCardImage = async (
 export const createMoodboardPdf = async (input: MoodboardPdfInput): Promise<Uint8Array> => {
   const columns = input.columns === 2 ? 2 : 3;
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Moodboard - ${input.productionTitle}`,
     subject: 'Moodboard',
     pageSize: input.pageSize ?? 'A4',

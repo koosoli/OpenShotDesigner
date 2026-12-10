@@ -49,6 +49,7 @@ export interface AvScriptPdfShot {
 }
 
 export interface AvScriptPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line; defaults to "N SHOTS · M:SS" like the print view. */
   subtitle?: string;
@@ -130,6 +131,7 @@ export const createAvScriptPdf = async (input: AvScriptPdfInput): Promise<Uint8A
     input.subtitle ??
     `${input.rows.length} SHOT${input.rows.length === 1 ? '' : 'S'}${totalSeconds > 0 ? ` · ${formatTotalTime(totalSeconds)}` : ''}`;
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `AV Script - ${input.productionTitle}`,
     subject: 'AV script',
     pageSize: input.pageSize ?? 'A4',

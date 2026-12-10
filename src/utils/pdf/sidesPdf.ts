@@ -52,6 +52,7 @@ export interface SidesPdfScene {
 }
 
 export interface SidesPdfInput {
+  showPageNumbers?: boolean;
   productionTitle: string;
   /** Scope line, e.g. "Day 3 - 2026-09-14". */
   subtitle?: string;
@@ -215,6 +216,7 @@ const STYLE: Record<string, { bold: boolean; upper: boolean }> = {
  */
 export const createSidesPdf = async (input: SidesPdfInput): Promise<Uint8Array> => {
   const ctx = await createPdfDocument({
+    showPageNumbers: input.showPageNumbers,
     title: `Sides - ${input.productionTitle}`,
     subject: 'Script sides',
     pageSize: input.pageSize ?? 'A4',

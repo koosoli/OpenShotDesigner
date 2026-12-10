@@ -1,0 +1,155 @@
+import { createId } from '../ids';
+import { isAssetRef } from '../media/imageRef';
+import { fitPagePlacement, type PagePlacement } from './pagePlacement';
+import { isBlueprintPresentation, isFolderPresentation, type BlueprintPresentation, type FolderPresentation } from './presentation';
+import { CONTENTS_SECTION, validPrintPageOverride, type PageLayouts } from './pageLayout';
+import { isPacketPageArrangement, type PacketPageArrangement, type PrintSourcePage } from './pageArrangement';
+import { isSceneRenderView, type SceneRenderView } from './sceneRenderView';
+import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from './shotListPresentation';
+
+export const PRINT_SECTION_LABELS = {
+  productioncover: 'Production cover', synopsis: 'Synopsis', treatment: 'Treatment',
+  noteofintent: 'Note of intent', productionnotes: 'Production notes',
+  floorplan: 'Floor Plan Blueprint', shotlist: 'Shot List', storyboard: 'Storyboard',
+  linedscript: 'Lined Script', avscript: 'AV Script', sides: 'Script Sides', scriptreports: 'Script Reports',
+  stripboard: 'Stripboard', calendar: 'Production Calendar', coverage: 'Coverage Matrix',
+  equipment: 'Equipment List', dmx: 'DMX Patch', power: 'Power Plan', rigging: 'Rigging Plot', logistics: 'Load List',
+  runofshow: 'Run of Show', continuity: 'Continuity', camerareport: 'Camera Report', soundreport: 'Sound Report',
+  dailyprogress: 'Daily Report', moodboard: 'Mood Board', crew: 'Contact List',
+  callsheets: 'Call Sheets', shootingschedule: 'Shooting Schedule', locationreport: 'Location Report',
+  budgetreport: 'Budget', taskreport: 'Task Report',
+};
+
+export type BuiltInPrintSection = keyof typeof PRINT_SECTION_LABELS;
+export const isBuiltInPrintSection = (section: string): section is BuiltInPrintSection =>
+  Object.hasOwn(PRINT_SECTION_LABELS, section);
+
+export const DEFAULT_PRINT_SECTIONS: BuiltInPrintSection[] = [
+  'productioncover', 'floorplan', 'shotlist', 'equipment', 'storyboard', 'calendar',
+];
+
+export const PRINT_CATALOG = {
+  'Production documents': ['productioncover', 'synopsis', 'treatment', 'noteofintent', 'productionnotes', 'moodboard', 'crew', 'locationreport', 'budgetreport', 'taskreport'],
+  'Plans and coverage': ['floorplan', 'shotlist', 'storyboard', 'coverage'],
+  'Script': ['linedscript', 'avscript', 'sides', 'scriptreports'],
+  'Scheduling and set reports': ['calendar', 'callsheets', 'stripboard', 'shootingschedule', 'runofshow', 'dailyprogress', 'continuity', 'camerareport', 'soundreport'],
+  'Equipment and technical': ['equipment', 'dmx', 'power', 'rigging', 'logistics'],
+} satisfies Record<string, readonly BuiltInPrintSection[]>;
+
+export const CALENDAR_PRINT_VIEWS = ['list', 'timeline', 'month'] as const;
+export type CalendarPrintView = (typeof CALENDAR_PRINT_VIEWS)[number];
+
+export interface FolderPdf {
+  id: string;
+  name: string;
+  pages: number;
+  assetId?: string;
+}
+
+export interface FolderPrintOptions {
+  calendar?: { views: CalendarPrintView[]; month?: string };
+  floorplan?: { blueprint: boolean; scene3d: boolean; format?: BlueprintPresentation; sceneView?: SceneRenderView };
+  linedscript?: { scope: 'lined' | 'full'; titlePage: boolean; bold: boolean; sceneNumbers: boolean };
+  equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
+  storyboard?: { omitBlank: boolean };
+  shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize };
+}
+
+export interface ProductionFolder {
+  sections: string[];
+  pdfs?: FolderPdf[];
+  placements?: Record<string, PagePlacement>;
+  options?: FolderPrintOptions;
+  presentation?: FolderPresentation;
+  pageLayouts?: PageLayouts;
+  callSheetDayIds?: string[];
+  pageArrangement?: PacketPageArrangement;
+}
+
+export function togglePrintView<T>(selected: readonly T[], view: T, order: readonly T[]): T[] {
+  const next = new Set(selected);
+  if (next.has(view) && next.size > 1) next.delete(view);
+  else next.add(view);
+  return order.filter((item) => next.has(item));
+}
+
+export function cloneProductionFolder(folder: ProductionFolder, dayIds?: Map<string, string>): ProductionFolder {
+  const ids = new Map(folder.pdfs?.map((pdf) => [pdf.id, createId('folder-pdf')]));
+  const remap = (id: string) => ids.get(id) ?? id;
+  const copy = structuredClone(folder);
+  const mapSources = (pages?: PrintSourcePage[]) => pages?.flatMap((page) => {
+    const dayId = page.dayId && dayIds ? dayIds.get(page.dayId) : page.dayId;
+    if (page.dayId && !dayId) return [];
+    return [{ ...page, section: remap(page.section), ...(dayId ? { dayId } : {}) }];
+  });
+  return {
+    ...copy, sections: copy.sections.map(remap),
+    ...(copy.pdfs ? { pdfs: copy.pdfs.map((pdf) => ({ ...pdf, id: remap(pdf.id) })) } : {}),
+    ...(copy.placements ? { placements: Object.fromEntries(Object.entries(copy.placements).map(([id, value]) => [remap(id), value])) } : {}),
+    ...(copy.pageLayouts ? { pageLayouts: Object.fromEntries(Object.entries(copy.pageLayouts).map(([id, value]) => [remap(id), value])) } : {}),
+    ...(copy.callSheetDayIds && dayIds ? { callSheetDayIds: copy.callSheetDayIds.flatMap((id) => {
+      const next = dayIds.get(id);
+      return next ? [next] : [];
+    }) } : {}),
+    ...(copy.pageArrangement ? { pageArrangement: {
+      order: mapSources(copy.pageArrangement.order), removed: mapSources(copy.pageArrangement.removed),
+    } } : {}),
+  };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+export function isProductionFolder(value: unknown): value is ProductionFolder {
+  if (!isRecord(value) || !Array.isArray(value.sections) ||
+      value.sections.length !== new Set(value.sections).size) return false;
+  const ids = new Set<string>();
+  if (value.pdfs !== undefined && (!Array.isArray(value.pdfs) || !value.pdfs.every((pdf: unknown) => {
+    if (!isRecord(pdf) || typeof pdf.id !== 'string' || !pdf.id.startsWith('folder-pdf-') ||
+      ids.has(pdf.id) || typeof pdf.name !== 'string' || !pdf.name.trim() ||
+      !Number.isSafeInteger(pdf.pages) || Number(pdf.pages) < 1 ||
+      (pdf.assetId !== undefined && (typeof pdf.assetId !== 'string' || !isAssetRef(pdf.assetId)))) return false;
+    ids.add(pdf.id);
+    return true;
+  }))) return false;
+  const known = (id: unknown): id is string => typeof id === 'string' && (isBuiltInPrintSection(id) || ids.has(id));
+  if (!value.sections.every(known)) return false;
+  if (value.pageArrangement !== undefined && !isPacketPageArrangement(value.pageArrangement, known)) return false;
+  if (value.callSheetDayIds !== undefined && (!Array.isArray(value.callSheetDayIds) ||
+      value.callSheetDayIds.length !== new Set(value.callSheetDayIds).size ||
+      !value.callSheetDayIds.every((id) => typeof id === 'string' && id.length > 0))) return false;
+  if (value.placements !== undefined && (!isRecord(value.placements) ||
+    !Object.entries(value.placements).every(([id, placement]) => {
+      if (!known(id) || !isRecord(placement)) return false;
+      const { x, y, scale } = placement;
+      if (typeof x !== 'number' || typeof y !== 'number' || typeof scale !== 'number') return false;
+      const fitted = fitPagePlacement({ x, y, scale });
+      return x === fitted.x && y === fitted.y && scale === fitted.scale;
+    }))) return false;
+  if (value.pageLayouts !== undefined && (!isRecord(value.pageLayouts) ||
+      !Object.entries(value.pageLayouts).every(([section, pages]) =>
+        (section === CONTENTS_SECTION || known(section)) && isRecord(pages) &&
+        Object.entries(pages).every(([page, settings]) => /^[1-9]\d{0,7}$/.test(page) && validPrintPageOverride(settings))))) return false;
+  return (value.options === undefined || validOptions(value.options)) &&
+    (value.presentation === undefined || isFolderPresentation(value.presentation));
+}
+
+function validOptions(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { calendar, floorplan, linedscript, equipment, storyboard, shotlist } = value;
+  return (calendar === undefined || (isRecord(calendar) && Array.isArray(calendar.views) &&
+      calendar.views.length > 0 && calendar.views.length === new Set(calendar.views).size &&
+      calendar.views.every((view) => CALENDAR_PRINT_VIEWS.some((choice) => choice === view)) &&
+      (calendar.month === undefined || (typeof calendar.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(calendar.month))))) &&
+    (floorplan === undefined || (isRecord(floorplan) && typeof floorplan.blueprint === 'boolean' &&
+      typeof floorplan.scene3d === 'boolean' && (floorplan.blueprint || floorplan.scene3d) &&
+      (floorplan.sceneView === undefined || isSceneRenderView(floorplan.sceneView)) &&
+      (floorplan.format === undefined || isBlueprintPresentation(floorplan.format)))) &&
+    (linedscript === undefined || (isRecord(linedscript) && (linedscript.scope === 'lined' || linedscript.scope === 'full') &&
+      typeof linedscript.titlePage === 'boolean' && typeof linedscript.bold === 'boolean' && typeof linedscript.sceneNumbers === 'boolean')) &&
+    (equipment === undefined || (isRecord(equipment) && (equipment.scope === 'current' || equipment.scope === 'all') &&
+      (equipment.contents === 'all' || equipment.contents === 'gear' || equipment.contents === 'props'))) &&
+    (storyboard === undefined || (isRecord(storyboard) && typeof storyboard.omitBlank === 'boolean')) &&
+    (shotlist === undefined || (isRecord(shotlist) && typeof shotlist.thumbnails === 'boolean' &&
+      SHOT_LIST_BOARD_SIZES.some((size) => size === shotlist.thumbnailSize)));
+}
