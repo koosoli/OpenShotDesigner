@@ -238,10 +238,10 @@ describe('FloorPlanCanvas — accessible structure', () => {
   const svgOf = (container: HTMLElement) =>
     container.querySelector('#floor-plan-svg') as SVGElement | null;
 
-  it('presents the plan as a labelled image rather than an anonymous graphic', async () => {
+  it('exposes a labelled group that can contain interactive storyboard controls', async () => {
     const { container } = await mountCanvas();
     const svg = svgOf(container);
-    expect(svg?.getAttribute('role')).toBe('img');
+    expect(svg?.getAttribute('role')).toBe('group');
     expect((svg?.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);
   });
 
