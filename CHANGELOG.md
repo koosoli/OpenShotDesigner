@@ -4,6 +4,43 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.20.0] - 2026-12-10
+
+### Added
+
+- Production documents with editable cover, synopsis, treatment, note of intent
+  and notes, with fonts, resizable images and tables.
+- Four cover templates. The photo cover has a crop editor, movable title and
+  resizable frame that can fill the page.
+- A production-folder designer with live PDF previews, drag-and-drop sections
+  and pages, imported PDFs, call sheets for chosen shooting days, and automatic
+  contents and page numbers.
+- A **Templates** button on the floor plan and in quick search, including a
+  furnished 24-seat classroom scaled to the actor symbols.
+
+### Changed
+
+- The print studio offers per-sheet orientation and scaling, calendar list,
+  timeline and month views, and gear-only or props-only manifests. Printing and
+  PDF download use the same rendered pages.
+- The gear list groups all departments in a compact table. Removing a derived
+  row from the manifest keeps its placement on the plan.
+- Live 3D follows blocking playback. The viewfinder slows pan and tilt for
+  longer lenses, and floor-plan storyboard thumbnails reopen their captured
+  image for editing.
+- The timeline shows each shooting day's crew call and planned wrap, including
+  overnight wraps.
+
+### Fixed
+
+- Older project files with stale camera-to-shot links can open again. Portable
+  `.osd` files carry the dossier settings, images and attached PDFs.
+- Screenplay character shortcuts follow the names currently used in the script.
+- Virtual viewfinder captures appear on the storyboard. The floor-plan asset
+  picker closes with Escape or a click on the blank canvas.
+- Location map requests send a referrer to OpenStreetMap and display tile
+  failures in the picker.
+
 ## [1.19.1] - 2026-12-03
 
 - The plan is fitted to the canvas when a project is created or opened, and stays fitted while panels open, the navigator collapses or the window resizes, until you zoom or pan yourself.

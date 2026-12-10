@@ -4,7 +4,7 @@
 
 <img src="logo/big.png" alt="Open Shot Designer" width="320" />
 
-[![Version](https://img.shields.io/badge/version-1.19.1-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.20.0-blue)](CHANGELOG.md)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/koosoli)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/koosoli)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Try_it_now-00C853)](https://koosoli.github.io/OpenShotDesigner/)
@@ -20,11 +20,16 @@ A screenplay is optional: nothing outside the script tools requires one, so conc
 
 **Try it live:** <https://koosoli.github.io/OpenShotDesigner/>
 
-**Current release:** v1.19.1 — see [CHANGELOG.md](CHANGELOG.md) for release notes.
+**Current release** v1.20.0. [Release notes](CHANGELOG.md)
 
 The floor plan includes a live 3D view with orbit, pan and zoom, an optional
 lighting preview, and a 3D camera viewfinder. Add a 3D snapshot to your printed
 blueprint or PDF without leaving the app.
+
+Write a cover, synopsis or note of intent in **Documents**, then build a
+production dossier from reports, schedules, call sheets and outside PDFs in
+**Export & Print Studio**. The project file carries the documents, attachments
+and print layout together. [See the dossier workflow](#assemble-and-print-a-production-dossier)
 
 ---
 
@@ -53,6 +58,7 @@ Line a speech in the script and a camera lands on the floor plan, a row appears 
 Every screenshot below is the app running the bundled example production — the
 one you get by ticking **"Start with the example scenes"**, or from
 **Templates → Fill empty modules with examples** in a project you already have.
+The photo-cover example uses a still rendered from the bundled scene.
 
 ### Block the scene, and the shot list writes itself
 
@@ -61,6 +67,10 @@ one you get by ticking **"Start with the example scenes"**, or from
 Cameras, actors, lights, props and walls on a scaled plan, with movement paths
 drawn as you set them. Each camera on the plan *is* a row in the shot list — and
 a lining in the script, and a frame on the board.
+
+Open **Templates** in the drawing toolbar for a furnished **Classroom · 24 seats**.
+Its desks are scaled to the actor symbols, and furniture labels are hidden on
+the plan. **Shift+Space** can also find built-in templates and saved assemblies.
 
 ### Preview the scene and its lighting in 3D
 
@@ -99,13 +109,15 @@ symbols keep the inspector controls.
 The 3D camera viewfinder has the same **Simulate lighting** option, with the
 same ambient and tilt settings, so a shot can be checked through its lens. Lamps
 without a stored tilt stay upright in the viewfinder model.
+Pan and tilt slow down at longer focal lengths. Double-click an existing
+storyboard thumbnail on the plan to reopen that frame in the viewfinder.
 
 ### Put the 3D view on paper
 
 ![3D snapshot in the print and PDF studio](docs/screenshots/print-3d-view.png)
 
-In **Export & Print Studio → Floor Plan Blueprint**, tick **Include 3D view in
-print / PDF**. The snapshot inherits the scene's Live 3D angle and lighting;
+In **Export & Print Studio → Floor Plan Blueprint → Section settings**, choose
+**2D blueprint**, **3D view**, or both. The snapshot inherits the scene's Live 3D angle and lighting;
 adjust its rotation and tilt or fit the whole scene in the print options.
 Browser printing, the floor-plan PDF and the production pack can include this
 separate image sheet alongside the 2D blueprint. It also works in the complete
@@ -134,6 +146,9 @@ the device camera on the recce. Virtual captures retain the lighting preview.
 Every camera becomes an expandable package with the scene's actual lenses and
 rig; lights carry their Kelvin, intensity and beam angle; track, props and
 cables all appear automatically. Export as a truck manifest or a spreadsheet.
+The compact manifest groups items by department. Unspecified camera models are
+listed as **Generic camera**. Removing a row from the manifest keeps the
+placement on the plan.
 
 ### Schedule it like an AD
 
@@ -143,6 +158,14 @@ A real strip board: shooting days, drag-or-tap placement from the unscheduled
 pool, time estimates, meal and company-move banners, day totals and conflict
 warnings. Scenes, setups *and* individual shots are all schedulable — so a
 project with no screenplay schedules just as well.
+
+### Read the whole production timeline
+
+![Production timeline with a separate column for each shooting day](docs/screenshots/production-timeline.png)
+
+Each calendar day has its own column. Shooting days show crew call and planned
+wrap, including wraps after midnight. The print studio offers list, timeline
+and month layouts, and can include several views in the same dossier.
 
 ### The AD's paperwork: one-liner, DOOD and the time report
 
@@ -284,13 +307,66 @@ success and attaches nothing:
   rather than hiding it. A log that slips by one clip would otherwise attach
   every later row to the wrong shot.
 
-### Print the whole package
+### Assemble and print a production dossier
 
-![Export and print studio](docs/screenshots/export.png)
+![Production folder with individual page ordering and a table of contents preview](docs/screenshots/export.png)
 
-Floor plan, shot list, gear manifest, DMX patch, storyboards, lined script,
-breakdown reports, sides, stripboard, coverage matrix, contact list and mood
-board — in one print job, with your production logo on the paperwork.
+In **Export & Print Studio → Production folder**, drag available sections into
+the folder and arrange them in print order. Each section opens its actual PDF
+pages automatically. Browse the pages, move the section, or resize it by the
+corner. The placement applies to each page in the section. **Single document**
+prints an individual section using the same PDF renderer.
+
+Open **Folder formatting** to set the cover title, add a table of contents
+and control continuous page numbering. The contents page follows the cover
+when the cover is first. **Preview table of contents** jumps to the printed
+index and **Preview whole folder** lets you browse from the first sheet to the
+last. Set the orientation and scale of each sheet in that preview. The page
+picker shows the printed page number and section. **Edit source** jumps to the
+workspace that supplies a section.
+
+Use **Add dossier essentials** for a cover, synopsis, treatment and note of
+intent. Add outside documents with **Import PDFs** or drop PDF files directly
+into the order list. The original paper sizes and orientation are kept in the
+combined PDF. Section settings include any combination of list, timeline and
+month calendar pages, screenplay title page and cue formatting, and gear or
+props filtering. Add **Call Sheets** and tick the shooting days to include.
+The catalog also includes shooting schedules, continuity and set reports, budget,
+location/scout and task reports. Open **Preview whole folder → Arrange pages**
+to drag individual sheets into order, including call sheets and imported PDFs.
+Remove and restore sheets there as needed. The contents and page numbers update
+with the assembled folder. The order, placement, individual sheet settings,
+selected call sheet days and imported PDF files travel with the
+`.osd` project package. For the blueprint, **Drawing size** can use more of
+the sheet with narrower margins and less blank canvas. Set A4, A3 or Letter,
+portrait or landscape, and an optional printed title block. Single blueprints
+can also use their own first page number.
+
+### Design a cover and write production documents
+
+![Photo cover with a resizable full-page image frame](docs/screenshots/photo-cover.png)
+
+Open **Documents** in the left navigator to write your cover, synopsis,
+treatment, note of intent or production notes. Format text directly on the page, insert and resize images,
+or insert a table and add rows and columns. Choose a sans serif, serif or
+monospace typeface in **Document font**. Documents and images are saved
+with the project and can be printed individually or included in the folder.
+On the **Production cover** tab, choose the framed **Classic dossier**, terracotta
+**Pitch cover** or blue **Crew packet**. **Use template** fills in available
+production details. **Apply layout only** styles the existing cover while
+keeping its text and images. The cover layout travels with the project and
+appears in the editor, folder preview and PDF.
+
+Choose **Photo cover** to add your own cover image. Turn on **Crop photo**
+to zoom or drag the image within its frame. Drag the title over the photo or
+focus it and use the arrow keys to position it. The uncropped image, crop and
+title positions are saved in the project package. The PDF embeds the visible
+crop.
+
+Use **Edit photo frame** to move the frame or resize it by any corner. Drag to
+the edges for custom bleed, or select **Full page** for an edge-to-edge photo.
+**Include extra cover text** lets you add the saved credits after a full-page
+photo. The frame dimensions travel with the project.
 
 ## Features
 
@@ -592,7 +668,11 @@ npm run build
 # regenerate the bundled fixture snapshot in src/generated/
 npm run fixtures:build
 
-# regenerate the README screenshots (needs the dev server running)
+# refresh the production gallery from a fresh demo project
+npm exec --no -- playwright install chromium
+node scripts/capture-production-gallery.mjs
+
+# capture additional workspace screenshots
 node scripts/capture-screenshots.mjs
 
 # preview the production build locally
