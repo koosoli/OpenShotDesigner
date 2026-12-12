@@ -4,6 +4,29 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.21.0] - 2026-12-12
+
+### Added
+
+- Append Word `.docx` text and tables to editable production documents, or
+  import Word and JSON Canvas `.canvas` files as production folder PDF sections.
+- Merge outside PDFs and folder attachments locally. Choose page ranges,
+  reorder sources and download the result or attach it to the folder.
+- Search and pin workspaces, focus on the floor plan or writing area, and
+  navigate inspector settings, cues and takes directly.
+
+### Changed
+
+- Refreshed the logo, project library, desktop and mobile layouts, and
+  production workspaces in light and dark themes.
+- Portable `.osd` packages reuse the existing format for editable text and
+  PDF attachments. Save with media to take converted and merged PDFs with you.
+
+### Fixed
+
+- Corrected cue timeline scaling and aligned daily fleet totals in Logistics
+  and printed reports. Missing weights stay unknown.
+
 ## [1.20.0] - 2026-12-10
 
 ### Added

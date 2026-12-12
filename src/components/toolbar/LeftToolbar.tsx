@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { usePaletteCapacity } from './usePaletteCapacity';
 import { toggleShortcutSheet } from '../common/ShortcutSheet';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useDialogs } from '../dialog/DialogProvider';
@@ -132,9 +133,7 @@ export const LeftToolbar: React.FC = () => {
   const floorplanInputRef = useRef<HTMLInputElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const { isCompact, isTiny } = useBreakpoint();
-  // How many tool buttons fit in the palette's height. The bar never scrolls:
-  // whatever doesn't fit moves into the overflow flyout.
-  const [fitCount, setFitCount] = useState(Infinity);
+  const fitCount = usePaletteCapacity(asideRef);
 
   useEffect(() => {
     if (!openSubmenu) return;
@@ -172,25 +171,6 @@ export const LeftToolbar: React.FC = () => {
   };
 
   const isLight = theme === 'light';
-
-  useLayoutEffect(() => {
-    const aside = asideRef.current;
-    if (!aside) return;
-
-    const measure = () => {
-      const buttonPx = isCompact ? 36 : 40;
-      const gapPx = isCompact ? 4 : 6;
-      // Quick search + divider + overflow button + upload button keep their slots.
-      const reserved = (buttonPx + gapPx) * 4 + 24;
-      const available = aside.clientHeight - reserved;
-      setFitCount(Math.max(3, Math.floor(available / (buttonPx + gapPx))));
-    };
-
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(aside);
-    return () => observer.disconnect();
-  }, [isCompact]);
 
   const toggleSubmenu = (tool: ToolItem) => {
     const key = tool.submenuKey ?? (tool.id as Submenu);
@@ -363,7 +343,7 @@ export const LeftToolbar: React.FC = () => {
 
   // On a phone the palette keeps the primary tools, and on any short screen it
   // keeps as many as fit; the rest move into the overflow flyout.
-  const capacity = Math.max(3, Math.min(fitCount, isTiny ? PRIMARY_TOOL_IDS.length : tools.length));
+  const capacity = Math.min(fitCount, isTiny ? PRIMARY_TOOL_IDS.length : tools.length);
   const ordered = isTiny
     ? [...tools].sort((a, b) => {
         const rank = (id: ActiveTool) => (PRIMARY_TOOL_IDS.includes(id) ? 0 : 1);

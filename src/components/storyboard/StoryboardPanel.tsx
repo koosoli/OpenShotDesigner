@@ -1,5 +1,6 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { PanelTitle } from '../common/PanelHeader';
+import { BoardScale } from '../common/BoardScale';
 import { useDismiss } from '../common/useDismiss';
 import {
   ArrowRight,
@@ -58,6 +59,7 @@ export const StoryboardPanel: React.FC = () => {
   const isLight = theme === 'light';
   const hideBlankWaypoints = displaySettings.hideBlankStoryboardWaypoints ?? false;
   const [openWaypointsShotId, setOpenWaypointsShotId] = useState<string | null>(null);
+  const [frameWidth, setFrameWidth] = useState(320);
   const waypointsCardRef = useRef<HTMLDivElement>(null);
   useDismiss(openWaypointsShotId !== null, useCallback(() => setOpenWaypointsShotId(null), []), waypointsCardRef);
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
@@ -246,8 +248,9 @@ export const StoryboardPanel: React.FC = () => {
           icon={<ImageIcon />}
           title="Storyboard"
           count={shots.length}
-          subtitle="One frame per camera keyframe · drag to arrange (the shot list keeps its own order)"
+          subtitle="Drag frames to arrange them without reordering shots."
         />
+        <BoardScale value={frameWidth} onChange={setFrameWidth} />
 
         {/* Aspect ratio of every frame (and of the storyboards on the plan) */}
         <label className="flex items-center gap-1" title="Storyboard aspect ratio">
@@ -311,7 +314,8 @@ export const StoryboardPanel: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))] @5xl/workspace:gap-4 @5xl/workspace:[grid-template-columns:repeat(auto-fill,minmax(320px,1fr))]">
+          <div className="frame-grid grid items-start gap-4"
+            style={{ gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, ${frameWidth}px), 1fr))` }}>
             {shots.map((shot: Shot, index) => {
               const camera = cameras.find((item) => item.id === shot.cameraId);
               const isSelected = selectedShotId === shot.id;

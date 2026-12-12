@@ -282,7 +282,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
                   className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize hover:bg-white/50 rounded-l"
                   title="Drag start"
                 />
-                <span className="px-2 truncate pointer-events-none">{event.title}</span>
+                <span className="px-2 py-1 rounded bg-black/60 truncate pointer-events-none">{event.title}</span>
                 <span
                   onPointerDown={startDrag('event', event.id, 'resize-end')}
                   className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize hover:bg-white/50 rounded-r"

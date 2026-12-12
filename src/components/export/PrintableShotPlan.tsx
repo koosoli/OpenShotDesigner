@@ -121,9 +121,8 @@ import { PrintPageLayout } from './PrintPageLayout';
 import { PrintSectionSettings, type PrintSettings } from './PrintSectionSettings';
 import { useProductionFolder } from './useProductionFolder';
 import { useSceneView } from '../canvas/useSceneView';
-import { importFolderPdf } from '../../utils/pdf/folderPdfAssets';
 import { WRITING_PRINT_SECTIONS, type WritingKind } from '../../domain/productionWriting/document';
-import type { FolderPdf, FolderPrintOptions } from '../../domain/printing/productionFolder';
+import type { FolderPrintOptions } from '../../domain/printing/productionFolder';
 import { updatePrintPageLayout, type PrintPageLayoutOverride } from '../../domain/printing/pageLayout';
 import { PrintSectionSourceButton } from './PrintSectionSourceButton';
 import { CallSheetPrintSettings } from './CallSheetPrintSettings';
@@ -151,7 +150,7 @@ export const PrintableShotPlan: React.FC = () => {
   const [defaultShowStoryboards, setDefaultShowStoryboards] = useState(false);
   // Board size follows the shot list's S/M/L/XL, and changing it here changes it there.
   const [defaultBoardSize, setDefaultBoardSize] = useState<ShotListBoardSize>(readShotListBoardSize);
-  const { folder, updateFolder } = useProductionFolder();
+  const { folder, updateFolder, addDocuments } = useProductionFolder();
   const sceneView = useSceneView(project.id + ':' + activeSetup.id);
   const settings: PrintSettings = {
     calendar: folder.options?.calendar ?? { views: ['list'] },
@@ -341,7 +340,7 @@ export const PrintableShotPlan: React.FC = () => {
     dialog.focus();
 
     const handleTabKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab') return;
+      if (event.key !== 'Tab' || dialog.querySelector('dialog[open]')) return;
       const focusable = getFocusable();
       if (focusable.length === 0) {
         // Nothing to move to, but focus must still not escape the dialog.
@@ -637,26 +636,6 @@ export const PrintableShotPlan: React.FC = () => {
         onChange={(event) => setCrewShowRates(event.target.checked)} /> Include rates (producer copy)</label>
     </fieldset>}
   </>;
-
-  const addPdfs = async (files: File[], slot?: number, replaceId?: string) => {
-    const imports = await Promise.allSettled((replaceId ? files.slice(0, 1) : files).map(importFolderPdf));
-    const documents: FolderPdf[] = [];
-    const errors: string[] = [];
-    for (const result of imports) {
-      if (result.status === 'fulfilled') documents.push(result.value);
-      else errors.push(result.reason instanceof Error ? result.reason.message : 'A selected PDF could not be imported.');
-    }
-    if (documents.length) updateFolder((current) => {
-      if (replaceId) return { ...current, pdfs: current.pdfs?.map((pdf) => pdf.id === replaceId ? { ...documents[0], id: pdf.id } : pdf) };
-      const index = slot ?? current.sections.length;
-      return {
-        ...current, pdfs: [...(current.pdfs ?? []), ...documents],
-        sections: [...current.sections.slice(0, index), ...documents.map((pdf) => pdf.id), ...current.sections.slice(index)],
-      };
-    }, replaceId ? 'Replace imported PDF' : 'Import PDFs to production folder');
-    if (errors.length) await notice({ title: 'Some PDFs could not be imported', message: errors.join('\n') });
-    return replaceId ?? documents[0]?.id;
-  };
 
   const handlePdf = async (print: boolean, selection = sections) => {
     setIsDownloadingPdf(true);
@@ -1136,7 +1115,7 @@ export const PrintableShotPlan: React.FC = () => {
             ...current, sections: next, pageArrangement: moved ? moveArrangedSection(current.pageArrangement, moved, next) : current.pageArrangement,
           }), 'Arrange production folder')}
           onArrangePages={(change) => updateFolder((current) => ({ ...current, pageArrangement: change(current.pageArrangement) }), 'Arrange folder pages')}
-          onSingle={setExportSection} onPrintPdf={(id) => void handlePdf(true, [id])} onImport={addPdfs}
+          onSingle={setExportSection} onPrintPdf={(id) => void handlePdf(true, [id])} onImport={addDocuments}
           onPlacement={(id, placement) => updateFolder((current) => ({ ...current, placements: { ...current.placements, [id]: placement } }), 'Position print section')}
           onPreview={getPreview} onPreviewFolder={getFolderPdf} onPageLayout={changePageLayout}
           onFormat={(patch) => updateFolder((current) => ({ ...current, presentation: { ...current.presentation, ...patch } }), 'Format production folder')}

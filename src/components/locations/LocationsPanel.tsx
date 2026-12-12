@@ -36,6 +36,7 @@ import { removeLocationCommand, setLocationsCommand } from '../../domain/command
 import type { Location } from '../../domain/locations';
 import { parseSceneHeading } from '../../domain/script/logic';
 import { LocationScoutSection, SCOUT_STATUS } from './LocationScoutSection';
+import { LocationSummary } from './LocationSummary';
 
 const LOCATION_TYPES: LocationType[] = ['location', 'studio', 'stage', 'venue', 'arena', 'outdoor', 'other'];
 
@@ -102,6 +103,17 @@ export const LocationsPanel: React.FC = () => {
 
   // New-location form state (session-only UI state — rule 38).
   const [newName, setNewName] = useState('');
+  const [search, setSearch] = useState('');
+  // Keep the result set stable while a matching name, address or status is being edited.
+  const [results, setResults] = useState<Set<string> | null>(null);
+  const matches = search.trim() && results ? locations.filter(loc => results.has(loc.id)) : locations;
+  function searchLocations(value: string) {
+    setSearch(value);
+    const query = value.trim().toLowerCase();
+    setResults(query ? new Set(locations.filter(loc => [
+      loc.name, loc.address, TYPE_LABELS[loc.type], loc.scout?.status && SCOUT_STATUS[loc.scout.status].label,
+    ].some(text => text?.toLowerCase().includes(query))).map(loc => loc.id)) : null);
+  }
   const [newType, setNewType] = useState<LocationType>('location');
   /** Per-location geocode session state (rule 38: never persisted). */
   const [geocodingId, setGeocodingId] = useState<string | null>(null);
@@ -120,6 +132,7 @@ export const LocationsPanel: React.FC = () => {
       { domain: 'project' },
     );
     setNewName('');
+    setSearch('');
     setNewType('location');
   };
 
@@ -240,9 +253,6 @@ export const LocationsPanel: React.FC = () => {
       ? 'border-slate-300 text-slate-700 hover:bg-slate-200/70'
       : 'border-slate-700 text-slate-300 hover:bg-slate-800'
   }`;
-  const chipClass = `px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
-    'bg-surface-muted text-ink-soft'
-  }`;
 
   return (
     <div className={`h-full overflow-y-auto p-3 space-y-3 select-none bg-surface`}>
@@ -255,7 +265,7 @@ export const LocationsPanel: React.FC = () => {
       />
 
       {/* New location */}
-      <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="flex items-center gap-2 flex-wrap bg-surface-sunken border border-line rounded-xl p-3">
         <input
           value={newName}
           onChange={(e) => setNewName(e.target.value)}
@@ -292,28 +302,23 @@ export const LocationsPanel: React.FC = () => {
         </EmptyState>
       )}
 
+      {locations.length > 0 && (
+        <div className="flex gap-2 items-center text-xs text-ink-muted">
+          <input type="search" aria-label="Search locations" placeholder="Search name, address, type or status…"
+            className={`${inputClass} flex-1 min-w-0`} value={search} onChange={e => searchLocations(e.target.value)} />
+          <span role="status">{matches.length} of {locations.length}</span>
+          {search && <button className="p-2 text-accent-ink font-semibold" onClick={() => setSearch('')}>Clear</button>}
+        </div>
+      )}
+      {locations.length > 0 && !matches.length && <p className="text-sm text-ink-muted">No matching locations.</p>}
       <ul className="space-y-2">
-        {locations.map((loc) => {
+        {matches.map((loc) => {
           const master = masterSetupByLocation.get(loc.id);
           const usageCount = setupsUsingLocation.get(loc.id) ?? 0;
           return (
             <li key={loc.id}>
               <details className={`group rounded-xl border ${cardClass}`}>
-                <summary className="min-h-11 px-3 flex items-center gap-2 cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
-                  <MapPin className="w-3.5 h-3.5 text-accent-ink" />
-                  <span className="flex-1 min-w-0 text-xs font-bold truncate">{loc.name}</span>
-                  {loc.scout?.status && (
-                    <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${SCOUT_STATUS[loc.scout.status].className}`}>
-                      {SCOUT_STATUS[loc.scout.status].label}
-                    </span>
-                  )}
-                  <span className={chipClass}>{TYPE_LABELS[loc.type]}</span>
-                  {(loc.referenceAssetIds ?? []).length > 0 && (
-                    <span className={`text-[10px] ${mutedText}`} title="Scout photos">{loc.referenceAssetIds.length} photo{loc.referenceAssetIds.length === 1 ? '' : 's'}</span>
-                  )}
-                  <span className={`text-[10px] ${mutedText}`}>{usageCount} scene{usageCount === 1 ? '' : 's'}</span>
-                  <span className="text-slate-400 transition-transform group-open:rotate-90">›</span>
-                </summary>
+                <LocationSummary location={loc} scenes={usageCount} />
                 <div className={`p-2.5 pt-2 border-t space-y-2 border-line-strong`}>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <MapPin className={`w-3.5 h-3.5 flex-shrink-0 text-ink-subtle`} />
@@ -344,7 +349,7 @@ export const LocationsPanel: React.FC = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 @2xl/workspace:grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">
                   <span className={`text-[10px] font-medium ${mutedText}`}>Address</span>
                   <input

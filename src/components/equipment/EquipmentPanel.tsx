@@ -2,6 +2,7 @@ import { CompactManifest } from './CompactManifest';
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ViewSwitcher } from '../common/ViewSwitcher';
 import { PanelTitle } from '../common/PanelHeader';
+import { PanelMenu } from '../common/PanelMenu';
 import { useDismiss } from '../common/useDismiss';
 import { usePersistentUiState } from '../../utils/usePersistentUiState';
 import { createPortal } from 'react-dom';
@@ -771,12 +772,12 @@ export const EquipmentPanel: React.FC = () => {
               <MoreHorizontal className="w-4 h-4" />
             </button>
             {isGearActionsOpen && (
-              <div className={`absolute right-0 top-9 z-30 w-48 rounded-lg border p-1 shadow-xl border-line-strong bg-surface`}>
+              <PanelMenu className="absolute right-0 top-9 z-30 w-48 rounded-lg border p-1 shadow-xl border-line-strong bg-surface">
                 <button onClick={() => { handleExportCsv(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />CSV export</button>
                 <button onClick={() => { void handleDownloadPdf(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileText className="w-3.5 h-3.5 text-sky-600" />PDF export</button>
                 <button onClick={() => { openExportModal('equipment'); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><Printer className="w-3.5 h-3.5 text-sky-600" />Print preview</button>
                 {scope === 'current' && (activeSetup.customEquipment || []).length > 0 && <button onClick={() => { void confirm({ title: 'Reset scene equipment?', message: 'Clear overrides and restore equipment excluded from this scene’s manifest? Hand-added items are kept.', confirmLabel: 'Reset', danger: true }).then((confirmed) => { if (confirmed) resetSceneEquipment(); }); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30`}><RotateCcw className="w-3.5 h-3.5" />Reset overrides</button>}
-              </div>
+              </PanelMenu>
             )}
           </div>
         </div>

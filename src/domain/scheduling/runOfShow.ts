@@ -79,7 +79,7 @@ export const moveCueInList = (
 };
 
 /** Parse 'HH:MM' or 'HH:MM:SS' into seconds; returns null when unparseable. */
-const parseTimeToSeconds = (value: string): number | null => {
+export const parseTimeToSeconds = (value: string): number | null => {
   const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
   if (!match) return null;
   const h = Number(match[1]);
@@ -131,6 +131,35 @@ export const computeCueStarts = (
 
   return out;
 };
+
+/** Fit the visual strip to the actual cues, including gaps but not hours of empty space before the show. */
+export function cueTimeline(cues: RunOfShowCue[], showStartSeconds?: number) {
+  const starts = new Map(computeCueStarts(cues, showStartSeconds).map(row => [row.cueId, row.startSeconds]));
+  const resolved: { cue: RunOfShowCue; start: number; duration: number | null }[] = [];
+  const unresolved: RunOfShowCue[] = [];
+  let first = Infinity;
+  let last = -Infinity;
+  for (const cue of cues) {
+    const start = starts.get(cue.id);
+    if (start == null) {
+      unresolved.push(cue);
+      continue;
+    }
+    const duration = cue.plannedDurationSeconds ?? null;
+    resolved.push({ cue, start, duration });
+    first = Math.min(first, start);
+    last = Math.max(last, duration === null ? start : start + duration);
+  }
+  const span = Math.max(60, last - first);
+  return {
+    unresolved,
+    resolved: resolved.map(row => ({
+      ...row,
+      leftPct: (row.start - first) * 100 / span,
+      widthPct: row.duration === null ? null : row.duration * 100 / span,
+    })),
+  };
+}
 
 /**
  * Total run time in seconds across all cues. Returns `null` when ANY cue

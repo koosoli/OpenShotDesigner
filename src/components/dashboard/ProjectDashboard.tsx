@@ -7,13 +7,13 @@ import {
   Copy,
   Download,
   FileText,
-  FolderOpen,
+  ArrowRight,
+  Search,
   HardDrive,
   Heart,
   History,
   Layers,
   Pencil,
-  Plus,
   Save,
   Server,
   Trash2,
@@ -63,8 +63,8 @@ import {
   type WebdavFile,
 } from '../../utils/cloud/webdav';
 import { listUnreadableProjects, readProject } from '../../utils/projectLibrary';
-import {
-} from '../../domain/workspace';
+import { ProjectStarter } from './ProjectStarter';
+import '../../styles/library.css';
 import { useDialogs } from '../dialog/DialogProvider';
 import {
   applyAssetRemap,
@@ -72,7 +72,6 @@ import {
   listRecentProjectFiles,
   openNativeProjectFile,
   parseProjectFileBytes,
-  supportsNativeProjectOpen,
   type ParsedProjectFile,
 } from '../../utils/nativeProjectFile';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
@@ -132,6 +131,7 @@ export const ProjectDashboard: React.FC = () => {
   const isLight = theme === 'light';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [filter, setFilter] = useState('');
   const [startWithSamples, setStartWithSamples] = useState(false);
   // Read on every render rather than memoised: it is a Map spread, and the
   // registry is filled by readProject as the library hydrates, so any memo key
@@ -176,7 +176,10 @@ export const ProjectDashboard: React.FC = () => {
   const [backupAt, setBackupAt] = useState<string | null>(() => getLastBackupAt());
   const refreshBackupAge = () => setBackupAt(getLastBackupAt());
   useEffect(() => {
-    if (isDashboardOpen) refreshBackupAge();
+    if (isDashboardOpen) {
+      refreshBackupAge();
+      setFilter('');
+    }
   }, [isDashboardOpen]);
   const [cloudTab, setCloudTab] = useState<'drive' | 'nextcloud'>('drive');
   // Nextcloud/WebDAV session: server and user are viewer preferences, the
@@ -210,6 +213,9 @@ export const ProjectDashboard: React.FC = () => {
   const driveDialogRef = useDialogFocusTrap(driveOpen);
 
   if (!isDashboardOpen) return null;
+  const query = filter.trim().toLowerCase();
+  const visibleProjects = projects.filter(entry =>
+    `${entry.title} ${entry.director ?? ''}`.toLowerCase().includes(query));
 
   const handleCreate = () => {
     createNewProject({
@@ -647,19 +653,11 @@ export const ProjectDashboard: React.FC = () => {
       id="project-dashboard"
       className={`fixed inset-0 z-[70] overflow-y-auto bg-surface-sunken`}
     >
-      <div className="max-w-5xl mx-auto px-4 py-6 sm:px-6 sm:py-10">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-2xl bg-sky-500/15 text-accent-ink border border-sky-500/30">
-              <Clapperboard className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Your productions</h1>
-              <p className={`text-xs text-ink-muted`}>
-                Start a new project, or pick up where you left off. Everything is saved in this browser.
-              </p>
-            </div>
+      <div role="group" aria-label="Project library actions" className="bg-surface border-b border-line">
+        <div className="library-width flex items-center justify-between gap-2 py-4">
+          <div className="flex items-center gap-3 font-semibold tracking-tight sm:text-lg">
+            <img src={`${import.meta.env.BASE_URL}open-shot.svg`} alt="" className="size-9" />
+            Open Shot Designer
           </div>
 
           <div className="flex items-center gap-2">
@@ -669,7 +667,7 @@ export const ProjectDashboard: React.FC = () => {
               aria-label="Cloud backup"
               className={`px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 border-line-strong hover:bg-slate-200 dark:hover:bg-slate-800`}
             >
-              <Cloud className={`w-4 h-4 ${driveToken || nextcloud ? 'text-emerald-500' : 'text-sky-500'}`} /> Cloud
+              <Cloud className={`w-4 h-4 ${driveToken || nextcloud ? 'text-emerald-500' : 'text-accent-ink'}`} /> <span className="hidden sm:inline">Cloud</span>
               {(driveToken || nextcloud) && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden />}
             </button>
             <button
@@ -677,7 +675,7 @@ export const ProjectDashboard: React.FC = () => {
               title="Inspect browser media storage"
               className={`px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 border-line-strong hover:bg-surface-muted`}
             >
-              <HardDrive className="w-4 h-4" /> Storage
+              <HardDrive className="w-4 h-4" /> <span className="max-sm:sr-only">Storage</span>
             </button>
             {projects.length > 0 && (
               <button
@@ -692,41 +690,13 @@ export const ProjectDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* New project */}
-        <div className={`border rounded-2xl p-4 mb-6 shadow-sm ${panel}`}>
-          <h2 className="text-xs font-bold uppercase tracking-wide mb-3 flex items-center gap-2">
-            <Plus className="w-4 h-4 text-accent-ink" /> New project
-          </h2>
-          <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
-            <input
-              value={newTitle}
-              onChange={(event) => setNewTitle(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') handleCreate();
-              }}
-              placeholder="Production title (e.g. The Long Walk Home)"
-              className={`${field} sm:flex-1`}
-            />
-            <button
-              onClick={handleCreate}
-              className="px-4 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold flex items-center justify-center gap-1.5"
-            >
-              <Plus className="w-4 h-4" /> Create
-            </button>
-            <button onClick={() => fileInputRef.current?.click()} className={`${ghostButton} justify-center py-2`}>
-              <FolderOpen className="w-3.5 h-3.5" /> Import project file
-            </button>
-            {supportsNativeProjectOpen() && (
-              <button
-                onClick={handleNativeOpen}
-                title="Open a .osd file with write-back: Ctrl+S saves into the same file"
-                className={`${ghostButton} justify-center py-2`}
-              >
-                <FolderOpen className="w-3.5 h-3.5" /> Open…
-              </button>
-            )}
+      </div>
+      <div className="library-width py-5 sm:py-9">
+        <div className="mb-8">
+            <ProjectStarter title={newTitle} samples={startWithSamples} onTitle={setNewTitle}
+              onSamples={setStartWithSamples} onCreate={handleCreate}
+              onImport={() => fileInputRef.current?.click()} onOpen={handleNativeOpen} />
             <input ref={fileInputRef} type="file" accept=".osd,.json,application/json" onChange={handleImport} className="hidden" />
-          </div>
           {listRecentProjectFiles().length > 0 && (
             <div className="mt-3 text-[11px] opacity-80">
               <span className="font-bold uppercase tracking-wide text-[10px]">Recent files: </span>
@@ -742,18 +712,6 @@ export const ProjectDashboard: React.FC = () => {
               ))}
             </div>
           )}
-          <label className="mt-3 flex items-center gap-2 text-[11px] cursor-pointer w-fit">
-            <input
-              type="checkbox"
-              checked={startWithSamples}
-              onChange={(event) => setStartWithSamples(event.target.checked)}
-              className="accent-sky-600"
-            />
-            <span className="text-ink-soft">
-              Start with the example scenes (dialogue coverage + noir interrogation) instead of an empty stage
-            </span>
-          </label>
-
         </div>
 
         {/* Cloud export lives behind the Google button in the header now. */}
@@ -795,22 +753,21 @@ export const ProjectDashboard: React.FC = () => {
         )}
 
         {/* Saved projects */}
-        {projects.length > 0 && backupIsStale(backupAt) && (
-          <div
-            className={`mb-4 rounded-2xl border p-3.5 flex items-center gap-2.5 ${
-              'border-amber-300 dark:border-amber-800 bg-warn-soft text-amber-900 dark:text-amber-100'
-            }`}
-          >
-            <History className="w-4 h-4 flex-shrink-0" />
-            <p className="text-xs">
-              <strong>Last backup {backupAgeText(backupAt)}.</strong> Your productions live in this browser
-              only — back them up with a project's package, file or cloud buttons below, or the Cloud button on top.
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-semibold tracking-tight">Your productions</h1>
+            <span className="rounded-md bg-surface-muted text-ink-muted px-2 py-0.5 text-xs font-semibold">{projects.length}</span>
           </div>
-        )}
-        <h2 className="text-xs font-bold uppercase tracking-wide mb-2 opacity-70">
-          Saved projects {projects.length > 0 && `(${projects.length})`}
-        </h2>
+          <label className="flex items-center gap-2 border border-line-strong rounded-lg bg-surface text-ink-muted px-3 focus-within:border-accent max-sm:w-full">
+            <Search size={16} />
+            <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
+              className="w-full sm:w-56 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
+              placeholder="Search title or director" aria-label="Search productions" />
+          </label>
+        </div>
+        {query && !visibleProjects.length && <p role="status" className="py-6 text-sm text-ink-muted">
+          No matching productions. <button className="text-accent-ink underline" onClick={() => setFilter('')}>Clear search</button>
+        </p>}
 
         {projects.length === 0 ? (
           <div
@@ -823,17 +780,17 @@ export const ProjectDashboard: React.FC = () => {
             <p className="text-xs mt-1">Name your production above and press Create to get started.</p>
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((entry) => {
+          <div className="grid gap-3">
+            {visibleProjects.map((entry) => {
               const isActive = entry.id === activeProjectId;
               return (
                 <div
                   key={entry.id}
-                  className={`relative border rounded-2xl p-3.5 flex flex-col gap-2.5 shadow-sm transition-colors ${panel} ${
-                    isActive ? 'ring-2 ring-sky-500/60' : ''
-                  }`}
+                  className={`library-project ${panel}`}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="library-frame" aria-hidden="true"><Clapperboard size={30} /></div>
+                  <div className="min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2">
                     {renamingId === entry.id ? (
                       <input
                         autoFocus
@@ -855,7 +812,7 @@ export const ProjectDashboard: React.FC = () => {
                     ) : (
                       <button
                         onClick={() => openProjectById(entry.id)}
-                        className="text-left font-bold text-sm leading-snug hover:text-sky-500 transition-colors"
+                        className="text-left font-semibold text-base wrap-anywhere leading-snug hover:text-accent-ink transition-colors"
                       >
                         {entry.title}
                       </button>
@@ -867,7 +824,7 @@ export const ProjectDashboard: React.FC = () => {
                     )}
                   </div>
 
-                  <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-muted`}>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                     <span className="flex items-center gap-1">
                       <Layers className="w-3 h-3" /> {entry.setupCount} scene{entry.setupCount === 1 ? '' : 's'}
                     </span>
@@ -875,21 +832,23 @@ export const ProjectDashboard: React.FC = () => {
                       <Camera className="w-3 h-3" /> {entry.shotCount} shot{entry.shotCount === 1 ? '' : 's'}
                     </span>
                     {entry.hasScript && (
-                      <span className="flex items-center gap-1 text-violet-500">
-                        <FileText className="w-3 h-3" /> script
+                      <span className="flex items-center gap-1">
+                        <FileText className="w-3 h-3" /> Script
                       </span>
                     )}
                   </div>
-                  <p className={`text-[10px] text-ink-subtle`}>
+                  <p className="text-xs text-ink-muted break-words">
                     {entry.director ? `${entry.director} · ` : ''}saved {formatUpdated(entry.updatedAt)}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-1.5 mt-auto pt-1">
+                  </div>
+                  <div className="library-actions">
                     <button
                       onClick={() => openProjectById(entry.id)}
-                      className="px-2.5 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold"
+                      className="library-open rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold"
                     >
                       {isActive ? 'Continue' : 'Open'}
+                      <ArrowRight size={16} />
                     </button>
                     <button
                       onClick={() => {
@@ -924,7 +883,7 @@ export const ProjectDashboard: React.FC = () => {
                           <div
                             role="dialog"
                             aria-label="Save project file format"
-                            className={`absolute left-0 top-full mt-1.5 w-60 border rounded-xl shadow-2xl p-2.5 z-50 space-y-1 ${
+                            className={`absolute -left-16 top-full mt-1.5 w-60 border rounded-xl shadow-2xl p-2.5 z-50 space-y-1 ${
                               'bg-surface border-line text-slate-800 dark:text-slate-100'
                             }`}
                           >
@@ -1038,9 +997,17 @@ export const ProjectDashboard: React.FC = () => {
           </div>
         )}
 
+        {projects.length > 0 && backupIsStale(backupAt) && (
+          <div className="mt-5 flex items-center gap-3 text-xs text-ink-muted">
+            <History className="size-4 shrink-0 text-warn" />
+            <p><strong className="text-warn">Last backup: {backupAgeText(backupAt)}.</strong> Projects are saved in this browser only.
+              {' '}Save a project file or <button onClick={() => setDriveOpen(true)} className="text-accent-ink underline underline-offset-2">set up cloud backup</button>.
+            </p>
+          </div>
+        )}
         {/* Release footer: version, licence, discrete support links. */}
         <footer
-          className={`mt-8 pt-4 border-t flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[10px] ${
+          className={`mt-10 pt-5 border-t flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs ${
             'border-line text-ink-subtle'
           }`}
         >

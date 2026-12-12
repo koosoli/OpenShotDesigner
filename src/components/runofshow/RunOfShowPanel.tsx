@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
+import { PanelTitle } from '../common/PanelHeader';
 import { EmptyState } from '../common/EmptyState';
 import {
   AlertTriangle,
@@ -16,13 +17,14 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { createId } from '../../domain/ids';
 import {
   sortCues,
-  computeCueStarts,
   totalRunTime,
   validateCueList,
 } from '../../domain/scheduling';
 import type { RunOfShowCue } from '../../domain/scheduling';
 import {
   CUE_NOTE_FIELDS,
+  cueTimeline,
+  parseTimeToSeconds,
   moveCueInList,
   renumberCuesByPosition,
   sortAndRenumberCues,
@@ -31,16 +33,6 @@ import { removeRunOfShowCue } from '../../domain';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 
-
-const parseClockToSeconds = (value: string): number | null => {
-  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const h = Number(match[1]);
-  const m = Number(match[2]);
-  const s = match[3] !== undefined ? Number(match[3]) : 0;
-  if (m > 59 || s > 59) return null;
-  return h * 3600 + m * 60 + s;
-};
 
 const formatClock = (seconds: number): string => {
   const norm = ((seconds % 86400) + 86400) % 86400;
@@ -80,15 +72,13 @@ export const RunOfShowPanel: React.FC = () => {
 
   const sorted = useMemo(() => sortCues(cues), [cues]);
 
-  const showStartSeconds = useMemo(() => {
-    const parsed = parseClockToSeconds(showStartText);
-    return parsed === null ? undefined : parsed;
-  }, [showStartText]);
-
-  const starts = useMemo(
-    () => computeCueStarts(sorted, showStartSeconds),
-    [sorted, showStartSeconds]
-  );
+  const timeline = useMemo(() => cueTimeline(sorted, parseTimeToSeconds(showStartText) ?? undefined), [sorted, showStartText]);
+  const list = useRef<HTMLUListElement>(null);
+  function jumpToCue(id: string) {
+    const row = Array.from(list.current?.children ?? []).find(item => item.getAttribute('data-cue') === id);
+    row?.querySelector('input')?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'center' });
+  }
 
   const totalRuntime = useMemo(() => totalRunTime(sorted), [sorted]);
 
@@ -208,29 +198,6 @@ export const RunOfShowPanel: React.FC = () => {
     setDropTargetId(null);
   };
 
-  // --- Timeline geometry ---
-
-  const timeline = useMemo(() => {
-    const resolved: { cue: RunOfShowCue; start: number; duration: number | null }[] = [];
-    const unresolved: RunOfShowCue[] = [];
-    let spanMin = 0;
-    let spanMax = showStartSeconds ?? 0;
-
-    const startMap = new Map(starts.map((s) => [s.cueId, s.startSeconds]));
-    for (const cue of sorted) {
-      const start = startMap.get(cue.id);
-      if (start === null || start === undefined) {
-        unresolved.push(cue);
-        continue;
-      }
-      resolved.push({ cue, start, duration: cue.plannedDurationSeconds ?? null });
-      spanMin = Math.min(spanMin, start);
-      spanMax = Math.max(spanMax, start + (cue.plannedDurationSeconds ?? 0));
-    }
-    const span = Math.max(spanMax - spanMin, 60);
-    return { resolved, unresolved, spanMin, span };
-  }, [sorted, starts, showStartSeconds]);
-
   // --- Styles ---
 
   const surfaceClass = isLight
@@ -257,6 +224,7 @@ export const RunOfShowPanel: React.FC = () => {
     return (
       <li
         key={cue.id}
+        data-cue={cue.id}
         draggable
         onDragStart={handleDragStart(cue.id)}
         onDragEnd={handleDragEnd}
@@ -272,7 +240,7 @@ export const RunOfShowPanel: React.FC = () => {
             : ''
         }`}
       >
-        <div className="flex items-start gap-1 p-2">
+        <div className="cue-row flex items-start gap-1 p-2">
           <span
             title="Drag to reorder (or use the arrow buttons)"
             aria-hidden="true"
@@ -300,7 +268,8 @@ export const RunOfShowPanel: React.FC = () => {
               <ChevronDown className="w-3 h-3" />
             </button>
           </div>
-          <div className="flex-1 min-w-0 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto_auto] gap-1.5 items-center">
+          <div className="cue-fields flex-1 min-w-0 grid gap-2">
+            <label>Cue {index + 1}
             <input
               value={cue.label}
               onChange={(e) => updateCue(cue.id, { label: e.target.value })}
@@ -308,13 +277,15 @@ export const RunOfShowPanel: React.FC = () => {
               aria-label={`Label for cue ${index + 1}`}
               className={`${inputClass} font-medium`}
             />
+            </label>
+            <label>Segment
             <select
               value={cue.segmentId ?? ''}
               onChange={(e) =>
                 updateCue(cue.id, { segmentId: e.target.value || undefined })
               }
               aria-label={`Segment for cue ${index + 1}`}
-              className={`${inputClass} !w-auto min-w-[110px]`}
+              className={inputClass}
             >
               <option value="">— none —</option>
               {segments.map((segment) => (
@@ -323,6 +294,8 @@ export const RunOfShowPanel: React.FC = () => {
                 </option>
               ))}
             </select>
+            </label>
+            <label>Start
             <input
               value={cue.plannedStart ?? ''}
               onChange={(e) =>
@@ -330,8 +303,10 @@ export const RunOfShowPanel: React.FC = () => {
               }
               placeholder="HH:MM"
               aria-label={`Planned start for cue ${index + 1}`}
-              className={`${inputClass} !w-auto w-[76px] font-mono`}
+              className={`${inputClass} font-mono`}
             />
+            </label>
+            <label>Minutes
             <input
               type="number"
               min={0}
@@ -354,8 +329,9 @@ export const RunOfShowPanel: React.FC = () => {
               }}
               placeholder="min"
               aria-label={`Planned duration in minutes for cue ${index + 1}`}
-              className={`${inputClass} !w-auto w-[64px] font-mono`}
+              className={`${inputClass} font-mono`}
             />
+            </label>
           </div>
           <div className="flex flex-shrink-0">
             <button
@@ -387,7 +363,7 @@ export const RunOfShowPanel: React.FC = () => {
         </div>
         {expanded && (
           <div
-            className={`grid grid-cols-1 sm:grid-cols-2 gap-2 px-2 pb-2 pt-1 mx-2 mb-2 rounded-lg border-t ${
+            className={`grid grid-cols-1 @2xl/workspace:grid-cols-2 gap-2 px-2 pb-2 pt-1 mx-2 mb-2 rounded-lg border-t ${
               'border-line bg-surface-sunken'
             }`}
           >
@@ -414,24 +390,11 @@ export const RunOfShowPanel: React.FC = () => {
   };
 
   return (
-    <div className="h-full overflow-y-auto p-3 flex flex-col gap-3">
+    <div className="show-desk h-full overflow-y-auto p-3 space-y-3">
       {/* Header: show start + add */}
       <div className={`rounded-xl border p-2.5 flex flex-wrap items-center gap-2 ${surfaceClass}`}>
-        <h3
-          className={`text-xs font-bold flex items-center gap-1.5 mr-auto ${
-            'text-ink-soft'
-          }`}
-        >
-          <ListOrdered className="w-3.5 h-3.5" />
-          Run of Show
-          <span
-            className={`px-1.5 py-0.5 text-[10px] font-mono rounded-full ${
-              'bg-surface-muted text-ink-soft'
-            }`}
-          >
-            {sorted.length}
-          </span>
-        </h3>
+        <PanelTitle title="Run of Show" icon={<ListOrdered />} count={sorted.length} className="mr-auto"
+          subtitle={`Total runtime: ${totalRuntime === null ? 'Unknown · missing durations' : formatDuration(totalRuntime)}`} />
         <label className="flex items-center gap-1.5">
           <span className={`text-xs flex items-center gap-1 ${mutedText}`}>
             <Clock className="w-3.5 h-3.5" />
@@ -442,7 +405,7 @@ export const RunOfShowPanel: React.FC = () => {
             onChange={(e) => setShowStartText(e.target.value)}
             placeholder="20:00"
             aria-label="Show start time"
-            className={`${inputClass} !w-auto w-[80px] font-mono`}
+            className={`${inputClass} !w-24 font-mono`}
           />
         </label>
         {/* The show caller works from paper, and the printed sheet uses the
@@ -464,37 +427,41 @@ export const RunOfShowPanel: React.FC = () => {
 
       {/* Timeline strip */}
       <div className={`rounded-xl border p-2.5 flex flex-col gap-2 ${surfaceClass}`}>
+        {sorted.length > 0 && <div className="flex items-center flex-wrap gap-2">
+          <h3 className="mr-auto">Cue timeline</h3>
+          <select aria-label="Jump to cue" className={`${inputClass} !w-auto max-w-full`} value="" onChange={e => jumpToCue(e.target.value)}>
+            <option value="" disabled>Jump to cue…</option>
+            {sorted.map((cue, i) => <option key={cue.id} value={cue.id}>{i + 1} · {cue.label || 'Untitled'}</option>)}
+          </select>
+        </div>}
         <div
-          className={`relative h-10 rounded-lg overflow-hidden border ${
+          className={`relative h-14 rounded-lg overflow-hidden border ${
             'border-line-strong bg-surface'
           }`}
-          role="img"
+          role="group"
           aria-label="Cue timeline"
         >
-          {timeline.resolved.map(({ cue, start, duration }) => {
-            const leftPct = ((start - timeline.spanMin) / timeline.span) * 100;
-            const widthPct = duration !== null ? (duration / timeline.span) * 100 : 1.5;
-            const wideEnough = widthPct >= 10;
+          {timeline.resolved.map(({ cue, start, duration, leftPct, widthPct }) => {
+            const wideEnough = widthPct !== null && widthPct >= 10;
             const clock = formatClock(start);
             return (
-              <div
+              <button type="button" onClick={() => jumpToCue(cue.id)}
                 key={cue.id}
+                aria-label={`Go to ${cue.label || 'Untitled cue'} at ${clock}`}
                 title={`${cue.label || 'Untitled cue'} — ${clock}${
                   duration !== null ? ` · ${formatDuration(duration)}` : ' · no duration'
                 }`}
-                className={`absolute top-1 bottom-1 rounded-md overflow-hidden flex items-center justify-center text-[10px] font-medium truncate px-1 ${
+                className={`absolute top-1 bottom-1 rounded-md overflow-hidden border-x border-surface text-xs font-medium truncate ${
                   duration !== null
-                    ? isLight
-                      ? 'bg-sky-500/85 text-white'
-                      : 'bg-accent text-white'
+                    ? 'bg-accent text-white hover:bg-accent-hover'
                     : isLight
                     ? 'bg-sky-200 text-sky-900 border border-dashed border-sky-400'
                     : 'bg-sky-900/70 text-sky-200 border border-dashed border-sky-600'
                 }`}
-                style={{ left: `${leftPct}%`, width: `${Math.max(widthPct, 1.5)}%` }}
+                style={{ left: `min(${leftPct}%, 100% - 8px)`, width: `max(8px, ${widthPct ?? 0}%)` }}
               >
-                {wideEnough ? cue.label || '—' : ''}
-              </div>
+                {wideEnough && <><span className="block font-mono">{clock}</span>{cue.label || '—'}</>}
+              </button>
             );
           })}
           {timeline.resolved.length === 0 && (
@@ -511,7 +478,7 @@ export const RunOfShowPanel: React.FC = () => {
               Unscheduled:
             </span>
             {timeline.unresolved.map((cue) => (
-              <span
+              <button type="button" onClick={() => jumpToCue(cue.id)}
                 key={cue.id}
                 title={`${cue.label || 'Untitled cue'} — start cannot be resolved (missing upstream duration or invalid time)`}
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border border-dashed ${
@@ -521,7 +488,7 @@ export const RunOfShowPanel: React.FC = () => {
                 }`}
               >
                 {cue.label || 'Untitled'}
-              </span>
+              </button>
             ))}
           </div>
         )}
@@ -529,7 +496,7 @@ export const RunOfShowPanel: React.FC = () => {
 
       {/* Cue list */}
       {sorted.length > 0 ? (
-        <ul className="flex flex-col gap-1.5">{sorted.map(renderCueRow)}</ul>
+        <ul ref={list} className="flex flex-col gap-3">{sorted.map(renderCueRow)}</ul>
       ) : (
         <div>
           <EmptyState
@@ -544,21 +511,6 @@ export const RunOfShowPanel: React.FC = () => {
 
       {/* Footer stats */}
       <div className={`rounded-xl border p-2.5 flex flex-col gap-2 ${surfaceClass}`}>
-        <p className={`text-xs font-mono flex items-center gap-1.5 ${mutedText}`}>
-          Total runtime:
-          {totalRuntime === null ? (
-            <span
-              title="some cues lack durations"
-              className={`font-bold text-warn`}
-            >
-              —
-            </span>
-          ) : (
-            <span className={`font-bold text-ink`}>
-              {formatDuration(totalRuntime)}
-            </span>
-          )}
-        </p>
         {issues.length > 0 ? (
           <ul className="flex flex-col gap-1" role="alert">
             {issues.map((issue, i) => (

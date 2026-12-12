@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+
+test('navigate settings, pin a workspace and switch shot layouts beside the plan', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
+  await page.getByLabel('Jump to plan settings').selectOption({ label: 'Layers' });
+  const layers = page.locator('[data-settings-section="Layers"]');
+  await expect(layers).toHaveAttribute('aria-expanded', 'true');
+  await expect(layers).toBeInViewport();
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  await button('Open Crew').click();
+  await button('Pin Crew to navigator').click();
+  await page.getByLabel('Search people').fill('Priya');
+  await expect(page.getByRole('button', { name: /Priya Anand/ })).toBeVisible();
+  await button('Open Shot list').click();
+  await expect(button('Table')).toHaveAttribute('aria-pressed', 'true');
+  await button('Tabs').click();
+  await expect(button('Cards')).toHaveAttribute('aria-pressed', 'true');
+  const controls = page.locator('.shot-card-controls').first();
+  const lens = await controls.getByLabel('Lens').boundingBox();
+  const status = await controls.getByLabel('Status').boundingBox();
+  expect(status!.y).toBeGreaterThanOrEqual(lens!.y + lens!.height);
+  await button('Renumber').click();
+  const lastOption = page.getByRole('button', { name: /Letters Only/ });
+  await expect(lastOption).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await expect(lastOption).toBeHidden();
+  await button('Table').click();
+  await expect(page.locator('#shot-list-panel table')).toBeVisible();
+  await button('Open Gear').click();
+  await button('More gear actions').click();
+  await expect(button('Print preview')).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
+  await button('Pinned: Crew').click();
+  await button('Unpin Crew from navigator').click();
+  await expect(button('Pinned: Crew')).toHaveCount(0);
+});
+
+test('filter the library, resume a plan and restore its panels after focusing', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  const library = page.locator('#project-dashboard');
+  const search = library.getByRole('searchbox');
+  await search.fill('Nonexistent production');
+  await expect(library.getByRole('status')).toContainText('No matching productions');
+  await library.getByText('Clear search').click();
+  await expect(library.getByText('Continue', { exact: true })).toBeVisible();
+  await library.getByLabel('Production title', { exact: true }).fill('Studio test');
+  await library.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Project library', exact: true }).click();
+  await search.fill('studio TEST');
+  await expect(library.locator('.library-project')).toHaveCount(1);
+  await library.getByText('Continue', { exact: true }).click();
+
+  const focus = page.getByRole('button', { name: 'Focus floor plan' });
+  const rail = page.getByRole('navigation', { name: 'Production navigator' });
+  const sidebar = page.locator('#right-sidebar');
+  const desk = page.locator('#floor-plan-region');
+  const initialWidth = await desk.evaluate(element => element.clientWidth);
+  await focus.click();
+  await expect(rail).toBeHidden();
+  await expect(sidebar).toBeHidden();
+  expect(await desk.evaluate(element => element.clientWidth)).toBeGreaterThan(initialWidth);
+  await focus.click();
+  await expect(rail).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  await rail.getByRole('button', { name: 'Find a workspace' }).click();
+  const finder = page.getByRole('dialog').getByRole('searchbox');
+  await expect(finder).toBeFocused();
+  await finder.fill('Budget');
+  await finder.press('Enter');
+  await expect(rail.getByRole('button', { name: 'Open Budget' })).toHaveAttribute('aria-current', 'page');
+});
+
+test('phone drawing tools remain reachable above the inspector sheet', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'More tools', exact: true }).click();
+  const drawing = page.getByRole('complementary', { name: 'Drawing tools' });
+  await drawing.getByRole('button', { name: /Architecture & Fixtures/ }).click();
+  await expect(drawing.getByPlaceholder(/Filter props/)).toBeVisible();
+});

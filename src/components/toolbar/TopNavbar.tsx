@@ -10,7 +10,6 @@ import { useBreakpoint, useMediaQuery } from '../../utils/useMediaQuery';
 import { ON_SET_MODE_EVENT } from '../../utils/uiPrefs';
 import { RAIL_QUERY } from '../workspace/workspaceDestinations';
 import { ViewingOptionsMenu } from './ViewingOptionsMenu';
-import brandIcon from '../../assets/brand-icon.png';
 import { BRANDING } from '../../config/branding';
 import { APP_VERSION, SPONSOR_LINKS } from '../../config/version';
 import { subscribeSaveState, type LibrarySaveState } from '../../utils/projectLibrary';
@@ -172,7 +171,7 @@ export const TopNavbar: React.FC = () => {
           aria-label={t('nav.dashboard')}
           className="shrink-0 rounded-xl transition-opacity hover:opacity-80"
         >
-          <img src={brandIcon} alt="" className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl object-cover ring-1 ring-sky-500/30" />
+          <img src={`${import.meta.env.BASE_URL}open-shot.svg`} alt="" className="size-8 sm:size-9" />
         </button>
 
         {/* Project Title Input */}

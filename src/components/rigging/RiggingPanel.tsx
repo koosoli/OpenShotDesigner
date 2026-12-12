@@ -8,6 +8,7 @@
  */
 import { EmptyState } from '../common/EmptyState';
 import React, { useEffect, useMemo, useState } from 'react';
+import { TechnicalSection, TechnicalWorkspace } from '../common/TechnicalWorkspace';
 import {
   AlertTriangle,
   Anchor,
@@ -375,9 +376,6 @@ export const RiggingPanel: React.FC = () => {
 
   // --- Shared styles (PowerPanel/SchedulePanel conventions) ---
 
-  const surfaceClass = isLight
-    ? 'bg-slate-50 border-slate-200'
-    : 'bg-slate-950/60 border-slate-800';
   const cardClass = isLight
     ? 'bg-white border-slate-200'
     : 'bg-slate-900 border-slate-700';
@@ -409,14 +407,6 @@ export const RiggingPanel: React.FC = () => {
     'text-slate-500'
   }`;
 
-  const sectionHeading = (icon: React.ReactNode, title: string, count?: number) => (
-    <h3 className={`text-xs font-bold flex items-center gap-1.5 ${headingText}`}>
-      {icon}
-      {title}
-      {count !== undefined && <span className={chipClass}>{count}</span>}
-    </h3>
-  );
-
   const profileLabel = (profile: TrussProfile | undefined): string => {
     if (!profile) return 'Unknown profile';
     const bits = [profile.manufacturer, profile.model].filter(Boolean);
@@ -424,7 +414,8 @@ export const RiggingPanel: React.FC = () => {
   };
 
   return (
-    <div className="h-full overflow-y-auto p-3 flex flex-col gap-3">
+    <TechnicalWorkspace title="Rigging" icon={Anchor} subtitle="Set hardware weights, define profiles and review loads on the plan."
+      actions={<PdfExportButton onClick={() => openExportModal('rigging')} title="Download the rigging plot as a PDF" />}>
       {/* Global safety disclaimer (rule 15) — rendered once here and under every load card */}
       <div
         className={`rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed flex items-start gap-2 ${
@@ -436,15 +427,8 @@ export const RiggingPanel: React.FC = () => {
       </div>
 
       {/* Hardware weight assumptions (rule 13: blank stays unknown, never 0) */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Info className="w-3.5 h-3.5" />, 'Weight Assumptions')}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
-        <div className="pt-2 flex justify-end">
-          <PdfExportButton onClick={() => openExportModal('rigging')} title="Download the rigging plot as a PDF" />
-        </div>
-        <div className="grid grid-cols-3 gap-1.5">
+      <TechnicalSection title="Weight Assumptions" icon={Info} open>
+        <div className="grid @xl/workspace:grid-cols-3 gap-3">
           <label className="flex flex-col gap-0.5">
             <span className={`text-[10px] ${mutedText}`}>Clamp kg (assumption)</span>
             <input
@@ -491,14 +475,10 @@ export const RiggingPanel: React.FC = () => {
           and counted in every planned total, here and on the printed plot; a box left blank
           counts nothing rather than guessing.
         </p>
-      </details>
+      </TechnicalSection>
 
       {/* Truss profiles */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Ruler className="w-3.5 h-3.5" />, 'Truss Profiles', profiles.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Truss Profiles" icon={Ruler} count={profiles.length}>
           <div className="pt-2 flex items-center justify-end gap-1.5">
             {profiles.length === 0 && (
               <button onClick={seedStarterProfiles} title="Add the two generic starter profiles" className={secondaryBtnClass}>
@@ -603,14 +583,10 @@ export const RiggingPanel: React.FC = () => {
             </li>
           ))}
         </ul>
-      </details>
+      </TechnicalSection>
 
       {/* Truss elements */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Anchor className="w-3.5 h-3.5" />, 'Truss Elements', elements.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Truss Elements" icon={Anchor} count={elements.length}>
         <div className="pt-2" />
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -1105,7 +1081,7 @@ export const RiggingPanel: React.FC = () => {
             );
           })}
         </ul>
-      </details>
-    </div>
+      </TechnicalSection>
+    </TechnicalWorkspace>
   );
 };

@@ -1,5 +1,8 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp, GripVertical, ListTree, Plus, Printer, Upload, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, FilePlus2, Files, GripVertical, ListTree, Plus, Printer, Upload, X } from 'lucide-react';
+import { MergeDocuments } from './MergeDocuments';
+import { folderFileTypes } from '../../utils/pdf/folderDocuments';
+import type { useProductionFolder } from './useProductionFolder';
 import { isBuiltInPrintSection, PRINT_CATALOG, PRINT_SECTION_LABELS, type BuiltInPrintSection, type ProductionFolder } from '../../domain/printing/productionFolder';
 import { insertPrintSection, FULL_PAGE, type PagePlacement } from '../../domain/printing/pagePlacement';
 import type { FolderPresentation } from '../../domain/printing/presentation';
@@ -21,7 +24,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
   onPreview: (section: string) => Promise<Uint8Array>;
   onSingle: (section: BuiltInPrintSection) => void;
   onPrintPdf: (section: string) => void;
-  onImport: (files: File[], slot?: number, replaceId?: string) => Promise<string | undefined>;
+  onImport: ReturnType<typeof useProductionFolder>['addDocuments'];
   revision: object;
   onPreviewFolder: () => Promise<PreviewInput>;
   onFormat: (patch: FolderPresentation) => void;
@@ -36,6 +39,8 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
   const select = (section: string) => { setSelected(section); setView('section'); };
   const [dragging, setDragging] = useState<string>();
   const [importing, setImporting] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const replacement = useRef<string | undefined>(undefined);
   const label = (section: string) => isBuiltInPrintSection(section) ? PRINT_SECTION_LABELS[section]
@@ -45,16 +50,23 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
     const replaceId = replacement.current;
     replacement.current = undefined;
     setImporting(true);
+    setError('');
     try {
-      const imported = await onImport(files, slot, replaceId);
-      if (imported) select(imported);
+      const { id, errors } = await onImport(files, slot, replaceId);
+      if (id) select(id);
+      setError(errors.join('\n'));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Could not add the documents.');
     } finally {
       setImporting(false);
     }
   };
-  const pickFiles = (replaceId?: string) => {
+  const pickFiles = (replaceId?: string, accept = folderFileTypes) => {
     replacement.current = replaceId;
-    input.current?.click();
+    if (!input.current) return;
+    input.current.accept = accept;
+    input.current.multiple = !replaceId;
+    input.current.click();
   };
   const [dropSlot, setDropSlot] = useState<number>();
   const [search, setSearch] = useState('');
@@ -102,11 +114,28 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
       <section aria-label="Available sections" className="flex min-h-0 flex-col overflow-auto px-4 py-4">
         <h3 className="mb-2 text-sm font-semibold">Available sections</h3>
         <div className="mb-3 grid gap-1">
-          <button type="button" disabled={importing} onClick={() => pickFiles()}
+          <button type="button" disabled={importing} onClick={() => pickFiles(undefined, '.pdf,application/pdf')}
             className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-2 text-xs font-medium hover:bg-surface-hover disabled:opacity-50">
-            <Upload size={15} />{importing ? 'Importing PDFs…' : 'Import PDFs'}
+            <Upload size={15} />Import PDFs
           </button>
-          <input ref={input} hidden type="file" accept=".pdf,application/pdf" multiple
+          <button type="button" disabled={importing} onClick={() => pickFiles(undefined, '.docx,.canvas')}
+            className="inline-flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-2 text-xs font-medium hover:bg-surface-hover">
+            <FilePlus2 size={15} />Import Word or Canvas
+          </button>
+          <button type="button" disabled={importing} onClick={() => setMerging(true)}
+            className="inline-flex items-center gap-2 rounded-md bg-accent px-2.5 py-2 text-xs font-semibold text-white hover:bg-accent-hover">
+            <Files size={15} />Merge PDFs
+          </button>
+          <p className="text-xs leading-relaxed text-ink-muted">Word (.docx) text and tables reflow. JSON Canvas (.canvas) links and files appear as labels. For exact layout or images, import a PDF.</p>
+          {importing && <p role="status" className="text-xs">Importing documents…</p>}
+          {error && <p role="alert" className="text-xs whitespace-pre-line wrap-anywhere text-danger">{error}</p>}
+          {merging && <MergeDocuments pdfs={pdfs} onClose={() => setMerging(false)} onAdd={async file => {
+            const { id, errors } = await onImport([file]);
+            if (!id) throw new Error(errors.join('\n') || 'Could not save this PDF.');
+            select(id);
+            setMerging(false);
+          }} />}
+          <input ref={input} hidden type="file" accept={folderFileTypes} multiple
             onChange={(event) => {
               const files = Array.from(event.currentTarget.files ?? []);
               event.currentTarget.value = '';
@@ -134,7 +163,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
                   onClick={() => { onChange([...sections, section]); select(section); }}
                   className="flex w-full items-center gap-2 rounded-md border border-line bg-surface px-2 py-2 text-left text-xs hover:bg-surface-hover enabled:cursor-grab disabled:opacity-45">
                   <GripVertical size={14} aria-hidden="true" className="shrink-0 text-ink-muted" />
-                  <span className="flex-1">{label(section)}</span>
+                  <span className="flex-1 wrap-anywhere">{label(section)}</span>
                   {!included && <Plus size={14} aria-hidden="true" />}
                 </button>
               </li>
@@ -149,7 +178,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
           <h3 className="break-words text-sm font-semibold">{folder.presentation?.title || title || 'Production folder'}</h3>
           <span className="shrink-0 text-xs tabular-nums text-ink-muted">{sections.length} sections</span>
         </div>
-        <p className="mb-3 mt-1 text-xs text-ink-muted">Drop sections or PDFs here. Drag them into print order.</p>
+        <p className="mb-3 mt-1 text-xs text-ink-muted">Drop sections, PDF, Word or Canvas files here. Drag them into print order.</p>
         <button type="button" disabled={!sections.length} aria-pressed={view === 'folder'}
           className="mb-1 flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold hover:bg-surface-hover disabled:opacity-40"
           onClick={() => { setStartSection(undefined); setView('folder'); }}><ListTree size={15} /> Preview whole folder</button>
@@ -176,7 +205,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
                 onClick={() => select(section)} onDragStart={(event) => start(event, section)} onDragEnd={resetDrag}
                 className="flex min-w-0 flex-1 cursor-grab items-center gap-1.5 rounded-md p-2 text-left text-xs font-medium hover:bg-surface-hover">
                 <GripVertical size={14} aria-hidden="true" className="shrink-0 text-ink-muted" />
-                <span>{label(section)}</span>
+                <span className="wrap-anywhere">{label(section)}</span>
               </button>
               <button type="button" className="rounded p-1 hover:bg-surface-hover disabled:opacity-25" disabled={index === 0}
                 onClick={() => onChange(insertPrintSection(sections, section, index - 1), section)}

@@ -112,7 +112,7 @@ export const CoverageMatrixEditor: React.FC = () => {
           title="Coverage matrix"
           subtitle="Each camera's job per moment — alongside the shot-by-shot list."
         />
-        <span className="text-[10px] font-mono opacity-60">
+        <span className="text-[10px] font-mono text-ink-muted">
           {cameraLabels.length} cams · {shots.length} shots · {rows.length} rows
         </span>
       </div>
@@ -209,7 +209,7 @@ export const CoverageMatrixEditor: React.FC = () => {
                         </span>
                       ) : (
                         <span className={`font-medium text-ink-soft`} title={row.label}>
-                          <span className="mr-1.5 px-1 py-0.5 rounded text-[10px] uppercase font-black align-middle bg-sky-500/15 text-sky-600 dark:text-sky-300">cue</span>
+                          <span className="mr-1.5 px-1 py-0.5 rounded text-[10px] uppercase font-black align-middle bg-accent-soft text-accent-ink">cue</span>
                           {row.label}
                         </span>
                       )}

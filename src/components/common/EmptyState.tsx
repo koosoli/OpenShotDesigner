@@ -36,10 +36,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   };
 
   return (
-    <div className={`rounded-xl border border-dashed border-line-strong bg-surface-sunken p-5 text-center flex flex-col items-center gap-2 ${className}`}>
-      <div className="w-10 h-10 rounded-xl bg-accent-soft text-accent-ink grid place-items-center">{icon}</div>
-      <h3 className="text-sm font-semibold text-ink">{title}</h3>
-      {children && <p className="text-xs text-ink-muted max-w-sm leading-relaxed">{children}</p>}
+    <div className={`studio-empty rounded-2xl border border-line bg-surface-sunken p-6 text-center flex flex-col items-center gap-3 ${className}`}>
+      <div className="size-12 rounded-2xl bg-accent-soft text-accent-ink grid place-items-center">{icon}</div>
+      <h3 className="text-lg tracking-tight font-semibold text-ink">{title}</h3>
+      {children && <p className="text-sm text-ink-muted max-w-md leading-relaxed">{children}</p>}
       <div className="flex flex-wrap items-center justify-center gap-2 mt-1">
         {action && (
           <button

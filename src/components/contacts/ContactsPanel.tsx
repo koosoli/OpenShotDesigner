@@ -3,8 +3,7 @@ import { cachedScriptBreakdown } from '../../domain/script/breakdownCache';
 import { PanelTitle } from '../common/PanelHeader';
 import {
   Download,
-  Mail,
-  Phone,
+  ChevronRight,
   Plus,
   Search,
   Trash2,
@@ -30,17 +29,15 @@ import {
   PERSON_KIND_LABELS,
   PRODUCTION_DEPARTMENTS,
   keyCrewMember,
-  callSheetPhone,
   castPersonForCharacter,
   filterPeople,
   groupPeopleByDepartment,
   parsePeopleCsv,
   peopleToCsv,
-  usesProductionPhone,
 } from '../../domain/people';
 import { buildUsageIndex, usagesFor } from '../../domain/usage';
 import { UsageList } from '../common/UsageList';
-import { PersonAvatar } from './PersonAvatar';
+import { ContactRow } from './ContactRow';
 import { HeadshotField } from './HeadshotField';
 import { RateCardFields } from '../budget/RateCardFields';
 import { DEFAULT_BUDGET_SETTINGS } from '../../domain/budget';
@@ -48,16 +45,6 @@ import { createId } from '../../domain/ids';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
-
-const KIND_TINT: Record<PersonKind, string> = {
-  crew: 'bg-sky-500/15 text-accent-ink',
-  cast: 'bg-emerald-500/15 text-ok',
-  talent: 'bg-emerald-500/15 text-ok',
-  contact: 'bg-slate-500/15 text-slate-500',
-  client: 'bg-violet-500/15 text-violet-500',
-  artist: 'bg-pink-500/15 text-pink-500',
-  other: 'bg-slate-500/15 text-slate-500',
-};
 
 const EMPTY_DRAFT = (): Person => ({ id: createId('person'), displayName: '', kind: 'crew' });
 
@@ -306,6 +293,8 @@ export const ContactsPanel: React.FC = () => {
     [people, query, kindFilter, departmentFilter],
   );
   const groups = useMemo(() => groupPeopleByDepartment(visible), [visible]);
+  const filtering = !!query.trim() || kindFilter !== 'all' || departmentFilter !== 'all';
+  const [expandAll, setExpandAll] = useState(false);
   const usageIndex = useMemo(() => buildUsageIndex(project), [project]);
 
   // Characters: persisted catalog merged with cues discovered in the script.
@@ -489,19 +478,17 @@ export const ContactsPanel: React.FC = () => {
       {/* Key crew: the named heads paperwork refers to by role. Assignments are
           stored as the person's role title (single source of truth), and the
           two legacy project fields the exports read are mirrored on change. */}
-      <section className={`rounded-xl border p-3 space-y-2 border-line bg-slate-50/70 dark:bg-slate-950/40`}>
-        <div className="flex items-baseline justify-between gap-2 flex-wrap">
-          <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>Key crew</h3>
-          <p className={`text-[10px] ${mutedCls}`}>
-            One person can hold several jobs. Director and DP here are the same fields as the scene inspector and every export.
-          </p>
-        </div>
-        <div className="grid gap-1.5 sm:grid-cols-2">
+      <details open className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
+        <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
+          <ChevronRight className="size-4 group-open:rotate-90" /> Key crew
+        </summary>
+        <p className="text-xs text-ink-muted">One person can hold several jobs. Director and DP also appear in scene settings and exports.</p>
+        <div className="grid gap-x-6 gap-y-2 @2xl/workspace:grid-cols-2 @5xl/workspace:grid-cols-3">
           {KEY_CREW_ROLES.map((role) => {
             const holder = keyCrewMember(people, role.key);
             return (
               <label key={role.key} className="flex items-center gap-2">
-                <span className={`w-[42%] shrink-0 text-[10px] font-semibold ${mutedCls}`}>{role.label}</span>
+                <span className={`w-[42%] shrink-0 text-xs font-medium ${mutedCls}`}>{role.label}</span>
                 <select
                   value={holder?.id ?? ''}
                   onChange={(e) => assignRole(role.key, e.target.value)}
@@ -527,7 +514,7 @@ export const ContactsPanel: React.FC = () => {
             anyone on this list. Add them as a person to link phone, email and call times.
           </p>
         )}
-      </section>
+      </details>
 
       <div className="flex items-center gap-1.5 flex-wrap">
         <div className="relative flex-1 min-w-[160px]">
@@ -542,6 +529,15 @@ export const ContactsPanel: React.FC = () => {
           <option value="all">All departments</option>
           {departments.map((department) => <option key={department} value={department}>{department}</option>)}
         </select>
+        {filtering ? (
+          <button type="button" className={btnCls} onClick={() => {
+            setQuery(''); setKindFilter('all'); setDepartmentFilter('all');
+          }}>Clear filters</button>
+        ) : groups.length > 0 && (
+          <button type="button" className={btnCls} onClick={() => setExpandAll(!expandAll)}>
+            {expandAll ? 'Collapse all' : 'Expand all'}
+          </button>
+        )}
       </div>
 
       {people.length === 0 ? (
@@ -554,11 +550,14 @@ export const ContactsPanel: React.FC = () => {
         <p className={`text-xs ${mutedCls}`}>No contacts match the current filter.</p>
       ) : (
         groups.map((group) => (
-          <details key={group.department} className={`group rounded-xl border px-3 py-2 border-line bg-white dark:bg-slate-950/40`}>
-            <summary className={`cursor-pointer list-none [&::-webkit-details-marker]:hidden text-[10px] font-black uppercase tracking-wider flex items-center gap-2 ${mutedCls}`}>
+          <details key={group.department} open={filtering || expandAll} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
+            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold flex items-center gap-2">
+              <ChevronRight className="size-4 text-ink-muted group-open:rotate-90" />
               {group.department}
               <span className={`font-mono text-[10px] px-1.5 rounded-full bg-surface-muted text-ink-muted`}>{group.people.length}</span>
-              <span className="ml-auto transition-transform group-open:rotate-90">›</span>
+              <span className="ml-auto text-xs font-normal text-ink-muted truncate group-open:hidden">
+                {group.people.map(person => person.displayName).join(' · ')}
+              </span>
             </summary>
             <div className="space-y-1.5 pt-2">
             {group.people.map((person) =>
@@ -576,59 +575,14 @@ export const ContactsPanel: React.FC = () => {
                   <UsageList entries={usagesFor(usageIndex, 'person', person.id)} isLight={isLight} />
                 </React.Fragment>
               ) : (
-                <button
+                <ContactRow
                   key={person.id}
-                  type="button"
-                  onClick={() => {
+                  person={person}
+                  onEdit={() => {
                     setEditing({ ...person });
                     setIsNew(false);
                   }}
-                  className={`w-full text-left rounded-xl border px-3 py-2 flex items-center gap-3 transition-colors ${
-                    'border-line bg-white dark:bg-slate-950/40 hover:border-sky-300 dark:hover:border-sky-700'
-                  }`}
-                >
-                  <PersonAvatar
-                    person={person}
-                    size={32}
-                    fallbackClassName={KIND_TINT[person.kind ?? 'other']}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2">
-                      <span className="text-sm font-semibold truncate">{person.displayName}</span>
-                      <span className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${KIND_TINT[person.kind ?? 'other']}`}>
-                        {PERSON_KIND_LABELS[person.kind ?? 'other']}
-                      </span>
-                    </span>
-                    <span className={`block text-[11px] truncate ${mutedCls}`}>
-                      {[person.role, person.company].filter(Boolean).join(' · ') || '—'}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 flex-shrink-0">
-                    {/* The call button dials whatever the call sheet prints, so
-                        the list and the paperwork can never disagree. */}
-                    {callSheetPhone(person) && (
-                      <a
-                        href={`tel:${callSheetPhone(person)!.replace(/\s+/g, '')}`}
-                        onClick={(e) => e.stopPropagation()}
-                        title={
-                          usesProductionPhone(person)
-                            ? `${callSheetPhone(person)} — production number, used on call sheets`
-                            : callSheetPhone(person)
-                        }
-                        className={`p-1.5 rounded-md hover:bg-surface-hover`}
-                      >
-                        <Phone
-                          className={`w-3.5 h-3.5 ${usesProductionPhone(person) ? 'text-warn' : 'text-ok'}`}
-                        />
-                      </a>
-                    )}
-                    {person.email && (
-                      <a href={`mailto:${person.email}`} onClick={(e) => e.stopPropagation()} title={person.email} className={`p-1.5 rounded-md hover:bg-surface-hover`}>
-                        <Mail className="w-3.5 h-3.5 text-accent-ink" />
-                      </a>
-                    )}
-                  </span>
-                </button>
+                />
               ),
             )}
             </div>

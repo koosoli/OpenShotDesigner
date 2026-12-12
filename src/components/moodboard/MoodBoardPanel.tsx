@@ -833,7 +833,7 @@ export const MoodBoardPanel: React.FC = () => {
                     onDragLeave={() => setDragOverSectionId((prev) => (prev === section.id ? null : prev))}
                     onDrop={(e) => handleSectionDrop(e, section.id)}
                     onClick={() => setPasteTargetSectionId(section.id)}
-                    className={`flex-shrink-0 w-64 @5xl/workspace:w-80 rounded-xl border p-2 space-y-2 transition-colors ${
+                    className={`mood-section rounded-xl border p-3 space-y-3 transition-colors ${
                       dragOverSectionId === section.id
                         ? 'border-sky-400 ring-2 ring-sky-400/30'
                         : isPasteTarget
@@ -846,7 +846,7 @@ export const MoodBoardPanel: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="text-xs font-bold truncate" title={section.title}>
+                      <span className="text-sm font-semibold truncate" title={section.title}>
                         {section.title}
                       </span>
                       <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full flex-shrink-0 ${
@@ -856,6 +856,10 @@ export const MoodBoardPanel: React.FC = () => {
                       </span>
                     </div>
 
+                    <button onClick={() => openFilePicker(section.id)} className={`${btnCls} w-full`}>
+                      <Plus className="w-3.5 h-3.5" /> Add images
+                    </button>
+                    <div className="mood-cards">
                     {cards.map((card) => (
                       <CardView
                         key={card.id}
@@ -868,9 +872,7 @@ export const MoodBoardPanel: React.FC = () => {
                       />
                     ))}
 
-                    <button onClick={() => openFilePicker(section.id)} className={`${btnCls} w-full`}>
-                      <Plus className="w-3.5 h-3.5" /> Add images
-                    </button>
+                    </div>
                   </div>
                 );
               })}

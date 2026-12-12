@@ -179,9 +179,9 @@ const MainLayout: React.FC = () => {
     const vw = window.innerWidth;
     // From 1180px the left navigator is on screen too, and what sits beside
     // the plan is mostly the Inspector: the plan gets the room back.
-    if (vw >= 1920) return 600;
-    if (vw >= 1600) return 520;
-    if (vw >= 1180) return 420;
+    if (vw >= 1920) return 480;
+    if (vw >= 1600) return 420;
+    if (vw >= 1180) return 368;
     return 400;
   };
 
@@ -203,6 +203,10 @@ const MainLayout: React.FC = () => {
 
   const [isResizing, setIsResizing] = useState(false);
   const { isCompact: isMobile } = useBreakpoint();
+  const [planFocus, setPlanFocus] = useState(false);
+  useEffect(() => {
+    setPlanFocus(false);
+  }, [activeRightTab, isRightPanelOpen, isMobile, project.id, isSidebarFullscreen]);
   // Bottom-sheet height on phones: peek (tabs only), half, or nearly full screen.
   const [sheetSize, setSheetSize] = useState<'peek' | 'half' | 'full'>('half');
   const isLight = theme === 'light';
@@ -296,12 +300,16 @@ const MainLayout: React.FC = () => {
       )}
 
       {/* 1. Top Navbar */}
-      <TopNavbar />
+      <div className="contents" inert={isDashboardOpen}><TopNavbar /></div>
 
       {/* 2. Main Workspace */}
-      <div className={railNavigation ? 'studio-frame studio-frame-rail' : 'studio-frame'}>
+      <div className={railNavigation ? 'studio-frame studio-frame-rail' : 'studio-frame'}
+        inert={isDashboardOpen}
+        data-plan-focus={planFocus && !isMobile && !isSidebarFullscreen || undefined}>
         <ProductionNavigator />
-      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative">
+      <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative"
+        style={isMobile && isRightPanelOpen && !isSidebarFullscreen && sheetSize !== 'full'
+          ? { '--plan-inset': sheetHeight } as React.CSSProperties : undefined}>
         {/* Left Vertical Tool Palette */}
         <div className={isSidebarFullscreen ? 'contents invisible' : 'contents'} inert={isSidebarFullscreen}><LeftToolbar /></div>
 
@@ -310,7 +318,7 @@ const MainLayout: React.FC = () => {
           inert={isSidebarFullscreen}
           // On a phone the panel is a sheet over the plan: give the plan the
           // room above it, so fitting and the canvas controls stay in view.
-          style={isMobile && isRightPanelOpen && !isSidebarFullscreen && sheetSize !== 'full' ? { paddingBottom: sheetHeight } : undefined}
+          style={{ paddingBottom: 'var(--plan-inset, 0px)' }}
           id="floor-plan-region"
           aria-label="Floor plan"
           tabIndex={-1}
@@ -318,8 +326,10 @@ const MainLayout: React.FC = () => {
         >
           {/* Workspace actions float inside the canvas column so they can never
               cover the production sidebar; a full page shows them in its bar. */}
-          {!isSidebarFullscreen && <><ProductionReadiness /><ReviewNotes /></>}
-          <PlanCanvasWorkspace />
+          {!isSidebarFullscreen && <div className="studio-review-actions">
+            <ProductionReadiness /><ReviewNotes />
+          </div>}
+          <PlanCanvasWorkspace focused={planFocus} onToggleFocus={() => setPlanFocus(value => !value)} />
 
           {/* Director's Blocking Playback Timeline */}
           <TimelineBar />
@@ -417,7 +427,8 @@ const MainLayout: React.FC = () => {
                 mounted at a time, and threading an intro through each panel
                 would be sixteen edits that could each drift. */}
             <PanelIntro key={activeRightTab} moduleId={activeRightTab} isLight={isLight} />
-            <div className="studio-page @container/workspace flex-1 overflow-hidden" data-measure={readingWorkspaces.has(activeRightTab) ? 'reading' : 'wide'}>
+            <div className="studio-page @container/workspace flex-1 overflow-hidden" data-workspace={activeRightTab}
+              data-measure={readingWorkspaces.has(activeRightTab) ? 'reading' : 'wide'}>
               <Suspense fallback={<PanelFallback />}>
               {activeRightTab === 'shots' ? (
                 <ShotListPanel />
@@ -465,6 +476,7 @@ const MainLayout: React.FC = () => {
               if (isMobile) setSheetSize('half');
             }}
             title="Open workspace panels"
+            data-reopen-panel
             className={
               isMobile
                 ? `absolute bottom-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2.5 rounded-full shadow-2xl border flex items-center gap-2 text-xs font-semibold ${

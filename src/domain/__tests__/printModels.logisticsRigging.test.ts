@@ -60,7 +60,7 @@ describe('buildLogisticsPrintModel', () => {
       itemCount: 3,
       // The one top-level container has an unknown rolled-up weight, so the
       // fleet figure counts it as excluded rather than summing part of it.
-      knownWeightKg: 0,
+      knownWeightKg: null,
       topLevelWithUnknownWeight: 1,
       unknownWeightItemCount: 1,
     });

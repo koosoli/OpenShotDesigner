@@ -1,18 +1,12 @@
-import { PDFDocument } from 'pdf-lib';
+import { asFolderPdf, openFolderPdf } from './folderDocuments';
 import { createId } from '../../domain/ids';
 import type { FolderPdf } from '../../domain/printing/productionFolder';
 import { assetImageStore } from '../assetImages';
 
-export async function importFolderPdf(file: File): Promise<FolderPdf> {
+export async function importFolderPdf(source: File): Promise<FolderPdf> {
+  const file = await asFolderPdf(source);
   const name = file.name.trim() || 'Imported PDF';
-  let pages: number;
-  try {
-    const pdf = await PDFDocument.load(await file.arrayBuffer());
-    pages = pdf.getPageCount();
-    if (!pages) throw new Error('Empty PDF');
-  } catch {
-    throw new Error(`${name} could not be opened. Choose an unlocked PDF with at least one page.`);
-  }
+  const pages = (await openFolderPdf(file)).getPageCount();
   const blob = file.type === 'application/pdf' ? file : file.slice(0, file.size, 'application/pdf');
   const asset = await assetImageStore.put(blob, { source: 'production-folder-pdf' });
   return { id: createId('folder-pdf'), name, pages, assetId: asset.id };

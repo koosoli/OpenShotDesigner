@@ -180,7 +180,7 @@ function LiveWallView({ size }: { size: number }) {
   );
 }
 
-export function PlanCanvasWorkspace() {
+export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boolean; onToggleFocus: () => void }) {
   const [showLive3D, setShowLive3D] = useState(false);
   const [panelSize, setPanelSize] = useState(40);
   const workspace = useRef<HTMLDivElement>(null);
@@ -196,7 +196,7 @@ export function PlanCanvasWorkspace() {
     <div ref={workspace} className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row print:hidden">
       <div className="@container/plan relative min-h-0 min-w-0 flex-1 overflow-hidden">
         <SplitCanvasArea />
-        <div className="absolute right-2 top-2 z-20 flex items-center gap-2">
+        <div className="studio-plan-tools absolute right-3 top-3 z-20 flex items-center gap-1">
           <CanvasQuickControls />
           {showLive3D && <PlanPreviewButton />}
           <button
@@ -207,6 +207,12 @@ export function PlanCanvasWorkspace() {
           >
             <Box className="size-3.5" aria-hidden="true" />
             Live 3D
+          </button>
+          <button type="button" className="studio-focus-toggle" onClick={onToggleFocus}
+            aria-pressed={focused} aria-label="Focus floor plan"
+            title={focused ? 'Restore workspace panels' : 'Focus floor plan · hide side panels'}>
+            {focused ? <Minimize size={16} /> : <Maximize size={16} />}
+            <span className="hidden @3xl/plan:inline">{focused ? 'Restore' : 'Focus'}</span>
           </button>
         </div>
       </div>

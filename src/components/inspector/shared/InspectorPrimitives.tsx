@@ -345,7 +345,7 @@ export const RubricSection: React.FC<{
 
   return (
     <div
-      className={`rounded-xl border transition-all overflow-hidden bg-surface border-line ${className}`}
+      className={`inspector-section rounded-xl border transition-all overflow-hidden bg-surface border-line ${className}`}
     >
       {/* The badge and headerRight slots are frequently buttons themselves
           ("Add waypoint", "Add beat"), so they must sit OUTSIDE the collapse
@@ -361,6 +361,7 @@ export const RubricSection: React.FC<{
           type="button"
           onClick={() => setIsOpen(!isOpen)}
           aria-expanded={isOpen}
+          data-settings-section={sentenceCase(title)}
           className={`flex-1 min-w-0 flex items-center gap-2 text-left rounded -mx-1 px-1 py-0.5 transition-colors ${
             'hover:bg-slate-100/70 dark:hover:bg-slate-800/50'
           }`}

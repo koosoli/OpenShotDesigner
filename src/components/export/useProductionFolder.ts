@@ -1,4 +1,5 @@
-import { DEFAULT_PRINT_SECTIONS, isBuiltInPrintSection, type ProductionFolder } from '../../domain/printing/productionFolder';
+import { DEFAULT_PRINT_SECTIONS, isBuiltInPrintSection, type FolderPdf, type ProductionFolder } from '../../domain/printing/productionFolder';
+import { importFolderPdf } from '../../utils/pdf/folderPdfAssets';
 import type { PagePlacement } from '../../domain/printing/pagePlacement';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { usePersistentUiState } from '../../utils/usePersistentUiState';
@@ -17,5 +18,23 @@ export function useProductionFolder() {
       ? { productionFolder: update(previous.productionFolder ?? fallback) }
       : {}, { label, domain: 'project' });
   };
-  return { folder, updateFolder };
+  async function addDocuments(files: File[], slot?: number, replaceId?: string) {
+    const documents: FolderPdf[] = [];
+    const errors: string[] = [];
+    // Convert sequentially to bound peak memory for batches of large Word files.
+    for (const file of replaceId ? files.slice(0, 1) : files) {
+      try { documents.push(await importFolderPdf(file)); }
+      catch (error) { errors.push(`${file.name}: ${error instanceof Error ? error.message : 'Import failed.'}`); }
+    }
+    if (documents.length) updateFolder(current => {
+      if (replaceId) return { ...current, pdfs: current.pdfs?.map(pdf => pdf.id === replaceId ? { ...documents[0], id: pdf.id } : pdf) };
+      const index = slot ?? current.sections.length;
+      return {
+        ...current, pdfs: [...(current.pdfs ?? []), ...documents],
+        sections: [...current.sections.slice(0, index), ...documents.map(pdf => pdf.id), ...current.sections.slice(index)],
+      };
+    }, replaceId ? 'Replace imported document' : 'Add documents to production folder');
+    return { id: documents.length ? replaceId ?? documents[0].id : undefined, errors };
+  }
+  return { folder, updateFolder, addDocuments };
 }

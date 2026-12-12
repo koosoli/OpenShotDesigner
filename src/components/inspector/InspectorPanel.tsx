@@ -75,6 +75,7 @@ import {
   Package,
 } from 'lucide-react';
 import { AssembliesPanel, promptSaveAssemblyFromIds } from '../canvas/AssembliesPanel';
+import { PlanSettingsHeader } from './PlanSettingsHeader';
 
 type AlignMode = 'left' | 'right' | 'hcenter' | 'top' | 'bottom' | 'vcenter';
 
@@ -467,19 +468,8 @@ export const InspectorPanel: React.FC = () => {
             than an element inspector. The two are named apart on purpose:
             "inspector" means the selected element, everything here applies to
             the whole plan, scene or project. */}
-        <div className={`pb-3 border-b border-line`}>
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-accent-ink" />
-            <h3 className="text-xs font-bold uppercase tracking-wider">
-              Plan &amp; Scene Settings
-            </h3>
-          </div>
-          <p className={`mt-1 text-[10px] text-ink-muted`}>
-            Nothing selected — pick an element on the plan to inspect it.
-          </p>
-        </div>
-        <AssembliesPanel />
-        <div className="space-y-3">
+        <PlanSettingsHeader>
+          <AssembliesPanel />
           {/* Rubric 1: Scene & Environment */}
           <RubricSection
             persistKey="inspectorpanel.scene-environment"
@@ -1639,7 +1629,7 @@ export const InspectorPanel: React.FC = () => {
               </div>
             </div>
           </div>
-        </div>
+        </PlanSettingsHeader>
       </div>
     );
   }

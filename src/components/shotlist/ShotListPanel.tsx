@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { PanelTitle } from '../common/PanelHeader';
+import { PanelMenu } from '../common/PanelMenu';
+import { useElementWidth } from '../common/useFitsLabels';
 import { useDismiss } from '../common/useDismiss';
 import { nextCameraLabel } from '../../domain/plan/cameraLabels';
 import { createPortal } from 'react-dom';
@@ -125,7 +127,7 @@ export const ShotListPanel: React.FC = () => {
   const { theme } = useWorkspaceUI();
 
   const isLight = theme === 'light';
-  const [viewMode, setViewMode] = useState<'cards' | 'table'>('table');
+  const [preferredView, setViewMode] = useState<'cards' | 'table' | null>(null);
   const [filterCamera, setFilterCamera] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
@@ -204,6 +206,8 @@ export const ShotListPanel: React.FC = () => {
   };
   const [lightboxShotId, setLightboxShotId] = useState<string | null>(null);
   const shotListContainerRef = useRef<HTMLDivElement>(null);
+  const panelWidth = useElementWidth(shotListContainerRef);
+  const viewMode = preferredView ?? (panelWidth > 0 && panelWidth < 760 ? 'cards' : 'table');
   const dragGhostRef = useRef<HTMLDivElement | null>(null);
 
   // Aspect ratio the storyboard frames were drawn at, from the scene settings.
@@ -555,13 +559,13 @@ export const ShotListPanel: React.FC = () => {
       {insertMenuOverlay}
 
       {/* 1. Header & Quick Actions */}
-      <div className={`p-3 border-b space-y-2 border-line bg-slate-50 dark:bg-slate-900/90`}>
-        <div className="flex items-center justify-between">
+      <div className="shot-tools p-3 border-b space-y-3 border-line bg-surface">
+        <div className="flex flex-wrap gap-2 items-center justify-between">
           <PanelTitle
             icon={<Film />}
             title="Shot list"
-            count={activeSetup.shots.length}
-            subtitle={`Scene ${activeSetup.sceneNumber} · ${formatTime(totalSeconds)}`}
+            count={filteredShots.length}
+            subtitle={showAllScenes ? `All scenes · ${sourceShots.length} shots` : `Scene ${activeSetup.sceneNumber} · ${formatTime(totalSeconds)}`}
           />
 
           <div className="flex items-center gap-1">
@@ -613,7 +617,7 @@ export const ShotListPanel: React.FC = () => {
         </div>
 
         {/* 2. Controls Toolbar (View Toggle, Sorting, Renumbering) */}
-        <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 text-[11px]">
+        <div className="shot-options flex flex-wrap items-center gap-2 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
             {/* Sort Dropdown */}
             <div className="flex items-center gap-1">
@@ -650,7 +654,7 @@ export const ShotListPanel: React.FC = () => {
               </button>
 
               {isRenumberMenuOpen && (
-                <div
+                <PanelMenu
                   className={`absolute left-0 top-full mt-1 w-48 rounded-lg shadow-xl border z-50 p-1 text-[11px] space-y-0.5 ${
                     'bg-raised border-line text-ink-soft'
                   }`}
@@ -684,7 +688,7 @@ export const ShotListPanel: React.FC = () => {
                     <span>Letters Only</span>
                     <span className="font-mono text-[10px] opacity-75">A, B, C...</span>
                   </button>
-                </div>
+                </PanelMenu>
               )}
             </div>
           </div>
@@ -903,7 +907,13 @@ export const ShotListPanel: React.FC = () => {
             Collapsed by default: it sits above the thing people opened the
             panel for. */}
         <CoverageWarnings scope={showAllScenes ? 'project' : 'scene'} isLight={isLight} />
-        {filteredShots.length === 0 ? (
+        {!filteredShots.length && sourceShots.length > 0 ? (
+          <div className="p-8 text-center rounded-xl border border-dashed border-line-strong">
+            <p className="text-sm font-semibold">No shots match these filters</p>
+            <button type="button" className="mt-3 text-xs font-semibold text-accent-ink underline underline-offset-4"
+              onClick={() => { setFilterCamera('all'); setFilterStatus('all'); }}>Clear filters</button>
+          </div>
+        ) : filteredShots.length === 0 ? (
           <div className={`p-8 text-center border border-dashed rounded-xl my-4 border-line-strong`}>
             <Video className="w-8 h-8 mx-auto text-slate-400 mb-2" />
             <p className={`text-xs font-semibold text-ink-soft`}>No shots planned yet</p>
@@ -988,9 +998,9 @@ export const ShotListPanel: React.FC = () => {
                 )}
 
                 {/* Primary Card Top Row: Grip, Shot # (editable), Camera, Size, Lens, Status, Actions */}
-                <div className="flex items-center justify-between gap-1.5">
+                <div className="shot-card-controls flex flex-wrap items-center justify-between gap-2">
                   {/* Left: Drag Grip + Editable Shot # + Camera Pill */}
-                  <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                     <div
                       draggable
                       onDragStart={(e) => handleDragStart(e, index)}
@@ -1059,7 +1069,7 @@ export const ShotListPanel: React.FC = () => {
                   </div>
 
                   {/* Right: Status Dropdown + Actions */}
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  <div className="flex flex-wrap items-center gap-1">
                     <select
                       aria-label="Status"
                       value={shot.status}

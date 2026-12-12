@@ -27,16 +27,16 @@ import { PdfExportButton } from '../common/PdfExportButton';
 
 /** Cell colours, shared by screen and legend. */
 const CELL_CLASS: Record<DoodWorkStatus, string> = {
-  start: 'bg-emerald-500 text-white',
-  work: 'bg-emerald-500/70 text-white',
+  start: 'bg-emerald-500 text-slate-950',
+  work: 'bg-emerald-300 text-slate-950',
   finish: 'bg-emerald-700 text-white',
   start_finish: 'bg-emerald-700 text-white',
   drop: 'bg-accent text-white',
-  pickup: 'bg-sky-500 text-white',
+  pickup: 'bg-sky-700 text-white',
   hold: 'bg-amber-400/80 text-black',
-  travel: 'bg-violet-500 text-white',
-  rehearsal: 'bg-teal-500 text-white',
-  fitting: 'bg-pink-500 text-white',
+  travel: 'bg-violet-700 text-white',
+  rehearsal: 'bg-teal-700 text-white',
+  fitting: 'bg-pink-700 text-white',
   holiday: 'bg-slate-400 text-black',
   off: '',
 };

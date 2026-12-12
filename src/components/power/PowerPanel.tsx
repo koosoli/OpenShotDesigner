@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { TechnicalSection, TechnicalWorkspace } from '../common/TechnicalWorkspace';
 import { EmptyState } from '../common/EmptyState';
 import {
   AlertTriangle,
@@ -292,14 +293,10 @@ export const PowerPanel: React.FC = () => {
 
   // --- Shared styles (SchedulePanel conventions) ---
 
-  const surfaceClass = isLight
-    ? 'bg-slate-50 border-slate-200'
-    : 'bg-slate-950/60 border-slate-800';
   const cardClass = isLight
     ? 'bg-white border-slate-200'
     : 'bg-slate-900 border-slate-700';
   const mutedText = 'text-ink-muted';
-  const headingText = 'text-ink-soft';
   const inputClass = `min-h-[36px] px-2 py-1 rounded-lg border text-xs w-full transition-colors ${
     isLight
       ? 'bg-white border-slate-300 text-slate-800 focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500'
@@ -320,18 +317,11 @@ export const PowerPanel: React.FC = () => {
     'bg-surface-muted text-ink-soft'
   }`;
 
-  const sectionHeading = (icon: React.ReactNode, title: string, count?: number) => (
-    <h3 className={`text-xs font-bold flex items-center gap-1.5 ${headingText}`}>
-      {icon}
-      {title}
-      {count !== undefined && <span className={chipClass}>{count}</span>}
-    </h3>
-  );
-
   const { load, circuitRows, sourceRows, trussLoads, zoneLoads, phaseRows } = report;
 
   return (
-    <div className="h-full overflow-y-auto p-3 flex flex-col gap-3">
+    <TechnicalWorkspace title="Power" icon={Zap} subtitle="Review load estimates and trace equipment back to its supply."
+      actions={<PdfExportButton onClick={() => openExportModal('power')} title="Download the power plan as a PDF" />}>
       {/* Assumptions box (plan rules 13–15) */}
       <div
         className={`rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed flex items-start gap-2 ${
@@ -346,15 +336,8 @@ export const PowerPanel: React.FC = () => {
       </div>
 
       {/* Derived report strip */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`} open>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Gauge className="w-3.5 h-3.5" />, 'Estimated Load')}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
-        <div className="pt-2 flex justify-end">
-          <PdfExportButton onClick={() => openExportModal('power')} title="Download the power plan as a PDF" />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      <TechnicalSection title="Estimated Load" icon={Gauge} open>
+        <div className="load-total flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="font-semibold">
             Total known:{' '}
             <span className="font-mono">{formatWatts(load.knownWatts)}</span>
@@ -546,14 +529,10 @@ export const PowerPanel: React.FC = () => {
             Add a generator or house supply, then circuits and the lights on the plan, to see the load per phase before anything trips.
           </EmptyState>
         )}
-      </details>
+      </TechnicalSection>
 
       {/* Sources */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Plug className="w-3.5 h-3.5" />, 'Power Sources', sources.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Power Sources" icon={Plug} count={sources.length}>
         <div className="pt-2 flex justify-end">
           <button onClick={addSource} title="Add power source" className={secondaryBtnClass}>
             <Plus className="w-3.5 h-3.5" />
@@ -658,14 +637,10 @@ export const PowerPanel: React.FC = () => {
             );
           })}
         </ul>
-      </details>
+      </TechnicalSection>
 
       {/* Circuits */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Zap className="w-3.5 h-3.5" />, 'Circuits', circuits.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Circuits" icon={Zap} count={circuits.length}>
         <div className="pt-2" />
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -809,14 +784,10 @@ export const PowerPanel: React.FC = () => {
             </li>
           )}
         </ul>
-      </details>
+      </TechnicalSection>
 
       {/* Consumers */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Lightbulb className="w-3.5 h-3.5" />, 'Consumers', consumers.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Consumers" icon={Lightbulb} count={consumers.length}>
         <div className="pt-2 flex items-center justify-end">
           {/* No "add all lights" button any more: every light on the plan is
               already listed. What the gaffer needs to know instead is where
@@ -1003,7 +974,7 @@ export const PowerPanel: React.FC = () => {
             </li>
           )}
         </ul>
-      </details>
-    </div>
+      </TechnicalSection>
+    </TechnicalWorkspace>
   );
 };

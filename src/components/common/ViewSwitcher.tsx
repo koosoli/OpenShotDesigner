@@ -41,7 +41,7 @@ export const ViewSwitcher = <T extends string>({
   const showLabels = fits || wrap;
   return (
     <div ref={ref} className={`min-w-0 flex-1 flex ${className}`}>
-      <div role="group" aria-label={label} className={`flex max-w-full rounded-lg border p-1 bg-surface-sunken border-line ${wrap ? 'flex-wrap gap-1' : 'overflow-x-auto no-scrollbar'}`}>
+      <div role="group" aria-label={label} className={`studio-views flex max-w-full rounded-xl border p-1 bg-surface-sunken border-line ${wrap ? 'flex-wrap gap-1' : 'overflow-x-auto'}`}>
         {items.map((item) => {
           const active = item.id === value;
           const Icon = item.icon;
@@ -54,12 +54,12 @@ export const ViewSwitcher = <T extends string>({
               aria-label={item.label}
               title={item.label}
               className={`shrink-0 min-h-8 px-2.5 rounded-md text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                active ? 'bg-accent-soft text-accent-ink ring-1 ring-line' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                active ? 'bg-accent text-white shadow-sm' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />
               {(showLabels || active) && <span>{item.label}</span>}
-              {item.count !== undefined && (showLabels || active) && <span className="font-mono text-[10px] opacity-70">{item.count}</span>}
+              {item.count !== undefined && (showLabels || active) && <span className="tabular-nums text-xs">{item.count}</span>}
             </button>
           );
         })}

@@ -71,7 +71,7 @@ export const STRIP_COLORS: Record<StripColorKey, { fill: string; border: string;
   ext_day: { fill: '#fef3c7', border: '#fcd34d', ink: '#451a03', label: 'EXT / day' },
   int_night: { fill: '#dbeafe', border: '#93c5fd', ink: '#172554', label: 'INT / night' },
   ext_night: { fill: '#d1fae5', border: '#6ee7b7', ink: '#022c22', label: 'EXT / night' },
-  meal: { fill: '#059669', border: '#047857', ink: '#ffffff', label: 'Meal' },
+  meal: { fill: '#047857', border: '#065f46', ink: '#ffffff', label: 'Meal' },
   move: { fill: '#7c3aed', border: '#6d28d9', ink: '#ffffff', label: 'Company move' },
   banner: { fill: '#334155', border: '#1e293b', ink: '#ffffff', label: 'Banner' },
 };

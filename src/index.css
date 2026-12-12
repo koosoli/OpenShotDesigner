@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./styles/production-studio.css";
+@import "./styles/workspaces.css";
+@import "./styles/production-desks.css";
 
 /*
  * The app's light/dark toggle sets `.dark` on <html>. Tailwind v4's default
@@ -11,39 +13,38 @@
 /*
  * The palette, re-pointed in one place rather than in ~2,600 class names.
  *
- * Greys: the UI is written in Tailwind's `slate`, a blue-tinted grey. It is a
- * true neutral grey now, so dark mode reads as grey, not navy.
+ * Cool graphite surfaces and an indigo accent shared by both themes.
  *
  * Accent: sky blue was the highlight colour in ~600 places (focus rings,
- * selected tabs, active buttons, links). `sky-*` is a dusty violet now —
- * violet softened toward grey, so it stays calm next to the panels, and a
+ * selected tabs, active buttons, links). `sky-*` is an indigo now —
+ * softened toward grey, so it stays calm next to the panels, and a
  * different hue from every status colour (green OK, amber warning, red
  * danger). White text on it meets WCAG AA in both themes.
  */
 @theme {
-  --color-slate-50: var(--color-neutral-50);
-  --color-slate-100: var(--color-neutral-100);
-  --color-slate-200: var(--color-neutral-200);
-  --color-slate-300: var(--color-neutral-300);
-  --color-slate-400: var(--color-neutral-400);
-  --color-slate-500: var(--color-neutral-500);
-  --color-slate-600: var(--color-neutral-600);
-  --color-slate-700: var(--color-neutral-700);
-  --color-slate-800: var(--color-neutral-800);
-  --color-slate-900: var(--color-neutral-900);
-  --color-slate-950: var(--color-neutral-950);
+  --color-slate-50: #f5f7fb;
+  --color-slate-100: #edf0f7;
+  --color-slate-200: #dfe4ee;
+  --color-slate-300: #c9d0df;
+  --color-slate-400: #a4afc4;
+  --color-slate-500: #616d83;
+  --color-slate-600: #4a566c;
+  --color-slate-700: #394459;
+  --color-slate-800: #262e40;
+  --color-slate-900: #161c29;
+  --color-slate-950: #0d111b;
 
-  --color-sky-50: color-mix(in oklab, var(--color-violet-50) 58%, var(--color-neutral-50));
-  --color-sky-100: color-mix(in oklab, var(--color-violet-100) 58%, var(--color-neutral-100));
-  --color-sky-200: color-mix(in oklab, var(--color-violet-200) 58%, var(--color-neutral-200));
-  --color-sky-300: color-mix(in oklab, var(--color-violet-300) 58%, var(--color-neutral-300));
-  --color-sky-400: color-mix(in oklab, var(--color-violet-400) 58%, var(--color-neutral-400));
-  --color-sky-500: color-mix(in oklab, var(--color-violet-500) 58%, var(--color-neutral-500));
-  --color-sky-600: color-mix(in oklab, var(--color-violet-600) 58%, var(--color-neutral-600));
-  --color-sky-700: color-mix(in oklab, var(--color-violet-700) 58%, var(--color-neutral-700));
-  --color-sky-800: color-mix(in oklab, var(--color-violet-800) 58%, var(--color-neutral-800));
-  --color-sky-900: color-mix(in oklab, var(--color-violet-900) 58%, var(--color-neutral-900));
-  --color-sky-950: color-mix(in oklab, var(--color-violet-950) 58%, var(--color-neutral-950));
+  --color-sky-50: #eef1ff;
+  --color-sky-100: #e1e6ff;
+  --color-sky-200: #cbd4ff;
+  --color-sky-300: #afbbff;
+  --color-sky-400: #909fff;
+  --color-sky-500: #6879f2;
+  --color-sky-600: #5161de;
+  --color-sky-700: #4251c6;
+  --color-sky-800: #344299;
+  --color-sky-900: #2b3579;
+  --color-sky-950: #191f48;
 }
 
 /*

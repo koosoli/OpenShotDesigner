@@ -15,6 +15,8 @@ import { drawWritingPhotoCover } from './writingPhotoCover';
 export async function createProductionWritingPdf(input: {
   title: string; kind: WritingKind; blocks: WritingBlock[]; company?: string; logoPngBytes?: Uint8Array;
   font?: WritingFont; showPageNumbers?: boolean; coverStyle?: CoverStyle; photoCover?: PhotoCover;
+  /** Standalone imported documents use their own title without the dossier heading. */
+  standalone?: boolean;
 }): Promise<Uint8Array> {
   const { kind } = input;
   const section = kind === 'cover' ? 'Production folder' : WRITING_TITLES[kind];
@@ -24,7 +26,7 @@ export async function createProductionWritingPdf(input: {
   const photoSettings = input.photoCover ?? DEFAULT_PHOTO_COVER;
   const bodyBlocks = !photoPage ? input.blocks : photoCoverIncludesText(photoSettings) ? photoPage.body : [];
   const ctx = await createPdfDocument({
-    title: `${input.title} — ${section}`, subject: section, productionTitle: input.title, orientation: 'portrait',
+    title: input.standalone ? input.title : `${input.title} — ${section}`, subject: section, productionTitle: input.title, orientation: 'portrait',
     showPageNumbers: input.showPageNumbers,
     ...(cover ? { marginsPt: coverMargins(cover) } : {}),
   });
@@ -33,7 +35,7 @@ export async function createProductionWritingPdf(input: {
   const pickFont = await embedWritingFonts(ctx.doc, input.font ?? 'sans', [...input.blocks.map(blockText), titleOnPhoto ?? '']);
   const logo = photoPage ? null : await embedProductionLogoPng(ctx.doc, input.logoPngBytes);
   let page = addPdfPage(ctx);
-  let y = cover ? drawWritingCoverPage(page, cover, logo) : drawDocumentHeader(ctx, page, ctx.contentTop, {
+  let y = input.standalone ? ctx.contentTop : cover ? drawWritingCoverPage(page, cover, logo) : drawDocumentHeader(ctx, page, ctx.contentTop, {
     productionTitle: input.title, documentTitle: section, subtitle: input.company, logo,
   }) - (kind === 'cover' ? 45 : 24);
   if (titleOnPhoto !== undefined) {
@@ -120,5 +122,5 @@ export async function createProductionWritingPdf(input: {
     }
     y -= metrics?.spaceAfter ?? (list ? 2 : 5);
   }
-  return finalizePdfDocument(ctx, { skipFirstPageFooter: !!cover });
+  return input.standalone ? ctx.doc.save() : finalizePdfDocument(ctx, { skipFirstPageFooter: !!cover });
 }

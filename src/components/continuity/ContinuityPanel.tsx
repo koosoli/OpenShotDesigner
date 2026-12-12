@@ -56,6 +56,7 @@ import {
 } from '../../domain/continuity';
 import { keyCrewMember } from '../../domain/people';
 import { ContinuityBinder } from './ContinuityBinder';
+import { TakeNavigator } from './TakeNavigator';
 import {
   continuitySourcesFrom,
   exportContinuityAle,
@@ -105,6 +106,7 @@ export const ContinuityPanel: React.FC = () => {
   const setups = useMemo(() => project.setups ?? [], [project.setups]);
 
   const [view, setView] = useState<'log' | 'binder'>('log');
+  const takeList = React.useRef<HTMLDivElement>(null);
   const [reconcileText, setReconcileText] = useState('');
   /** Takes whose full column editor is open. */
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -363,7 +365,7 @@ export const ContinuityPanel: React.FC = () => {
   const checklistRow = (entry: ChecklistShot) => (
     <div
       key={entry.shotId}
-      className={`flex items-center gap-2 px-2 py-1.5 rounded-lg border ${cardClass}`}
+      className={`checklist-row flex items-center gap-2 px-2 py-1.5 rounded-lg border ${cardClass}`}
     >
       {entry.covered ? (
         <CheckCircle2 className="w-4 h-4 text-ok flex-shrink-0" />
@@ -405,7 +407,15 @@ export const ContinuityPanel: React.FC = () => {
   );
 
   return (
-    <div className="h-full overflow-y-auto p-3 flex flex-col gap-3">
+    <div className="continuity-desk h-full overflow-y-auto p-3 flex flex-col gap-3">
+      <TakeNavigator takes={visibleTakes} shotLabel={shotLabel} onJump={index => {
+        setView('log');
+        requestAnimationFrame(() => {
+          const row = takeList.current?.children[index];
+          row?.querySelector('button')?.focus({ preventScroll: true });
+          row?.scrollIntoView({ block: 'center' });
+        });
+      }} />
       {/* Scope + exports */}
       <div className={`flex flex-wrap items-center gap-2 p-2 rounded-xl border ${surfaceClass}`}>
         <label className={`text-[11px] font-semibold ${headingText}`}>
@@ -491,9 +501,12 @@ export const ContinuityPanel: React.FC = () => {
         37); Sound Mixer and Script Supervisor have no project field, so the
         typed name is a fallback the crew list overrides the moment it fills.
       */}
-      <div className={`flex flex-col gap-2 p-2 rounded-xl border ${surfaceClass}`}>
-        {sectionHeading(<ClipboardList className="w-3.5 h-3.5" />, 'Production')}
-        <div className="grid grid-cols-2 gap-1.5">
+      <details className={`group p-3 rounded-xl border ${surfaceClass}`}>
+        <summary className="flex cursor-pointer items-center justify-between">
+          {sectionHeading(<ClipboardList className="w-3.5 h-3.5" />, 'Production')}
+          <ChevronRight className="size-4 group-open:rotate-90" />
+        </summary>
+        <div className="mt-3 grid grid-cols-1 @sm/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-3">
           <label className={`text-[10px] font-semibold ${mutedText}`}>
             Production company
             <input
@@ -573,7 +586,7 @@ export const ContinuityPanel: React.FC = () => {
             );
           })}
         </div>
-      </div>
+      </details>
 
       {/* Checklist half */}
       {(
@@ -651,7 +664,7 @@ export const ContinuityPanel: React.FC = () => {
             No takes logged yet. Use “Take” on a shot in the checklist above.
           </p>
         ) : (
-          <div className="flex flex-col gap-1">
+          <div ref={takeList} className="flex flex-col gap-3">
             {visibleTakes.map((take) => {
               const plan = planned.get(take.id) ?? {};
               const cam = take.cameraOverrides ?? {};
@@ -685,10 +698,11 @@ export const ContinuityPanel: React.FC = () => {
                 </label>
               );
               return (
-                <div key={take.id} className={`flex flex-col gap-1.5 p-2 rounded-lg border ${cardClass}`}>
-                  <div className="flex items-center gap-2">
+                <div key={take.id} className={`take-row flex flex-col gap-2 p-3 rounded-lg border ${cardClass}`}>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => toggleExpanded(take.id)}
+                      aria-expanded={open}
                       title={open ? 'Hide camera and slate details' : 'Edit every column for this take'}
                       className={iconBtnClass}
                     >
@@ -706,6 +720,7 @@ export const ContinuityPanel: React.FC = () => {
                         updateTake(take.id, { isGoodTake: take.isGoodTake === true ? undefined : true })
                       }
                       title="Mark as a good take"
+                      aria-pressed={take.isGoodTake === true}
                       className={iconBtnClass}
                     >
                       <CheckCircle2 className={`w-4 h-4 ${take.isGoodTake === true ? 'text-ok' : ''}`} />
@@ -715,6 +730,7 @@ export const ContinuityPanel: React.FC = () => {
                         updateTake(take.id, { isGoodTake: take.isGoodTake === false ? undefined : false })
                       }
                       title="Mark as NG"
+                      aria-pressed={take.isGoodTake === false}
                       className={iconBtnClass}
                     >
                       <Circle className={`w-4 h-4 ${take.isGoodTake === false ? 'text-rose-500' : ''}`} />

@@ -1,9 +1,8 @@
 import { useRef, useState, type ComponentType } from 'react';
 import {
-  ChevronDown, Clapperboard, FolderOpen, PanelLeftClose, PanelLeftOpen,
+  ChevronDown, LayoutGrid, FolderOpen, PanelLeftClose, PanelLeftOpen,
   PencilRuler, Printer, Radio, Search,
 } from 'lucide-react';
-import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
@@ -13,6 +12,7 @@ import {
 } from '../../utils/uiPrefs';
 import { ProductionOverview } from './ProductionOverview';
 import { useScheduleView } from './useScheduleView';
+import { useWorkspacePins } from './useWorkspacePins';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { RAIL_QUERY, scheduleDestinations, shortLabels, workspaceIcons } from './workspaceDestinations';
 
@@ -37,7 +37,6 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
 
 /** Every workspace of the production, one click away, on screens wide enough for a rail. */
 export function ProductionNavigator() {
-  const { project } = useFloorPlan();
   const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
   const [overview, setOverview] = useState(false);
@@ -45,6 +44,7 @@ export function ProductionNavigator() {
   const [collapsed, setCollapsed] = useState(readNavigatorCollapsed);
   const [folded, setFolded] = useState(readFoldedNavigatorGroups);
   const scheduleView = useScheduleView();
+  const { pins } = useWorkspacePins();
   // The panel's tab strip carries the tab ids while it is showing.
   const tabsLayout = useWorkspaceLayout() === 'tabs';
 
@@ -80,15 +80,14 @@ export function ProductionNavigator() {
   if (!rail) return null;
 
   const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
+  const modules = groups.flatMap(group => group.modules);
+  const pinned = pins.flatMap(pin => modules.filter(item => item.id === pin));
 
   return <>
     <nav aria-label="Production navigator" className={`studio-navigator studio-navigator-rail ${collapsed ? 'studio-navigator-small' : ''}`}>
       <div className="studio-project-identity">
-        <span className="studio-icon-tile"><Clapperboard className="size-[18px]" /></span>
-        <div className="min-w-0 flex-1">
-          <div className="studio-kicker">Production</div>
-          <div className="truncate text-sm font-semibold" title={project.title}>{project.title || 'Untitled production'}</div>
-        </div>
+        <LayoutGrid className="size-4 text-accent-ink" />
+        <h2 className="flex-1 text-sm font-semibold">Workspaces</h2>
         <button type="button" className="studio-rail-toggle" onClick={toggleCollapsed}
           title={collapsed ? 'Expand the navigator' : 'Collapse the navigator to icons'}
           aria-label={collapsed ? 'Expand production navigator' : 'Collapse production navigator'}>
@@ -101,7 +100,14 @@ export function ProductionNavigator() {
       </button>
       <div className="studio-rail-content studio-scroll">
         <RailLink id={tabsLayout ? undefined : 'tab-inspector'} icon={PencilRuler} label="Floor plan" name="Open Floor plan"
-          current={isCurrent('inspector')} onClick={() => choose('inspector')} />
+          current={!isRightPanelOpen || isCurrent('inspector')} onClick={() => choose('inspector')} />
+        {pinned.length > 0 && <section aria-label="Pinned workspaces" className="studio-rail-group studio-pinned">
+          {!collapsed && <h2 className="studio-rail-heading">Pinned</h2>}
+          {pinned.map(({ id, label }) => (
+            <RailLink key={id} icon={workspaceIcons[id]} label={shortLabels[id] ?? label}
+              name={`Pinned: ${shortLabels[id] ?? label}`} onClick={() => choose(id)} />
+          ))}
+        </section>}
         {groups.map(group => {
           const open = collapsed || !folded.includes(group.label);
           const holdsCurrent = group.modules.some(module => isCurrent(module.id));

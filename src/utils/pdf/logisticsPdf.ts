@@ -74,7 +74,7 @@ export interface LogisticsPdfGroup {
 export interface LogisticsPdfFleetSummary {
   containerCount: number;
   itemCount: number;
-  knownWeightKg: number;
+  knownWeightKg: number | null;
   topLevelWithUnknownWeight: number;
   unknownWeightItemCount: number;
 }

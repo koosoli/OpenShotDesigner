@@ -1,20 +1,27 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid, Pin, PinOff } from 'lucide-react';
 import { workspaceIcons, tabShortcuts as shortcuts, shortLabels } from './workspaceDestinations';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
-import { readPinnedModules, savePinnedModules } from '../../domain/workspace/localPrefs';
+import { useWorkspacePins } from './useWorkspacePins';
 import { useDismiss } from '../common/useDismiss';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
   const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
   const { selectedElementIds, project } = useFloorPlan();
   const [open, setOpen] = useState(false);
-  const [pins, setPins] = useState(readPinnedModules);
+  const { pins, togglePin } = useWorkspacePins();
   const menu = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const activeTab = strip.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeTab && strip.current && strip.current.scrollWidth > strip.current.clientWidth) {
+      activeTab.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
+    }
+  }, [activeRightTab, pins]);
   useDismiss(open, useCallback(() => setOpen(false), []), menu);
 
   const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
@@ -33,12 +40,6 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
     shots: shotCount, equipment: gearCount, contacts: project.people?.length || undefined,
     tasks: project.tasks?.length || undefined,
   };
-
-  function togglePin(id: RightTab) {
-    const next = pins.includes(id) ? pins.filter(pin => pin !== id) : [...pins, id];
-    setPins(next);
-    savePinnedModules(next);
-  }
 
   return (
     <nav aria-label="Workspace modules" className="flex min-w-0 items-center gap-1 border-b border-line bg-surface px-2 py-1">
@@ -82,7 +83,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
           )}
         </div>
       )}
-      <div className="flex min-w-0 gap-1 overflow-x-auto">
+      <div ref={strip} className="workspace-shortcuts flex min-w-0 gap-1 overflow-x-auto">
         {visibleShortcuts.map(({ id, label }) => {
           const Icon = workspaceIcons[id];
           const name = shortLabels[id] ?? label;

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" fill="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#293e7d"/><stop offset=".35" stop-color="#9d8fc9"/>
+      <stop offset=".58" stop-color="#ffac94"/><stop offset=".8" stop-color="#ffd29d"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ff9877" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#eca49e"/><stop offset="1" stop-color="#465796"/>
+    </linearGradient>
+    <path id="pine" d="M0 0l-5 24 3-2-8 20 5-2-10 21 7-3-12 23 8-3-12 20 21-4v14h6V94l21 4-12-20 8 3L8 58l7 3L5 40l5 2-8-20 3 2Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 26) scale(.8)"/>
+      <use href="#pine" x="21"/><use href="#pine" transform="translate(40 43) scale(.65)"/>
+      <use href="#pine" transform="translate(55 22) scale(.84)"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h760v300H0z"/>
+  <ellipse cx="432" cy="142" rx="211" ry="152" fill="url(#glow)"/>
+  <circle cx="432" cy="142" r="44" fill="#fff5d5"/>
+  <path fill="#ffd7cc" opacity=".53" d="M245 87l76-3 15-4 44 2 17 4 41 2zm206 39 34-4 12-4 86 5 54 4zm55-53 93-5 32-6 129-3v14zM281 135l47-8 74 7z"/>
+  <path fill="#836f9c" d="M0 97l222 8 93 47 26-9 13 3 24-9 38 16 24-5 18 2 79-31 13 3 36-16 36 7 138-42v169H0z"/>
+  <path fill="#565889" d="M0 122l254 19 54 24 15-2 42-11 38 13 58 11 67-28 25-2 48-21 23 4 136-58v145H0z"/>
+  <path fill="#343f70" d="M0 73l176 12 82 53 24 3 43 23 58 8 56 19 29-8 45-9 83-34 47-8 117-37v130H0z"/>
+  <path fill="url(#lake)" d="M0 192h760v108H0z"/>
+  <path fill="#ffd7bc" opacity=".84" d="M387 193h92l-32 3 14 2-69 1 43-3zm16 11 51-2 18 3-33 1 17 2-60 2 31-4zm18 12 51 3-74 1zm-9 12 41-2-10 3 30 1-72 2zm-15 16 60-3-15 4z"/>
+  <path fill="#222e58" d="M0 135l213 7 54 20 50 9 25 14 58 14-148 6L0 225zm760-35-124 35-77 45-83 20 284 11z"/>
+  <g fill="#182344">
+    <path d="M0 138l201 3 72 46 72 20 44 8-106 5L0 255zm760-62-130 72-70 46-54 17 254 18z"/>
+    <use href="#grove" transform="translate(682 93) scale(.9)"/>
+    <use href="#grove" transform="translate(627 135) scale(.5)"/>
+    <use href="#grove" transform="translate(299 151) scale(.5)"/>
+  </g>
+  <g fill="#0b1329">
+    <use href="#grove" transform="translate(700 21) scale(1.63)"/>
+    <use href="#grove" transform="translate(655 97) scale(1.1)"/>
+    <use href="#grove" transform="translate(609 169) scale(.65)"/>
+    <path d="M0 171l258 37 88 38 72 13 53-11 16-9 36-2 8-6 52 3 53-22 124-64v152H0z"/>
+    <!-- Camera, matte box, monitor and fluid head -->
+    <path d="M518 95h49v34h-49zm52 2h13v30h-13zm-61 2h8v26h-8zm-20 4h19v18h-19zm-18-8 17 7v20l-17 8zm51-5v-6h5v-4h30v4h-25v6zm17-12V61h28v17zm-24 53h61v4h-61zm13 5h31l-4 10h-23z"/>
+    <path stroke="#0b1329" stroke-width="4" d="M543 76v20m15 2 10-13 18 3m-44 48 52 29m-19-11 24 14M501 127h45"/>
+    <path stroke="#0b1329" stroke-width="7" d="m539 145-38 100m44-100 1 96m3-96 39 97"/>
+    <path stroke="#0b1329" stroke-width="2.5" d="m534 148-36 91m55-91 35 87m-46-87-1 89m-26-26 30-10 29 10"/>
+    <circle cx="544" cy="144" r="9"/>
+    <circle cx="559" cy="102" r="2" fill="#ff8269"/>
+  </g>
+  <path stroke="#fff" stroke-opacity=".65" stroke-width="2" d="M345 46V22h24m345 0h24v24M345 254v24h24m345 0h24v-24"/>
+</svg>

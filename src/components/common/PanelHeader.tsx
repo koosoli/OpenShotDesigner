@@ -16,16 +16,16 @@ interface PanelTitleProps {
  * on the left of their own row; simple panels use `PanelHeader`.
  */
 export const PanelTitle: React.FC<PanelTitleProps> = ({ icon, title, subtitle, count, className = '' }) => (
-  <div className={`flex items-center gap-2.5 min-w-0 ${className}`}>
+  <div className={`studio-panel-title flex items-center gap-3 min-w-0 ${className}`}>
     <div className="studio-icon-tile [&_svg]:size-[18px]">{icon}</div>
     <div className="min-w-0">
-      <h2 className="text-base font-semibold tracking-tight text-ink flex items-center gap-1.5 truncate">
+      <h2 className="text-base font-semibold tracking-tight text-ink flex items-center gap-2">
         {title}
         {count !== undefined && (
-          <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-surface-muted text-ink-soft">{count}</span>
+          <span className="px-2 py-0.5 rounded-md text-xs tabular-nums bg-accent-soft text-accent-ink">{count}</span>
         )}
       </h2>
-      {subtitle && <p className="text-xs leading-relaxed text-ink-muted truncate">{subtitle}</p>}
+      {subtitle && <p className="text-xs leading-relaxed text-ink-muted wrap-anywhere">{subtitle}</p>}
     </div>
   </div>
 );
@@ -37,8 +37,8 @@ interface PanelHeaderProps extends PanelTitleProps {
 
 /** Title on the left, actions on the right, a rule underneath. */
 export const PanelHeader: React.FC<PanelHeaderProps> = ({ actions, className = '', ...title }) => (
-  <div className={`flex items-center justify-between gap-3 pb-2 border-b border-line ${className}`}>
+  <div className={`flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line ${className}`}>
     <PanelTitle {...title} />
-    {actions && <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">{actions}</div>}
+    {actions && <div className="flex items-center gap-1.5 flex-wrap justify-end">{actions}</div>}
   </div>
 );

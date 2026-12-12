@@ -111,7 +111,7 @@ export function WritingEditor({ kind, productionTitle, blocks, font, coverStyle,
   const fitPage = photoLayout?.editingFrame;
   return <>
     {photoToolbar}
-    <div role="group" aria-label="Text formatting" className="flex flex-wrap gap-1 border-b border-line bg-surface px-4 py-2 print:hidden">
+    <div role="group" aria-label="Text formatting" className="writing-format flex flex-wrap gap-1 border-b border-line bg-surface px-4 py-2 print:hidden">
       <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium">Document font
         <select value={font} onChange={(event) => {
           if (isWritingFont(event.target.value)) onFontChange(event.target.value);
@@ -150,7 +150,7 @@ export function WritingEditor({ kind, productionTitle, blocks, font, coverStyle,
       </button>}
     </div>
     {embedded.error && <p role="alert" className="border-b border-line px-4 py-2 text-sm text-rose-700">{embedded.error}</p>}
-    <div className={`min-h-0 flex-1 overflow-auto bg-surface-sunken ${fitPage ? 'p-2 [container-type:size]' : 'p-2 sm:p-6'}`}>
+    <div className={`writing-paper min-h-0 flex-1 overflow-auto bg-surface-sunken ${fitPage ? 'p-2 [container-type:size]' : 'p-2 sm:p-6'}`}>
       {coverStyle ? <div className="mx-auto max-w-[720px] border border-slate-200 shadow-sm"
         style={fitPage ? { width: 'min(100%, max(170px, calc((100cqh - 2px) * 210 / 297)))' } : undefined}>
         <CoverPaper styleId={coverStyle} font={font} logo={coverStyle === 'photo' ? undefined : logo} picture={coverPicture}

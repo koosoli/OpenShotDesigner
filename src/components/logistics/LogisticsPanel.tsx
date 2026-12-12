@@ -9,6 +9,8 @@
  */
 import { EmptyState } from '../common/EmptyState';
 import React, { useMemo, useState } from 'react';
+import { TechnicalSection, TechnicalWorkspace } from '../common/TechnicalWorkspace';
+import { fleetScope, fleetSummary } from '../../domain/logistics/fleet';
 import { AlertTriangle, Box, Package, Plus, Trash2, Truck, Wand2 } from 'lucide-react';
 import { setLogisticsDayFilterCommand, updateLogisticsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
@@ -17,7 +19,6 @@ import {
   SAFETY_NOTE,
   calculateContainerLoad,
   catalogueUnitWeightKg,
-  containerBelongsToDay,
   listContainerContents,
   packEquipmentIntoContainer,
   resolveContainerAssignments,
@@ -189,23 +190,8 @@ export const LogisticsPanel: React.FC = () => {
     return map;
   }, [containers, items]);
 
-  // Fleet summary across TOP-LEVEL containers (no parent), on the rolled-up
-  // figures: what a vehicle weighs includes the cases inside it.
-  const fleet = useMemo(() => {
-    const topLevel = containers.filter((c) => !c.parentContainerId);
-    let knownWeightKg = 0;
-    let topLevelWithUnknownWeight = 0;
-    for (const c of topLevel) {
-      const load = loadByContainer.get(c.id);
-      if (!load) continue;
-      if (load.rolledUpWeightKg !== null) knownWeightKg += load.rolledUpWeightKg;
-      else topLevelWithUnknownWeight += 1;
-    }
-    const unknownWeightItemCount = items.filter(
-      (i) => i.unitWeightKg === undefined || i.unitWeightKg === null
-    ).length;
-    return { containerCount: containers.length, knownWeightKg, topLevelWithUnknownWeight, unknownWeightItemCount };
-  }, [containers, items, loadByContainer]);
+  const scope = useMemo(() => fleetScope(containers, items, assignments, dayFilterId), [containers, items, assignments, dayFilterId]);
+  const fleet = useMemo(() => fleetSummary(scope.containers, scope.items, loadByContainer), [scope, loadByContainer]);
 
   const unassignedItems = useMemo(
     () => items.filter((i) => !containers.some((c) => c.id === i.containerId)),
@@ -270,9 +256,6 @@ export const LogisticsPanel: React.FC = () => {
 
   // --- Shared styles (PowerPanel/RiggingPanel conventions) ---
 
-  const surfaceClass = isLight
-    ? 'bg-slate-50 border-slate-200'
-    : 'bg-slate-950/60 border-slate-800';
   const cardClass = isLight
     ? 'bg-white border-slate-200'
     : 'bg-slate-900 border-slate-700';
@@ -304,14 +287,6 @@ export const LogisticsPanel: React.FC = () => {
     'bg-warn-soft text-warn'
   }`;
   const unknownText = 'text-warn italic';
-
-  const sectionHeading = (icon: React.ReactNode, title: string, count?: number) => (
-    <h3 className={`text-xs font-bold flex items-center gap-1.5 ${headingText}`}>
-      {icon}
-      {title}
-      {count !== undefined && <span className={chipClass}>{count}</span>}
-    </h3>
-  );
 
   const containerLabel = (c: LogisticsContainer): string =>
     `${KIND_LABELS[c.kind]} · ${c.name}`;
@@ -811,24 +786,11 @@ export const LogisticsPanel: React.FC = () => {
   // Roots: no parent, or parent reference missing (orphans stay visible),
   // then narrowed to the chosen shoot day. Containers routed to no day at all
   // stay on every day's list — unrouted gear must not vanish.
-  const rootContainers = containers.filter(
-    (c) =>
-      (!c.parentContainerId || !containers.some((p) => p.id === c.parentContainerId)) &&
-      containerBelongsToDay(assignments.get(c.id), dayFilterId)
-  );
-  const hiddenByDayFilter = dayFilterId
-    ? containers.filter((c) => !containerBelongsToDay(assignments.get(c.id), dayFilterId)).length
-    : 0;
+  const rootContainers = scope.roots;
+  const hiddenByDayFilter = containers.length - fleet.containerCount;
 
   return (
-    <div className="h-full overflow-y-auto p-3 flex flex-col gap-3">
-      {/* Fleet summary strip — totals across top-level containers */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`} open>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Truck className="w-3.5 h-3.5" />, 'Fleet')}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
-        <div className="pt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+    <TechnicalWorkspace title="Logistics" icon={Truck} subtitle="Pack the equipment list and review each day’s load." actions={<>
         {/* Day scope: what the panel shows and what the print button prints. */}
         <label className="flex items-center gap-1.5">
           <span className={`text-[11px] ${mutedText}`}>Day</span>
@@ -848,12 +810,16 @@ export const LogisticsPanel: React.FC = () => {
         </label>
         {/* The load list is worked from paper at the truck. */}
         <PdfExportButton onClick={() => openExportModal('logistics')} title="Download the load list as a PDF" className="ml-auto" />
+      </>}>
+      <TechnicalSection title="Fleet" icon={Truck} open>
+        {dayFilterId && <p className="text-ink-muted">{dayLabel(dayFilterId)} · Includes unrouted containers and loose gear.</p>}
+        <div className="fleet-totals">
         <span className={`text-[11px] ${mutedText}`}>
           Containers <span className={`font-mono ${headingText}`}>{fleet.containerCount}</span>
         </span>
         <span className={`text-[11px] ${mutedText}`}>
-          Known weight incl. nested (top level){' '}
-          <span className={`font-mono ${headingText}`}>{formatKg(fleet.knownWeightKg)}</span>
+          Known weight including contents{' '}
+          <span className={`font-mono ${headingText}`}>{fleet.knownWeightKg === null ? 'Unknown' : formatKg(fleet.knownWeightKg)}</span>
           {fleet.topLevelWithUnknownWeight > 0 && (
             <span className={`${unknownText}`}>
               {' '}
@@ -867,14 +833,10 @@ export const LogisticsPanel: React.FC = () => {
           <span className={`font-mono ${headingText}`}>{fleet.unknownWeightItemCount}</span>
         </span>
         </div>
-      </details>
+      </TechnicalSection>
 
       {/* Pack equipment — the manifest is already derived; nobody types it twice */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Wand2 className="w-3.5 h-3.5" />, 'Pack equipment', packSource.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Pack equipment" icon={Wand2} count={packSource.length}>
         <div className="pt-2 space-y-2">
         <p className={`text-[10px] ${mutedText}`}>
           Creates a packed item per line of the equipment list, with the weight the fixture
@@ -918,14 +880,10 @@ export const LogisticsPanel: React.FC = () => {
         </div>
         {packReport && <p className={`text-[10px] ${mutedText}`}>{packReport}</p>}
         </div>
-      </details>
+      </TechnicalSection>
 
       {/* Containers */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Package className="w-3.5 h-3.5" />, 'Containers', containers.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Containers" icon={Package} count={fleet.containerCount}>
         <div className="pt-2 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -997,14 +955,10 @@ export const LogisticsPanel: React.FC = () => {
           {rootContainers.map((c) => renderContainerCard(c, 0, new Set([c.id])))}
         </div>
         </div>
-      </details>
+      </TechnicalSection>
 
       {/* Unassigned pool — items not inside any known container */}
-      <details className={`group rounded-xl border p-2.5 ${surfaceClass}`}>
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-center gap-2">
-          {sectionHeading(<Box className="w-3.5 h-3.5" />, 'Unassigned items', unassignedItems.length)}
-          <span className="ml-auto transition-transform group-open:rotate-90">›</span>
-        </summary>
+      <TechnicalSection title="Unassigned items" icon={Box} count={unassignedItems.length}>
         <div className="pt-2 space-y-2">
         <p className={`text-[10px] ${mutedText}`}>
           Gear not packed into any container (or whose container was deleted). Assign a
@@ -1020,7 +974,7 @@ export const LogisticsPanel: React.FC = () => {
         )}
         {renderAddItemForm(UNASSIGNED_CONTAINER_ID, 'unassigned pool')}
         </div>
-      </details>
+      </TechnicalSection>
 
       {/* Safety note (plan §24) — rendered exactly once at the bottom */}
       <div
@@ -1031,6 +985,6 @@ export const LogisticsPanel: React.FC = () => {
         <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
         <p>{SAFETY_NOTE}</p>
       </div>
-    </div>
+    </TechnicalWorkspace>
   );
 };

@@ -328,21 +328,23 @@ export const TaskBoardPanel: React.FC = () => {
   const columns = sortedColumns(board);
 
   return (
-    <div className={`h-full flex flex-col bg-surface`}>
+    <div className="task-workspace h-full flex flex-col bg-surface">
       <div className={`p-3 space-y-2 border-b border-line`}>
         <div className="flex items-center gap-1.5 flex-wrap">
           <KanbanSquare className="w-4 h-4 text-accent-ink" />
-          <select value={board.id} onChange={(e) => setActiveBoardId(e.target.value)} className={`${inputCls} font-semibold`} aria-label="Select board" title="Select board">
+          {boards.length > 1 && <select value={board.id} onChange={(e) => setActiveBoardId(e.target.value)} className={`${inputCls} max-w-full font-semibold`} aria-label="Select board" title="Select board">
             {boards.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.title}</option>)}
-          </select>
-          <input value={board.title} onChange={(e) => renameBoard(e.target.value)} className={`${inputCls} w-44`} aria-label="Board name" title="Board name" />
+          </select>}
+          <input value={board.title} onChange={(e) => renameBoard(e.target.value)} className={`${inputCls} w-44 font-semibold`} aria-label="Board name" title="Rename board" />
           <button onClick={createBoard} className={btnCls}><Plus className="w-3.5 h-3.5" /> New board</button>
           <button onClick={deleteBoard} className={`min-h-[34px] min-w-[34px] grid place-items-center rounded-md text-ink-muted hover:bg-danger-soft hover:text-danger`} title="Delete board" aria-label="Delete board"><Trash2 className="w-4 h-4" /></button>
           <PdfExportButton onClick={() => { void exportPdf(); }} title="Download the visible tasks as a PDF" />
           {summary && (
-            <span className={`ml-auto text-[10px] font-mono flex items-center gap-2 ${mutedCls}`}>
+            <span className={`ml-auto text-xs flex items-center flex-wrap gap-2 ${mutedCls}`}>
+              {summary.total > 0 && <progress aria-label="Board completion" value={summary.done} max={summary.total}
+                className="w-24 h-2 accent-emerald-500" />}
               <span>{summary.done}/{summary.total} done</span>
-              {summary.overdue > 0 && <span className="text-rose-500 font-bold flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{summary.overdue} overdue</span>}
+              {summary.overdue > 0 && <span className="text-danger font-bold flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{summary.overdue} overdue</span>}
               {summary.dueSoon > 0 && <span className="text-warn font-bold">{summary.dueSoon} due soon</span>}
             </span>
           )}
@@ -365,7 +367,7 @@ export const TaskBoardPanel: React.FC = () => {
       </div>
 
       {editingTask && (
-        <div className="p-3 pb-0">
+        <div className="task-editor overflow-y-auto p-3">
           <TaskEditor
             task={editingTask}
             board={board}
@@ -385,8 +387,8 @@ export const TaskBoardPanel: React.FC = () => {
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-x-auto overflow-y-hidden p-3 custom-scrollbar">
-        <div className="flex gap-3 h-full min-w-max">
+      <div className="task-lanes flex-1 min-h-0 overflow-x-auto overflow-y-hidden p-3 custom-scrollbar">
+        <div className="flex gap-3 h-full">
           {columns.map((column, columnIndex) => {
             const cards = tasksInColumn(visibleTasks, column.id);
             const isOver = dragOverColumn === column.id;
@@ -400,12 +402,12 @@ export const TaskBoardPanel: React.FC = () => {
                 }}
                 onDragLeave={() => setDragOverColumn((current) => (current === column.id ? null : current))}
                 onDrop={(e) => handleDrop(e, column.id, Number.MAX_SAFE_INTEGER)}
-                className={`w-64 @5xl/workspace:w-80 flex-shrink-0 flex flex-col rounded-xl border transition-colors ${
+                className={`task-lane flex flex-col rounded-xl border transition-colors ${
                   isOver ? 'border-sky-400 ring-2 ring-sky-400/30' : 'border-line bg-surface-sunken'
                 }`}
               >
                 <summary className="px-2.5 pt-2.5 pb-1.5 flex items-center justify-between cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+                  <span className="text-sm font-semibold flex items-center gap-1.5">
                     {column.isDone && <CheckSquare className="w-3.5 h-3.5 text-ok" />}
                     {column.title}
                   </span>
@@ -432,19 +434,19 @@ export const TaskBoardPanel: React.FC = () => {
                         }}
                         onDrop={(e) => handleDrop(e, column.id, index)}
                         onClick={() => setEditingTaskId(task.id)}
-                        className={`rounded-lg border p-2 cursor-grab active:cursor-grabbing space-y-1.5 ${
+                        className={`rounded-xl border p-3 cursor-grab active:cursor-grabbing space-y-3 ${
                           editingTaskId === task.id ? 'border-sky-500 ring-1 ring-sky-500/40' : 'border-line bg-surface hover:border-line-strong'
-                        } ${task.completedAt ? 'opacity-70' : ''}`}
+                        } ${task.completedAt ? 'text-ink-muted' : ''}`}
                       >
                         <div className="flex items-start gap-1.5">
                           <span className={`mt-1 w-2 h-2 rounded-full flex-shrink-0 ${PRIORITY_DOT[task.priority ?? 'normal']}`} title={`Priority: ${TASK_PRIORITY_LABELS[task.priority ?? 'normal']}`} />
-                          <p className={`text-xs font-semibold leading-snug flex-1 ${task.completedAt ? 'line-through' : ''}`}>{task.title}</p>
+                          <button type="button" className={`text-left text-sm font-semibold leading-snug flex-1 wrap-anywhere ${task.completedAt ? 'line-through' : ''}`}>{task.title}</button>
                         </div>
                         {(task.dueDate || progress.total > 0 || task.labels.length > 0 || assignees.length > 0) && (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             {task.dueDate && (
                               <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded flex items-center gap-1 ${
-                                overdue ? 'bg-rose-500/15 text-rose-500' : dueSoon ? 'bg-amber-500/15 text-warn' : 'bg-surface-muted text-ink-muted'
+                                overdue ? 'bg-danger-soft text-danger' : dueSoon ? 'bg-amber-500/15 text-warn' : 'bg-surface-muted text-ink-muted'
                               }`}>
                                 <CalendarDays className="w-3 h-3" />{task.dueDate.slice(5)}
                               </span>

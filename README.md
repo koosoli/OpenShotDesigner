@@ -2,9 +2,9 @@
 
 <div align="center">
 
-<img src="logo/big.png" alt="Open Shot Designer" width="320" />
+<img src="public/open-shot.svg" alt="Open Shot Designer" width="112" height="112" />
 
-[![Version](https://img.shields.io/badge/version-1.20.0-blue)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.21.0-5252cc)](CHANGELOG.md)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/koosoli)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/koosoli)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Try_it_now-00C853)](https://koosoli.github.io/OpenShotDesigner/)
@@ -20,14 +20,19 @@ A screenplay is optional: nothing outside the script tools requires one, so conc
 
 **Try it live:** <https://koosoli.github.io/OpenShotDesigner/>
 
-**Current release** v1.20.0. [Release notes](CHANGELOG.md)
+**Current release:** [v1.21.0](https://github.com/koosoli/OpenShotDesigner/releases/tag/v1.21.0) · [Changelog](CHANGELOG.md)
+
+Use **Find a workspace** to jump to a tool, pin frequently used workspaces,
+or switch to **Focus** for a larger drawing or writing area.
+[Explore the redesigned studio](docs/studio-layout.md)
 
 The floor plan includes a live 3D view with orbit, pan and zoom, an optional
 lighting preview, and a 3D camera viewfinder. Add a 3D snapshot to your printed
 blueprint or PDF without leaving the app.
 
 Write a cover, synopsis or note of intent in **Documents**, then build a
-production dossier from reports, schedules, call sheets and outside PDFs in
+production dossier from reports, schedules, call sheets, Word documents,
+JSON Canvas boards and outside PDFs in
 **Export & Print Studio**. The project file carries the documents, attachments
 and print layout together. [See the dossier workflow](#assemble-and-print-a-production-dossier)
 
@@ -326,9 +331,23 @@ picker shows the printed page number and section. **Edit source** jumps to the
 workspace that supplies a section.
 
 Use **Add dossier essentials** for a cover, synopsis, treatment and note of
-intent. Add outside documents with **Import PDFs** or drop PDF files directly
-into the order list. The original paper sizes and orientation are kept in the
-combined PDF. Section settings include any combination of list, timeline and
+intent. Add outside documents by dropping files into the order list:
+
+- **Import PDFs** keeps the original page sizes and orientations.
+- **Import Word or Canvas** reflows `.docx` text and tables or renders a `.canvas`
+  board with cards and connections. Linked files appear as labels. For exact
+  artwork and pagination, export a PDF from the source app. For editable Word
+  content, use **Documents → Append Word** instead.
+- **Merge PDFs** combines outside files and existing folder PDFs. Reorder files,
+  select pages (for example `3, 1-2`), then download the PDF or add it as one section.
+
+**Taking the project to another device?** Save the `.osd` package with media.
+It carries editable drafts, converted PDF snapshots and attached merges. Keep
+the original Word and Canvas files separately. The temporary merge queue and
+download-only results aren't part of the project.
+[Import and merge guide](docs/production-folder-imports.md)
+
+Section settings include any combination of list, timeline and
 month calendar pages, screenplay title page and cue formatting, and gear or
 props filtering. Add **Call Sheets** and tick the shooting days to include.
 The catalog also includes shooting schedules, continuity and set reports, budget,

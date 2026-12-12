@@ -14,7 +14,7 @@ export function CoverTemplatePicker({ current, hasContent, onApply, onLayout, on
   const groupName = useId();
   const template = COVER_TEMPLATES.find((choice) => choice.id === (selected ?? current));
   const button = 'rounded border border-line px-2.5 py-1.5 font-semibold hover:bg-surface-hover disabled:opacity-40';
-  return <div className="flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 text-xs">
+  return <div className="cover-options flex flex-wrap items-end gap-x-4 gap-y-2 border-b border-line px-4 py-2.5 text-xs">
     <fieldset className="min-w-0">
       <legend className="mb-1.5 font-semibold">Cover template</legend>
       <div className="flex flex-wrap gap-1.5">

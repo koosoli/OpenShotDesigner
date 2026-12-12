@@ -3504,7 +3504,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
       )}
 
       {/* Floating Canvas Quick Controls (Zoom, Reset, Pan toggle) */}
-      <div className="absolute bottom-5 right-5 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-xl p-1.5 shadow-2xl z-20">
+      <div className="studio-zoom-tools absolute flex items-center border rounded-xl z-20">
         <button
           id="btn-zoom-out"
           onClick={zoomOut}

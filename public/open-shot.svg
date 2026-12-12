@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Open Shot Designer</title>
+  <defs>
+    <linearGradient id="iris" x1="6" y1="0" x2="53" y2="64" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8094ff"/><stop offset="1" stop-color="#3c3cbc"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#iris)"/>
+  <path d="M11 24v-8a4 4 0 0 1 4-4h10m28 28v8a4 4 0 0 1-4 4H39" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M44 19H29a8 8 0 0 0-5.7 13.7L30 39h-9l-6 7h20a8 8 0 0 0 5.7-13.7L34 26h4z" fill="#fff"/>
+  <path d="m23.3 32.7 6.7 6.3h5a1 1 0 0 0 .7-1.7L30 32zM34 26h-5a1 1 0 0 0-.7 1.7L34 33l6.7-.7z" fill="#c6d3ff"/>
+  <circle cx="51" cy="14" r="5" fill="#ffb28b"/>
+</svg>

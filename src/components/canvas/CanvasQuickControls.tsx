@@ -14,12 +14,12 @@ export function CanvasQuickControls() {
     <button type="button" className={button} aria-pressed={snap} aria-label="Snap to grid"
       title={snap ? 'Snap to grid: on' : 'Snap to grid: off'} onClick={() => setGridSettings({ snap: !snap })}>
       <Magnet className="size-3.5" aria-hidden="true" />
-      <span className="hidden @2xl/plan:inline">Snap</span>
+      <span className="hidden @lg/plan:inline">Snap</span>
     </button>
     <button type="button" className={button} aria-label="Viewfinder" title="Simulate the camera viewfinder"
       onClick={() => openViewfinder()}>
       <Aperture className="size-3.5" aria-hidden="true" />
-      <span className="hidden @2xl/plan:inline">Viewfinder</span>
+      <span className="hidden @lg/plan:inline">Viewfinder</span>
     </button>
   </>;
 }

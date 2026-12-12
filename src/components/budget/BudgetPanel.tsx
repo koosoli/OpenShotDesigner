@@ -288,7 +288,7 @@ export const BudgetPanel: React.FC = () => {
           {/* Settings: currency, the VAT that applies unless a rate says otherwise, the paid week. */}
           <section className={cardCls}>
             <h3 className={`text-[10px] font-black uppercase tracking-wider mb-2 ${mutedCls}`}>Settings</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               <label className="block space-y-1">
                 <span className={labelCls}>Currency</span>
                 <input value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value.toUpperCase().slice(0, 3) || 'EUR' })} className={`${inputCls} font-mono uppercase`} maxLength={3} />
@@ -320,12 +320,12 @@ export const BudgetPanel: React.FC = () => {
           </section>
 
           {/* Totals first: the figure the reader came for. */}
-          <section className={cardCls}>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <section className={`${cardCls} budget-summary`}>
+            <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               {[['Net', summary.net], ['VAT', summary.vat], ['Gross', summary.gross], ['Total incl. contingency', summary.total]].map(([label, value]) => (
                 <div key={label as string}>
                   <div className={labelCls}>{label as string}</div>
-                  <div className="text-lg font-black font-mono">{money(value as number)}</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere">{money(value as number)}</div>
                 </div>
               ))}
             </div>

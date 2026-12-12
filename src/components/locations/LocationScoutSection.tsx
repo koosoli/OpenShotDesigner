@@ -8,10 +8,10 @@ import { readPhotoExif } from '../../utils/exif';
 import { SCOUT_FIELDS, SCOUT_STATUS_LABELS } from '../../domain/locations/scoutFields';
 
 export const SCOUT_STATUS: Record<LocationScoutStatus, { label: string; className: string }> = {
-  candidate: { label: SCOUT_STATUS_LABELS.candidate, className: 'bg-slate-500/15 text-slate-500' },
+  candidate: { label: SCOUT_STATUS_LABELS.candidate, className: 'bg-surface-muted text-ink-soft' },
   shortlisted: { label: SCOUT_STATUS_LABELS.shortlisted, className: 'bg-amber-500/15 text-warn' },
   approved: { label: SCOUT_STATUS_LABELS.approved, className: 'bg-emerald-500/15 text-ok' },
-  rejected: { label: SCOUT_STATUS_LABELS.rejected, className: 'bg-rose-500/15 text-rose-500' },
+  rejected: { label: SCOUT_STATUS_LABELS.rejected, className: 'bg-danger-soft text-danger' },
 };
 
 interface LocationScoutSectionProps {

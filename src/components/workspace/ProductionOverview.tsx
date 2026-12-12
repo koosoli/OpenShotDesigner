@@ -16,6 +16,7 @@ export function ProductionOverview({ onChoose, onClose }: {
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
+    element?.querySelector('input')?.focus();
     return () => element?.close();
   }, []);
 
@@ -57,11 +58,16 @@ export function ProductionOverview({ onChoose, onClose }: {
         <label className="flex items-center gap-2 rounded-lg border border-line-strong bg-field px-3 focus-within:outline-2 focus-within:outline-accent">
           <Search size={16} aria-hidden="true" />
           <input type="search" value={query} onChange={e => setQuery(e.target.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !query.trim()) return;
+              event.preventDefault();
+              dialog.current?.querySelector<HTMLButtonElement>('.studio-card')?.click();
+            }}
             aria-label="Find a workspace" placeholder="Find a workspace or task, e.g. call sheet"
             className="min-w-0 flex-1 bg-transparent py-2.5 text-sm outline-none" />
         </label>
       </div>
-      <div className="min-h-0 overflow-auto p-5 sm:p-7">
+      <div key={query} className="min-h-0 overflow-auto p-5 sm:p-7">
         <p className="mb-4 text-sm text-ink-muted">Current setup: <strong className="text-ink">{activeSetup.name}</strong></p>
         {groups.map(group => (
           <section key={group.label} aria-label={group.label} className="mb-5 last:mb-0">

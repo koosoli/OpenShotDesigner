@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   sortCues,
   computeCueStarts,
+  cueTimeline,
   totalRunTime,
   validateCueList,
   renumberCuesByPosition,
@@ -17,6 +18,24 @@ const cue = (order: number, extra?: Partial<RunOfShowCue>): RunOfShowCue => ({
   label: `Cue ${order}`,
   order,
   ...extra,
+});
+
+describe('cueTimeline', () => {
+  it('fills the strip from an evening start, retaining the gap before an explicit cue', () => {
+    const { resolved } = cueTimeline([
+      cue(1, { plannedDurationSeconds: 300 }),
+      cue(2, { plannedStart: '20:15', plannedDurationSeconds: 300 }),
+    ], 20 * 3600);
+    expect(resolved.map(row => [row.leftPct, row.widthPct])).toEqual([[0, 25], [75, 25]]);
+  });
+
+  it('retains the final marker and separates unresolved cues from missing durations', () => {
+    const next = cue(3);
+    const result = cueTimeline([cue(1, { plannedDurationSeconds: 120 }), cue(2), next]);
+    expect(result.resolved[1]).toMatchObject({ leftPct: 100, widthPct: null });
+    expect(result.unresolved).toEqual([next]);
+    expect(cueTimeline([])).toEqual({ resolved: [], unresolved: [] });
+  });
 });
 
 describe('sortCues', () => {

@@ -1,9 +1,9 @@
 import React from 'react';
 import { ProjectImage } from '../common/ProjectImage';
+import { fleetScope, fleetSummary } from '../../domain/logistics/fleet';
 import {
   SAFETY_NOTE,
   calculateContainerLoad,
-  containerBelongsToDay,
   resolveContainerAssignments,
   type ContainerLoadResult,
   type LogisticsContainer,
@@ -75,7 +75,7 @@ export interface LogisticsPrintViewProps {
      * `topLevelWithUnknownWeight`, so this figure is never a partial sum
      * dressed up as a fleet weight.
      */
-    knownWeightKg: number;
+    knownWeightKg: number | null;
     topLevelWithUnknownWeight: number;
     unknownWeightItemCount: number;
   };
@@ -440,9 +440,7 @@ export const buildLogisticsPrintModel = (
   // scope falls away and the sheet says so by carrying no scope label.
   const scopeDayId = day ? day.id : undefined;
 
-  const containers = allContainers.filter((container) =>
-    containerBelongsToDay(assignments.get(container.id), scopeDayId),
-  );
+  const { containers, roots, items: printedItems } = fleetScope(allContainers, items, assignments, scopeDayId);
 
   const dayName = (id: string | undefined): string | undefined => {
     const found = id ? project.productionDays?.find((candidate) => candidate.id === id) : undefined;
@@ -509,29 +507,13 @@ export const buildLogisticsPrintModel = (
     return rows;
   };
 
-  // Roots: no parent, or a parent that no longer exists — an orphaned case
-  // still has to be loaded, so it gets its own group rather than disappearing.
-  const roots = containers.filter(
-    (c) => !c.parentContainerId || !containers.some((p) => p.id === c.parentContainerId),
-  );
-
   const groups: PrintableLoadGroup[] = roots.map((root) => ({
     id: root.id,
     title: `${KIND_LABELS[root.kind] ?? root.kind} · ${root.name}`,
     containers: flatten(root, 0, new Set([root.id])),
   }));
 
-  const rootLoads = roots.map((root) => calculateContainerLoad(root, items, allContainers));
-  const knownWeightKg = rootLoads.reduce(
-    (sum, load) => (load.rolledUpWeightKg === null ? sum : sum + load.rolledUpWeightKg),
-    0,
-  );
-
-  // Items on this sheet: everything when unscoped, otherwise only what sits in
-  // a container that made the cut, plus the gear in no container at all.
-  const printedItems = items.filter(
-    (item) => !allContainers.some((c) => c.id === item.containerId) || containers.some((c) => c.id === item.containerId),
-  );
+  const rootLoads = new Map(groups.map(group => [group.id, group.containers[0].load]));
 
   // Name the destination in the masthead when the day has one; several
   // destinations get counted rather than listed, so the line stays readable.
@@ -561,13 +543,8 @@ export const buildLogisticsPrintModel = (
       .map(toItem),
     scopeLabel,
     fleet: {
-      containerCount: containers.length,
+      ...fleetSummary(containers, printedItems, rootLoads),
       itemCount: printedItems.length,
-      knownWeightKg,
-      topLevelWithUnknownWeight: rootLoads.filter((load) => load.rolledUpWeightKg === null).length,
-      unknownWeightItemCount: printedItems.filter(
-        (item) => item.unitWeightKg === undefined || item.unitWeightKg === null,
-      ).length,
     },
   };
 };
