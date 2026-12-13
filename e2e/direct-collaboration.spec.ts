@@ -194,13 +194,13 @@ test('the whole production synchronizes scripts, crew, tasks and all scenes whil
       await openWorkspace(page, name);
     };
     await module(a, 'Crew'); await module(b, 'Crew');
-    await a.locator('#right-sidebar details').filter({ hasText: original.people![0].displayName }).locator('summary').click();
-    await a.getByRole('button').filter({ hasText: original.people![0].displayName }).first().click();
+    await a.getByLabel('Search people').fill(original.people![0].displayName);
+    await a.getByRole('button', { name: original.people![0].displayName }).click();
     await a.getByPlaceholder('Full name', { exact: true }).fill('Shared crew edit');
     await a.getByPlaceholder('Full name', { exact: true }).blur();
     await a.getByRole('button', { name: 'Save', exact: true }).click();
-    await b.locator('#right-sidebar details').filter({ hasText: 'Shared crew edit' }).locator('summary').click();
-    await expect(b.getByRole('button').filter({ hasText: 'Shared crew edit' }).first()).toBeVisible();
+    await b.getByLabel('Search people').fill('Shared crew edit');
+    await expect(b.getByRole('button', { name: 'Shared crew edit' })).toBeVisible();
     await module(a, 'Budget'); await module(b, 'Budget');
     await b.getByLabel('Currency', { exact: true }).fill('USD');
     await b.getByLabel('Currency', { exact: true }).blur();
