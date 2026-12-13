@@ -125,7 +125,14 @@ test('downloads a production folder in the selected order with a visual calendar
   await studio.getByRole('combobox', { name: 'Page orientation' }).selectOption('portrait');
   const scale = studio.getByRole('spinbutton', { name: 'Page scale (%)' });
   await scale.fill('78');
+  // The orientation refresh must not replace the field before the user commits.
+  await expect.poll(async () => {
+    const bounds = await studio.getByRole('img', { name: 'Page 8 of Director review' }).boundingBox();
+    return !!bounds && bounds.height > bounds.width;
+  }).toBe(true);
+  await expect(scale).toBeFocused();
   await scale.press('Enter');
+  await expect(scale).toHaveValue('78');
   await expect(studio.getByRole('img', { name: 'Page 8 of Director review' })).toBeVisible();
   const pending = page.waitForEvent('download');
   await studio.getByRole('button', { name: 'Download PDF', exact: true }).click();

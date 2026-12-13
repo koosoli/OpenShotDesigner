@@ -13,6 +13,9 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
   const [document, setDocument] = useState<PrintPreviewSource & PreviewPages & { revision: object }>();
   const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<PrintPreview>();
+  // Keep the page identity while regenerating the same sheet. Unmounting
+  // a focused scale input before blur would discard the user's draft.
+  const [renderedPage, setRenderedPage] = useState<PacketPage>();
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
   const latestBytes = useRef(getBytes);
@@ -60,7 +63,10 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
     if (!document) return;
     let active = true;
     void document.render(page).then((image) => {
-      if (active) setPreview(image);
+      if (active) {
+        setRenderedPage(document.pageMap?.[page - 1]);
+        setPreview(image);
+      }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : 'This PDF page could not be previewed.');
     });
@@ -68,11 +74,12 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
   }, [document, page]);
 
   return {
-    preview, error, page, pages: document?.pages, pageMap: document?.pageMap, removedPages: document?.removedPages,
+    preview, renderedPage, error, page, pages: document?.pages, pageMap: document?.pageMap, removedPages: document?.removedPages,
     isCurrent: document?.revision === revision,
     navigate: (target: number) => {
       if (target === page) return;
       currentPage.current = { number: target, key: previewKey(document?.pageMap?.[target - 1]) };
+      setRenderedPage(undefined);
       setPreview(undefined);
       setPage(target);
     },

@@ -23,8 +23,8 @@ export function PrintPageLayout({ title, value, onChange, onPreview, revision, c
 }) {
   const page = useRef<HTMLDivElement>(null);
   const drag = useRef<{ mode: 'move' | 'resize'; x: number; y: number; placement: PagePlacement } | null>(null);
-  const { preview, error, page: pageNumber, pages, pageMap, removedPages, isCurrent, navigate, refresh } = usePrintPreview(onPreview, revision, initialSection);
-  const currentPage = pageMap?.[pageNumber - 1];
+  const { preview, renderedPage, error, page: pageNumber, pages, pageMap, removedPages, isCurrent, navigate, refresh } = usePrintPreview(onPreview, revision, initialSection);
+  const currentPage = pageMap?.[pageNumber - 1] ?? renderedPage;
   const pageSection = currentPage?.section ?? section;
   const sectionPage = currentPage?.sectionPage ?? pageNumber;
   const contentsPage = pageMap?.findIndex((item) => item.section === CONTENTS_SECTION) ?? -1;
@@ -88,7 +88,7 @@ export function PrintPageLayout({ title, value, onChange, onPreview, revision, c
         {contentsPage >= 0 && <button type="button" onClick={() => navigate(contentsPage + 1)}
           className="rounded border border-line px-2 py-1 hover:bg-surface-hover">Go to contents</button>}
       </div>}
-      {preview && pageSection && onPageLayout && <IndividualPageFields key={`${pageSection}:${sectionPage}`}
+      {!error && (preview || renderedPage) && pageSection && onPageLayout && <IndividualPageFields key={`${pageSection}:${sectionPage}`}
         format={layouts?.[pageSection]?.[sectionPage]} onChange={(layout) => onPageLayout(pageSection, sectionPage, layout)} />}
       {error ? <div role="alert" className="rounded-lg border border-line bg-warn-soft p-3 text-xs">{error}{' '}
         <button type="button" onClick={refresh} className="font-semibold underline">Try again</button></div>
