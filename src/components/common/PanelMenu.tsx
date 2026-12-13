@@ -29,7 +29,7 @@ export function PanelMenu({ children, className, onClick }: {
     };
   }, []);
   return (
-    <div ref={ref} popover="manual" onClick={onClick}
+    <div ref={ref} popover={typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function' ? 'manual' : undefined} onClick={onClick}
       className={`panel-menu ${className}`}>
       {children}
     </div>
