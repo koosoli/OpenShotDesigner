@@ -4,6 +4,14 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.21.1] - 2026-12-13
+
+### Fixed
+
+- Long task columns now scroll independently. The column heading and **Add a task**
+  field stay in place while you scroll through cards, so you can add and edit
+  tasks without zooming out ([#25](https://github.com/koosoli/OpenShotDesigner/issues/25)).
+
 ## [1.21.0] - 2026-12-12
 
 ### Added

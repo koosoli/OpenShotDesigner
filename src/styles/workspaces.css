@@ -147,15 +147,16 @@
 .mood-section > button:hover { color: white; background: var(--osd-accent); }
 
 /* Kanban: five standard lanes fit a laptop, narrower desks scroll the lanes. */
-.task-lanes { min-width: 0; }
+.task-workspace { min-height: 0; overflow-y: auto; }
+.task-workspace > div:first-child { flex-shrink: 0; }
+.task-lanes { min-width: 0; min-height: 16rem; }
 .task-lane { flex: 1 0 12.5rem; min-width: 0; max-width: 24rem; }
-.task-lane summary { padding: .9rem .75rem; }
-.task-lane summary::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--osd-ink-muted); margin-right: .5rem; }
-.task-lane:nth-child(2) summary::before { background: #64b6fa; }
-.task-lane:nth-child(3) summary::before { background: #ffae57; }
-.task-lane:nth-child(4) summary::before { background: #a28aff; }
-.task-lane summary:has(.text-ok)::before { background: #20b584; }
-.task-lane summary > span:last-child { margin-left: auto; font-size: .75rem; }
+.task-lane-heading { flex-shrink: 0; padding: .9rem .75rem; }
+.task-lane-heading::before { content: ''; width: .5rem; height: .5rem; border-radius: 50%; background: var(--osd-ink-muted); }
+.task-lane:nth-child(2) .task-lane-heading::before { background: #64b6fa; }
+.task-lane:nth-child(3) .task-lane-heading::before { background: #ffae57; }
+.task-lane:nth-child(4) .task-lane-heading::before { background: #a28aff; }
+.task-lane-heading:has(.text-ok)::before { background: #20b584; }
 .task-lane article { overflow-wrap: anywhere; box-shadow: 0 2px 6px #0001; }
 .task-lane article:hover { border-color: var(--osd-accent-ink); }
 .task-lane article button[aria-label] { padding: .3rem; }
@@ -164,7 +165,6 @@
 .task-workspace progress { appearance: none; border: 0; border-radius: 1rem; overflow: hidden; }
 .task-workspace progress::-webkit-progress-bar { background-color: var(--osd-line-strong); }
 .task-workspace progress::-webkit-progress-value { background-color: var(--osd-ok); }
-.task-lane::details-content { min-height: 0; overflow-y: auto; }
 @container workspace (min-width: 800px) {
   .task-workspace:has(.task-editor) {
     display: grid; grid-template-columns: minmax(0, 1fr) clamp(22rem, 32cqi, 30rem);
@@ -177,9 +177,7 @@
 @container workspace (max-width: 540px) {
   .task-lane { flex-basis: 85%; scroll-snap-align: center; }
   .task-lanes { scroll-snap-type: x proximity; }
-  .task-workspace { overflow-y: auto; }
   .task-workspace > div { flex-shrink: 0; }
-  .task-lanes { min-height: 16rem; }
   .task-editor { max-height: none; }
 }
 

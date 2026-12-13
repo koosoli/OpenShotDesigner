@@ -42,6 +42,7 @@ import {
 } from '../../domain/tasks';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { TaskLane } from './TaskLane';
 import { buildTaskReportPdfFilename, createTaskReportPdf, taskReportRowsFromTasks } from '../../utils/pdf';
 import { bytesToBlob, downloadBlob } from '../../utils/download';
 
@@ -393,8 +394,9 @@ export const TaskBoardPanel: React.FC = () => {
             const cards = tasksInColumn(visibleTasks, column.id);
             const isOver = dragOverColumn === column.id;
             return (
-              <details
-                open
+              <TaskLane
+                column={column}
+                count={cards.length}
                 key={column.id}
                 onDragOver={(e) => {
                   e.preventDefault();
@@ -406,14 +408,8 @@ export const TaskBoardPanel: React.FC = () => {
                   isOver ? 'border-sky-400 ring-2 ring-sky-400/30' : 'border-line bg-surface-sunken'
                 }`}
               >
-                <summary className="px-2.5 pt-2.5 pb-1.5 flex items-center justify-between cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                  <span className="text-sm font-semibold flex items-center gap-1.5">
-                    {column.isDone && <CheckSquare className="w-3.5 h-3.5 text-ok" />}
-                    {column.title}
-                  </span>
-                  <span className={`text-[10px] font-mono px-1.5 rounded-full bg-surface-muted text-ink-muted`}>{cards.length}</span>
-                </summary>
-                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-2 space-y-1.5">
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar px-2 space-y-1.5"
+                  role="group" aria-label={`${column.title} tasks`} tabIndex={0}>
                   {cards.map((task, index) => {
                     const overdue = isTaskOverdue(task, today);
                     const dueSoon = isTaskDueSoon(task, today);
@@ -505,19 +501,20 @@ export const TaskBoardPanel: React.FC = () => {
                     e.preventDefault();
                     submitDraft(column.id);
                   }}
-                  className="p-2 flex items-center gap-1"
+                  className="shrink-0 p-2 flex items-center gap-1 border-t border-line"
                 >
                   <input
                     value={drafts[column.id] ?? ''}
                     onChange={(e) => setDrafts((current) => ({ ...current, [column.id]: e.target.value }))}
                     placeholder="Add a task…"
+                    aria-label={`Add a task to ${column.title}`}
                     className={`${inputCls} flex-1 min-w-0 !min-h-[30px]`}
                   />
                   <button type="submit" disabled={!(drafts[column.id] ?? '').trim()} className="min-h-[30px] px-2 rounded-md bg-accent text-white disabled:opacity-40" title="Add task" aria-label="Add task">
                     <Plus className="w-3.5 h-3.5" />
                   </button>
                 </form>
-              </details>
+              </TaskLane>
             );
           })}
         </div>
