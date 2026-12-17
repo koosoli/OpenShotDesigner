@@ -11145,6 +11145,9 @@ export const PROJECT_SCHEMA = {
                   },
                   "notes": {
                     "kind": "string"
+                  },
+                  "color": {
+                    "kind": "string"
                   }
                 },
                 "required": [

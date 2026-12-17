@@ -61,6 +61,8 @@ export interface ConnectionDiagramDevice {
   height: number;
   ports: ConnectionDiagramPort[];
   notes?: string;
+  /** Optional colour override (#rrggbb); absent means the default colour of the kind. */
+  color?: string;
 }
 
 /** One end of a cable: a device plus one of its ports. */

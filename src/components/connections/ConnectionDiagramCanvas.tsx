@@ -27,6 +27,8 @@ import {
 } from '../../domain/commands';
 import {
   cableReferencesDevice,
+  deviceColor,
+  deviceColorLegend,
   DIAGRAM_GRID_SIZE,
   diagramBounds,
   effectiveCableSignal,
@@ -42,6 +44,7 @@ import {
   SIGNAL_TYPE_META,
   SIGNAL_TYPE_ORDER,
   suggestedCableProfileId,
+  withAlpha,
   type ConnectionDiagram,
   type ConnectionDiagramEndpoint,
   type DiagramPoint,
@@ -266,6 +269,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
   }, [diagram, dragDevice]);
 
   const routes = useMemo(() => routeDiagramCables(displayDiagram), [displayDiagram]);
+  const deviceLegend = useMemo(() => deviceColorLegend(diagram.devices), [diagram.devices]);
   const usedSignals = useMemo(() => {
     const used = new Set<string>();
     for (const cable of diagram.cables) used.add(effectiveCableSignal(diagram, cable));
@@ -728,8 +732,26 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
                     height={device.height}
                     rx={9}
                     fill="var(--osd-surface)"
-                    stroke={selected ? 'var(--osd-accent)' : 'var(--osd-line-strong)'}
-                    strokeWidth={selected ? 2.6 : 1.4}
+                    stroke={selected ? 'var(--osd-accent)' : withAlpha(deviceColor(device), 0.85)}
+                    strokeWidth={selected ? 2.6 : 1.6}
+                  />
+                  <rect
+                    x={device.x}
+                    y={device.y}
+                    width={device.width}
+                    height={device.height}
+                    rx={9}
+                    fill={withAlpha(deviceColor(device), 0.14)}
+                    pointerEvents="none"
+                  />
+                  <rect
+                    x={device.x + 1}
+                    y={device.y + 1}
+                    width={device.width - 2}
+                    height={6}
+                    rx={3}
+                    fill={deviceColor(device)}
+                    pointerEvents="none"
                   />
                   {selected && (
                     <rect
@@ -893,6 +915,22 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           </div>
         )}
       </div>
+
+      {deviceLegend.length > 0 && (
+        <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted" aria-label="Device colours">
+          <span className="font-semibold uppercase tracking-wider">Devices</span>
+          {deviceLegend.map((entry) => (
+            <span key={entry.color} className="inline-flex items-center gap-1">
+              <span
+                aria-hidden="true"
+                className="inline-block w-2.5 h-2.5 rounded-sm"
+                style={{ backgroundColor: entry.color }}
+              />
+              {entry.label}
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Legend for the signals actually present on the diagram. */}
       <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted">

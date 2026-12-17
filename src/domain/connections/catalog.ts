@@ -416,3 +416,80 @@ export const newPortFromPreset = (preset: PortPreset, id: string): ConnectionDia
   id,
   ...preset,
 });
+
+// --- Device colours ---------------------------------------------------------
+
+/** Default colour per device kind: inputs, outputs, processing and network read apart at a glance. */
+export const DEVICE_KIND_COLORS: Record<ConnectionDeviceKind, string> = {
+  source: '#16a34a',
+  switcher: '#7c3aed',
+  audio: '#d97706',
+  network: '#0284c7',
+  recorder: '#dc2626',
+  computer: '#4f46e5',
+  display: '#0d9488',
+  speaker: '#db2777',
+  converter: '#ea580c',
+  distro: '#65a30d',
+  internet: '#475569',
+  other: '#6b7280',
+};
+
+/** Swatches offered in the device editor (the default colours plus a few extras). */
+export const DEVICE_COLOR_PALETTE: ReadonlyArray<{ name: string; color: string }> = [
+  { name: 'Green', color: '#16a34a' },
+  { name: 'Lime', color: '#65a30d' },
+  { name: 'Teal', color: '#0d9488' },
+  { name: 'Cyan', color: '#0891b2' },
+  { name: 'Blue', color: '#0284c7' },
+  { name: 'Indigo', color: '#4f46e5' },
+  { name: 'Violet', color: '#7c3aed' },
+  { name: 'Pink', color: '#db2777' },
+  { name: 'Red', color: '#dc2626' },
+  { name: 'Orange', color: '#ea580c' },
+  { name: 'Amber', color: '#d97706' },
+  { name: 'Slate', color: '#475569' },
+];
+
+const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+export const isDeviceColor = (value: unknown): value is string =>
+  typeof value === 'string' && HEX_COLOR.test(value);
+
+/** Colour of a device: its override when valid, otherwise the default for its kind. */
+export const deviceColor = (device: { kind: ConnectionDeviceKind; color?: string }): string =>
+  isDeviceColor(device.color) ? device.color.toLowerCase() : DEVICE_KIND_COLORS[device.kind] ?? DEVICE_KIND_COLORS.other;
+
+/** The colour with an alpha channel, as #rrggbbaa (alpha 0-1). */
+export const withAlpha = (hex: string, alpha: number): string => {
+  const channel = Math.round(Math.min(1, Math.max(0, alpha)) * 255);
+  return `${hex}${channel.toString(16).padStart(2, '0')}`;
+};
+
+export interface DeviceColorLegendEntry {
+  color: string;
+  label: string;
+}
+
+/**
+ * Legend of the device colours in use. A colour shared by devices of one or
+ * two kinds is named after them; anything else is "Custom colour".
+ */
+export const deviceColorLegend = (
+  devices: ReadonlyArray<{ kind: ConnectionDeviceKind; color?: string }>,
+): DeviceColorLegendEntry[] => {
+  const byColor = new Map<string, Set<ConnectionDeviceKind>>();
+  for (const device of devices) {
+    const color = deviceColor(device);
+    const kinds = byColor.get(color) ?? new Set<ConnectionDeviceKind>();
+    kinds.add(device.kind);
+    byColor.set(color, kinds);
+  }
+  return [...byColor.entries()].map(([color, kinds]) => {
+    const defaults = [...kinds].filter((kind) => DEVICE_KIND_COLORS[kind] === color);
+    const label = defaults.length > 0 && defaults.length <= 2
+      ? defaults.map((kind) => DEVICE_KIND_LABELS[kind]).join(' / ')
+      : 'Custom colour';
+    return { color, label };
+  });
+};

@@ -13,7 +13,7 @@ export {
   CONNECTION_PORT_SIDES,
   CONNECTION_DEVICE_KINDS,
 } from './types';
-export type { SignalTypeMeta, PortPreset, DeviceKindPreset } from './catalog';
+export type { SignalTypeMeta, PortPreset, DeviceKindPreset, DeviceColorLegendEntry } from './catalog';
 export {
   SIGNAL_TYPE_META,
   SIGNAL_TYPE_ORDER,
@@ -25,6 +25,12 @@ export {
   DEVICE_KIND_LABELS,
   DEVICE_KIND_PRESETS,
   newPortFromPreset,
+  DEVICE_KIND_COLORS,
+  DEVICE_COLOR_PALETTE,
+  isDeviceColor,
+  deviceColor,
+  withAlpha,
+  deviceColorLegend,
 } from './catalog';
 export type { NewDiagramDeviceOptions, NewConnectionCableInput } from './model';
 export {

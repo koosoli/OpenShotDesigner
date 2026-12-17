@@ -5,6 +5,7 @@
  * helpers never touch React or storage. UI panels and commands build diagrams
  * through them so the shape stays consistent.
  */
+import { isDeviceColor } from './catalog';
 import { createId } from '../ids';
 import { DEFAULT_CABLE_PROFILES, type CableProfile, type SignalType } from '../cable';
 import {
@@ -56,6 +57,7 @@ export interface NewDiagramDeviceOptions {
   /** Replace the kind's preset port list with these ports. */
   ports?: ConnectionDiagramPort[];
   notes?: string;
+  color?: string;
 }
 
 export const createDiagramDevice = (
@@ -75,6 +77,7 @@ export const createDiagramDevice = (
     height: Math.max(MIN_DEVICE_HEIGHT, options.height ?? preset.height),
     ports: options.ports ? options.ports.map((p) => ({ ...p })) : presetPorts(preset.ports),
     ...(options.notes?.trim() ? { notes: options.notes.trim() } : {}),
+    ...(options.color && isDeviceColor(options.color) ? { color: options.color.toLowerCase() } : {}),
   };
 };
 

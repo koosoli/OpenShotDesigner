@@ -4,6 +4,23 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.23.0] - 2026-12-17
+
+### Added
+
+- **Device colours in Technical connections.** Every kind of device now has its own
+  colour (inputs, outputs, switchers, audio, network, recorders and more), so a
+  diagram reads at a glance. Pick a different colour for any single device in the
+  inspector from a swatch palette or a custom colour, and reset it to the default.
+- A device colour legend on the canvas, in the on-screen print view and in the PDF.
+
+### Changed
+
+- Device names in the diagram PDF are centred in their boxes, as on screen.
+- Cable labels in the diagram PDF avoid overlapping devices and each other.
+- Project schema version 55 adds an optional device `color`. Existing projects
+  migrate automatically and load unchanged.
+
 ## [1.22.0] - 2026-12-17
 
 ### Added

@@ -19,8 +19,7 @@ import type { Project } from '../../types';
 import {
   buildConnectionPatchRows,
   CONNECTOR_LABELS,
-  CONNECTIONS_DISCLAIMER,
-  diagramBounds,
+  CONNECTIONS_DISCLAIMER,  deviceColor,  deviceColorLegend,  diagramBounds,
   effectiveCableSignal,
   formatMeters,
   patchRowNotes,
@@ -87,7 +86,6 @@ export const buildConnectionsPdfFilename = (input: ConnectionsPdfFilenameInput):
 const HEADER_TEXT = rgb(0.12, 0.14, 0.18);
 const SUBTLE_TEXT = rgb(0.4, 0.42, 0.46);
 const DEVICE_STROKE = rgb(0.16, 0.19, 0.24);
-const DEVICE_FILL = rgb(1, 1, 1);
 const PAGE_INK = rgb(0.15, 0.17, 0.2);
 
 /** Truncate with an ellipsis to fit `maxWidth` at `size`. */
@@ -108,7 +106,16 @@ interface LegendEntry {
   key: string;
   color: ReturnType<typeof rgb>;
   label: string;
+  /** Device-colour entries draw a box swatch instead of a cable line. */
+  box?: boolean;
 }
+
+/** A device colour blended towards white, so the label stays readable on paper. */
+const tintRgb = (hex: string, amount: number) => {
+  const base = hexToPdfRgb(hex) ?? rgb(0.42, 0.45, 0.5);
+  const mix = (channel: number): number => 1 - (1 - channel) * amount;
+  return rgb(mix(base.red), mix(base.green), mix(base.blue));
+};
 
 const usedSignals = (diagram: ConnectionDiagram): SignalType[] => {
   const used = new Set<string>();
@@ -196,7 +203,14 @@ const drawDiagramSheet = (
     const row = rows.find((candidate) => candidate.signalType === entry.key);
     if (row) entry.label = legendLabel(row, entry.key as SignalType);
   }
-  // Include device kinds as a second legend block only when few signal types are used.
+  for (const entry of deviceColorLegend(diagram.devices)) {
+    legendEntries.push({
+      key: `device:${entry.color}`,
+      color: hexToPdfRgb(entry.color) ?? rgb(0.42, 0.45, 0.5),
+      label: entry.label,
+      box: true,
+    });
+  }
   const legend = layoutLegend(ctx, legendEntries, contentWidth);
   const legendRowHeight = 9;
   const disclaimerY = ctx.margins.bottom + 2;
@@ -225,19 +239,29 @@ const drawDiagramSheet = (
     for (const legendRow of legend.rows) {
       let x = left;
       for (const entry of legendRow) {
-        page.drawLine({
-          start: { x, y: legendY + 1.9 },
-          end: { x: x + 7, y: legendY + 1.9 },
-          thickness: 1.6,
-          color: entry.color,
-        });
-        page.drawRectangle({
-          x: x + 7.5,
-          y: legendY - 0.8,
-          width: 2.4,
-          height: 5.4,
-          color: entry.color,
-        });
+        if (entry.box) {
+          page.drawRectangle({
+            x,
+            y: legendY - 0.8,
+            width: 9.9,
+            height: 5.4,
+            color: entry.color,
+          });
+        } else {
+          page.drawLine({
+            start: { x, y: legendY + 1.9 },
+            end: { x: x + 7, y: legendY + 1.9 },
+            thickness: 1.6,
+            color: entry.color,
+          });
+          page.drawRectangle({
+            x: x + 7.5,
+            y: legendY - 0.8,
+            width: 2.4,
+            height: 5.4,
+            color: entry.color,
+          });
+        }
         page.drawText(sanitizePdfText(entry.label), {
           x: x + 12,
           y: legendY,
@@ -310,22 +334,32 @@ const drawDiagramSheet = (
     const y = py(device.y + device.height);
     const width = Math.max(2, px(device.x + device.width) - x);
     const height = Math.max(2, py(device.y) - y);
+    const accent = deviceColor(device);
     page.drawRectangle({
       x,
       y,
       width,
       height,
-      color: DEVICE_FILL,
-      borderColor: DEVICE_STROKE,
+      color: tintRgb(accent, 0.12),
+      borderColor: hexToPdfRgb(accent) ?? DEVICE_STROKE,
       borderWidth: 1,
+    });
+    page.drawRectangle({
+      x,
+      y: y + height - 3.5,
+      width,
+      height: 3.5,
+      color: hexToPdfRgb(accent) ?? DEVICE_STROKE,
     });
 
     const innerWidth = Math.max(4, width - 6);
     const label = fitText(ctx, device.label, 9, innerWidth, true);
     const labelWidth = ctx.bold.widthOfTextAtSize(label, 9);
+    const hasSubtitle = !!device.subtitle?.trim();
+    const centerY = y + height / 2;
     page.drawText(label, {
       x: x + Math.max(2, (width - labelWidth) / 2),
-      y: y + height - 11.5,
+      y: hasSubtitle ? centerY + 0.9 : centerY - 3.2,
       size: 9,
       font: ctx.bold,
       color: HEADER_TEXT,
@@ -335,7 +369,7 @@ const drawDiagramSheet = (
       const subtitleWidth = ctx.regular.widthOfTextAtSize(subtitle, 5.8);
       page.drawText(subtitle, {
         x: x + Math.max(2, (width - subtitleWidth) / 2),
-        y: y + height - 18.5,
+        y: centerY - 7.1,
         size: 5.8,
         font: ctx.regular,
         color: SUBTLE_TEXT,

@@ -22,6 +22,7 @@ import {
   removeDeviceFromDiagram,
   removePortFromDiagram,
 } from '../connections/model';
+import { isDeviceColor } from '../connections/catalog';
 import {
   createConnectionDiagram,
   DIAGRAM_GRID_SIZE,
@@ -261,7 +262,7 @@ export const addConnectionDeviceCommand = (
 export interface UpdateConnectionDeviceInput {
   diagramId: string;
   deviceId: string;
-  updates: Partial<Pick<ConnectionDiagramDevice, 'label' | 'subtitle' | 'kind' | 'width' | 'height' | 'notes'>>;
+  updates: Partial<Pick<ConnectionDiagramDevice, 'label' | 'subtitle' | 'kind' | 'width' | 'height' | 'notes' | 'color'>>;
 }
 
 export const updateConnectionDeviceCommand = (
@@ -283,6 +284,13 @@ export const updateConnectionDeviceCommand = (
   if (updates.height !== undefined) {
     updates.height = Math.max(MIN_DEVICE_HEIGHT, requireFinite('updateConnectionDevice height', updates.height));
   }
+  if (updates.color !== undefined && updates.color !== '') {
+    if (!isDeviceColor(updates.color)) {
+      throw new Error('updateConnectionDevice: color must be a #rrggbb hex value.');
+    }
+    updates.color = updates.color.toLowerCase();
+  }
+  if (updates.color === '') updates.color = undefined;
   const nextDevice = cleanOptionals({ ...device, ...updates });
   const next: ConnectionDiagram = {
     ...diagram,

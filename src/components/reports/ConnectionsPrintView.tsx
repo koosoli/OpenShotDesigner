@@ -11,6 +11,9 @@ import { ProjectImage } from '../common/ProjectImage';
 import type { Project } from '../../types';
 import {
   buildConnectionPatchRows,
+  deviceColor,
+  deviceColorLegend,
+  withAlpha,
   CONNECTIONS_DISCLAIMER,
   diagramBounds,
   effectiveCableSignal,
@@ -132,10 +135,11 @@ const DiagramSheet: React.FC<{ diagram: ConnectionDiagram }> = ({ diagram }) => 
               width={device.width}
               height={device.height}
               rx={9}
-              fill="#ffffff"
-              stroke="#0f172a"
+              fill={withAlpha(deviceColor(device), 0.12)}
+              stroke={deviceColor(device)}
               strokeWidth={2}
             />
+            <rect x={device.x + 1} y={device.y + 1} width={device.width - 2} height={6} rx={3} fill={deviceColor(device)} />
             <text
               x={device.x + device.width / 2}
               y={device.y + device.height / 2 + (device.subtitle ? -2 : 4)}
@@ -175,6 +179,14 @@ const DiagramSheet: React.FC<{ diagram: ConnectionDiagram }> = ({ diagram }) => 
           </g>
         ))}
       </svg>
+      <div className="cn-legend">
+        {deviceColorLegend(diagram.devices).map((entry) => (
+          <span key={entry.color}>
+            <i style={{ background: entry.color, height: 8 }} />
+            {entry.label}
+          </span>
+        ))}
+      </div>
       {legendSignals.length > 0 && (
         <div className="cn-legend">
           {legendSignals.map((signal) => (

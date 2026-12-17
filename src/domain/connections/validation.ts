@@ -18,6 +18,7 @@ import {
   CONNECTOR_ORDER,
   SIGNAL_TYPE_META,
 } from './catalog';
+import { isDeviceColor } from './catalog';
 import { findCableProfile } from './model';
 import {
   CONNECTION_DEVICE_KINDS,
@@ -72,6 +73,9 @@ const validateDiagramDevices = (
     }
     if (typeof raw.kind !== 'string' || !DEVICE_KIND_SET.has(raw.kind)) {
       issues.push(issue('error', 'MALFORMED_CONNECTION_DEVICE', `Connection device "${deviceId}" has an unknown kind.`, deviceId));
+    }
+    if (raw.color !== undefined && !isDeviceColor(raw.color)) {
+      issues.push(issue('warning', 'INVALID_CONNECTION_DEVICE_COLOR', `Connection device "${deviceId}" has an invalid colour; the default for its kind is used.`, deviceId));
     }
     const geometryOk =
       typeof raw.x === 'number' && Number.isFinite(raw.x) &&

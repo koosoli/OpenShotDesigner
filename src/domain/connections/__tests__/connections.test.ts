@@ -187,3 +187,31 @@ describe('patch list', () => {
     expect(buildConnectionPatchRows(diagram)).toHaveLength(diagram.cables.length);
   });
 });
+
+describe('device colours', () => {
+  it('gives every device kind its own default colour', async () => {
+    const { DEVICE_KIND_COLORS, CONNECTION_DEVICE_KINDS } = await import('..');
+    const colors = CONNECTION_DEVICE_KINDS.map((kind) => DEVICE_KIND_COLORS[kind]);
+    expect(new Set(colors).size).toBe(colors.length);
+    expect(DEVICE_KIND_COLORS.source).not.toBe(DEVICE_KIND_COLORS.display);
+    expect(DEVICE_KIND_COLORS.source).not.toBe(DEVICE_KIND_COLORS.speaker);
+    expect(DEVICE_KIND_COLORS.display).not.toBe(DEVICE_KIND_COLORS.speaker);
+  });
+
+  it('uses a valid override and falls back to the kind colour otherwise', async () => {
+    const { deviceColor, DEVICE_KIND_COLORS } = await import('..');
+    expect(deviceColor({ kind: 'display', color: '#AA00BB' })).toBe('#aa00bb');
+    expect(deviceColor({ kind: 'display', color: 'red' })).toBe(DEVICE_KIND_COLORS.display);
+    expect(deviceColor({ kind: 'display' })).toBe(DEVICE_KIND_COLORS.display);
+  });
+
+  it('names legend entries after their kinds and flags custom colours', async () => {
+    const { deviceColorLegend } = await import('..');
+    const legend = deviceColorLegend([
+      { kind: 'source' },
+      { kind: 'display' },
+      { kind: 'display', color: '#123456' },
+    ]);
+    expect(legend.map((entry) => entry.label).sort()).toEqual(['Custom colour', 'Display / monitor', 'Source / player'].sort());
+  });
+});

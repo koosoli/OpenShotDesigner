@@ -12,6 +12,7 @@ import {
   removeConnectionDeviceCommand,
   removeConnectionDiagramCommand,
   updateConnectionCableCommand,
+  updateConnectionDeviceCommand,
 } from '../connections';
 
 const project = (): Project =>
@@ -118,5 +119,26 @@ describe('connection commands', () => {
     const { project: loaded, diagram } = withExample();
     const result = removeConnectionDiagramCommand(loaded, { diagramId: diagram.id });
     expect(result.project.connectionDiagrams ?? []).toHaveLength(0);
+  });
+});
+
+describe('device colour command', () => {
+  it('sets, validates and resets a colour override', () => {
+    const { project: loaded, diagram } = withExample();
+    const device = diagram.devices[0];
+    const base = { diagramId: diagram.id, deviceId: device.id };
+    const set = updateConnectionDeviceCommand(loaded, { ...base, updates: { color: '#FF8800' } });
+    expect(set.project.connectionDiagrams![0].devices[0].color).toBe('#ff8800');
+    expect(() => updateConnectionDeviceCommand(loaded, { ...base, updates: { color: 'orange' } })).toThrow(/hex/);
+    const reset = updateConnectionDeviceCommand(set.project, { ...base, updates: { color: undefined } });
+    expect('color' in reset.project.connectionDiagrams![0].devices[0]).toBe(false);
+  });
+
+  it('warns about an invalid stored colour', () => {
+    const { project: loaded } = withExample();
+    const broken = structuredClone(loaded);
+    broken.connectionDiagrams![0].devices[0].color = 'nope';
+    const issues = validateConnectionDiagrams(broken);
+    expect(issues.some((entry) => entry.code === 'INVALID_CONNECTION_DEVICE_COLOR' && entry.severity === 'warning')).toBe(true);
   });
 });

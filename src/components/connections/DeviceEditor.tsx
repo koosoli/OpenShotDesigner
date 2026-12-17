@@ -23,7 +23,10 @@ import {
   CONNECTION_PORT_SIDES,
   CONNECTOR_LABELS,
   CONNECTOR_ORDER,
+  DEVICE_COLOR_PALETTE,
+  DEVICE_KIND_COLORS,
   DEVICE_KIND_LABELS,
+  deviceColor,
   DEVICE_KIND_PRESETS,
   MIN_DEVICE_HEIGHT,
   MIN_DEVICE_WIDTH,
@@ -41,7 +44,7 @@ import {
 import type { ConnectorType, SignalType } from '../../domain/cable';
 import type { CommandResult } from '../../domain/commands/types';
 import type { Project } from '../../types';
-import { DraftField, SelectField, errorMessage } from './fields';
+import { DraftField, LABEL_CLASS, SelectField, errorMessage } from './fields';
 
 interface DeviceEditorProps {
   diagram: ConnectionDiagram;
@@ -84,7 +87,7 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
   };
 
   const updateDevice = (
-    updates: Partial<Pick<ConnectionDiagramDevice, 'label' | 'subtitle' | 'kind' | 'width' | 'height' | 'notes'>>,
+    updates: Partial<Pick<ConnectionDiagramDevice, 'label' | 'subtitle' | 'kind' | 'width' | 'height' | 'notes' | 'color'>>,
   ): boolean =>
     run(updateConnectionDeviceCommand, { diagramId: diagram.id, deviceId: device.id, updates });
 
@@ -235,6 +238,50 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
           />
         </div>
       </div>
+      <fieldset className="space-y-1.5">
+        <legend className={LABEL_CLASS}>Colour</legend>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {DEVICE_COLOR_PALETTE.map((swatch) => {
+            const active = deviceColor(device) === swatch.color;
+            return (
+              <button
+                key={swatch.color}
+                type="button"
+                onClick={() => updateDevice({ color: swatch.color })}
+                aria-label={`Colour ${swatch.name}`}
+                aria-pressed={active}
+                title={swatch.name}
+                className={`h-6 w-6 rounded-md border-2 transition-transform ${
+                  active ? 'border-ink scale-110' : 'border-transparent hover:scale-110'
+                }`}
+                style={{ backgroundColor: swatch.color }}
+              />
+            );
+          })}
+          <label className="relative h-6 w-6 rounded-md border border-line overflow-hidden cursor-pointer" title="Custom colour">
+            <span className="sr-only">Custom colour</span>
+            <input
+              type="color"
+              value={deviceColor(device)}
+              onChange={(event) => updateDevice({ color: event.target.value })}
+              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+            />
+            <span aria-hidden="true" className="block h-full w-full text-center text-[11px] leading-6 text-ink-muted">+</span>
+          </label>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-ink-muted">
+          <span>{device.color ? 'Custom colour' : `Default for ${DEVICE_KIND_LABELS[device.kind]}`}</span>
+          {device.color && (
+            <button
+              type="button"
+              onClick={() => updateDevice({ color: undefined })}
+              className="font-semibold underline underline-offset-2 text-ink-soft"
+            >
+              Reset to default ({DEVICE_KIND_COLORS[device.kind]})
+            </button>
+          )}
+        </div>
+      </fieldset>
       <DraftField
         label="Notes"
         value={device.notes ?? ''}
