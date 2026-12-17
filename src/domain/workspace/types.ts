@@ -26,6 +26,7 @@ export type ModuleId =
   | 'equipment'
   | 'fixtures_dmx'
   | 'cables_signal'
+  | 'connections'
   | 'power'
   | 'rigging'
   // Logistics family

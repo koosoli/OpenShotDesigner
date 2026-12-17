@@ -4,6 +4,29 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.22.0] - 2026-12-17
+
+### Added
+
+- **Technical connections** workspace for broadcast, AV and IT signal-flow diagrams.
+  Place devices (cameras, switchers, audio, network, displays, speakers and more),
+  drag from one port to another to wire them, and edit devices, ports and cables in
+  the inspector. Cables are colour-coded by signal and routed around devices on
+  separate lanes.
+- An editable **patch list** derived from the diagram, with search, an issues-only
+  filter, inline edits, compatibility warnings and CSV export. Cable lengths are
+  only ever the ones you enter; an unknown length stays unknown.
+- Diagram and patch-list **PDFs**, and a Technical Connections document in the
+  Export & Print Studio and production folder, with options to print the diagram,
+  the patch list, or both, for any selection of diagrams.
+- A bundled example broadcast diagram, available from the empty state and from
+  "Fill with example data".
+
+### Changed
+
+- Project schema version 54 adds optional `connectionDiagrams`. Existing projects
+  migrate automatically and load unchanged.
+
 ## [1.21.1] - 2026-12-13
 
 ### Fixed

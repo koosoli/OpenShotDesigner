@@ -22,6 +22,7 @@ import type {
 import { cloneProductionFolder } from './printing/productionFolder';
 import { mapWritingDocuments } from './productionWriting/collections';
 import { createId } from './ids';
+import { cloneConnectionDiagramWithNewIds } from './connections/model';
 
 /** Remap helper: returns the new id for `oldId`, or `oldId` itself when unknown. */
 const remap = (map: Map<string, string>, oldId: string | undefined): string | undefined => {
@@ -227,7 +228,7 @@ const cloneProductionCollections = (
   project: Project,
   /** Screenplay line ids → new ids. Scene ids ARE heading-line ids, so they follow this map. */
   lineIdMap: Map<string, string>,
-): Partial<Pick<Project, 'locations' | 'people' | 'castAssignments' | 'characters' | 'scriptScenes' | 'breakdownItems' | 'productionSegments' | 'productionDays' | 'scheduleBlocks' | 'productionCalendarEvents' | 'runOfShowCues' | 'logisticsContainers' | 'packedItems' | 'trussProfiles' | 'trussElements' | 'suspendedLoads' | 'riggingItems'>> => {
+): Partial<Pick<Project, 'locations' | 'people' | 'castAssignments' | 'characters' | 'scriptScenes' | 'breakdownItems' | 'productionSegments' | 'productionDays' | 'scheduleBlocks' | 'productionCalendarEvents' | 'runOfShowCues' | 'logisticsContainers' | 'packedItems' | 'trussProfiles' | 'trussElements' | 'suspendedLoads' | 'riggingItems' | 'connectionDiagrams'>> => {
   const cueMap = new Map<string, string>();
   (project.runOfShowCues || []).forEach((c) => cueMap.set(c.id, createId('cue')));
   const containerMap = new Map<string, string>();
@@ -414,6 +415,11 @@ const cloneProductionCollections = (
       id: createId('rig'),
       trussElementId: remap(trussElementMap, i.trussElementId),
     }));
+  }
+  if (project.connectionDiagrams) {
+    result.connectionDiagrams = project.connectionDiagrams.map((diagram) =>
+      cloneConnectionDiagramWithNewIds(diagram),
+    );
   }
   return result;
 };

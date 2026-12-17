@@ -11,7 +11,7 @@ const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
 const floorViews = ['blueprint', 'scene3d'] as const;
 const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
 
-export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize }: {
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams }: {
   section: string;
   options: PrintSettings;
   onChange: (patch: FolderPrintOptions) => void;
@@ -19,6 +19,7 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   folderMode?: boolean;
   liveSceneView: SceneViewSettings;
   onThumbnailSize: (size: ShotListBoardSize) => void;
+  connectionDiagrams?: ReadonlyArray<{ id: string; name: string }>;
 }) {
   let content;
   switch (section) {
@@ -97,6 +98,38 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             <option value="all">Gear and props</option><option value="gear">Gear only</option><option value="props">Props only</option>
           </select>
         </label>
+      </>;
+      break;
+    }
+    case 'connections': {
+      const connections = options.connections;
+      const diagrams = connectionDiagrams ?? [];
+      const picked = connections.diagramIds ?? [];
+      const toggleDiagram = (id: string) => {
+        const base = picked.length ? picked : diagrams.map((diagram) => diagram.id);
+        const next = base.includes(id) ? base.filter((value) => value !== id) : [...base, id];
+        if (next.length === 0) return;
+        onChange({ connections: { ...connections, diagramIds: next.length === diagrams.length ? undefined : next } });
+      };
+      content = <>
+        <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="mb-1 font-medium">Pages</legend>
+          {([['diagrams', 'Signal-flow diagram'], ['patchLists', 'Patch list']] as const).map(([field, label]) =>
+            <label key={field} className="flex items-center gap-1.5">
+              <input type="checkbox" checked={connections[field]}
+                disabled={connections[field] && !(connections.diagrams && connections.patchLists)}
+                onChange={(event) => onChange({ connections: { ...connections, [field]: event.target.checked } })} />
+              {label}
+            </label>)}
+        </fieldset>
+        {diagrams.length > 1 && <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
+          <legend className="mb-1 font-medium">Diagrams to print</legend>
+          {diagrams.map((diagram) => <label key={diagram.id} className="flex items-center gap-1.5">
+            <input type="checkbox" checked={!picked.length || picked.includes(diagram.id)} onChange={() => toggleDiagram(diagram.id)} />
+            {diagram.name}
+          </label>)}
+        </fieldset>}
+        {diagrams.length === 0 && <p className="text-ink-muted">No diagrams yet. Add one in Technical connections.</p>}
       </>;
       break;
     }

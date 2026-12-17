@@ -58,6 +58,9 @@ const LocationsPanel = lazyWithRetry(() =>
 const PowerPanel = lazyWithRetry(() =>
   import('./components/power/PowerPanel').then((m) => ({ default: m.PowerPanel })),
 );
+const ConnectionsPanel = lazyWithRetry(() =>
+  import('./components/connections/ConnectionsPanel').then((m) => ({ default: m.ConnectionsPanel })),
+);
 const LogisticsPanel = lazyWithRetry(() =>
   import('./components/logistics/LogisticsPanel').then((m) => ({ default: m.LogisticsPanel })),
 );
@@ -446,6 +449,8 @@ const MainLayout: React.FC = () => {
                 <MoodBoardPanel />
               ) : activeRightTab === 'locations' ? (
                 <LocationsPanel />
+              ) : activeRightTab === 'connections' ? (
+                <ConnectionsPanel />
               ) : activeRightTab === 'power' ? (
                 <PowerPanel />
               ) : activeRightTab === 'logistics' ? (

@@ -13,7 +13,7 @@ export const PRINT_SECTION_LABELS = {
   floorplan: 'Floor Plan Blueprint', shotlist: 'Shot List', storyboard: 'Storyboard',
   linedscript: 'Lined Script', avscript: 'AV Script', sides: 'Script Sides', scriptreports: 'Script Reports',
   stripboard: 'Stripboard', calendar: 'Production Calendar', coverage: 'Coverage Matrix',
-  equipment: 'Equipment List', dmx: 'DMX Patch', power: 'Power Plan', rigging: 'Rigging Plot', logistics: 'Load List',
+  equipment: 'Equipment List', dmx: 'DMX Patch', connections: 'Technical Connections', power: 'Power Plan', rigging: 'Rigging Plot', logistics: 'Load List',
   runofshow: 'Run of Show', continuity: 'Continuity', camerareport: 'Camera Report', soundreport: 'Sound Report',
   dailyprogress: 'Daily Report', moodboard: 'Mood Board', crew: 'Contact List',
   callsheets: 'Call Sheets', shootingschedule: 'Shooting Schedule', locationreport: 'Location Report',
@@ -33,7 +33,7 @@ export const PRINT_CATALOG = {
   'Plans and coverage': ['floorplan', 'shotlist', 'storyboard', 'coverage'],
   'Script': ['linedscript', 'avscript', 'sides', 'scriptreports'],
   'Scheduling and set reports': ['calendar', 'callsheets', 'stripboard', 'shootingschedule', 'runofshow', 'dailyprogress', 'continuity', 'camerareport', 'soundreport'],
-  'Equipment and technical': ['equipment', 'dmx', 'power', 'rigging', 'logistics'],
+  'Equipment and technical': ['equipment', 'dmx', 'connections', 'power', 'rigging', 'logistics'],
 } satisfies Record<string, readonly BuiltInPrintSection[]>;
 
 export const CALENDAR_PRINT_VIEWS = ['list', 'timeline', 'month'] as const;
@@ -53,6 +53,8 @@ export interface FolderPrintOptions {
   equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
   storyboard?: { omitBlank: boolean };
   shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize };
+  /** Technical connections: which pages to print, and for which diagrams (all when absent). */
+  connections?: { diagrams: boolean; patchLists: boolean; diagramIds?: string[] };
 }
 
 export interface ProductionFolder {
@@ -136,7 +138,7 @@ export function isProductionFolder(value: unknown): value is ProductionFolder {
 
 function validOptions(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const { calendar, floorplan, linedscript, equipment, storyboard, shotlist } = value;
+  const { calendar, floorplan, linedscript, equipment, storyboard, shotlist, connections } = value;
   return (calendar === undefined || (isRecord(calendar) && Array.isArray(calendar.views) &&
       calendar.views.length > 0 && calendar.views.length === new Set(calendar.views).size &&
       calendar.views.every((view) => CALENDAR_PRINT_VIEWS.some((choice) => choice === view)) &&
@@ -151,5 +153,9 @@ function validOptions(value: unknown): boolean {
       (equipment.contents === 'all' || equipment.contents === 'gear' || equipment.contents === 'props'))) &&
     (storyboard === undefined || (isRecord(storyboard) && typeof storyboard.omitBlank === 'boolean')) &&
     (shotlist === undefined || (isRecord(shotlist) && typeof shotlist.thumbnails === 'boolean' &&
-      SHOT_LIST_BOARD_SIZES.some((size) => size === shotlist.thumbnailSize)));
+      SHOT_LIST_BOARD_SIZES.some((size) => size === shotlist.thumbnailSize))) &&
+    (connections === undefined || (isRecord(connections) && typeof connections.diagrams === 'boolean' &&
+      typeof connections.patchLists === 'boolean' && (connections.diagrams || connections.patchLists) &&
+      (connections.diagramIds === undefined || (Array.isArray(connections.diagramIds) &&
+        connections.diagramIds.every((id) => typeof id === 'string')))));
 }

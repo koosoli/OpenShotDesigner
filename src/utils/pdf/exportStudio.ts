@@ -130,6 +130,7 @@ import {
 } from '../../domain/scheduling/stripboardPrint';
 import { deriveDaySummary } from '../../domain/scheduling';
 import { buildCrewSheetPdfFilename, createCrewSheetPdf } from './crewSheetPdf';
+import { buildConnectionsPdfFilename, createConnectionsPdf, projectDiagramPdfInput } from './connectionsPdf';
 
 export interface SectionPdfContext {
   project: Project;
@@ -168,6 +169,8 @@ export interface SectionPdfContext {
   shotListBoards?: { size: import('./shotListPdf').ShotListBoardSize; aspectRatio: number };
   /** Script reports: print only these sections (all when absent). */
   scriptReportSections?: ScriptReportsPdfSections;
+  /** Technical connections: pages to include and optional diagram subset. */
+  connections?: { diagrams: boolean; patchLists: boolean; diagramIds?: string[] };
 }
 
 export async function renderWritingSection(kind: WritingKind, project: Project, options?: {
@@ -459,6 +462,20 @@ export const renderSectionPdf = async (
         ...logo,
       });
       return renderedPdf(bytes, buildDmxPatchPdfFilename({ productionTitle: title }));
+    }
+    case 'connections': {
+      const selected = ctx.connections?.diagramIds;
+      const diagrams = (project.connectionDiagrams ?? []).filter((diagram) => !selected?.length || selected.includes(diagram.id));
+      const bytes = await createConnectionsPdf({
+        ...projectDiagramPdfInput(project, diagrams),
+        include: {
+          diagrams: ctx.connections?.diagrams ?? true,
+          patchLists: ctx.connections?.patchLists ?? true,
+        },
+        showPageNumbers: ctx.showPageNumbers,
+        ...logo,
+      });
+      return renderedPdf(bytes, buildConnectionsPdfFilename({ productionTitle: title }));
     }
     case 'crew': {
       const people = project.people ?? [];

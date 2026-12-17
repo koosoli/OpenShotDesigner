@@ -115,5 +115,38 @@ export { addScriptRevisionCommand, addSetupsCommand, removeBreakdownItemCommand,
 export type { UpdateBreakdownItemsInput } from './breakdown';
 export { copyElementsToSetupCommand, setSetupViewCommand } from './sceneTransfer';
 export type { CopyElementsToSetupInput, CopyElementsToSetupResult, SetSetupViewInput } from './sceneTransfer';
+export {
+  addConnectionCableCommand,
+  addConnectionDeviceCommand,
+  addConnectionDiagramCommand,
+  addConnectionPortCommand,
+  connectionDiagramExists,
+  moveConnectionDeviceCommand,
+  removeConnectionCableCommand,
+  removeConnectionDeviceCommand,
+  removeConnectionDiagramCommand,
+  removeConnectionPortCommand,
+  setConnectionDiagramsCommand,
+  updateConnectionCableCommand,
+  updateConnectionDeviceCommand,
+  updateConnectionDiagramCommand,
+  updateConnectionPortCommand,
+} from './connections';
+export type {
+  AddConnectionCableInput,
+  AddConnectionDeviceInput,
+  AddConnectionDiagramInput,
+  AddConnectionPortInput,
+  MoveConnectionDeviceInput,
+  RemoveConnectionCableInput,
+  RemoveConnectionDeviceInput,
+  RemoveConnectionDiagramInput,
+  RemoveConnectionPortInput,
+  SetConnectionDiagramsInput,
+  UpdateConnectionCableInput,
+  UpdateConnectionDeviceInput,
+  UpdateConnectionDiagramInput,
+  UpdateConnectionPortInput,
+} from './connections';
 export { linkSetupToSceneCommand, setupsOutOfStep, syncSetupsWithScriptCommand } from './scriptSetups';
 export type { LinkSetupToSceneInput, SyncSetupsWithScriptInput } from './scriptSetups';

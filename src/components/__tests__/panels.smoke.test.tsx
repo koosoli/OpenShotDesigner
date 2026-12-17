@@ -31,6 +31,7 @@ const PANELS: Array<{ module: string; exportName: string }> = [
   { module: 'logistics/LogisticsPanel', exportName: 'LogisticsPanel' },
   { module: 'rigging/RiggingPanel', exportName: 'RiggingPanel' },
   { module: 'power/PowerPanel', exportName: 'PowerPanel' },
+  { module: 'connections/ConnectionsPanel', exportName: 'ConnectionsPanel' },
   { module: 'contacts/ContactsPanel', exportName: 'ContactsPanel' },
   { module: 'budget/BudgetPanel', exportName: 'BudgetPanel' },
   { module: 'locations/LocationsPanel', exportName: 'LocationsPanel' },

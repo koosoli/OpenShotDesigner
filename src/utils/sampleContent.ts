@@ -7,6 +7,7 @@ import {
 } from '../constants/presets';
 import { parseScreenplay } from '../components/script/screenplayParser';
 import { createId } from '../domain/ids';
+import { createExampleConnectionDiagram } from '../domain/connections';
 import type { CastAssignment, Person } from '../domain/people';
 import type { ProjectBudget } from '../domain/budget';
 import { hasStandingContent } from '../domain/reports';
@@ -1110,6 +1111,11 @@ export const buildExampleProductionFill = (project: Project): ExampleFillResult 
   if (!project.powerPlan || project.powerPlan.sources.length === 0) {
     patch.powerPlan = technical.powerPlan;
     filled.push('power plan');
+  }
+
+  if (!hasItems(project.connectionDiagrams)) {
+    patch.connectionDiagrams = [createExampleConnectionDiagram()];
+    filled.push('technical connections');
   }
 
   return { patch, filled };

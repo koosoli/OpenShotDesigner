@@ -1319,6 +1319,12 @@ export interface Project {
    * rate card. The budget itself is derived, never stored (rule 37).
    */
   budget?: import('../domain/budget').ProjectBudget;
+  /**
+   * Technical connections (v54): signal-flow diagrams and their editable patch
+   * lists for broadcast, AV, venue and studio work. Optional and absent-safe;
+   * an old project without diagrams is not the same as one with an empty one.
+   */
+  connectionDiagrams?: import('../domain/connections').ConnectionDiagram[];
 }
 
 export type ActiveTool =

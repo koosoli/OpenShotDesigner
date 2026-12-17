@@ -27,7 +27,7 @@ describe('photo cover', () => {
   it('keeps the original image as a portable reference and restores local collaboration attachments by id', () => {
     const project = createProject({ title: 'Rising tides' });
     const legacy = { ...project, schemaVersion: 51, productionDocuments: { coverStyle: 'pitch' } };
-    expect(migrateProject(legacy).project).toEqual({ ...legacy, schemaVersion: 53 });
+    expect(migrateProject(legacy).project).toEqual({ ...legacy, schemaVersion: 54 });
     const image = { id: 'cover-image-one', assetId: 'asset-local-test-cover', name: 'still.jpg' };
     const photoCover = { ...DEFAULT_PHOTO_COVER, image };
     project.productionDocuments = { coverStyle: 'photo', photoCover };

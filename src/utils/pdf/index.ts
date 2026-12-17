@@ -243,3 +243,16 @@ export { PDF_UNENCODABLE_REPLACEMENT, isWinAnsiPrintable, sanitizePdfText } from
 export { zipPdfs } from './zip';
 export { createTableReportPdf } from './tableReportPdf';
 export type { TableReportPdfInput, TableReportPdfSection } from './tableReportPdf';
+export {
+  buildConnectionsPdfFilename,
+  connectionsPatchRowsByDiagram,
+  createConnectionsDiagramPdf,
+  createConnectionsPatchListPdf,
+  createConnectionsPdf,
+  projectDiagramPdfInput,
+} from './connectionsPdf';
+export type {
+  ConnectionsPdfFilenameInput,
+  ConnectionsPdfInclude,
+  ConnectionsPdfInput,
+} from './connectionsPdf';

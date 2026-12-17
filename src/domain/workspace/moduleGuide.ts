@@ -89,6 +89,11 @@ export const MODULE_GUIDE: Partial<Record<ModuleId | 'inspector', ModuleGuide>> 
     feeds: 'Lights on the plan become consumers with a rated draw; you assign them to circuits.',
     output: 'Power and load report.',
   },
+  connections: {
+    purpose: 'Signal-flow diagrams and patch lists for broadcast, AV, venue and studio technical setups.',
+    feeds: 'Devices, typed ports and cables you lay out on the diagram; the patch list and its warnings derive from them.',
+    output: 'Diagram sheets, patch list PDF and CSV.',
+  },
   logistics: {
     purpose: 'Vehicles, transport and what has to move between locations.',
     feeds: 'Days and locations from the schedule.',

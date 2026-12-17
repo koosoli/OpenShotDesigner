@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import {
-  Anchor, Boxes, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Coins,
+  Anchor, Boxes, Cable, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Coins,
   FileCheck2, FileText, Film, Image, Images, KanbanSquare, ListOrdered, MapPin,
   NotebookPen, Package, Sliders, Users, Zap,
 } from 'lucide-react';
@@ -17,7 +17,7 @@ export const workspaceIcons: Record<RightTab, DestinationIcon> = {
   inspector: Sliders, shots: Film, storyboard: Image, script: FileText, equipment: Boxes,
   documents: NotebookPen, schedule: CalendarDays, contacts: Users, logistics: Package, moodboard: Images,
   power: Zap, rigging: Anchor, tasks: KanbanSquare, budget: Coins, locations: MapPin,
-  continuity: ClipboardList, run_of_show: ListOrdered,
+  continuity: ClipboardList, run_of_show: ListOrdered, connections: Cable,
 };
 
 /** The same views, icons and order as the Schedule's own switcher. */

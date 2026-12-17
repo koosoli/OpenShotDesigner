@@ -6925,6 +6925,47 @@ export const PROJECT_SCHEMA = {
                   "thumbnails",
                   "thumbnailSize"
                 ]
+              },
+              "connections": {
+                "kind": "object",
+                "properties": {
+                  "diagrams": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "patchLists": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "diagramIds": {
+                    "kind": "array",
+                    "item": {
+                      "kind": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "diagrams",
+                  "patchLists"
+                ]
               }
             },
             "required": []
@@ -10786,6 +10827,493 @@ export const PROJECT_SCHEMA = {
           "lines",
           "equipmentRates"
         ]
+      },
+      "connectionDiagrams": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "name": {
+              "kind": "string"
+            },
+            "description": {
+              "kind": "string"
+            },
+            "devices": {
+              "kind": "array",
+              "item": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string"
+                  },
+                  "label": {
+                    "kind": "string"
+                  },
+                  "subtitle": {
+                    "kind": "string"
+                  },
+                  "kind": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "audio"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "other"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "source"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "switcher"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "network"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "recorder"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "computer"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "display"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "speaker"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "converter"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "distro"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "internet"
+                      }
+                    ]
+                  },
+                  "x": {
+                    "kind": "number"
+                  },
+                  "y": {
+                    "kind": "number"
+                  },
+                  "width": {
+                    "kind": "number"
+                  },
+                  "height": {
+                    "kind": "number"
+                  },
+                  "ports": {
+                    "kind": "array",
+                    "item": {
+                      "kind": "object",
+                      "properties": {
+                        "id": {
+                          "kind": "string"
+                        },
+                        "name": {
+                          "kind": "string"
+                        },
+                        "connectorType": {
+                          "kind": "union",
+                          "choices": [
+                            {
+                              "kind": "literal",
+                              "value": "OTHER"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "BNC"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "HDMI"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "XLR3"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "XLR5"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "RJ45"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "LC_FIBER"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SMPTE_FIBER"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SPEAKON"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SOCAPEX"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "POWERCON"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "POWERCON_TRUE1"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SCHUKO"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "CEE16"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "CEE32"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "CEE63"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "CEE125"
+                            }
+                          ]
+                        },
+                        "signalType": {
+                          "kind": "union",
+                          "choices": [
+                            {
+                              "kind": "literal",
+                              "value": "OTHER"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SDI"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "HDMI_VIDEO"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "ANALOG_AUDIO"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "AES_EBU"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SPEAKER_LEVEL"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "DMX512"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "ETHERNET"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "DANTE"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "AES67"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "ARTNET"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SACN"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SMPTE_CAMERA"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "TIMECODE"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "GENLOCK"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "TALLY"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "INTERCOM"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "NDI"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "SMPTE_ST2110"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "MADI"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "POWER_AC"
+                            }
+                          ]
+                        },
+                        "direction": {
+                          "kind": "union",
+                          "choices": [
+                            {
+                              "kind": "literal",
+                              "value": "input"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "output"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "bidirectional"
+                            }
+                          ]
+                        },
+                        "side": {
+                          "kind": "union",
+                          "choices": [
+                            {
+                              "kind": "literal",
+                              "value": "left"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "right"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "top"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": "bottom"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "connectorType",
+                        "signalType",
+                        "direction",
+                        "side"
+                      ]
+                    }
+                  },
+                  "notes": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "label",
+                  "kind",
+                  "x",
+                  "y",
+                  "width",
+                  "height",
+                  "ports"
+                ]
+              }
+            },
+            "cables": {
+              "kind": "array",
+              "item": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string"
+                  },
+                  "from": {
+                    "kind": "object",
+                    "properties": {
+                      "deviceId": {
+                        "kind": "string"
+                      },
+                      "portId": {
+                        "kind": "string"
+                      }
+                    },
+                    "required": [
+                      "deviceId",
+                      "portId"
+                    ]
+                  },
+                  "to": {
+                    "kind": "object",
+                    "properties": {
+                      "deviceId": {
+                        "kind": "string"
+                      },
+                      "portId": {
+                        "kind": "string"
+                      }
+                    },
+                    "required": [
+                      "deviceId",
+                      "portId"
+                    ]
+                  },
+                  "label": {
+                    "kind": "string"
+                  },
+                  "signalType": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "OTHER"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "SDI"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "HDMI_VIDEO"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "ANALOG_AUDIO"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "AES_EBU"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "SPEAKER_LEVEL"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "DMX512"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "ETHERNET"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "DANTE"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "AES67"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "ARTNET"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "SACN"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "SMPTE_CAMERA"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "TIMECODE"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "GENLOCK"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "TALLY"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "INTERCOM"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "NDI"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "SMPTE_ST2110"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "MADI"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "POWER_AC"
+                      }
+                    ]
+                  },
+                  "cableProfileId": {
+                    "kind": "string"
+                  },
+                  "lengthM": {
+                    "kind": "number"
+                  },
+                  "notes": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "from",
+                  "to"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "devices",
+            "cables"
+          ]
+        }
       }
     },
     "required": [

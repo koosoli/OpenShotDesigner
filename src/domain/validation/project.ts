@@ -15,6 +15,7 @@ import { isProductionFolder } from '../printing/productionFolder';
 import { linkedCameraEquipmentLetter } from '../equipment/cameraEquipmentLink';
 import { scriptMetadataError } from '../script/editing';
 import { issue, type ValidationIssue } from './types';
+import { validateConnectionDiagrams } from '../connections/validation';
 import {
   indexProjectReferences,
   validateAssetShapes,
@@ -236,6 +237,7 @@ export const validateProject = (project: Project): ValidationIssue[] => {
   issues.push(...validateCallSheets(project, referenceIndex));
   issues.push(...validateReviewTargets(project, referenceIndex));
   issues.push(...validateAssetShapes(project));
+  issues.push(...validateConnectionDiagrams(project));
 
   return issues;
 };

@@ -21,6 +21,7 @@ export const printSectionDestination: Partial<Record<BuiltInPrintSection, { work
   dailyprogress: { workspace: 'schedule', schedule: 'dpr' },
   equipment: { workspace: 'equipment' },
   dmx: { workspace: 'equipment' },
+  connections: { workspace: 'connections' },
   power: { workspace: 'power' },
   rigging: { workspace: 'rigging' },
   logistics: { workspace: 'logistics' },

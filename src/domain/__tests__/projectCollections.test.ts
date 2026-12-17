@@ -44,6 +44,7 @@ const ID_BEARING_COLLECTIONS = [
   'riggingItems',
   'takes',
   'continuityNotes',
+  'connectionDiagrams',
 ] as const;
 
 type CollectionName = (typeof ID_BEARING_COLLECTIONS)[number];
@@ -71,6 +72,44 @@ const seedRecord = (name: CollectionName, id: string): Record<string, unknown> =
       return { id, shotId: 'shot-seed', takeNumber: 1 };
     case 'continuityNotes':
       return { id, department: 'wardrobe', description: 'Navy overcoat' };
+    case 'connectionDiagrams':
+      return {
+        id,
+        name: 'Signal flow',
+        devices: [
+          {
+            id: `${id}-device-a`,
+            label: 'CAM 1',
+            kind: 'source',
+            x: 0,
+            y: 0,
+            width: 180,
+            height: 80,
+            ports: [
+              { id: `${id}-port-a`, name: 'SDI OUT', connectorType: 'BNC', signalType: 'SDI', direction: 'output', side: 'right' },
+            ],
+          },
+          {
+            id: `${id}-device-b`,
+            label: 'SWITCHER',
+            kind: 'switcher',
+            x: 320,
+            y: 0,
+            width: 220,
+            height: 120,
+            ports: [
+              { id: `${id}-port-b`, name: 'IN 1', connectorType: 'BNC', signalType: 'SDI', direction: 'input', side: 'left' },
+            ],
+          },
+        ],
+        cables: [
+          {
+            id: `${id}-cable`,
+            from: { deviceId: `${id}-device-a`, portId: `${id}-port-a` },
+            to: { deviceId: `${id}-device-b`, portId: `${id}-port-b` },
+          },
+        ],
+      };
     case 'people':
       return { id, displayName: 'Someone' };
     case 'characters':
@@ -187,6 +226,20 @@ describe('cloning a project', () => {
 
     const packed = (clone.packedItems ?? [])[0];
     expect(packed?.containerId).toBe((clone.logisticsContainers ?? [])[0]?.id);
+
+    const diagram = (clone.connectionDiagrams ?? [])[0];
+    const originalDiagram = (original.connectionDiagrams ?? [])[0];
+    expect(diagram?.devices[0]?.id).not.toBe(originalDiagram?.devices[0]?.id);
+    expect(diagram?.devices[0]?.ports[0]?.id).not.toBe(originalDiagram?.devices[0]?.ports[0]?.id);
+    expect(diagram?.cables[0]?.from).toEqual({
+      deviceId: diagram?.devices[0]?.id,
+      portId: diagram?.devices[0]?.ports[0]?.id,
+    });
+    expect(diagram?.cables[0]?.to).toEqual({
+      deviceId: diagram?.devices[1]?.id,
+      portId: diagram?.devices[1]?.ports[0]?.id,
+    });
+    expect(diagram?.cables[0]?.id).not.toBe(originalDiagram?.cables[0]?.id);
   });
 });
 

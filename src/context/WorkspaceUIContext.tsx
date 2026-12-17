@@ -50,6 +50,7 @@ export type RightTab =
   | 'script'
   | 'documents'
   | 'equipment'
+  | 'connections'
   | 'schedule'
   | 'moodboard'
   | 'locations'

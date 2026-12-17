@@ -27,7 +27,7 @@ describe('production file and plan regressions', () => {
     setup.elements = [{ ...camera, associatedShotId: 'deleted-shot' }];
     setup.shots = [];
     const { project } = migrateProject(source);
-    expect(project.schemaVersion).toBe(53);
+    expect(project.schemaVersion).toBe(54);
     expect(project.setups[0].elements[0]).toEqual(camera);
     expect(validateProject(project).filter(({ severity }) => severity === 'error')).toEqual([]);
     expect(source.setups[0].elements[0]).toMatchObject({ associatedShotId: 'deleted-shot' });

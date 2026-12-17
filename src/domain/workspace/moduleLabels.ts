@@ -25,6 +25,7 @@ export const MODULE_PICKER_GROUPS = [
     label: 'Technical',
     modules: [
       { id: 'equipment', label: 'Gear & DMX' },
+      { id: 'connections', label: 'Technical connections' },
       { id: 'power', label: 'Power' },
       { id: 'rigging', label: 'Rigging' },
       { id: 'logistics', label: 'Logistics' },

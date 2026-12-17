@@ -95,6 +95,7 @@ import {
   buildDailyProgressPrintModel,
 } from '../reports/DailyProgressPrintView';
 import { RunOfShowPrintView, buildRunOfShowPrintModel } from '../reports/RunOfShowPrintView';
+import { ConnectionsPrintView, buildConnectionsPrintModel } from '../reports/ConnectionsPrintView';
 import { useFixtureCatalog } from '../inspector/useFixtureCatalog';
 import { useMoodboardImageSrcs } from '../moodboard/moodboardAssets';
 import { buildScriptSides, sidesCharacterOptions, splitScenes } from '../../domain/script';
@@ -159,6 +160,7 @@ export const PrintableShotPlan: React.FC = () => {
     equipment: folder.options?.equipment ?? { scope: 'current', contents: 'all' },
     storyboard: folder.options?.storyboard ?? { omitBlank: displaySettings.hideBlankStoryboardWaypoints ?? false },
     shotlist: folder.options?.shotlist ?? { thumbnails: defaultShowStoryboards, thumbnailSize: defaultBoardSize },
+    connections: folder.options?.connections ?? { diagrams: true, patchLists: true },
   };
   const changeSettings = (patch: FolderPrintOptions) =>
     updateFolder((current) => ({ ...current, options: { ...current.options, ...patch } }), 'Change print section settings');
@@ -608,6 +610,7 @@ export const PrintableShotPlan: React.FC = () => {
       moodboardId: exportBoardId, floorPlanSvg: floorPlanSvgRef.current, scene3dSnapshot, includeBlueprint: settings.floorplan.blueprint,
       blueprintFormat: settings.floorplan.format, blueprintHasCustomViewport: floorPlanZoom.z > 1,
       omitBlankStoryboardFrames: omitBlankWaypoints,
+      connections: settings.connections,
       ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
       scriptReportSections: reportSections, crewShowRates,
     };
@@ -629,7 +632,8 @@ export const PrintableShotPlan: React.FC = () => {
     {section === 'callsheets' && <CallSheetPrintSettings days={project.productionDays ?? []} selected={folder.callSheetDayIds}
       onChange={(callSheetDayIds) => updateFolder((current) => ({ ...current, callSheetDayIds }), 'Select call sheet days')} />}
     <PrintSectionSettings section={section} options={settings} calendarMonth={monthInPrint} onChange={changeSettings}
-      folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize} />
+      folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize}
+      connectionDiagrams={project.connectionDiagrams} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
       <legend className="px-1 text-sm font-semibold">Section settings</legend>
       <label className="flex items-center gap-1.5"><input type="checkbox" checked={crewShowRates}
@@ -1185,6 +1189,8 @@ export const PrintableShotPlan: React.FC = () => {
                       ? '• PRODUCTION CONTACT LIST'
                       : exportSection === 'scriptreports'
                       ? '• SCRIPT BREAKDOWN REPORTS'
+                      : exportSection === 'connections'
+                      ? '• TECHNICAL CONNECTIONS'
                       : exportSection === 'dmx'
                       ? '• DMX PATCH SHEET'
                       : '• COMPLETE PRODUCTION PACKAGE'}
@@ -1274,6 +1280,14 @@ export const PrintableShotPlan: React.FC = () => {
                 embedded
               />
             )
+          )}
+
+          {/* Technical connections: signal-flow diagrams and their derived patch lists. */}
+          {exportSection === 'connections' && (
+            <ConnectionsPrintView
+              {...buildConnectionsPrintModel(project, { diagramIds: settings.connections.diagramIds })}
+              include={settings.connections}
+            />
           )}
 
           {/* Power, rigging, load list and run of show: the four production

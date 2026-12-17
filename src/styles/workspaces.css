@@ -190,3 +190,10 @@
 .studio-page[data-workspace=budget] details summary { margin: 0; align-items: center; flex-wrap: wrap; }
 .studio-page[data-workspace=budget] details[open] summary { margin-bottom: .75rem; }
 .studio-page[data-workspace=budget] details:hover { border-color: var(--osd-line-strong); }
+
+/* Technical connections: the canvas and inspector sit side by side when the
+   workspace is wide enough, and stack in the dock. */
+.connections-layout { display: grid; gap: .75rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
+@container workspace (min-width: 900px) {
+  .connections-layout { grid-template-columns: minmax(0, 1fr) 19rem; }
+}
