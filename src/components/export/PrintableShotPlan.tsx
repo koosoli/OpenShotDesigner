@@ -192,6 +192,9 @@ export const PrintableShotPlan: React.FC = () => {
     panX: 0,
     panY: 0,
   });
+  // Zoom shown only while several pages are being captured. Kept apart from the studio's own
+  // zoom so capturing never changes the preview revision (which would restart the preview).
+  const [captureZoom, setCaptureZoom] = useState<{ z: number; panX: number; panY: number } | null>(null);
   const floorPlanSvgRef = useRef<SVGSVGElement>(null);
   // The dialog panel, so the focus trap below knows what counts as "inside".
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -622,7 +625,7 @@ export const PrintableShotPlan: React.FC = () => {
             // the live view and other scenes print whole.
             const zoom = portion ? { z: portion.z, panX: portion.panX, panY: portion.panY }
               : isOwn ? savedZoom : { z: 1, panX: 0, panY: 0 };
-            setFloorPlanZoom(zoom);
+            setCaptureZoom(zoom);
             await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 120)));
             const svg = floorPlanSvgRef.current;
             if (svg && settings.floorplan.blueprint) await waitForImages(svg);
@@ -635,7 +638,7 @@ export const PrintableShotPlan: React.FC = () => {
         })));
       multiScene = {
         floorPlanScenes: sceneSources,
-        floorPlanScenesDone: () => { setCapturedSetupId(null); setFloorPlanZoom(savedZoom); },
+        floorPlanScenesDone: () => { setCapturedSetupId(null); setCaptureZoom(null); },
       };
     }
     const scene3dSnapshot = needsFloorPlan && settings.floorplan.scene3d && !multiScene.floorPlanScenes ? await readScene3DPrintSnapshot() : undefined;
@@ -733,7 +736,7 @@ export const PrintableShotPlan: React.FC = () => {
   const { fullMinX, fullMinY, fullWidth, fullHeight, viewportWidth, viewportHeight, viewBoxMinX, viewBoxMinY } = blueprintViewport({
     elements: activeSetup.elements, images: backgroundImages,
     storyboards: showStoryboards ? { shots: activeSetup.shots, cameras } : undefined,
-    zoom: floorPlanZoom, fillPage: settings.floorplan.format?.fit === 'full',
+    zoom: captureZoom ?? floorPlanZoom, fillPage: settings.floorplan.format?.fit === 'full',
   });
 
   const handleFloorPlanZoom = (dir: 1 | -1) => {

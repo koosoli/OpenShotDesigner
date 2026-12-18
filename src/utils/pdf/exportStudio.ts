@@ -378,6 +378,11 @@ export const renderSectionPdf = async (
         scriptTitle: project.scriptTitle || (ctx.showScriptTitlePage ? title : undefined),
         boldCharacters: ctx.boldScriptCharacters ?? false,
         showSceneNumbers: ctx.showSceneNumbers ?? true,
+        marks: (project.setups ?? []).flatMap((setup) => setup.scriptMarks ?? []).map((mark) => ({
+          startLineId: mark.startLineId, endLineId: mark.endLineId, label: mark.label, color: mark.color,
+          ...(mark.continuesNext ? { continuesNext: true } : {}),
+          ...(mark.wavyStartLineId && mark.wavyEndLineId ? { wavyStartLineId: mark.wavyStartLineId, wavyEndLineId: mark.wavyEndLineId } : {}),
+        })),
         ...logo,
       });
       return renderedPdf(bytes, buildLinedScriptPdfFilename({ productionTitle: title }));

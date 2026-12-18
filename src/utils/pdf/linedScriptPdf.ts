@@ -19,7 +19,10 @@
  *   without content the script starts on page one.
  *
  * Latin text uses standard Courier faces. Unicode text embeds bundled
- * Courier Badi faces; unsupported glyphs stop the export with an explicit error.
+ * Courier Badi faces; glyphs the font lacks print as a look-alike or `?`.
+ *
+ * Shot linings (the "lined" in lined script) are drawn as vertical lines in the
+ * right margin, one lane per overlapping shot, with the shot number in a bubble.
  */
 
 import {
@@ -90,6 +93,22 @@ export interface LinedScriptPdfInput {
   boldCharacters?: boolean;
   /** Print scene numbers in both margins (on by default, like a numbered production draft). */
   showSceneNumbers?: boolean;
+  /** Shot linings drawn in the right margin; lines need `id`s to be found. */
+  marks?: LinedScriptPdfMark[];
+}
+
+/** One shot's lining: a vertical line beside the lines it covers, with its number in a bubble. */
+export interface LinedScriptPdfMark {
+  startLineId: string;
+  endLineId: string;
+  label: string;
+  /** Stroke colour, #rrggbb. */
+  color?: string;
+  /** The shot carries on past the end of the range: an arrowhead instead of a crossbar. */
+  continuesNext?: boolean;
+  /** Squiggle sub-range, where the subject is out of frame. */
+  wavyStartLineId?: string;
+  wavyEndLineId?: string;
 }
 
 export interface LinedScriptPdfFilenameInput {
@@ -295,6 +314,107 @@ const drawTitlePageCover = (
   }
 };
 
+const LINING_START = 24; // points right of the text column, clear of scene numbers and revision marks
+const LINING_PITCH = 10;
+
+const parseColor = (hex: string | undefined) => {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!match) return rgb(0.1, 0.1, 0.1);
+  const n = parseInt(match[1], 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+};
+
+interface PlacedMark { mark: LinedScriptPdfMark; from: number; to: number; lane: number; wavyFrom?: number; wavyTo?: number }
+
+/** Give every lining a lane so overlapping shots stand side by side. */
+const placeMarks = (marks: readonly LinedScriptPdfMark[], indexById: Map<string, number>): PlacedMark[] => {
+  const ordered = marks.flatMap((mark) => {
+    const a = indexById.get(mark.startLineId);
+    const b = indexById.get(mark.endLineId);
+    if (a === undefined || b === undefined) return [];
+    const wa = mark.wavyStartLineId ? indexById.get(mark.wavyStartLineId) : undefined;
+    const wb = mark.wavyEndLineId ? indexById.get(mark.wavyEndLineId) : undefined;
+    return [{
+      mark, from: Math.min(a, b), to: Math.max(a, b),
+      ...(wa !== undefined && wb !== undefined ? { wavyFrom: Math.min(wa, wb), wavyTo: Math.max(wa, wb) } : {}),
+    }];
+  }).sort((x, y) => x.from - y.from || x.to - y.to);
+  const laneEnds: number[] = [];
+  return ordered.map((entry) => {
+    let lane = laneEnds.findIndex((end) => end < entry.from);
+    if (lane === -1) lane = laneEnds.length;
+    laneEnds[lane] = entry.to;
+    return { ...entry, lane };
+  });
+};
+
+/** Draw the pieces of each lining that fall on one page. */
+const drawLinings = (
+  ctx: PdfDocumentContext, fonts: ScriptFonts, page: PDFPage,
+  laid: { lines: Array<{ index: number; row: number }> },
+  placed: readonly PlacedMark[], laneCount: number, baselineOf: (row: number) => number,
+): void => {
+  if (!laid.lines.length || !placed.length) return;
+  const available = ctx.pageWidth - (ctx.margins.left + ctx.contentWidth + LINING_START) - 8;
+  const pitch = Math.max(4, Math.min(LINING_PITCH, available / Math.max(1, laneCount)));
+  const rowsByIndex = new Map<number, { top: number; bottom: number }>();
+  for (const line of laid.lines) {
+    const base = baselineOf(line.row);
+    const range = rowsByIndex.get(line.index);
+    const top = base + COURIER_SIZE - 3;
+    const bottom = base - 3;
+    rowsByIndex.set(line.index, range ? { top: Math.max(range.top, top), bottom: Math.min(range.bottom, bottom) } : { top, bottom });
+  }
+  const firstOnPage = Math.min(...laid.lines.map((line) => line.index));
+  const lastOnPage = Math.max(...laid.lines.map((line) => line.index));
+  for (const entry of placed) {
+    if (entry.to < firstOnPage || entry.from > lastOnPage) continue;
+    const covered = [...rowsByIndex.entries()].filter(([index]) => index >= entry.from && index <= entry.to);
+    if (!covered.length) continue;
+    const top = Math.max(...covered.map(([, r]) => r.top));
+    const bottom = Math.min(...covered.map(([, r]) => r.bottom));
+    const x = ctx.margins.left + ctx.contentWidth + LINING_START + entry.lane * pitch;
+    const color = parseColor(entry.mark.color);
+    const startsHere = entry.from >= firstOnPage && rowsByIndex.has(entry.from);
+    const endsHere = entry.to <= lastOnPage && rowsByIndex.has(entry.to);
+    const wavy = entry.wavyFrom !== undefined && entry.wavyTo !== undefined
+      ? covered.filter(([index]) => index >= entry.wavyFrom! && index <= entry.wavyTo!) : [];
+    const wavyTop = wavy.length ? Math.max(...wavy.map(([, r]) => r.top)) : undefined;
+    const wavyBottom = wavy.length ? Math.min(...wavy.map(([, r]) => r.bottom)) : undefined;
+    const straight = (from: number, to: number) => {
+      if (from - to > 0.5) page.drawLine({ start: { x, y: from }, end: { x, y: to }, thickness: 0.9, color });
+    };
+    if (wavyTop !== undefined && wavyBottom !== undefined) {
+      straight(top, wavyTop);
+      let y = wavyTop;
+      let sign = 1;
+      while (y - 3 > wavyBottom) {
+        page.drawLine({ start: { x: x + sign * 1.8, y }, end: { x: x - sign * 1.8, y: y - 3 }, thickness: 0.9, color });
+        y -= 3;
+        sign = -sign;
+      }
+      straight(wavyBottom, bottom);
+    } else {
+      straight(top, bottom);
+    }
+    if (endsHere && !entry.mark.continuesNext) {
+      page.drawLine({ start: { x: x - 3, y: bottom }, end: { x: x + 3, y: bottom }, thickness: 0.9, color });
+    } else {
+      // The shot carries on: an arrowhead pointing down.
+      page.drawLine({ start: { x: x - 3, y: bottom + 4 }, end: { x, y: bottom }, thickness: 0.9, color });
+      page.drawLine({ start: { x: x + 3, y: bottom + 4 }, end: { x, y: bottom }, thickness: 0.9, color });
+    }
+    if (startsHere) {
+      const label = fonts.clean(entry.mark.label);
+      const size = 7;
+      const width = fonts.bold.widthOfTextAtSize(label, size);
+      const radius = Math.max(4.5, width / 2 + 2);
+      page.drawCircle({ x, y: top + radius, size: radius, borderColor: color, borderWidth: 0.8, color: rgb(1, 1, 1) });
+      page.drawText(label, { x: x - width / 2, y: top + radius - size / 3, size, font: fonts.bold, color });
+    }
+  }
+};
+
 /** Render the lined screenplay and return the finished PDF bytes. */
 export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<Uint8Array> => {
   const layout = screenplayLayoutOptions(input.layout);
@@ -381,6 +501,11 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
   const bodyTop = ctx.pageHeight - ctx.margins.top;
   const baselineOf = (row: number) => bodyTop - SCRIPT_LINE_HEIGHT * (row + 1) + 3;
 
+  const placedMarks = input.marks?.length
+    ? placeMarks(input.marks, new Map(input.lines.flatMap((line, index) => (line.id ? [[line.id, index] as const] : []))))
+    : [];
+  const laneCount = placedMarks.reduce((max, entry) => Math.max(max, entry.lane + 1), 0);
+
   const sourceCursors = new Map<number, number>();
   pagination.pages.forEach((laid, pageIndex) => {
     const page = addPdfPage(ctx);
@@ -440,6 +565,7 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
       }
       if (line.kind === 'body' && source?.revised) drawRevisionMark(ctx, page, y);
     }
+    drawLinings(ctx, fonts, page, laid, placedMarks, laneCount, baselineOf);
   });
 
   return finalizePdfDocument(ctx);

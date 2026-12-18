@@ -4,6 +4,16 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.25.1] - 2026-12-18
+
+### Fixed
+
+- The Screenplay PDF now shows the shot linings: a vertical line per shot in the right margin,
+  with the shot number in a bubble, a crossbar at the end (an arrowhead when the shot carries on)
+  and a squiggle where the subject is out of frame. Overlapping shots stand side by side.
+- Printing the floor plans of several scenes (or several blueprint pages) no longer leaves the
+  Print Studio preview stuck on "rendering": capturing the pages restarted the preview in a loop.
+
 ## [1.25.0] - 2026-12-18
 
 ### Added

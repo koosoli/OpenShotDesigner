@@ -637,3 +637,24 @@ describe('lined screenplay PDF', () => {
     expect(faceFor(bold, action)).toBe(faceFor(plain, action));
   });
 });
+
+describe('lined script linings', () => {
+  it('draws each shot lining with its number in the margin', async () => {
+    const lines = [
+      { id: 'a', type: 'scene', text: 'INT. ROOM - DAY' },
+      { id: 'b', type: 'action', text: 'She sits down.' },
+      { id: 'c', type: 'action', text: 'He waits.' },
+    ];
+    const plain = await createLinedScriptPdf({ productionTitle: 'T', lines });
+    const lined = await createLinedScriptPdf({
+      productionTitle: 'T', lines,
+      marks: [
+        { startLineId: 'b', endLineId: 'c', label: '1A', color: '#2563eb' },
+        { startLineId: 'b', endLineId: 'b', label: '2', continuesNext: true, wavyStartLineId: 'b', wavyEndLineId: 'b' },
+      ],
+    });
+    expect(lined.length).toBeGreaterThan(plain.length);
+    expect(inflateContentStreams(lined).join('\n')).toContain(pdfHexToken('1A'));
+    expect(inflateContentStreams(plain).join('\n')).not.toContain(pdfHexToken('1A'));
+  });
+});
