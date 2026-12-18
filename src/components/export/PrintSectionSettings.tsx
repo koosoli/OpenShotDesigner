@@ -1,4 +1,5 @@
 import { CALENDAR_PRINT_VIEWS, togglePrintView, type BlueprintPortion, type FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { moveScenePrintOrder, orderPrintScenes } from '../../domain/printing/productionFolder';
 import { Scene3DPrintOptions } from './Scene3DPrint';
 import { BlueprintFormatFields } from './PrintFormatFields';
 import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from '../../domain/printing/shotListPresentation';
@@ -9,9 +10,18 @@ export type PrintSettings = Required<FolderPrintOptions>;
 
 const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
 const floorViews = ['blueprint', 'scene3d'] as const;
+function SceneMoveButtons({ name, first, last, onMove }: { name: string; first: boolean; last: boolean; onMove: (delta: -1 | 1) => void }) {
+  return <span className="flex shrink-0 gap-0.5">
+    <button type="button" disabled={first} aria-label={`Move scene ${name || 'Untitled scene'} up`} title="Print earlier"
+      className="rounded border border-line px-1.5 leading-5 disabled:opacity-30" onClick={() => onMove(-1)}>↑</button>
+    <button type="button" disabled={last} aria-label={`Move scene ${name || 'Untitled scene'} down`} title="Print later"
+      className="rounded border border-line px-1.5 leading-5 disabled:opacity-30" onClick={() => onMove(1)}>↓</button>
+  </span>;
+}
+
 const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
 
-export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId, liveBlueprintView, onShowBlueprintView }: {
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId, liveBlueprintView, onShowBlueprintView, onSceneOrder }: {
   section: string;
   options: PrintSettings;
   onChange: (patch: FolderPrintOptions) => void;
@@ -25,6 +35,8 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   /** The studio's current blueprint zoom and pan. */
   liveBlueprintView?: { z: number; panX: number; panY: number };
   onShowBlueprintView?: (view: { z: number; panX: number; panY: number }) => void;
+  /** Save a new scene print order. */
+  onSceneOrder?: (order: string[]) => void;
 }) {
   let content;
   switch (section) {
@@ -76,12 +88,16 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
                 onClick={() => setScenes(activeSceneId ? [activeSceneId] : [])}>Only this scene</button>
             </div>
             <ul className="grid max-h-40 gap-0.5 overflow-auto">
-              {scenes.map((scene) => <li key={scene.id}><label className="flex items-center gap-1.5">
-                <input type="checkbox" checked={ticked.includes(scene.id)}
-                  disabled={ticked.length === 1 && ticked.includes(scene.id)}
-                  onChange={() => setScenes(ticked.includes(scene.id) ? ticked.filter((id) => id !== scene.id) : [...ticked, scene.id])} />
-                <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
-              </label></li>)}
+              {orderPrintScenes(scenes, options.sceneOrder).map((scene, position, all) => <li key={scene.id} className="flex items-center gap-1">
+                <label className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <input type="checkbox" checked={ticked.includes(scene.id)}
+                    disabled={ticked.length === 1 && ticked.includes(scene.id)}
+                    onChange={() => setScenes(ticked.includes(scene.id) ? ticked.filter((id) => id !== scene.id) : [...ticked, scene.id])} />
+                  <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
+                </label>
+                <SceneMoveButtons name={scene.name} first={position === 0} last={position === all.length - 1}
+                  onMove={(delta) => onSceneOrder?.(moveScenePrintOrder(scenes, options.sceneOrder, scene.id, delta))} />
+              </li>)}
             </ul>
           </fieldset>;
         })()}
@@ -206,6 +222,16 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             onChange={(event) => onChange({ shotlist: { ...options.shotlist, allScenes: event.target.checked } })} />
           Include shots from all scenes
         </label>
+        {options.shotlist.allScenes && scenes && scenes.length > 1 && <fieldset className="grid gap-1 rounded-md border border-line p-2">
+          <legend className="px-1 font-medium">Scene order</legend>
+          <ol className="grid max-h-40 gap-0.5 overflow-auto">
+            {orderPrintScenes(scenes, options.sceneOrder).map((scene, position, all) => <li key={scene.id} className="flex items-center gap-1">
+              <span className="min-w-0 flex-1 truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
+              <SceneMoveButtons name={scene.name} first={position === 0} last={position === all.length - 1}
+                onMove={(delta) => onSceneOrder?.(moveScenePrintOrder(scenes, options.sceneOrder, scene.id, delta))} />
+            </li>)}
+          </ol>
+        </fieldset>}
         {options.shotlist.thumbnails && <label className="flex items-center gap-2">Thumbnail size
           <select aria-label="Thumbnail size" className={fieldClass} value={options.shotlist.thumbnailSize}
             onChange={(event) => onThumbnailSize(event.target.value as ShotListBoardSize)}>

@@ -69,6 +69,8 @@ export interface FolderPrintOptions {
   equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
   storyboard?: { omitBlank: boolean };
   shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize; /** Shots of every scene, not just the open one. */ allScenes?: boolean };
+  /** Order in which scenes print (floor plans, shot list); scenes not listed follow in project order. */
+  sceneOrder?: string[];
   /** Technical connections: which pages to print, and for which diagrams (all when absent). */
   connections?: { diagrams: boolean; patchLists: boolean; diagramIds?: string[] };
 }
@@ -154,8 +156,10 @@ export function isProductionFolder(value: unknown): value is ProductionFolder {
 
 function validOptions(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const { calendar, floorplan, linedscript, equipment, storyboard, shotlist, connections } = value;
-  return (calendar === undefined || (isRecord(calendar) && Array.isArray(calendar.views) &&
+  const { calendar, floorplan, linedscript, equipment, storyboard, shotlist, connections, sceneOrder } = value;
+  return (sceneOrder === undefined || (Array.isArray(sceneOrder) && sceneOrder.length <= 500 &&
+      sceneOrder.every((id) => typeof id === 'string' && id.length <= 200))) &&
+    (calendar === undefined || (isRecord(calendar) && Array.isArray(calendar.views) &&
       calendar.views.length > 0 && calendar.views.length === new Set(calendar.views).size &&
       calendar.views.every((view) => CALENDAR_PRINT_VIEWS.some((choice) => choice === view)) &&
       (calendar.month === undefined || (typeof calendar.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(calendar.month))))) &&
@@ -181,9 +185,35 @@ function validOptions(value: unknown): boolean {
         connections.diagramIds.every((id) => typeof id === 'string')))));
 }
 
-/** Scenes ticked for floor-plan printing, in project order. Empty when none are chosen (the open scene prints). */
-export function floorPlanSceneSetups<T extends { id: string }>(setups: readonly T[], sceneIds: readonly string[] | undefined): T[] {
+/** Scenes in print order: the saved order first, then the rest in project order. Each scene once. */
+export function orderPrintScenes<T extends { id: string }>(setups: readonly T[], order: readonly string[] | undefined): T[] {
+  const byId = new Map<string, T>();
+  for (const setup of setups) if (!byId.has(setup.id)) byId.set(setup.id, setup);
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (const id of order ?? []) {
+    const setup = byId.get(id);
+    if (setup && !seen.has(id)) { out.push(setup); seen.add(id); }
+  }
+  for (const [id, setup] of byId) if (!seen.has(id)) out.push(setup);
+  return out;
+}
+
+/** Move one scene up (-1) or down (+1) in the print order; returns the new full order. */
+export function moveScenePrintOrder(setups: readonly { id: string }[], order: readonly string[] | undefined, id: string, delta: -1 | 1): string[] {
+  const ids = orderPrintScenes(setups, order).map((setup) => setup.id);
+  const from = ids.indexOf(id);
+  const to = from + delta;
+  if (from < 0 || to < 0 || to >= ids.length) return ids;
+  [ids[from], ids[to]] = [ids[to], ids[from]];
+  return ids;
+}
+
+/** Scenes ticked for floor-plan printing, in print order. Empty when none are chosen (the open scene prints). */
+export function floorPlanSceneSetups<T extends { id: string }>(
+  setups: readonly T[], sceneIds: readonly string[] | undefined, order?: readonly string[],
+): T[] {
   if (!sceneIds?.length) return [];
   const wanted = new Set(sceneIds);
-  return setups.filter((setup) => wanted.has(setup.id));
+  return orderPrintScenes(setups, order).filter((setup) => wanted.has(setup.id));
 }

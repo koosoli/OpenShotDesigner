@@ -129,6 +129,7 @@ import {
   buildPrintableStripboardDays,
 } from '../../domain/scheduling/stripboardPrint';
 import { deriveDaySummary } from '../../domain/scheduling';
+import { orderPrintScenes } from '../../domain/printing/productionFolder';
 import { buildCrewSheetPdfFilename, createCrewSheetPdf } from './crewSheetPdf';
 import { buildConnectionsPdfFilename, createConnectionsPdf, projectDiagramPdfInput } from './connectionsPdf';
 
@@ -182,6 +183,8 @@ export interface SectionPdfContext {
   /** Shot list: include storyboard frames at this size (as the shot list shows them). */
   /** Shot list: print the shots of every scene instead of the open one only. */
   shotListAllScenes?: boolean;
+  /** Scene ids in the order they print (shot list across scenes). */
+  printSceneOrder?: string[];
   shotListBoards?: { size: import('./shotListPdf').ShotListBoardSize; aspectRatio: number };
   /** Script reports: print only these sections (all when absent). */
   scriptReportSections?: ScriptReportsPdfSections;
@@ -325,7 +328,7 @@ export const renderSectionPdf = async (
     case 'floorplan':
       return renderFloorPlanSection(ctx, { title, date, logoPngBytes });
     case 'shotlist': {
-      const listed = ctx.shotListAllScenes && project.setups?.length ? project.setups : [activeSetup];
+      const listed = ctx.shotListAllScenes && project.setups?.length ? orderPrintScenes(project.setups, ctx.printSceneOrder) : [activeSetup];
       const bytes = await createShotListPdf({
         showPageNumbers: ctx.showPageNumbers,
         productionTitle: title,

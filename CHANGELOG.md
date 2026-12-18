@@ -4,6 +4,25 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.26.0] - 2026-12-18
+
+### Added
+
+- **Scene order in the Print Studio.** Move scenes up and down for the floor plans and for the
+  shot list across scenes. Each scene prints once, in the order chosen.
+- **Declutter menu for the floor plan blueprint** (layers, labels per category, light details,
+  shot info on cameras, label and cone opacity), with a reset to what the canvas shows.
+
+### Changed
+
+- The blueprint now starts as "As Shown on Canvas", so the printout matches the canvas by
+  default, including the grid and storyboard frames. "Full Blueprint" is one click away.
+
+### Fixed
+
+- Printing several scenes could capture a scene's drawing before it had finished switching,
+  repeating or misplacing pages. Each page now waits for its own scene.
+
 ## [1.25.1] - 2026-12-18
 
 ### Fixed

@@ -119,11 +119,12 @@ import { ProductionWriting } from '../workspace/ProductionWriting';
 import { PrintPacketOrder, printSectionLabels } from './PrintPacketOrder';
 import { moveArrangedSection } from '../../domain/printing/pageArrangement';
 import { PrintPageLayout } from './PrintPageLayout';
+import { DeclutterMenu } from './DeclutterMenu';
 import { PrintSectionSettings, type PrintSettings } from './PrintSectionSettings';
 import { useProductionFolder } from './useProductionFolder';
 import { useSceneView } from '../canvas/useSceneView';
 import { WRITING_PRINT_SECTIONS, type WritingKind } from '../../domain/productionWriting/document';
-import { floorPlanSceneSetups, type FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { floorPlanSceneSetups, orderPrintScenes, type FolderPrintOptions } from '../../domain/printing/productionFolder';
 import { updatePrintPageLayout, type PrintPageLayoutOverride } from '../../domain/printing/pageLayout';
 import { PrintSectionSourceButton } from './PrintSectionSourceButton';
 import { CallSheetPrintSettings } from './CallSheetPrintSettings';
@@ -164,6 +165,7 @@ export const PrintableShotPlan: React.FC = () => {
     storyboard: folder.options?.storyboard ?? { omitBlank: displaySettings.hideBlankStoryboardWaypoints ?? false },
     shotlist: folder.options?.shotlist ?? { thumbnails: defaultShowStoryboards, thumbnailSize: defaultBoardSize },
     connections: folder.options?.connections ?? { diagrams: true, patchLists: true },
+    sceneOrder: folder.options?.sceneOrder ?? [],
   };
   const changeSettings = (patch: FolderPrintOptions) =>
     updateFolder((current) => ({ ...current, options: { ...current.options, ...patch } }), 'Change print section settings');
@@ -181,7 +183,7 @@ export const PrintableShotPlan: React.FC = () => {
   const { scope: scriptScope, bold: boldScriptCharacters, sceneNumbers: showSceneNumbers, titlePage: showScriptTitlePage } = settings.linedscript;
   const { scope: equipmentScope, contents: equipmentContents } = settings.equipment;
   const { omitBlank: omitBlankWaypoints } = settings.storyboard;
-  const [exportViewMode, setExportViewMode] = useState<'full' | 'canvas'>('full');
+  const [exportViewMode, setExportViewMode] = useState<'full' | 'canvas'>('canvas');
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [customOverrides, setCustomOverrides] = useState<Partial<DisplaySettings>>({});
   // Zoom/pan viewport over the floor plan: z scales the printed region around the
@@ -405,7 +407,7 @@ export const PrintableShotPlan: React.FC = () => {
         showShotNumberOnCamera: true,
         showWaypoints: true,
         showWaypointCues: true,
-        showStoryboardThumbs: showStoryboards,
+        showStoryboardThumbs: true,
         showGrid: true,
         labelOpacity: 1,
         labelCategoryOpacity: {
@@ -453,8 +455,9 @@ export const PrintableShotPlan: React.FC = () => {
         showShotNumberOnCamera: displaySettings.showShotNumberOnCamera !== false,
         showWaypoints: displaySettings.showWaypoints !== false,
         showWaypointCues: displaySettings.showWaypointCues === true,
-        showStoryboardThumbs: showStoryboards && (displaySettings.showStoryboardThumbs !== false),
-        showGrid: displaySettings.showGrid === true,
+        showStoryboardThumbs: displaySettings.showStoryboardThumbs !== false,
+        // The canvas draws the grid when either the display setting or the scene's own grid is on.
+        showGrid: displaySettings.showGrid === true || contextSetup.gridSettings?.showGrid === true,
         fovConeOpacity: displaySettings.fovConeOpacity ?? 1,
         labelOpacity: displaySettings.labelOpacity ?? 1,
         labelCategoryOpacity: displaySettings.labelCategoryOpacity || {
@@ -479,7 +482,7 @@ export const PrintableShotPlan: React.FC = () => {
         ...customOverrides,
       };
     }
-  }, [exportViewMode, displaySettings, showStoryboards, customOverrides]);
+  }, [exportViewMode, displaySettings, contextSetup.gridSettings?.showGrid, customOverrides]);
 
   const effectiveDisplaySettings: DisplaySettings = React.useMemo(() => {
     return {
@@ -567,7 +570,7 @@ export const PrintableShotPlan: React.FC = () => {
   const sceneAspectRatio =
     ASPECT_RATIOS.find((a) => a.value === (activeSetup.aspectRatio || '16:9'))?.ratio || 16 / 9;
 
-  const listedShotSetups = settings.shotlist.allScenes && project.setups?.length ? project.setups : [activeSetup];
+  const listedShotSetups = settings.shotlist.allScenes && project.setups?.length ? orderPrintScenes(project.setups, settings.sceneOrder) : [activeSetup];
 
   const getShotForCamera = (camera: CameraElement): Shot | null => {
     if (camera.associatedShotId) {
@@ -608,7 +611,7 @@ export const PrintableShotPlan: React.FC = () => {
 
   const pdfContext = async (needsFloorPlan = includes('floorplan')): Promise<SectionPdfContext> => {
     let multiScene: Pick<SectionPdfContext, 'floorPlanScenes' | 'floorPlanScenesDone'> = {};
-    const pickedScenes = needsFloorPlan ? floorPlanSceneSetups(project.setups ?? [], settings.floorplan.sceneIds) : [];
+    const pickedScenes = needsFloorPlan ? floorPlanSceneSetups(project.setups ?? [], settings.floorplan.sceneIds, settings.sceneOrder) : [];
     const portions = needsFloorPlan ? settings.floorplan.views ?? [] : [];
     const printedScenes = pickedScenes.length > 0 ? pickedScenes : [contextSetup];
     const pageCount = printedScenes.length * Math.max(1, portions.length);
@@ -627,6 +630,13 @@ export const PrintableShotPlan: React.FC = () => {
               : isOwn ? savedZoom : { z: 1, panX: 0, panY: 0 };
             setCaptureZoom(zoom);
             await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 120)));
+            // Never capture the previous scene: wait until the drawing on screen is this scene's.
+            for (let wait = 0; wait < 60 && floorPlanSvgRef.current?.getAttribute('data-setup-id') !== setup.id; wait += 1) {
+              await new Promise<void>((resolve) => setTimeout(resolve, 50));
+            }
+            if (floorPlanSvgRef.current?.getAttribute('data-setup-id') !== setup.id) {
+              throw new Error(`Scene "${setup.name}" did not finish drawing. Try again.`);
+            }
             const svg = floorPlanSvgRef.current;
             if (svg && settings.floorplan.blueprint) await waitForImages(svg);
             return {
@@ -655,6 +665,7 @@ export const PrintableShotPlan: React.FC = () => {
       omitBlankStoryboardFrames: omitBlankWaypoints,
       connections: settings.connections,
       shotListAllScenes: settings.shotlist.allScenes === true,
+      printSceneOrder: settings.sceneOrder,
       ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
       scriptReportSections: reportSections, crewShowRates,
     };
@@ -678,6 +689,7 @@ export const PrintableShotPlan: React.FC = () => {
     <PrintSectionSettings section={section} options={settings} calendarMonth={monthInPrint} onChange={changeSettings}
       folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize}
       connectionDiagrams={project.connectionDiagrams} scenes={project.setups} activeSceneId={contextSetup.id}
+      onSceneOrder={(sceneOrder) => changeSettings({ sceneOrder })}
       liveBlueprintView={floorPlanZoom} onShowBlueprintView={setFloorPlanZoom} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
       <legend className="px-1 text-sm font-semibold">Section settings</legend>
@@ -735,7 +747,7 @@ export const PrintableShotPlan: React.FC = () => {
 
   const { fullMinX, fullMinY, fullWidth, fullHeight, viewportWidth, viewportHeight, viewBoxMinX, viewBoxMinY } = blueprintViewport({
     elements: activeSetup.elements, images: backgroundImages,
-    storyboards: showStoryboards ? { shots: activeSetup.shots, cameras } : undefined,
+    storyboards: effectiveDisplaySettings.showStoryboardThumbs ? { shots: activeSetup.shots, cameras } : undefined,
     zoom: captureZoom ?? floorPlanZoom, fillPage: settings.floorplan.format?.fit === 'full',
   });
 
@@ -895,7 +907,7 @@ export const PrintableShotPlan: React.FC = () => {
             {/* Story board overlays for the blueprint */}
             {exportSection === 'floorplan' && <><button
               onClick={() => changeSettings({ shotlist: { ...settings.shotlist, thumbnails: !showStoryboards } })}
-              title={showStoryboards ? 'Hide storyboard thumbnails' : 'Show storyboard thumbnails on the floor plan and in the shot list'}
+              title={showStoryboards ? 'Hide storyboard thumbnails in the shot list' : 'Show storyboard thumbnails in the shot list (the plan follows the Declutter settings)'}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                 showStoryboards
                   ? 'bg-violet-600 text-white border-violet-500'
@@ -975,6 +987,10 @@ export const PrintableShotPlan: React.FC = () => {
                 </button>
               </div>
             </div>
+
+            <DeclutterMenu eff={eff} toggle={toggleOverride} overrides={customOverrides}
+              onOpacity={(patch) => setCustomOverrides((prev) => ({ ...prev, ...patch }))}
+              onReset={() => { setExportViewMode('canvas'); setCustomOverrides({}); }} />
 
             {/* Quick Layer Toggles */}
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -1494,6 +1510,7 @@ export const PrintableShotPlan: React.FC = () => {
                 <svg
                   ref={floorPlanSvgRef}
                   id="print-floorplan-svg"
+                  data-setup-id={activeSetup.id}
                   viewBox={`${viewBoxMinX} ${viewBoxMinY} ${viewportWidth} ${viewportHeight}`}
                   className="w-full h-auto max-h-[500px]"
                   style={{ backgroundColor: '#ffffff' }}
@@ -1639,7 +1656,7 @@ export const PrintableShotPlan: React.FC = () => {
                   ))}
 
                   {/* 7. Storyboard Thumbnails pinned near camera */}
-                  {showStoryboards && effectiveDisplaySettings.showStoryboardThumbs && (
+                  {effectiveDisplaySettings.showStoryboardThumbs && (
                     <StoryboardThumbLayer
                       items={storyboardThumbs}
                       canvasScale={1}

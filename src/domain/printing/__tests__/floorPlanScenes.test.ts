@@ -21,3 +21,19 @@ describe('isBlueprintPortion', () => {
     expect(isBlueprintPortion({ id: 'v', z: 2, panX: Infinity, panY: 0 })).toBe(false);
   });
 });
+
+import { moveScenePrintOrder, orderPrintScenes } from '../productionFolder';
+describe('scene print order', () => {
+  const setups = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  it('puts the saved order first and never repeats a scene', () => {
+    expect(orderPrintScenes(setups, ['c', 'a', 'c', 'gone']).map((s) => s.id)).toEqual(['c', 'a', 'b']);
+    expect(orderPrintScenes([...setups, { id: 'a' }], undefined).map((s) => s.id)).toEqual(['a', 'b', 'c']);
+  });
+  it('moves a scene one place and stays put at the ends', () => {
+    expect(moveScenePrintOrder(setups, undefined, 'b', -1)).toEqual(['b', 'a', 'c']);
+    expect(moveScenePrintOrder(setups, ['b', 'a', 'c'], 'b', -1)).toEqual(['b', 'a', 'c']);
+  });
+  it('prints ticked floor plans in the chosen order', () => {
+    expect(floorPlanSceneSetups(setups, ['a', 'c'], ['c', 'b', 'a']).map((s) => s.id)).toEqual(['c', 'a']);
+  });
+});
