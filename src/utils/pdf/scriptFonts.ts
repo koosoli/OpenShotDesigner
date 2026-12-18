@@ -29,6 +29,21 @@ async function fontBytes(file: string): Promise<Uint8Array> {
   return request;
 }
 
+const LOOK_ALIKES: Record<string, string> = {
+  '\u22EF': '...', '\u22EE': ':', '\u22F0': '...', '\u22F1': '...', '\u2026': '...', '\u2025': '..',
+  '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2015': '-', '\u2212': '-', '\u2043': '-',
+  '\u2018': "'", '\u2019': "'", '\u201A': ',', '\u201B': "'", '\u201C': '"', '\u201D': '"', '\u201E': '"',
+  '\u2022': '*', '\u2023': '>', '\u25CF': '*', '\u00A0': ' ', '\u2192': '->', '\u2190': '<-',
+};
+
+function substituteGlyph(char: string, supported: ReadonlySet<number>): string {
+  const mapped = LOOK_ALIKES[char];
+  if (mapped && [...mapped].every((c) => supported.has(c.codePointAt(0)!))) return mapped;
+  const decomposed = char.normalize('NFKD').replace(/[\u0300-\u036F]/g, '');
+  if (decomposed && decomposed !== char && [...decomposed].every((c) => supported.has(c.codePointAt(0)!))) return decomposed;
+  return '?';
+}
+
 /** A stale or offline chunk makes the first dynamic import fail; retry once before reporting. */
 async function importFontkit() {
   try { return await import('@pdf-lib/fontkit'); }
@@ -54,11 +69,13 @@ export async function embedScriptFonts(doc: PDFDocument, texts: readonly string[
   const supported = unicode ? new Set(regular.getCharacterSet()) : null;
   const clean = (text: string) => {
     if (!supported) return sanitizePdfText(text);
-    // U+FFFD marks text a previous import already damaged; print a visible
-    // placeholder rather than refusing the whole export.
-    const value = normalize(text).replace(/\uFFFD/g, '?');
-    const missing = [...new Set([...value].filter((c) => c !== '\n' && !supported.has(c.codePointAt(0)!)))];
-    if (missing.length) throw new Error(`The screenplay font cannot print ${missing.slice(0, 6).map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase()}`).join(', ')}. Export cancelled to preserve your text; use FDX or Fountain instead.`);
+    // U+FFFD marks text a previous import already damaged. Any other glyph the
+    // font lacks is swapped for a close look-alike, else a visible '?', so one
+    // exotic character never costs the whole screenplay its export.
+    const value = [...normalize(text).replace(/\uFFFD/g, '?')].map((c) => {
+      if (c === '\n' || supported.has(c.codePointAt(0)!)) return c;
+      return substituteGlyph(c, supported);
+    }).join('');
     return value;
   };
   texts.forEach(clean);

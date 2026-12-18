@@ -2,6 +2,7 @@ import React from 'react';
 import { wrapScreenplayText } from '../../domain/script';
 import type { ScriptTextStyle } from '../../types';
 import { StyledScriptText } from './StyledScriptText';
+import { capitalizeAfterSentence } from '../../domain/script/autoCapitalize';
 
 /**
  * One screenplay line in the editor, laid out as it prints.
@@ -44,7 +45,15 @@ export const ScreenplayLineField = React.forwardRef<
       value={value}
       rows={rows}
       spellCheck
-      onChange={(event) => onChange(event.target.value.replace(/\r?\n/g, ' '))}
+      onChange={(event) => {
+        const field = event.target;
+        const typed = field.value.replace(/\r?\n/g, ' ');
+        const next = capitalizeAfterSentence(value, typed);
+        const caret = field.selectionStart;
+        onChange(next);
+        // Replacing the text moves the caret to the end; put it back where the writer is typing.
+        if (next !== typed) queueMicrotask(() => { try { field.setSelectionRange(caret, caret); } catch { /* detached */ } });
+      }}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       placeholder={placeholder}

@@ -11,7 +11,7 @@ export const PRINT_SECTION_LABELS = {
   productioncover: 'Production cover', synopsis: 'Synopsis', treatment: 'Treatment',
   noteofintent: 'Note of intent', productionnotes: 'Production notes',
   floorplan: 'Floor Plan Blueprint', shotlist: 'Shot List', storyboard: 'Storyboard',
-  linedscript: 'Lined Script', avscript: 'AV Script', sides: 'Script Sides', scriptreports: 'Script Reports',
+  linedscript: 'Screenplay', avscript: 'AV Script', sides: 'Script Sides', scriptreports: 'Script Reports',
   stripboard: 'Stripboard', calendar: 'Production Calendar', coverage: 'Coverage Matrix',
   equipment: 'Equipment List', dmx: 'DMX Patch', connections: 'Technical Connections', power: 'Power Plan', rigging: 'Rigging Plot', logistics: 'Load List',
   runofshow: 'Run of Show', continuity: 'Continuity', camerareport: 'Camera Report', soundreport: 'Sound Report',
@@ -46,17 +46,29 @@ export interface FolderPdf {
   assetId?: string;
 }
 
+/** A zoomed and panned portion of the floor plan, in the studio's zoom / pan units. */
+export interface BlueprintPortion { id: string; name?: string; z: number; panX: number; panY: number }
+
+export const isBlueprintPortion = (value: unknown): value is BlueprintPortion => isRecord(value) &&
+  typeof value.id === 'string' && value.id.length > 0 && value.id.length <= 100 &&
+  (value.name === undefined || (typeof value.name === 'string' && value.name.length <= 120)) &&
+  typeof value.z === 'number' && Number.isFinite(value.z) && value.z >= 1 && value.z <= 20 &&
+  typeof value.panX === 'number' && Number.isFinite(value.panX) &&
+  typeof value.panY === 'number' && Number.isFinite(value.panY);
+
 export interface FolderPrintOptions {
   calendar?: { views: CalendarPrintView[]; month?: string };
   floorplan?: {
     blueprint: boolean; scene3d: boolean; format?: BlueprintPresentation; sceneView?: SceneRenderView;
     /** Scenes (setups) whose plans print, in project order. Absent means only the scene open in the studio. */
     sceneIds?: string[];
+    /** Saved portions of the blueprint; each prints as its own page. Absent means the live view. */
+    views?: BlueprintPortion[];
   };
   linedscript?: { scope: 'lined' | 'full'; titlePage: boolean; bold: boolean; sceneNumbers: boolean };
   equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
   storyboard?: { omitBlank: boolean };
-  shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize };
+  shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize; /** Shots of every scene, not just the open one. */ allScenes?: boolean };
   /** Technical connections: which pages to print, and for which diagrams (all when absent). */
   connections?: { diagrams: boolean; patchLists: boolean; diagramIds?: string[] };
 }
@@ -150,6 +162,8 @@ function validOptions(value: unknown): boolean {
     (floorplan === undefined || (isRecord(floorplan) && typeof floorplan.blueprint === 'boolean' &&
       typeof floorplan.scene3d === 'boolean' && (floorplan.blueprint || floorplan.scene3d) &&
       (floorplan.sceneView === undefined || isSceneRenderView(floorplan.sceneView)) &&
+      (floorplan.views === undefined || (Array.isArray(floorplan.views) && floorplan.views.length <= 50 &&
+        floorplan.views.every(isBlueprintPortion))) &&
       (floorplan.sceneIds === undefined || (Array.isArray(floorplan.sceneIds) && floorplan.sceneIds.length <= 500 &&
         floorplan.sceneIds.every((id) => typeof id === 'string' && id.length <= 200))) &&
       (floorplan.format === undefined || isBlueprintPresentation(floorplan.format)))) &&
@@ -159,6 +173,7 @@ function validOptions(value: unknown): boolean {
       (equipment.contents === 'all' || equipment.contents === 'gear' || equipment.contents === 'props'))) &&
     (storyboard === undefined || (isRecord(storyboard) && typeof storyboard.omitBlank === 'boolean')) &&
     (shotlist === undefined || (isRecord(shotlist) && typeof shotlist.thumbnails === 'boolean' &&
+      (shotlist.allScenes === undefined || typeof shotlist.allScenes === 'boolean') &&
       SHOT_LIST_BOARD_SIZES.some((size) => size === shotlist.thumbnailSize))) &&
     (connections === undefined || (isRecord(connections) && typeof connections.diagrams === 'boolean' &&
       typeof connections.patchLists === 'boolean' && (connections.diagrams || connections.patchLists) &&

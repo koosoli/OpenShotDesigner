@@ -11,3 +11,13 @@ describe('floorPlanSceneSetups', () => {
     expect(floorPlanSceneSetups(setups, ['c', 'gone', 'a']).map((s) => s.id)).toEqual(['a', 'c']);
   });
 });
+
+import { isBlueprintPortion } from '../productionFolder';
+describe('isBlueprintPortion', () => {
+  it('accepts a zoomed and panned portion and rejects nonsense', () => {
+    expect(isBlueprintPortion({ id: 'v1', name: 'Kitchen', z: 2.5, panX: -40, panY: 12 })).toBe(true);
+    expect(isBlueprintPortion({ id: 'v1', z: 0.5, panX: 0, panY: 0 })).toBe(false);
+    expect(isBlueprintPortion({ id: '', z: 2, panX: 0, panY: 0 })).toBe(false);
+    expect(isBlueprintPortion({ id: 'v', z: 2, panX: Infinity, panY: 0 })).toBe(false);
+  });
+});

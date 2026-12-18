@@ -243,7 +243,7 @@ test('previews and reloads screenplay, 3D and shot-list sheet settings', async (
   await studio.getByRole('checkbox', { name: 'Bold characters' }).check();
   await studio.getByRole('checkbox', { name: 'Scene numbers' }).uncheck();
   await studio.getByRole('button', { name: 'Next page' }).click();
-  await expect(studio.getByRole('img', { name: 'Page 2 of Lined Script' })).toBeVisible();
+  await expect(studio.getByRole('img', { name: 'Page 2 of Screenplay' })).toBeVisible();
   const scriptExport = page.waitForEvent('download');
   await studio.getByRole('button', { name: 'Download PDF', exact: true }).click();
   const scriptPath = testInfo.outputPath('script-options.pdf');

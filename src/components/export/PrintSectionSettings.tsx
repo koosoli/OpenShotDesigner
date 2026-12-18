@@ -1,4 +1,4 @@
-import { CALENDAR_PRINT_VIEWS, togglePrintView, type FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { CALENDAR_PRINT_VIEWS, togglePrintView, type BlueprintPortion, type FolderPrintOptions } from '../../domain/printing/productionFolder';
 import { Scene3DPrintOptions } from './Scene3DPrint';
 import { BlueprintFormatFields } from './PrintFormatFields';
 import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from '../../domain/printing/shotListPresentation';
@@ -11,7 +11,7 @@ const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
 const floorViews = ['blueprint', 'scene3d'] as const;
 const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
 
-export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId }: {
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId, liveBlueprintView, onShowBlueprintView }: {
   section: string;
   options: PrintSettings;
   onChange: (patch: FolderPrintOptions) => void;
@@ -22,6 +22,9 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   connectionDiagrams?: ReadonlyArray<{ id: string; name: string }>;
   scenes?: ReadonlyArray<{ id: string; name: string; sceneNumber?: string }>;
   activeSceneId?: string;
+  /** The studio's current blueprint zoom and pan. */
+  liveBlueprintView?: { z: number; panX: number; panY: number };
+  onShowBlueprintView?: (view: { z: number; panX: number; panY: number }) => void;
 }) {
   let content;
   switch (section) {
@@ -79,6 +82,34 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
                   onChange={() => setScenes(ticked.includes(scene.id) ? ticked.filter((id) => id !== scene.id) : [...ticked, scene.id])} />
                 <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
               </label></li>)}
+            </ul>
+          </fieldset>;
+        })()}
+        {floorplan.blueprint && liveBlueprintView && (() => {
+          const views = floorplan.views ?? [];
+          const setViews = (next: BlueprintPortion[]) => onChange({ floorplan: { ...floorplan, views: next.length ? next : undefined } });
+          return <fieldset className="grid gap-1 rounded-md border border-line p-2">
+            <legend className="px-1 font-medium">Blueprint pages ({views.length || 1})</legend>
+            <p className="text-ink-muted">Zoom and pan the blueprint to the part you want, then save it as a page. Each saved portion prints on its own page.</p>
+            <button type="button" className="justify-self-start rounded border border-line px-2 py-0.5"
+              onClick={() => setViews([...views, { id: `view-${Date.now().toString(36)}-${views.length}`, name: `Portion ${views.length + 1}`,
+                z: liveBlueprintView.z, panX: liveBlueprintView.panX, panY: liveBlueprintView.panY }])}>
+              Save current view as a page
+            </button>
+            <ul className="grid gap-1">
+              {views.map((view, index) => <li key={view.id} className="flex items-center gap-1">
+                <input aria-label={`Name of blueprint page ${index + 1}`} className={`${fieldClass} min-w-0 flex-1`} maxLength={120}
+                  defaultValue={view.name ?? ''} onBlur={(event) => {
+                    const name = event.target.value.trim() || undefined;
+                    if (name !== view.name) setViews(views.map((item) => item.id === view.id ? { ...item, name } : item));
+                  }} />
+                <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Show this portion in the studio"
+                  onClick={() => onShowBlueprintView?.({ z: view.z, panX: view.panX, panY: view.panY })}>Show</button>
+                <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Replace with the current view"
+                  onClick={() => setViews(views.map((item) => item.id === view.id ? { ...item, z: liveBlueprintView.z, panX: liveBlueprintView.panX, panY: liveBlueprintView.panY } : item))}>Update</button>
+                <button type="button" aria-label={`Remove blueprint page ${index + 1}`} className="rounded border border-line px-1.5 py-0.5"
+                  onClick={() => setViews(views.filter((item) => item.id !== view.id))}>Remove</button>
+              </li>)}
             </ul>
           </fieldset>;
         })()}
@@ -169,6 +200,11 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
           <input type="checkbox" checked={options.shotlist.thumbnails}
             onChange={(event) => onChange({ shotlist: { ...options.shotlist, thumbnails: event.target.checked } })} />
           Include storyboard thumbnails
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={options.shotlist.allScenes === true}
+            onChange={(event) => onChange({ shotlist: { ...options.shotlist, allScenes: event.target.checked } })} />
+          Include shots from all scenes
         </label>
         {options.shotlist.thumbnails && <label className="flex items-center gap-2">Thumbnail size
           <select aria-label="Thumbnail size" className={fieldClass} value={options.shotlist.thumbnailSize}

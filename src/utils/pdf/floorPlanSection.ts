@@ -20,16 +20,16 @@ async function renderFloorPlanSceneSet(ctx: SectionPdfContext,
   const showPageNumbers = ctx.showPageNumbers ?? ctx.blueprintFormat?.showPageNumbers;
 
   const renderScene = async (
-    setup: typeof ctx.activeSetup, svg: SVGSVGElement | null | undefined, customViewport: boolean,
+    setup: typeof ctx.activeSetup, label: string | undefined, svg: SVGSVGElement | null | undefined, customViewport: boolean,
     scene3dSnapshot: SectionPdfContext['scene3dSnapshot'], numbers: boolean | undefined,
   ) => {
     if (showBlueprint && !svg) throw new Error('The floor plan blueprint is still preparing.');
     const png = showBlueprint && svg ? await renderSvgToPngBytes(svg, {
       stampTitle: false, includeDrawingBounds: !customViewport,
-      title: project.title, subtitle: `SCENE ${setup.sceneNumber}: ${setup.name}`,
+      title: project.title, subtitle: `SCENE ${setup.sceneNumber}: ${setup.name}${label ? ` — ${label}` : ''}`,
     }) : undefined;
     return createFloorPlanPdf({
-      productionTitle: header.title, sceneName: `Scene ${setup.sceneNumber}: ${setup.name}`,
+      productionTitle: header.title, sceneName: `Scene ${setup.sceneNumber}: ${setup.name}${label ? ` — ${label}` : ''}`,
       ...(header.date ? { date: header.date } : {}),
       ...(png ? { imageBytes: png, mimeType: 'image/png' } : {}),
       includeBlueprint: showBlueprint, scene3dSnapshot, logoPngBytes: header.logoPngBytes,
@@ -42,7 +42,7 @@ async function renderFloorPlanSceneSet(ctx: SectionPdfContext,
     // A single ticked scene still goes through its own preparation.
     const only = scenes?.[0];
     const prepared = only ? await only.prepare() : undefined;
-    const bytes = await renderScene(only?.setup ?? ctx.activeSetup, prepared ? prepared.svg : ctx.floorPlanSvg,
+    const bytes = await renderScene(only?.setup ?? ctx.activeSetup, only?.label, prepared ? prepared.svg : ctx.floorPlanSvg,
       prepared ? prepared.customViewport : !!ctx.blueprintHasCustomViewport,
       prepared ? prepared.scene3dSnapshot : ctx.scene3dSnapshot, showPageNumbers);
     return { bytes, filename };
@@ -53,7 +53,7 @@ async function renderFloorPlanSceneSet(ctx: SectionPdfContext,
   merged.setTitle(`${ctx.blueprintFormat?.title?.trim() || 'Floor Plan'} - ${header.title}`);
   for (const scene of scenes) {
     const prepared = await scene.prepare();
-    const bytes = await renderScene(scene.setup, prepared.svg, prepared.customViewport, prepared.scene3dSnapshot, false);
+    const bytes = await renderScene(scene.setup, scene.label, prepared.svg, prepared.customViewport, prepared.scene3dSnapshot, false);
     const part = await PDFDocument.load(bytes);
     (await merged.copyPages(part, part.getPageIndices())).forEach((page) => merged.addPage(page));
   }

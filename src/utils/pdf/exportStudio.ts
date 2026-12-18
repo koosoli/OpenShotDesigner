@@ -134,6 +134,8 @@ import { buildConnectionsPdfFilename, createConnectionsPdf, projectDiagramPdfInp
 
 export interface FloorPlanSceneSource {
   setup: SceneSetup;
+  /** Name of the saved portion, printed in the page subtitle. */
+  label?: string;
   prepare: () => Promise<{ svg: SVGSVGElement | null; scene3dSnapshot?: { bytes: Uint8Array; caption: string }; customViewport: boolean }>;
 }
 
@@ -178,6 +180,8 @@ export interface SectionPdfContext {
   scene3dSnapshot?: { bytes: Uint8Array; caption: string };
   omitBlankStoryboardFrames?: boolean;
   /** Shot list: include storyboard frames at this size (as the shot list shows them). */
+  /** Shot list: print the shots of every scene instead of the open one only. */
+  shotListAllScenes?: boolean;
   shotListBoards?: { size: import('./shotListPdf').ShotListBoardSize; aspectRatio: number };
   /** Script reports: print only these sections (all when absent). */
   scriptReportSections?: ScriptReportsPdfSections;
@@ -321,13 +325,15 @@ export const renderSectionPdf = async (
     case 'floorplan':
       return renderFloorPlanSection(ctx, { title, date, logoPngBytes });
     case 'shotlist': {
+      const listed = ctx.shotListAllScenes && project.setups?.length ? project.setups : [activeSetup];
       const bytes = await createShotListPdf({
         showPageNumbers: ctx.showPageNumbers,
         productionTitle: title,
-        subtitle: `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
-        rows: shotListRowsFromSetups([activeSetup]),
+        subtitle: listed.length > 1 ? `All scenes (${listed.length})`
+          : `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
+        rows: shotListRowsFromSetups(listed),
         ...(ctx.shotListBoards
-          ? { storyboards: await shotListStoryboards([activeSetup], ctx.shotListBoards.size, ctx.shotListBoards.aspectRatio) }
+          ? { storyboards: await shotListStoryboards(listed, ctx.shotListBoards.size, ctx.shotListBoards.aspectRatio) }
           : {}),
         ...logo,
       });

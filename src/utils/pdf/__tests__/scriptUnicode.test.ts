@@ -30,6 +30,13 @@ async function textOf(bytes: Uint8Array) {
 }
 
 describe('locally embedded screenplay fonts', () => {
+  it('prints a glyph the font lacks (midline ellipsis) as a look-alike instead of cancelling', async () => {
+    const text = await textOf(await createLinedScriptPdf({
+      productionTitle: 'Test', lines: [{ type: 'action', text: 'Wait \u22EF what \u0950 now Жизнь' }],
+    }));
+    expect(text).toContain('Wait ... what ? now Жизнь');
+  });
+
   it('prints text damaged by a previous import (U+FFFD) instead of failing the export', async () => {
     const text = await textOf(await createLinedScriptPdf({
       productionTitle: 'Test', lines: [{ type: 'action', text: 'Ein Ger\uFFFDusch im Zimmer' }],
@@ -72,8 +79,9 @@ describe('locally embedded screenplay fonts', () => {
     // The text extractor reports separate items at a font change; the helper adds spaces between items.
     expect(text.replace(/\s/g, '')).toContain('Привет,мир!');
   });
-  it('rejects unsupported glyphs explicitly instead of silently replacing script text', async () => {
-    await expect(createLinedScriptPdf({ productionTitle: 'Unsupported', lines: [{ text: 'Hello 😀' }] })).rejects.toThrow('Export cancelled');
+  it('marks unsupported glyphs with a visible ? rather than failing the export', async () => {
+    const text = await textOf(await createLinedScriptPdf({ productionTitle: 'Unsupported', lines: [{ text: 'Hello 😀' }] }));
+    expect(text).toContain('Hello ?');
   });
   it('uses a monospaced face matching the screenplay grid', async () => {
     const fonts = await embedScriptFonts(await PDFDocument.create(), ['Ж']);

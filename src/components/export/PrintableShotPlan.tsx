@@ -564,6 +564,8 @@ export const PrintableShotPlan: React.FC = () => {
   const sceneAspectRatio =
     ASPECT_RATIOS.find((a) => a.value === (activeSetup.aspectRatio || '16:9'))?.ratio || 16 / 9;
 
+  const listedShotSetups = settings.shotlist.allScenes && project.setups?.length ? project.setups : [activeSetup];
+
   const getShotForCamera = (camera: CameraElement): Shot | null => {
     if (camera.associatedShotId) {
       const assoc = activeSetup.shots.find((s) => s.id === camera.associatedShotId);
@@ -604,24 +606,33 @@ export const PrintableShotPlan: React.FC = () => {
   const pdfContext = async (needsFloorPlan = includes('floorplan')): Promise<SectionPdfContext> => {
     let multiScene: Pick<SectionPdfContext, 'floorPlanScenes' | 'floorPlanScenesDone'> = {};
     const pickedScenes = needsFloorPlan ? floorPlanSceneSetups(project.setups ?? [], settings.floorplan.sceneIds) : [];
-    if (pickedScenes.length > 0 && !(pickedScenes.length === 1 && pickedScenes[0].id === contextSetup.id)) {
+    const portions = needsFloorPlan ? settings.floorplan.views ?? [] : [];
+    const printedScenes = pickedScenes.length > 0 ? pickedScenes : [contextSetup];
+    const pageCount = printedScenes.length * Math.max(1, portions.length);
+    if (needsFloorPlan && (pageCount > 1 || printedScenes[0].id !== contextSetup.id)) {
       const savedZoom = floorPlanZoom;
-      const sceneSources: FloorPlanSceneSource[] = pickedScenes.map((setup) => ({
-        setup,
-        prepare: async () => {
-          const isOwn = setup.id === contextSetup.id;
-          setCapturedSetupId(isOwn ? null : setup.id);
-          // The studio's pan and zoom belong to its own scene; other scenes print whole.
-          setFloorPlanZoom(isOwn ? savedZoom : { z: 1, panX: 0, panY: 0 });
-          await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 120)));
-          const svg = floorPlanSvgRef.current;
-          if (svg && settings.floorplan.blueprint) await waitForImages(svg);
-          return {
-            svg, customViewport: isOwn && savedZoom.z > 1,
-            ...(settings.floorplan.scene3d ? { scene3dSnapshot: await readScene3DPrintSnapshot() } : {}),
-          };
-        },
-      }));
+      const sceneSources: FloorPlanSceneSource[] = printedScenes.flatMap((setup) =>
+        (portions.length ? portions : [undefined]).map((portion, portionIndex): FloorPlanSceneSource => ({
+          setup,
+          ...(portion?.name ? { label: portion.name } : {}),
+          prepare: async () => {
+            const isOwn = setup.id === contextSetup.id;
+            setCapturedSetupId(isOwn ? null : setup.id);
+            // A saved portion sets the zoom and pan; otherwise the studio's own scene keeps
+            // the live view and other scenes print whole.
+            const zoom = portion ? { z: portion.z, panX: portion.panX, panY: portion.panY }
+              : isOwn ? savedZoom : { z: 1, panX: 0, panY: 0 };
+            setFloorPlanZoom(zoom);
+            await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 120)));
+            const svg = floorPlanSvgRef.current;
+            if (svg && settings.floorplan.blueprint) await waitForImages(svg);
+            return {
+              svg, customViewport: zoom.z > 1,
+              // The 3D page belongs to the scene once, not to every portion of it.
+              ...(settings.floorplan.scene3d && portionIndex === 0 ? { scene3dSnapshot: await readScene3DPrintSnapshot() } : {}),
+            };
+          },
+        })));
       multiScene = {
         floorPlanScenes: sceneSources,
         floorPlanScenesDone: () => { setCapturedSetupId(null); setFloorPlanZoom(savedZoom); },
@@ -640,6 +651,7 @@ export const PrintableShotPlan: React.FC = () => {
       blueprintFormat: settings.floorplan.format, blueprintHasCustomViewport: floorPlanZoom.z > 1,
       omitBlankStoryboardFrames: omitBlankWaypoints,
       connections: settings.connections,
+      shotListAllScenes: settings.shotlist.allScenes === true,
       ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
       scriptReportSections: reportSections, crewShowRates,
     };
@@ -662,7 +674,8 @@ export const PrintableShotPlan: React.FC = () => {
       onChange={(callSheetDayIds) => updateFolder((current) => ({ ...current, callSheetDayIds }), 'Select call sheet days')} />}
     <PrintSectionSettings section={section} options={settings} calendarMonth={monthInPrint} onChange={changeSettings}
       folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize}
-      connectionDiagrams={project.connectionDiagrams} scenes={project.setups} activeSceneId={contextSetup.id} />
+      connectionDiagrams={project.connectionDiagrams} scenes={project.setups} activeSceneId={contextSetup.id}
+      liveBlueprintView={floorPlanZoom} onShowBlueprintView={setFloorPlanZoom} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
       <legend className="px-1 text-sm font-semibold">Section settings</legend>
       <label className="flex items-center gap-1.5"><input type="checkbox" checked={crewShowRates}
@@ -1702,7 +1715,7 @@ export const PrintableShotPlan: React.FC = () => {
                   <span>Coverage & Shot Breakdown Sheet</span>
                 </h3>
                 <span className="font-mono text-xs font-bold text-slate-700">
-                  {activeSetup.shots.length} Planned Shots
+                  {listedShotSetups.reduce((total, setup) => total + setup.shots.length, 0)} Planned Shots
                 </span>
               </div>
 
@@ -1725,8 +1738,9 @@ export const PrintableShotPlan: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-300">
-                    {activeSetup.shots.map((shot) => {
-                      const linkedCam = cameras.find((c) => c.id === shot.cameraId);
+                    {listedShotSetups.flatMap((setup) => setup.shots.map((shot) => ({ setup, shot }))).map(({ setup, shot }) => {
+                      const linkedCam = (setup.id === activeSetup.id ? cameras : setup.elements.filter((e) => e.type === 'camera') as CameraElement[])
+                        .find((c) => c.id === shot.cameraId);
                       return (
                         <tr key={shot.id} className="hover:bg-slate-50">
                           {showStoryboards && (

@@ -4,6 +4,25 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.25.0] - 2026-12-18
+
+### Added
+
+- **Shot list across scenes.** The Print Studio shot list can include the shots of all scenes.
+- **Several blueprint pages.** Save zoomed and panned portions of the floor plan blueprint;
+  each prints on its own page, for every ticked scene.
+- Screenplay editor capitalises the first letter of a sentence after a full stop, `!` or `?`
+  (abbreviations, initials and ellipses are left alone).
+
+### Changed
+
+- "Lined Script" is now called "Screenplay" in the export and Print Studio.
+
+### Fixed
+
+- Screenplay PDF export no longer cancels when the script contains a character the font lacks
+  (for example the midline ellipsis U+22EF). It prints a look-alike, or `?`, and finishes.
+
 ## [1.24.0] - 2026-12-18
 
 ### Added
