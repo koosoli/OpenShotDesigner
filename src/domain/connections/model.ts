@@ -267,3 +267,58 @@ export const effectiveCableSignal = (
   const toPort = findPort(findDevice(diagram, cable.to.deviceId), cable.to.portId);
   return toPort?.signalType ?? 'OTHER';
 };
+
+/** Devices (and the cables running between them) lifted off a diagram for pasting. */
+export interface ConnectionClipboard {
+  devices: ConnectionDiagramDevice[];
+  cables: ConnectionDiagramCable[];
+}
+
+/** Copy the named devices plus every cable that joins two of them. */
+export const copyConnectionDevices = (
+  diagram: ConnectionDiagram,
+  deviceIds: readonly string[],
+): ConnectionClipboard | null => {
+  const wanted = new Set(deviceIds);
+  const devices = diagram.devices.filter((device) => wanted.has(device.id));
+  if (devices.length === 0) return null;
+  const kept = new Set(devices.map((device) => device.id));
+  const cables = diagram.cables.filter((cable) => kept.has(cable.from.deviceId) && kept.has(cable.to.deviceId));
+  return structuredClone({ devices, cables });
+};
+
+/** Paste a clipboard into a diagram with fresh ids, shifted by `offset` and snapped to the grid. */
+export const pasteConnectionClipboard = (
+  diagram: ConnectionDiagram,
+  clipboard: ConnectionClipboard,
+  offset: { x: number; y: number },
+): { diagram: ConnectionDiagram; deviceIds: string[] } => {
+  const deviceIds = new Map<string, string>();
+  const portIds = new Map<string, string>();
+  for (const device of clipboard.devices) {
+    deviceIds.set(device.id, createId('cdevice'));
+    for (const port of device.ports) portIds.set(port.id, createId('cport'));
+  }
+  const devices = clipboard.devices.map((device): ConnectionDiagramDevice => ({
+    ...structuredClone(device),
+    id: deviceIds.get(device.id)!,
+    x: snapDiagramValue(device.x + offset.x),
+    y: snapDiagramValue(device.y + offset.y),
+    ports: device.ports.map((port) => ({ ...port, id: portIds.get(port.id)! })),
+  }));
+  const cables = clipboard.cables.flatMap((cable): ConnectionDiagramCable[] => {
+    const fromDevice = deviceIds.get(cable.from.deviceId);
+    const toDevice = deviceIds.get(cable.to.deviceId);
+    const fromPort = portIds.get(cable.from.portId);
+    const toPort = portIds.get(cable.to.portId);
+    if (!fromDevice || !toDevice || !fromPort || !toPort) return [];
+    return [{
+      ...structuredClone(cable), id: createId('ccable'),
+      from: { deviceId: fromDevice, portId: fromPort }, to: { deviceId: toDevice, portId: toPort },
+    }];
+  });
+  return {
+    diagram: { ...diagram, devices: [...diagram.devices, ...devices], cables: [...diagram.cables, ...cables] },
+    deviceIds: devices.map((device) => device.id),
+  };
+};

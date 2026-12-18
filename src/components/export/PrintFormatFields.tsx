@@ -1,4 +1,4 @@
-import { MAX_PRINT_TITLE_LENGTH, MAX_START_PAGE, startPrintPage, type BlueprintPresentation, type FolderPresentation, type PageNumberFormat } from '../../domain/printing/presentation';
+import { MAX_PRINT_TITLE_LENGTH, MAX_STAMP_TEXT_LENGTH, type PageStamp, MAX_START_PAGE, startPrintPage, type BlueprintPresentation, type FolderPresentation, type PageNumberFormat } from '../../domain/printing/presentation';
 
 const fieldClass = 'min-w-0 rounded border border-line bg-field px-2 py-1';
 
@@ -70,8 +70,49 @@ export function BlueprintFormatFields({ format = {}, onChange, folderMode }: {
   </div>;
 }
 
-export function FolderFormatFields({ title, value = {}, onChange }: {
-  title: string; value?: FolderPresentation; onChange: (patch: FolderPresentation) => void;
+function StampTextField({ label, value, placeholder, onCommit }: {
+  label: string; value?: string; placeholder: string; onCommit: (value: string | undefined) => void;
+}) {
+  return <label className="grid gap-1">{label}
+    <input key={value ?? ''} defaultValue={value ?? ''} className={fieldClass} placeholder={placeholder}
+      maxLength={MAX_STAMP_TEXT_LENGTH} onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
+      onBlur={(event) => {
+        const next = event.target.value.trim() || undefined;
+        if (next !== value) onCommit(next);
+      }} />
+  </label>;
+}
+
+function PageStampFields({ value = {}, hasLogo, onChange }: {
+  value?: PageStamp; hasLogo: boolean; onChange: (stamp: PageStamp | undefined) => void;
+}) {
+  const update = (patch: Partial<PageStamp>) => {
+    const next = { ...value, ...patch };
+    const empty = !next.footerText && !next.watermarkText && !next.logo;
+    onChange(empty ? undefined : next);
+  };
+  return <fieldset className="grid gap-2 border-t border-line pt-2">
+    <legend className="font-semibold">Logo, watermark and footer</legend>
+    <StampTextField label="Footer text" value={value.footerText} placeholder="Confidential - Acme Films"
+      onCommit={(footerText) => update({ footerText })} />
+    <StampTextField label="Watermark" value={value.watermarkText} placeholder="DRAFT"
+      onCommit={(watermarkText) => update({ watermarkText })} />
+    <label className="flex items-center gap-1.5">
+      <input type="checkbox" checked={value.logo === true} disabled={!hasLogo}
+        onChange={(event) => update({ logo: event.target.checked })} />
+      Production logo{hasLogo ? '' : ' (set one in project settings)'}
+    </label>
+    <label className="flex items-center gap-2">Apply to
+      <select value={value.pages ?? 'all'} className={fieldClass}
+        onChange={(event) => update({ pages: event.target.value === 'first' ? 'first' : 'all' })}>
+        <option value="all">Every page</option><option value="first">First page only</option>
+      </select>
+    </label>
+  </fieldset>;
+}
+
+export function FolderFormatFields({ title, value = {}, hasLogo = false, onChange }: {
+  title: string; value?: FolderPresentation; hasLogo?: boolean; onChange: (patch: FolderPresentation) => void;
 }) {
   return <details className="my-3 rounded-lg border border-line bg-surface text-xs">
     <summary className="cursor-pointer rounded-lg px-3 py-2 font-semibold hover:bg-surface-hover">Folder formatting</summary>
@@ -83,6 +124,7 @@ export function FolderFormatFields({ title, value = {}, onChange }: {
         <input type="checkbox" checked={value.contents ?? false}
           onChange={(event) => onChange({ contents: event.target.checked })} /> Include table of contents
       </label>
+      <PageStampFields value={value.stamp} hasLogo={hasLogo} onChange={(stamp) => onChange({ stamp })} />
     </div>
   </details>;
 }

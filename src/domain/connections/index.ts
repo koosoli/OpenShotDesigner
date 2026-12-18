@@ -32,7 +32,7 @@ export {
   withAlpha,
   deviceColorLegend,
 } from './catalog';
-export type { NewDiagramDeviceOptions, NewConnectionCableInput } from './model';
+export type { NewDiagramDeviceOptions, NewConnectionCableInput, ConnectionClipboard } from './model';
 export {
   DIAGRAM_GRID_SIZE,
   MIN_DEVICE_WIDTH,
@@ -56,6 +56,8 @@ export {
   removeDeviceFromDiagram,
   removePortFromDiagram,
   cloneConnectionDiagramWithNewIds,
+  copyConnectionDevices,
+  pasteConnectionClipboard,
   effectiveCableSignal,
 } from './model';
 export type {

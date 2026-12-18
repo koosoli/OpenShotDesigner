@@ -4,6 +4,30 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.24.0] - 2026-12-18
+
+### Added
+
+- **Logo, watermark and footer text in the Print Studio.** Folder formatting can stamp a
+  footer line, a diagonal watermark and the production logo on every page or only the first.
+- **Print the floor plans of several scenes at once.** Tick the scenes to include; they are
+  joined into one numbered PDF.
+- **Technical connections:** an overview map of the whole flow chart, copy / paste /
+  duplicate / cut of devices (Ctrl+C, V, D, X), and Shift+Space to search and add devices.
+
+### Changed
+
+- The connection diagram uses more of the available width and height.
+
+### Fixed
+
+- Script PDF export no longer fails for scripts imported from other apps. Text files in
+  Windows-1252 / Latin-1 are now decoded correctly instead of turning umlauts into broken
+  characters, damaged characters print as `?` instead of aborting the export, and a failed
+  font-module load is retried with a clear message.
+- Viewfinder Previous / Next camera now steps A, B, C in letter order, and a frozen capture
+  is no longer carried over to the next camera.
+
 ## [1.23.0] - 2026-12-17
 
 ### Added

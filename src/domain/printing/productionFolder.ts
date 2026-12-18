@@ -48,7 +48,11 @@ export interface FolderPdf {
 
 export interface FolderPrintOptions {
   calendar?: { views: CalendarPrintView[]; month?: string };
-  floorplan?: { blueprint: boolean; scene3d: boolean; format?: BlueprintPresentation; sceneView?: SceneRenderView };
+  floorplan?: {
+    blueprint: boolean; scene3d: boolean; format?: BlueprintPresentation; sceneView?: SceneRenderView;
+    /** Scenes (setups) whose plans print, in project order. Absent means only the scene open in the studio. */
+    sceneIds?: string[];
+  };
   linedscript?: { scope: 'lined' | 'full'; titlePage: boolean; bold: boolean; sceneNumbers: boolean };
   equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
   storyboard?: { omitBlank: boolean };
@@ -146,6 +150,8 @@ function validOptions(value: unknown): boolean {
     (floorplan === undefined || (isRecord(floorplan) && typeof floorplan.blueprint === 'boolean' &&
       typeof floorplan.scene3d === 'boolean' && (floorplan.blueprint || floorplan.scene3d) &&
       (floorplan.sceneView === undefined || isSceneRenderView(floorplan.sceneView)) &&
+      (floorplan.sceneIds === undefined || (Array.isArray(floorplan.sceneIds) && floorplan.sceneIds.length <= 500 &&
+        floorplan.sceneIds.every((id) => typeof id === 'string' && id.length <= 200))) &&
       (floorplan.format === undefined || isBlueprintPresentation(floorplan.format)))) &&
     (linedscript === undefined || (isRecord(linedscript) && (linedscript.scope === 'lined' || linedscript.scope === 'full') &&
       typeof linedscript.titlePage === 'boolean' && typeof linedscript.bold === 'boolean' && typeof linedscript.sceneNumbers === 'boolean')) &&
@@ -158,4 +164,11 @@ function validOptions(value: unknown): boolean {
       typeof connections.patchLists === 'boolean' && (connections.diagrams || connections.patchLists) &&
       (connections.diagramIds === undefined || (Array.isArray(connections.diagramIds) &&
         connections.diagramIds.every((id) => typeof id === 'string')))));
+}
+
+/** Scenes ticked for floor-plan printing, in project order. Empty when none are chosen (the open scene prints). */
+export function floorPlanSceneSetups<T extends { id: string }>(setups: readonly T[], sceneIds: readonly string[] | undefined): T[] {
+  if (!sceneIds?.length) return [];
+  const wanted = new Set(sceneIds);
+  return setups.filter((setup) => wanted.has(setup.id));
 }

@@ -21,12 +21,18 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useDialogs } from '../dialog/DialogProvider';
 import {
   addConnectionCableCommand,
+  addConnectionDeviceCommand,
+  pasteConnectionDevicesCommand,
   moveConnectionDeviceCommand,
   removeConnectionCableCommand,
   removeConnectionDeviceCommand,
 } from '../../domain/commands';
 import {
   cableReferencesDevice,
+  copyConnectionDevices,
+  DEVICE_KIND_PRESETS,
+  type ConnectionClipboard,
+  type ConnectionDeviceKind,
   deviceColor,
   deviceColorLegend,
   DIAGRAM_GRID_SIZE,
@@ -50,6 +56,9 @@ import {
   type DiagramPoint,
 } from '../../domain/connections';
 import type { ConnectionSelection } from './selection';
+import { DeviceQuickSearch } from './DeviceQuickSearch';
+import { DiagramMinimap } from './DiagramMinimap';
+import { claimQuickSearchHotkey } from '../../utils/hotkeyClaim';
 import { readUiPref, writeUiPref } from '../../utils/uiPrefs';
 import { wheelIntent } from '../../utils/wheelIntent';
 import {
@@ -59,6 +68,10 @@ import {
   zoomViewAt,
   type CanvasView,
 } from './view';
+
+/** Survives switching diagrams, so a device can be copied from one sheet into another. */
+let connectionClipboard: ConnectionClipboard | null = null;
+let pasteCount = 0;
 
 const FALLBACK_SIZE = { width: 640, height: 420 };
 const PORT_DRAG_RADIUS = 20;
@@ -88,8 +101,8 @@ export interface ConnectionDiagramCanvasProps {
   diagram: ConnectionDiagram;
   selection: ConnectionSelection;
   onSelect: (selection: ConnectionSelection) => void;
-  /** Compact height for the embedded panel; defaults to 400. */
-  height?: number;
+  /** Height of the drawing area (px or any CSS length); defaults to 400. */
+  height?: number | string;
 }
 
 const messageOf = (error: unknown): string =>
@@ -173,6 +186,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
   const [pan, setPan] = useState<PanState | null>(null);
   const [cableDrag, setCableDrag] = useState<CableDragState | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const viewTouchedRef = useRef(false);
   const lastDiagramIdRef = useRef<string | null>(null);
@@ -333,6 +347,83 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [deleteDevice, diagram.id, onSelect, runCommand, selection]);
+
+  // --- Copy / paste / search hotkeys ----------------------------------------
+
+  const addDeviceAtViewCenter = (kind: ConnectionDeviceKind) => {
+    const preset = DEVICE_KIND_PRESETS[kind];
+    const centre = screenToDiagram(view, size.width / 2, size.height / 2);
+    try {
+      const result = runCommand(addConnectionDeviceCommand, {
+        diagramId: diagram.id, kind,
+        options: { x: centre.x - preset.width / 2, y: centre.y - preset.height / 2 },
+      });
+      setError(null);
+      if (typeof result.entityId === 'string') onSelect({ type: 'device', id: result.entityId });
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+  };
+
+  const pasteClipboard = useCallback(() => {
+    if (!connectionClipboard) return;
+    pasteCount += 1;
+    const step = DIAGRAM_GRID_SIZE * 2 * pasteCount;
+    try {
+      const result = runCommand(pasteConnectionDevicesCommand, {
+        diagramId: diagram.id, clipboard: connectionClipboard, offset: { x: step, y: step },
+      });
+      setError(null);
+      if (typeof result.entityId === 'string') onSelect({ type: 'device', id: result.entityId });
+    } catch (caught) {
+      setError(messageOf(caught));
+    }
+  }, [diagram.id, onSelect, runCommand]);
+
+  const copySelection = useCallback((): boolean => {
+    if (selection?.type !== 'device') return false;
+    const copied = copyConnectionDevices(diagram, [selection.id]);
+    if (!copied) return false;
+    connectionClipboard = copied;
+    pasteCount = 0;
+    return true;
+  }, [diagram, selection]);
+
+  useEffect(() => {
+    const release = claimQuickSearchHotkey();
+    return release;
+  }, []);
+
+  useEffect(() => {
+    const typing = (target: EventTarget | null) => {
+      const element = target as HTMLElement | null;
+      const tag = element?.tagName;
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!element?.isContentEditable;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Keys belong to the floor plan when the user last worked there.
+      const focused = document.activeElement;
+      if (focused instanceof Element && focused.closest('#floor-plan-region')) return;
+      if (event.shiftKey && event.code === 'Space' && !event.ctrlKey && !event.metaKey) {
+        if (searchOpen && typing(event.target)) return; // a space typed into the search box
+        event.preventDefault();
+        event.stopPropagation();
+        setSearchOpen(true);
+        return;
+      }
+      if (typing(event.target) || event.defaultPrevented) return;
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+      const key = event.key.toLowerCase();
+      if (event.repeat && key !== 'x') return;
+      const handled = (run: () => void) => { event.preventDefault(); event.stopPropagation(); run(); };
+      if (key === 'c' && copySelection()) handled(() => undefined);
+      else if (key === 'v' && connectionClipboard) handled(pasteClipboard);
+      else if (key === 'd' && copySelection()) handled(pasteClipboard);
+      else if (key === 'x' && selection?.type === 'device' && copySelection()) handled(() => void deleteDevice(selection.id));
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [copySelection, deleteDevice, pasteClipboard, searchOpen, selection]);
 
   // --- Pointer interactions --------------------------------------------------
 
@@ -540,7 +631,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           Grid
         </button>
         <span className="text-[10px] text-ink-muted ml-auto hidden sm:inline">
-          Drag from a port dot to another port to connect. Click a device to highlight its cables.
+          Drag port to port to connect · Ctrl+C / V copies a device · Shift+Space searches devices to add.
         </span>
       </div>
 
@@ -897,6 +988,20 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
             })()}
           </g>
         </svg>
+
+        {diagram.devices.length > 0 && (
+          <DiagramMinimap
+            diagram={displayDiagram}
+            bounds={bounds}
+            view={view}
+            size={size}
+            onView={(next) => { markViewTouched(); setView(next); }}
+          />
+        )}
+
+        {searchOpen && (
+          <DeviceQuickSearch onAdd={addDeviceAtViewCenter} onClose={() => setSearchOpen(false)} />
+        )}
 
         {error && (
           <div

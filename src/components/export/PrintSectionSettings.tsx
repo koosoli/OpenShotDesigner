@@ -11,7 +11,7 @@ const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
 const floorViews = ['blueprint', 'scene3d'] as const;
 const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
 
-export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams }: {
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId }: {
   section: string;
   options: PrintSettings;
   onChange: (patch: FolderPrintOptions) => void;
@@ -20,6 +20,8 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   liveSceneView: SceneViewSettings;
   onThumbnailSize: (size: ShotListBoardSize) => void;
   connectionDiagrams?: ReadonlyArray<{ id: string; name: string }>;
+  scenes?: ReadonlyArray<{ id: string; name: string; sceneNumber?: string }>;
+  activeSceneId?: string;
 }) {
   let content;
   switch (section) {
@@ -59,6 +61,27 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             {view === 'blueprint' ? '2D blueprint' : '3D view'}
           </label>)}
         </fieldset>
+        {scenes && scenes.length > 1 && (() => {
+          const ticked = floorplan.sceneIds ?? (activeSceneId ? [activeSceneId] : []);
+          const setScenes = (ids: string[]) => onChange({ floorplan: { ...floorplan, sceneIds: ids } });
+          return <fieldset className="grid gap-1 rounded-md border border-line p-2">
+            <legend className="px-1 font-medium">Scenes to print ({ticked.length} of {scenes.length})</legend>
+            <div className="flex gap-2">
+              <button type="button" className="rounded border border-line px-2 py-0.5"
+                onClick={() => setScenes(scenes.map((scene) => scene.id))}>All scenes</button>
+              <button type="button" className="rounded border border-line px-2 py-0.5"
+                onClick={() => setScenes(activeSceneId ? [activeSceneId] : [])}>Only this scene</button>
+            </div>
+            <ul className="grid max-h-40 gap-0.5 overflow-auto">
+              {scenes.map((scene) => <li key={scene.id}><label className="flex items-center gap-1.5">
+                <input type="checkbox" checked={ticked.includes(scene.id)}
+                  disabled={ticked.length === 1 && ticked.includes(scene.id)}
+                  onChange={() => setScenes(ticked.includes(scene.id) ? ticked.filter((id) => id !== scene.id) : [...ticked, scene.id])} />
+                <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
+              </label></li>)}
+            </ul>
+          </fieldset>;
+        })()}
         {floorplan.scene3d && <Scene3DPrintOptions view={framing} onChange={changeFraming} />}
         <BlueprintFormatFields format={floorplan.format} folderMode={folderMode}
           onChange={(patch) => onChange({ floorplan: { ...floorplan, format: { ...floorplan.format, ...patch } } })} />

@@ -58,3 +58,46 @@ describe('ConnectionsPanel', () => {
     await waitFor(() => expect(view.project().connectionDiagrams![0].cables.length).toBe(count - 1));
   });
 });
+
+describe('ConnectionsPanel diagram shortcuts', () => {
+  const loadExample = async () => {
+    const view = await open();
+    fireEvent.click(screen.getByRole('button', { name: /load example broadcast diagram/i }));
+    await waitFor(() => expect(view.project().connectionDiagrams?.length).toBe(1));
+    return view;
+  };
+
+  it('shows an overview map of the whole diagram', async () => {
+    await loadExample();
+    expect(screen.getByTestId('diagram-minimap')).toBeTruthy();
+    expect(screen.getByTestId('minimap-viewport')).toBeTruthy();
+  });
+
+  it('searches device types with Shift+Space and adds the chosen one', async () => {
+    const view = await loadExample();
+    const before = view.project().connectionDiagrams![0].devices.length;
+    fireEvent.keyDown(window, { code: 'Space', key: ' ', shiftKey: true });
+    const input = await screen.findByLabelText('Search devices to add');
+    fireEvent.change(input, { target: { value: 'speaker' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(view.project().connectionDiagrams![0].devices.length).toBe(before + 1));
+    expect(view.project().connectionDiagrams![0].devices.at(-1)!.kind).toBe('speaker');
+    expect(screen.queryByLabelText('Search devices to add')).toBeNull();
+  });
+
+  it('copies and pastes the selected device with new ids', async () => {
+    const view = await loadExample();
+    const diagram = view.project().connectionDiagrams![0];
+    const device = diagram.devices[0];
+    const node = document.querySelector(`[data-device-id="${device.id}"]`)!;
+    fireEvent.pointerDown(node, { button: 0, pointerId: 1 });
+    fireEvent.pointerUp(node, { button: 0, pointerId: 1 });
+    fireEvent.keyDown(window, { key: 'c', ctrlKey: true });
+    fireEvent.keyDown(window, { key: 'v', ctrlKey: true });
+    await waitFor(() => expect(view.project().connectionDiagrams![0].devices.length).toBe(diagram.devices.length + 1));
+    const pasted = view.project().connectionDiagrams![0].devices.at(-1)!;
+    expect(pasted.id).not.toBe(device.id);
+    expect(pasted.label).toBe(device.label);
+    expect(pasted.ports.map((port) => port.id)).not.toContain(device.ports[0].id);
+  });
+});

@@ -112,7 +112,7 @@ import type { ShotListBoardSize } from '../../utils/uiPrefs';
 const PRINT_BOARD_WIDTH: Record<ShotListBoardSize, number> = { S: 48, M: 84, L: 144, XL: 220 };
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useDialogs } from '../dialog/DialogProvider';
-import { downloadProductionPackPdfZip, renderPacketPdf, renderFolderSection, type SectionPdfContext, type PacketSection } from '../../utils/pdf/exportStudio';
+import { downloadProductionPackPdfZip, renderPacketPdf, renderFolderSection, type SectionPdfContext, type FloorPlanSceneSource, type PacketSection } from '../../utils/pdf/exportStudio';
 import { bytesToBlob, downloadBlob } from '../../utils/download';
 import { printPdfBytes } from '../../utils/printPdf';
 import { ProductionWriting } from '../workspace/ProductionWriting';
@@ -123,7 +123,7 @@ import { PrintSectionSettings, type PrintSettings } from './PrintSectionSettings
 import { useProductionFolder } from './useProductionFolder';
 import { useSceneView } from '../canvas/useSceneView';
 import { WRITING_PRINT_SECTIONS, type WritingKind } from '../../domain/productionWriting/document';
-import type { FolderPrintOptions } from '../../domain/printing/productionFolder';
+import { floorPlanSceneSetups, type FolderPrintOptions } from '../../domain/printing/productionFolder';
 import { updatePrintPageLayout, type PrintPageLayoutOverride } from '../../domain/printing/pageLayout';
 import { PrintSectionSourceButton } from './PrintSectionSourceButton';
 import { CallSheetPrintSettings } from './CallSheetPrintSettings';
@@ -136,9 +136,12 @@ import { readScene3DPrintSnapshot } from '../../utils/scene3DPrintSnapshot';
 import { formatDocumentDate } from '../../domain/documentFormat';
 
 export const PrintableShotPlan: React.FC = () => {
-  const { project, activeSetup, scriptLines, allScriptMarks, allShots, avScriptRows, displaySettings } = useFloorPlan();
+  const { project, activeSetup: contextSetup, scriptLines, allScriptMarks, allShots, avScriptRows, displaySettings } = useFloorPlan();
   const { isExportModalOpen, closeExportModal, exportSection, setExportSection } = useWorkspaceUI();
   const { notice } = useDialogs();
+  // While several scenes are printed one after another the studio shows each in turn.
+  const [capturedSetupId, setCapturedSetupId] = useState<string | null>(null);
+  const activeSetup = (capturedSetupId && project.setups?.find((setup) => setup.id === capturedSetupId)) || contextSetup;
   // The power sheet reads the same two things the power panel does: the lights
   // standing on the plan, and the live fixture catalogue that gives them a
   // rated draw.
@@ -152,7 +155,7 @@ export const PrintableShotPlan: React.FC = () => {
   // Board size follows the shot list's S/M/L/XL, and changing it here changes it there.
   const [defaultBoardSize, setDefaultBoardSize] = useState<ShotListBoardSize>(readShotListBoardSize);
   const { folder, updateFolder, addDocuments } = useProductionFolder();
-  const sceneView = useSceneView(project.id + ':' + activeSetup.id);
+  const sceneView = useSceneView(project.id + ':' + contextSetup.id);
   const settings: PrintSettings = {
     calendar: folder.options?.calendar ?? { views: ['list'] },
     floorplan: folder.options?.floorplan ?? { blueprint: true, scene3d: sceneView.includeInPrint },
@@ -533,9 +536,9 @@ export const PrintableShotPlan: React.FC = () => {
   );
 
   const previewRevision = useMemo(() => ({
-    project, activeSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
+    project, activeSetup: contextSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
     customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates,
-  }), [project, activeSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
+  }), [project, contextSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
     customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates]);
   const [detailSection, setDetailSection] = useState<PacketSection>();
   if (!isExportModalOpen) return null;
@@ -599,9 +602,35 @@ export const PrintableShotPlan: React.FC = () => {
   };
 
   const pdfContext = async (needsFloorPlan = includes('floorplan')): Promise<SectionPdfContext> => {
-    const scene3dSnapshot = needsFloorPlan && settings.floorplan.scene3d ? await readScene3DPrintSnapshot() : undefined;
-    if (floorPlanSvgRef.current && needsFloorPlan && settings.floorplan.blueprint) await waitForImages(floorPlanSvgRef.current);
+    let multiScene: Pick<SectionPdfContext, 'floorPlanScenes' | 'floorPlanScenesDone'> = {};
+    const pickedScenes = needsFloorPlan ? floorPlanSceneSetups(project.setups ?? [], settings.floorplan.sceneIds) : [];
+    if (pickedScenes.length > 0 && !(pickedScenes.length === 1 && pickedScenes[0].id === contextSetup.id)) {
+      const savedZoom = floorPlanZoom;
+      const sceneSources: FloorPlanSceneSource[] = pickedScenes.map((setup) => ({
+        setup,
+        prepare: async () => {
+          const isOwn = setup.id === contextSetup.id;
+          setCapturedSetupId(isOwn ? null : setup.id);
+          // The studio's pan and zoom belong to its own scene; other scenes print whole.
+          setFloorPlanZoom(isOwn ? savedZoom : { z: 1, panX: 0, panY: 0 });
+          await new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve, 120)));
+          const svg = floorPlanSvgRef.current;
+          if (svg && settings.floorplan.blueprint) await waitForImages(svg);
+          return {
+            svg, customViewport: isOwn && savedZoom.z > 1,
+            ...(settings.floorplan.scene3d ? { scene3dSnapshot: await readScene3DPrintSnapshot() } : {}),
+          };
+        },
+      }));
+      multiScene = {
+        floorPlanScenes: sceneSources,
+        floorPlanScenesDone: () => { setCapturedSetupId(null); setFloorPlanZoom(savedZoom); },
+      };
+    }
+    const scene3dSnapshot = needsFloorPlan && settings.floorplan.scene3d && !multiScene.floorPlanScenes ? await readScene3DPrintSnapshot() : undefined;
+    if (floorPlanSvgRef.current && needsFloorPlan && settings.floorplan.blueprint && !multiScene.floorPlanScenes) await waitForImages(floorPlanSvgRef.current);
     return {
+      ...multiScene,
       project, activeSetup, scriptLines, avScriptRows, allShots,
       callSheetDayIds: folder.callSheetDayIds,
       linedScriptLines: printedScriptLines,
@@ -633,7 +662,7 @@ export const PrintableShotPlan: React.FC = () => {
       onChange={(callSheetDayIds) => updateFolder((current) => ({ ...current, callSheetDayIds }), 'Select call sheet days')} />}
     <PrintSectionSettings section={section} options={settings} calendarMonth={monthInPrint} onChange={changeSettings}
       folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize}
-      connectionDiagrams={project.connectionDiagrams} />
+      connectionDiagrams={project.connectionDiagrams} scenes={project.setups} activeSceneId={contextSetup.id} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
       <legend className="px-1 text-sm font-semibold">Section settings</legend>
       <label className="flex items-center gap-1.5"><input type="checkbox" checked={crewShowRates}
@@ -1122,6 +1151,7 @@ export const PrintableShotPlan: React.FC = () => {
           onSingle={setExportSection} onPrintPdf={(id) => void handlePdf(true, [id])} onImport={addDocuments}
           onPlacement={(id, placement) => updateFolder((current) => ({ ...current, placements: { ...current.placements, [id]: placement } }), 'Position print section')}
           onPreview={getPreview} onPreviewFolder={getFolderPdf} onPageLayout={changePageLayout}
+          hasLogo={!!project.logo}
           onFormat={(patch) => updateFolder((current) => ({ ...current, presentation: { ...current.presentation, ...patch } }), 'Format production folder')}
         >{(id) => <>
             {sectionSettings(id)}

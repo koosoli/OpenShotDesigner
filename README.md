@@ -4,7 +4,7 @@
 
 <img src="public/open-shot.svg" alt="Open Shot Designer" width="112" height="112" />
 
-[![Version](https://img.shields.io/badge/version-1.23.0-5252cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.24.0-5252cc)](CHANGELOG.md)
 [![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/koosoli)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/koosoli)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Try_it_now-00C853)](https://koosoli.github.io/OpenShotDesigner/)
@@ -20,7 +20,7 @@ A screenplay is optional: nothing outside the script tools requires one, so conc
 
 **Try it live:** <https://koosoli.github.io/OpenShotDesigner/>
 
-**Current release:** [v1.23.0](https://github.com/koosoli/OpenShotDesigner/releases/tag/v1.23.0) · [Changelog](CHANGELOG.md)
+**Current release:** [v1.24.0](https://github.com/koosoli/OpenShotDesigner/releases/tag/v1.24.0) · [Changelog](CHANGELOG.md)
 
 Use **Find a workspace** to jump to a tool, pin frequently used workspaces,
 or switch to **Focus** for a larger drawing or writing area.

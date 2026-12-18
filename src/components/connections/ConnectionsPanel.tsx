@@ -352,7 +352,7 @@ export const ConnectionsPanel: React.FC = () => {
               diagram={selectedDiagram}
               selection={selection}
               onSelect={setSelection}
-              height={520}
+              height="clamp(520px, 72vh, 960px)"
             />
           </div>
           <DiagramInspector

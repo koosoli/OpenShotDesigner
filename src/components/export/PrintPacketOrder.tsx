@@ -16,7 +16,7 @@ import type { ChangePacketPages } from '../../domain/printing/pageArrangement';
 export const printSectionLabels = PRINT_SECTION_LABELS;
 const dossierEssentials: BuiltInPrintSection[] = ['productioncover', 'synopsis', 'treatment', 'noteofintent'];
 
-export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPreview, onSingle, onPrintPdf, onImport, revision, onPreviewFolder, onFormat, onPageLayout, onArrangePages, children }: {
+export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPreview, onSingle, onPrintPdf, onImport, revision, onPreviewFolder, onFormat, hasLogo, onPageLayout, onArrangePages, children }: {
   title: string;
   folder: ProductionFolder;
   onChange: (sections: string[], moved?: string) => void;
@@ -28,6 +28,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
   revision: object;
   onPreviewFolder: () => Promise<PreviewInput>;
   onFormat: (patch: FolderPresentation) => void;
+  hasLogo?: boolean;
   onPageLayout: (section: string, page: number, layout: PrintPageLayoutOverride) => void;
   onArrangePages: (change: ChangePacketPages) => void;
   children: (section: string) => ReactNode;
@@ -182,7 +183,7 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
         <button type="button" disabled={!sections.length} aria-pressed={view === 'folder'}
           className="mb-1 flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold hover:bg-surface-hover disabled:opacity-40"
           onClick={() => { setStartSection(undefined); setView('folder'); }}><ListTree size={15} /> Preview whole folder</button>
-        <FolderFormatFields title={title} value={folder.presentation} onChange={onFormat} />
+        <FolderFormatFields title={title} value={folder.presentation} hasLogo={hasLogo} onChange={onFormat} />
         {!!folder.pageArrangement?.removed?.length && <button type="button"
           onClick={() => onArrangePages((current) => ({ ...current, removed: undefined }))}
           className="mb-2 w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-left text-xs font-medium hover:bg-surface-hover">

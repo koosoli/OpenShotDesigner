@@ -117,6 +117,7 @@ import { editScriptText, sliceScriptLine, uppercaseScriptText } from '../../doma
 import { toggleTextStyle } from '../../domain/script/editing';
 import { ScriptWritingTools, type WritingSelection } from './ScriptWritingTools';
 import './scriptFonts.css';
+import { decodeImportedText } from '../../utils/decodeText';
 
 type ScriptWorkspaceView = ScriptFormatMode | 'reports' | 'title_page';
 
@@ -539,9 +540,9 @@ export const ScriptPanel: React.FC = () => {
         .catch(() => notice({ title: 'Could not read the file', message: `${file.name} could not be opened as a screenplay.` }));
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => stageImport(String(reader.result || ''), file.name);
-    reader.readAsText(file);
+    void file.arrayBuffer()
+      .then((buffer) => stageImport(decodeImportedText(new Uint8Array(buffer)), file.name))
+      .catch(() => notice({ title: 'Could not read the file', message: `${file.name} could not be opened as a screenplay.` }));
   };
 
   const applyPendingRevision = () => {

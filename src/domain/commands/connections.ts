@@ -23,6 +23,7 @@ import {
   removePortFromDiagram,
 } from '../connections/model';
 import { isDeviceColor } from '../connections/catalog';
+import { pasteConnectionClipboard, type ConnectionClipboard } from '../connections/model';
 import {
   createConnectionDiagram,
   DIAGRAM_GRID_SIZE,
@@ -255,6 +256,34 @@ export const addConnectionDeviceCommand = (
       entityId: device.id,
       timestamp: commandTimestamp(),
       description: `Add ${device.label} to "${labelOf(diagram, diagram.id)}"`,
+    },
+  };
+};
+
+export interface PasteConnectionDevicesInput {
+  diagramId: string;
+  clipboard: ConnectionClipboard;
+  /** Diagram units; defaults to one grid-snapped step down and right. */
+  offset?: { x: number; y: number };
+}
+
+export const pasteConnectionDevicesCommand = (
+  project: Project,
+  input: PasteConnectionDevicesInput,
+): CommandResult => {
+  const diagramId = requireId('pasteConnectionDevices', input.diagramId);
+  const { diagram, index } = requireDiagram(project, diagramId);
+  if (!input.clipboard.devices.length) throw new Error('pasteConnectionDevices: nothing to paste.');
+  const offset = input.offset ?? { x: DIAGRAM_GRID_SIZE * 2, y: DIAGRAM_GRID_SIZE * 2 };
+  const pasted = pasteConnectionClipboard(diagram, input.clipboard, offset);
+  const count = pasted.deviceIds.length;
+  return {
+    project: { ...project, ...replaceDiagram(project, index, pasted.diagram) },
+    meta: {
+      type: 'pasteConnectionDevices',
+      entityId: pasted.deviceIds[0],
+      timestamp: commandTimestamp(),
+      description: `Paste ${count} device${count === 1 ? '' : 's'} into "${labelOf(diagram, diagram.id)}"`,
     },
   };
 };

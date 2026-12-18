@@ -132,6 +132,11 @@ import { deriveDaySummary } from '../../domain/scheduling';
 import { buildCrewSheetPdfFilename, createCrewSheetPdf } from './crewSheetPdf';
 import { buildConnectionsPdfFilename, createConnectionsPdf, projectDiagramPdfInput } from './connectionsPdf';
 
+export interface FloorPlanSceneSource {
+  setup: SceneSetup;
+  prepare: () => Promise<{ svg: SVGSVGElement | null; scene3dSnapshot?: { bytes: Uint8Array; caption: string }; customViewport: boolean }>;
+}
+
 export interface SectionPdfContext {
   project: Project;
   activeSetup: SceneSetup;
@@ -163,6 +168,13 @@ export interface SectionPdfContext {
   moodboardId?: string | null;
   /** Live SVG element for the floor-plan blueprint render. */
   floorPlanSvg?: SVGSVGElement | null;
+  /**
+   * More than one scene's plan to print. Each entry is prepared (rendered on
+   * screen) just before its page is captured, one after another.
+   */
+  floorPlanScenes?: FloorPlanSceneSource[];
+  /** Called once the scenes have been captured, to put the studio back on its own scene. */
+  floorPlanScenesDone?: () => void;
   scene3dSnapshot?: { bytes: Uint8Array; caption: string };
   omitBlankStoryboardFrames?: boolean;
   /** Shot list: include storyboard frames at this size (as the shot list shows them). */
@@ -203,6 +215,13 @@ export interface RenderedPdf {
   bytes: Uint8Array;
   pageOrigins?: Array<{ page: number; dayId: string; title: string }>;
 }
+
+/** Project logo in any embeddable format (PNG or JPEG), for page stamps. */
+export const resolveProjectLogo = async (project: Project): Promise<{ bytes: Uint8Array; mimeType: string } | undefined> => {
+  const resolved = await resolvePdfImageBytes(project.logo);
+  if (!resolved || !/png|jpe?g/.test(resolved.mimeType)) return undefined;
+  return { bytes: resolved.bytes, mimeType: resolved.mimeType };
+};
 
 const resolveLogoBytes = async (project: Project): Promise<Uint8Array | undefined> => {
   const resolved = await resolvePdfImageBytes(project.logo);

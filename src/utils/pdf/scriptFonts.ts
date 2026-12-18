@@ -29,12 +29,22 @@ async function fontBytes(file: string): Promise<Uint8Array> {
   return request;
 }
 
+/** A stale or offline chunk makes the first dynamic import fail; retry once before reporting. */
+async function importFontkit() {
+  try { return await import('@pdf-lib/fontkit'); }
+  catch {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    try { return await import('@pdf-lib/fontkit'); }
+    catch { throw new Error('The PDF font module could not be loaded (the app may have been updated). Reload the page and export again.'); }
+  }
+}
+
 /** Fontkit and TTF files load on Unicode export, not in the application entry bundle. */
 export async function embedScriptFonts(doc: PDFDocument, texts: readonly string[]): Promise<ScriptFonts> {
   const unicode = texts.some((text) => [...normalize(text)].some((c) => c !== '\n' && !isWinAnsiPrintable(c)));
   let fonts: PDFFont[];
   if (unicode) {
-    const [fontkit, bytes] = await Promise.all([import('@pdf-lib/fontkit'), Promise.all(files.map(fontBytes))]);
+    const [fontkit, bytes] = await Promise.all([importFontkit(), Promise.all(files.map(fontBytes))]);
     doc.registerFontkit(fontkit.default);
     fonts = await Promise.all(bytes.map((data) => doc.embedFont(data, { subset: true })));
   } else {
@@ -44,7 +54,9 @@ export async function embedScriptFonts(doc: PDFDocument, texts: readonly string[
   const supported = unicode ? new Set(regular.getCharacterSet()) : null;
   const clean = (text: string) => {
     if (!supported) return sanitizePdfText(text);
-    const value = normalize(text);
+    // U+FFFD marks text a previous import already damaged; print a visible
+    // placeholder rather than refusing the whole export.
+    const value = normalize(text).replace(/\uFFFD/g, '?');
     const missing = [...new Set([...value].filter((c) => c !== '\n' && !supported.has(c.codePointAt(0)!)))];
     if (missing.length) throw new Error(`The screenplay font cannot print ${missing.slice(0, 6).map((c) => `U+${c.codePointAt(0)!.toString(16).toUpperCase()}`).join(', ')}. Export cancelled to preserve your text; use FDX or Fountain instead.`);
     return value;

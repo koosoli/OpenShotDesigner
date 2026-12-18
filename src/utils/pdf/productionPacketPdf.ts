@@ -4,12 +4,13 @@ import type { FolderPresentation } from '../../domain/printing/presentation';
 import type { PagePlacement } from '../../domain/printing/pagePlacement';
 import { bytesToBlob, downloadBlob } from '../download';
 import { buildPdfFilename, buildProductionPackZipFilename, zipPdfs } from './index';
-import { renderSectionPdf, type SectionPdfContext, type PacketSection, type RenderedPdf } from './exportStudio';
+import { renderSectionPdf, resolveProjectLogo, type SectionPdfContext, type PacketSection, type RenderedPdf } from './exportStudio';
 import { copySectionPages } from './packetPages';
 import { formatPdfPage, placePdfContent } from './pagePlacement';
 import { readFolderPdf } from './folderPdfAssets';
 import { renderPacketContents } from './packetContents';
 import { stampPacketPageNumbers } from './packetPageNumbers';
+import { stampPacketPages } from './packetPageStamp';
 import { CONTENTS_SECTION, type PacketPage } from '../../domain/printing/pageLayout';
 import { startPrintPage } from '../../domain/printing/presentation';
 import { arrangePrintPages, sourcePageKey, type PrintSourcePage } from '../../domain/printing/pageArrangement';
@@ -111,6 +112,9 @@ export async function renderPacketPdf(
     const start = startPrintPage(options.startPage);
     pageMap.forEach((page, index) => { page.folio = start + index; });
     await stampPacketPageNumbers(packet, start);
+  }
+  if (folder && options.stamp) {
+    await stampPacketPages(packet, options.stamp, options.stamp.logo ? await resolveProjectLogo(ctx.project) : undefined);
   }
   const filename = folder ? buildPdfFilename({ production, document: 'production-folder', qualifier: options.title?.trim() })
     : singleFilename;

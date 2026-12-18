@@ -16,7 +16,7 @@
  * BEHAVIOUR-ONLY, like its neighbours.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { renderPanel } from './renderPanel';
 
 afterEach(cleanup);
@@ -108,5 +108,21 @@ describe('ViewfinderModal', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('steps between camera A and camera B in letter order and back', async () => {
+    const { container, api, act, project } = await mountViewfinder();
+    const camera = () => project().setups.find((setup) => setup.id === project().activeSetupId)!
+      .elements.filter((element) => element.type === 'camera');
+    await act(() => { api().createCameraOnly('Second angle'); });
+    const labels = camera().map((c) => (c as { cameraLabel?: string }).cameraLabel || 'A');
+    expect(new Set(labels).size).toBe(labels.length);
+    const first = camera().find((c) => ((c as { cameraLabel?: string }).cameraLabel || 'A') === 'A')!;
+    await act(() => { api().openViewfinder(first.id); });
+    expect(container.textContent).toContain('CAM A');
+    fireEvent.click(screen.getByRole('button', { name: /^Next Camera \(B\)/ }));
+    expect(container.textContent).toContain('CAM B');
+    fireEvent.click(screen.getByRole('button', { name: /^Previous Camera \(A\)/ }));
+    expect(container.textContent).toContain('CAM A');
   });
 });

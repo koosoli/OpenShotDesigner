@@ -181,7 +181,14 @@ export const ViewfinderModal: React.FC = () => {
 
   if (!isViewfinderOpen) return null;
 
-  const cameras = activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[];
+  // Camera A, B, C… in letter order, so Previous/Next and the list always step A → B → C
+  // however the cameras happen to be ordered on the plan.
+  const cameras = (activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[])
+    .map((camera, order) => ({ camera, order }))
+    .sort((a, b) =>
+      (a.camera.cameraLabel || 'A').toUpperCase().localeCompare((b.camera.cameraLabel || 'A').toUpperCase(), undefined, { numeric: true })
+      || a.order - b.order)
+    .map(({ camera }) => camera);
   const selectedCamera =
     cameras.find((c) => c.id === viewfinderCameraId) || cameras[0];
 
@@ -251,6 +258,9 @@ export const ViewfinderModal: React.FC = () => {
         sensorFormat: camera.sensorFormat,
       });
     }
+    if (camera?.id === selectedCamera.id) return;
+    // A frozen capture belongs to the camera it was taken on; never carry it to the next one.
+    setFrozenFrame(null);
     setOpenedFrame(null);
     setCaptureSlot(START_SLOT);
     setShowStoryboard(false);

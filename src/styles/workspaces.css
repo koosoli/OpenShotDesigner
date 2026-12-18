@@ -195,5 +195,8 @@
    workspace is wide enough, and stack in the dock. */
 .connections-layout { display: grid; gap: .75rem; align-items: start; grid-template-columns: minmax(0, 1fr); }
 @container workspace (min-width: 900px) {
-  .connections-layout { grid-template-columns: minmax(0, 1fr) 19rem; }
+  .connections-layout { grid-template-columns: minmax(0, 1fr) 16rem; }
+}
+@container workspace (min-width: 1500px) {
+  .connections-layout { grid-template-columns: minmax(0, 1fr) 18rem; }
 }

@@ -80,3 +80,47 @@ export const snapMovePosition = (x: number, y: number): { x: number; y: number }
   x: snapDiagramValue(x, DIAGRAM_GRID_SIZE),
   y: snapDiagramValue(y, DIAGRAM_GRID_SIZE),
 });
+
+/** Diagram-space rectangle currently visible in a viewport. */
+export const visibleDiagramRect = (view: CanvasView, width: number, height: number) => ({
+  x: -view.x / view.k, y: -view.y / view.k, width: width / view.k, height: height / view.k,
+});
+
+export interface MinimapLayout {
+  /** Diagram-space area the minimap shows: the diagram plus whatever the viewport sees. */
+  world: { x: number; y: number; width: number; height: number };
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+/** Fit `world` into a minimap of the given pixel size, centred. */
+export const minimapLayout = (
+  bounds: DiagramBounds | null,
+  visible: { x: number; y: number; width: number; height: number },
+  mapWidth: number,
+  mapHeight: number,
+): MinimapLayout => {
+  const left = Math.min(bounds?.x ?? visible.x, visible.x);
+  const top = Math.min(bounds?.y ?? visible.y, visible.y);
+  const right = Math.max(bounds ? bounds.x + bounds.width : visible.x + visible.width, visible.x + visible.width);
+  const bottom = Math.max(bounds ? bounds.y + bounds.height : visible.y + visible.height, visible.y + visible.height);
+  const world = { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
+  const scale = Math.min(mapWidth / world.width, mapHeight / world.height);
+  return {
+    world, scale,
+    offsetX: (mapWidth - world.width * scale) / 2,
+    offsetY: (mapHeight - world.height * scale) / 2,
+  };
+};
+
+/** Minimap pixel -> diagram point. */
+export const minimapToDiagram = (layout: MinimapLayout, mx: number, my: number) => ({
+  x: layout.world.x + (mx - layout.offsetX) / layout.scale,
+  y: layout.world.y + (my - layout.offsetY) / layout.scale,
+});
+
+/** Pan so the diagram point sits at the middle of the viewport, zoom unchanged. */
+export const viewCenteredOn = (view: CanvasView, point: { x: number; y: number }, width: number, height: number): CanvasView => ({
+  ...view, x: width / 2 - point.x * view.k, y: height / 2 - point.y * view.k,
+});

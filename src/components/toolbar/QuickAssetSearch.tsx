@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isQuickSearchHotkeyClaimed } from '../../utils/hotkeyClaim';
 import { useQuickSearchCommands, type QuickSearchCommand } from './useQuickSearchCommands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { LIGHT_KEYWORDS, PROP_KEYWORDS } from './quickAssetKeywords';
@@ -513,7 +514,7 @@ export const QuickAssetSearch: React.FC = () => {
         setQuickSearchOpen(true);
         return;
       }
-      if (e.shiftKey && e.code === 'Space') {
+      if (e.shiftKey && e.code === 'Space' && !isQuickSearchHotkeyClaimed()) {
         e.preventDefault();
         e.stopPropagation();
         setQuickSearchOpen(true);

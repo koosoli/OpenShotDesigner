@@ -3,9 +3,24 @@ export interface PageNumberFormat {
   startPage?: number;
 }
 
+/** Text, watermark and logo stamped onto printed pages of the folder. */
+export interface PageStamp {
+  /** Centered footer line, e.g. "Confidential - Acme Films". */
+  footerText?: string;
+  /** Large diagonal pale text across the page, e.g. "DRAFT". */
+  watermarkText?: string;
+  /** Production logo in the top-right corner. */
+  logo?: boolean;
+  /** Stamp every page (default) or only the first page of the folder. */
+  pages?: 'all' | 'first';
+}
+
+export const MAX_STAMP_TEXT_LENGTH = 120;
+
 export interface FolderPresentation extends PageNumberFormat {
   title?: string;
   contents?: boolean;
+  stamp?: PageStamp;
 }
 
 export interface BlueprintPresentation extends PageNumberFormat {
@@ -49,8 +64,16 @@ function validPageFormat(value: Record<string, unknown>): boolean {
       (typeof startPage === 'number' && startPrintPage(startPage) === startPage));
 }
 
+const optionalStampText = (value: unknown) =>
+  value === undefined || (typeof value === 'string' && value.length <= MAX_STAMP_TEXT_LENGTH);
+
+export const isPageStamp = (value: unknown): value is PageStamp => isRecord(value) &&
+  optionalStampText(value.footerText) && optionalStampText(value.watermarkText) && optionalBoolean(value.logo) &&
+  (value.pages === undefined || value.pages === 'all' || value.pages === 'first');
+
 export const isFolderPresentation = (value: unknown): value is FolderPresentation =>
-  isRecord(value) && validPageFormat(value) && optionalBoolean(value.contents);
+  isRecord(value) && validPageFormat(value) && optionalBoolean(value.contents) &&
+  (value.stamp === undefined || isPageStamp(value.stamp));
 
 export const isBlueprintPresentation = (value: unknown): value is BlueprintPresentation => isRecord(value) &&
   validPageFormat(value) && optionalBoolean(value.showTitle) &&

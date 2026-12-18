@@ -30,6 +30,13 @@ async function textOf(bytes: Uint8Array) {
 }
 
 describe('locally embedded screenplay fonts', () => {
+  it('prints text damaged by a previous import (U+FFFD) instead of failing the export', async () => {
+    const text = await textOf(await createLinedScriptPdf({
+      productionTitle: 'Test', lines: [{ type: 'action', text: 'Ein Ger\uFFFDusch im Zimmer' }],
+    }));
+    expect(text).toContain('Ger?usch im Zimmer');
+  });
+
   it('preserves selectable Cyrillic, Greek, accents and arrows in body and cover', async () => {
     const text = await textOf(await createLinedScriptPdf({
       productionTitle: 'Жизнь', titlePage: { enabled: true, title: 'Жизнь', authors: 'Ева' },
