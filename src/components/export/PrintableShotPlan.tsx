@@ -197,6 +197,8 @@ export const PrintableShotPlan: React.FC = () => {
   // Zoom shown only while several pages are being captured. Kept apart from the studio's own
   // zoom so capturing never changes the preview revision (which would restart the preview).
   const [captureZoom, setCaptureZoom] = useState<{ z: number; panX: number; panY: number } | null>(null);
+  // One multi-page capture at a time: previews and exports share the single on-screen drawing.
+  const captureLock = useRef<Promise<void>>(Promise.resolve());
   const floorPlanSvgRef = useRef<SVGSVGElement>(null);
   // The dialog panel, so the focus trap below knows what counts as "inside".
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -617,11 +619,19 @@ export const PrintableShotPlan: React.FC = () => {
     const pageCount = printedScenes.length * Math.max(1, portions.length);
     if (needsFloorPlan && (pageCount > 1 || printedScenes[0].id !== contextSetup.id)) {
       const savedZoom = floorPlanZoom;
+      let releaseCapture: (() => void) | null = null; // this render's turn on the shared drawing
       const sceneSources: FloorPlanSceneSource[] = printedScenes.flatMap((setup) =>
         (portions.length ? portions : [undefined]).map((portion, portionIndex): FloorPlanSceneSource => ({
           setup,
           ...(portion?.name ? { label: portion.name } : {}),
           prepare: async () => {
+            if (!releaseCapture) {
+              const previous = captureLock.current;
+              let release!: () => void;
+              captureLock.current = new Promise<void>((resolve) => { release = resolve; });
+              releaseCapture = release;
+              await previous;
+            }
             const isOwn = setup.id === contextSetup.id;
             setCapturedSetupId(isOwn ? null : setup.id);
             // A saved portion sets the zoom and pan; otherwise the studio's own scene keeps
@@ -642,13 +652,16 @@ export const PrintableShotPlan: React.FC = () => {
             return {
               svg, customViewport: zoom.z > 1,
               // The 3D page belongs to the scene once, not to every portion of it.
-              ...(settings.floorplan.scene3d && portionIndex === 0 ? { scene3dSnapshot: await readScene3DPrintSnapshot() } : {}),
+              ...(settings.floorplan.scene3d && portionIndex === 0 ? { scene3dSnapshot: await readScene3DPrintSnapshot(setup.id) } : {}),
             };
           },
         })));
       multiScene = {
         floorPlanScenes: sceneSources,
-        floorPlanScenesDone: () => { setCapturedSetupId(null); setCaptureZoom(null); },
+        floorPlanScenesDone: () => {
+          setCapturedSetupId(null); setCaptureZoom(null);
+          releaseCapture?.(); releaseCapture = null;
+        },
       };
     }
     const scene3dSnapshot = needsFloorPlan && settings.floorplan.scene3d && !multiScene.floorPlanScenes ? await readScene3DPrintSnapshot() : undefined;
@@ -665,6 +678,7 @@ export const PrintableShotPlan: React.FC = () => {
       omitBlankStoryboardFrames: omitBlankWaypoints,
       connections: settings.connections,
       shotListAllScenes: settings.shotlist.allScenes === true,
+      scriptLinings: settings.linedscript.linings ?? 'lined',
       printSceneOrder: settings.sceneOrder,
       ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
       scriptReportSections: reportSections, crewShowRates,
@@ -1722,7 +1736,7 @@ export const PrintableShotPlan: React.FC = () => {
             </div>
           )}
 
-          {includes('floorplan') && settings.floorplan.scene3d && <Scene3DPrintPage view={settings.floorplan.sceneView ?? sceneView} />}
+          {includes('floorplan') && settings.floorplan.scene3d && <Scene3DPrintPage view={settings.floorplan.sceneView ?? sceneView} setup={activeSetup} />}
 
           {/* ========================================================================= */}
           {/* SECTION B: COVERAGE SHOT LIST BREAKDOWN TABLE                              */}
@@ -2085,7 +2099,7 @@ export const PrintableShotPlan: React.FC = () => {
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
                     <FileText className="w-4 h-4 text-violet-600" />
-                    <span>Lined Shooting Script</span>
+                    <span>{settings.linedscript.linings === 'plain' ? 'Screenplay' : 'Lined Shooting Script'}</span>
                   </h3>
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-bold text-slate-700">
@@ -2110,8 +2124,8 @@ export const PrintableShotPlan: React.FC = () => {
                       </p>
                     ) : (
                       <LinedScriptPage
-                        lines={printedScriptLines}
-                        marks={allScriptMarks}
+                        lines={settings.linedscript.linings === 'plain' ? scriptLines : printedScriptLines}
+                        marks={settings.linedscript.linings === 'plain' ? [] : allScriptMarks}
                         shots={allShots}
                         fontSize={11}
                         showShotSize={eff.showShotSizeInScript !== false}

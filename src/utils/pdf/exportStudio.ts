@@ -181,6 +181,8 @@ export interface SectionPdfContext {
   scene3dSnapshot?: { bytes: Uint8Array; caption: string };
   omitBlankStoryboardFrames?: boolean;
   /** Shot list: include storyboard frames at this size (as the shot list shows them). */
+  /** Screenplay: with shot linings, without, or both one after the other. */
+  scriptLinings?: 'lined' | 'plain' | 'both';
   /** Shot list: print the shots of every scene instead of the open one only. */
   shotListAllScenes?: boolean;
   /** Scene ids in the order they print (shot list across scenes). */
@@ -356,10 +358,17 @@ export const renderSectionPdf = async (
     }
     case 'linedscript': {
       const revision = currentRevisionColor(project);
-      const bytes = await createLinedScriptPdf({
+      const linings = ctx.scriptLinings ?? 'lined';
+      const shotMarks = (project.setups ?? []).flatMap((setup) => setup.scriptMarks ?? []).map((mark) => ({
+        startLineId: mark.startLineId, endLineId: mark.endLineId, label: mark.label, color: mark.color,
+        ...(mark.continuesNext ? { continuesNext: true } : {}),
+        ...(mark.wavyStartLineId && mark.wavyEndLineId ? { wavyStartLineId: mark.wavyStartLineId, wavyEndLineId: mark.wavyEndLineId } : {}),
+      }));
+      // `plain` is the clean script: the whole screenplay, no linings. `lined` keeps the chosen scope.
+      const render = (plain: boolean) => createLinedScriptPdf({
         showPageNumbers: ctx.showPageNumbers,
         productionTitle: title,
-        lines: (ctx.linedScriptLines ?? ctx.scriptLines).map((line) => ({
+        lines: (plain ? ctx.scriptLines : ctx.linedScriptLines ?? ctx.scriptLines).map((line) => ({
           id: line.id,
           type: line.type ?? '',
           text: line.text,
@@ -369,7 +378,7 @@ export const renderSectionPdf = async (
           ...(line.dual ? { dual: true } : {}),
           ...(line.revisedIn !== undefined && line.revisedIn === revision.index && revision.index > 0 ? { revised: true } : {}),
         })),
-        subtitle: `${revision.label} draft${revision.index > 0 ? ' · * marks changed lines' : ''}`,
+        subtitle: `${revision.label} draft${revision.index > 0 ? ' · * marks changed lines' : ''}${plain ? ' · unlined' : ''}`,
         // Locked pages print with their locked numbers and A-pages.
         ...(project.scriptPageLock ? { pageLock: project.scriptPageLock } : {}),
         ...(project.screenplayLayout ? { layout: project.screenplayLayout } : {}),
@@ -381,14 +390,20 @@ export const renderSectionPdf = async (
         scriptTitle: project.scriptTitle || (ctx.showScriptTitlePage ? title : undefined),
         boldCharacters: ctx.boldScriptCharacters ?? false,
         showSceneNumbers: ctx.showSceneNumbers ?? true,
-        marks: (project.setups ?? []).flatMap((setup) => setup.scriptMarks ?? []).map((mark) => ({
-          startLineId: mark.startLineId, endLineId: mark.endLineId, label: mark.label, color: mark.color,
-          ...(mark.continuesNext ? { continuesNext: true } : {}),
-          ...(mark.wavyStartLineId && mark.wavyEndLineId ? { wavyStartLineId: mark.wavyStartLineId, wavyEndLineId: mark.wavyEndLineId } : {}),
-        })),
+        ...(plain ? {} : { marks: shotMarks }),
         ...logo,
       });
-      return renderedPdf(bytes, buildLinedScriptPdfFilename({ productionTitle: title }));
+      const filename = buildLinedScriptPdfFilename({ productionTitle: title });
+      if (linings === 'lined') return renderedPdf(await render(false), filename);
+      if (linings === 'plain') return renderedPdf(await render(true), filename);
+      // Both: the lined script, then the clean one, in a single document.
+      const merged = await PDFDocument.create();
+      for (const plain of [false, true]) {
+        const part = await PDFDocument.load(await render(plain));
+        (await merged.copyPages(part, part.getPageIndices())).forEach((page) => merged.addPage(page));
+      }
+      merged.setTitle(`Screenplay - ${title}`);
+      return renderedPdf(await merged.save(), filename);
     }
     case 'avscript': {
       const bytes = await createAvScriptPdf({

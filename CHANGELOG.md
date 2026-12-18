@@ -4,6 +4,20 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.27.0] - 2026-12-18
+
+### Added
+
+- **Unlined screenplay.** The Screenplay section has a "Shot linings" choice: lined, unlined (the
+  clean full screenplay) or both, lined first and then unlined, in one PDF.
+
+### Fixed
+
+- Floor plan with the 3D view ticked now prints a 3D page for every selected scene, not only the
+  first one. Each page waits for the 3D picture of its own scene.
+- The Print Studio preview of several scenes no longer fails: previews and exports each take turns
+  on the shared on-screen drawing instead of switching scenes underneath one another.
+
 ## [1.26.0] - 2026-12-18
 
 ### Added

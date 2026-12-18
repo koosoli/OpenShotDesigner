@@ -16,8 +16,10 @@ export function Scene3DPrintOptions({ view, onChange }: { view: SceneRenderView;
   </div>;
 }
 
-export function Scene3DPrintPage({ view }: { view: SceneRenderView }) {
-  const { activeSetup } = useFloorPlan();
+export function Scene3DPrintPage({ view, setup }: { view: SceneRenderView; setup?: SceneSetup }) {
+  // The scene being captured, which is not always the one open in the app.
+  const { activeSetup: openSetup } = useFloorPlan();
+  const activeSetup = setup ?? openSetup;
   const [frame, setFrame] = useState<{ png?: string; setup: SceneSetup; view: SceneRenderView; lighting: boolean }>();
   const capture = useCallback((png: string | undefined, lighting: boolean) => setFrame({ png, setup: activeSetup, view, lighting }), [activeSetup, view]);
   const png = frame?.setup === activeSetup && frame.view === view ? frame.png : undefined;
@@ -26,7 +28,7 @@ export function Scene3DPrintPage({ view }: { view: SceneRenderView }) {
   return <section className="mb-8 break-before-page break-inside-avoid" aria-label="Printed 3D view" aria-busy={!png}>
     <h3 className="mb-2 text-xs font-bold uppercase tracking-wider">Scene 3D View · {activeSetup.name}</h3>
     <div className="hidden" aria-hidden="true"><Scene3DCanvas setup={activeSetup} view={view} width={1600} height={1000} onSnapshot={capture} /></div>
-    {png ? <img id="print-scene3d-image" src={png} alt={`3D view of ${activeSetup.name}`} data-caption={caption}
+    {png ? <img id="print-scene3d-image" data-setup-id={activeSetup.id} src={png} alt={`3D view of ${activeSetup.name}`} data-caption={caption}
       className="max-h-[150mm] w-full rounded border border-slate-300 object-contain" /> : <p>Preparing 3D snapshot…</p>}
     <p className="mt-2 text-[10px] text-slate-600">{caption}</p>
   </section>;

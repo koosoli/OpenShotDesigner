@@ -2,12 +2,14 @@ import { resolvePdfImageBytes } from './pdf/imageBytes';
 
 export interface Scene3DPrintSnapshot { bytes: Uint8Array; caption: string }
 /** Export-only bytes; never enter saved project or collaboration state. */
-export async function readScene3DPrintSnapshot(): Promise<Scene3DPrintSnapshot> {
+/** `setupId` makes sure the picture is the one for that scene, never one left over from the previous scene. */
+export async function readScene3DPrintSnapshot(setupId?: string): Promise<Scene3DPrintSnapshot> {
   const image = await new Promise<HTMLImageElement>((resolve, reject) => {
     const cleanup = () => { observer.disconnect(); window.clearTimeout(timeout); };
     const check = () => {
       const current = document.getElementById('print-scene3d-image');
       if (!(current instanceof HTMLImageElement) || !current.src.startsWith('data:image/png')) return;
+      if (setupId && current.dataset.setupId !== setupId) return;
       cleanup();
       resolve(current);
     };

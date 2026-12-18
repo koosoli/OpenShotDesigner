@@ -65,7 +65,7 @@ export interface FolderPrintOptions {
     /** Saved portions of the blueprint; each prints as its own page. Absent means the live view. */
     views?: BlueprintPortion[];
   };
-  linedscript?: { scope: 'lined' | 'full'; titlePage: boolean; bold: boolean; sceneNumbers: boolean };
+  linedscript?: { scope: 'lined' | 'full'; titlePage: boolean; bold: boolean; sceneNumbers: boolean; /** Shot linings: on (default), off (clean script) or both. */ linings?: 'lined' | 'plain' | 'both' };
   equipment?: { scope: 'current' | 'all'; contents: 'all' | 'gear' | 'props' };
   storyboard?: { omitBlank: boolean };
   shotlist?: { thumbnails: boolean; thumbnailSize: ShotListBoardSize; /** Shots of every scene, not just the open one. */ allScenes?: boolean };
@@ -172,7 +172,8 @@ function validOptions(value: unknown): boolean {
         floorplan.sceneIds.every((id) => typeof id === 'string' && id.length <= 200))) &&
       (floorplan.format === undefined || isBlueprintPresentation(floorplan.format)))) &&
     (linedscript === undefined || (isRecord(linedscript) && (linedscript.scope === 'lined' || linedscript.scope === 'full') &&
-      typeof linedscript.titlePage === 'boolean' && typeof linedscript.bold === 'boolean' && typeof linedscript.sceneNumbers === 'boolean')) &&
+      typeof linedscript.titlePage === 'boolean' && typeof linedscript.bold === 'boolean' && typeof linedscript.sceneNumbers === 'boolean' &&
+      (linedscript.linings === undefined || linedscript.linings === 'lined' || linedscript.linings === 'plain' || linedscript.linings === 'both'))) &&
     (equipment === undefined || (isRecord(equipment) && (equipment.scope === 'current' || equipment.scope === 'all') &&
       (equipment.contents === 'all' || equipment.contents === 'gear' || equipment.contents === 'props'))) &&
     (storyboard === undefined || (isRecord(storyboard) && typeof storyboard.omitBlank === 'boolean')) &&

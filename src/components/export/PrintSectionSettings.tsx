@@ -144,6 +144,13 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             <option value="lined">Lined portions</option><option value="full">Full screenplay</option>
           </select>
         </label>
+        <label className="flex flex-wrap items-center gap-2">Shot linings
+          <select className={fieldClass} value={linedscript.linings ?? 'lined'} aria-label="Shot linings"
+            onChange={(event) => onChange({ linedscript: { ...linedscript, linings: event.target.value === 'plain' ? 'plain' : event.target.value === 'both' ? 'both' : 'lined' } })}>
+            <option value="lined">Lined (with shot lines)</option><option value="plain">Unlined (clean screenplay)</option>
+            <option value="both">Both: lined, then unlined</option>
+          </select>
+        </label>
         {([['titlePage', 'Screenplay title page'], ['bold', 'Bold characters'], ['sceneNumbers', 'Scene numbers']] as const).map(([field, label]) =>
           <label key={field} className="flex items-center gap-1.5">
             <input type="checkbox" checked={linedscript[field]}
