@@ -660,7 +660,7 @@ export const TopNavbar: React.FC = () => {
                 <span className="flex items-center gap-2">
                   {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />} Theme
                 </span>
-                <span className="text-[10px] opacity-70">{isLight ? 'Light' : 'Dark'}</span>
+                <span className="text-[10px] opacity-70">{isLight ? 'Light' : theme === 'neutral-dark' ? 'Dark · Neutral gray' : 'Dark · Blue gray'}</span>
               </button>
               {isCompact && (
                 <>

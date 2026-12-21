@@ -13,10 +13,11 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
-      // Dark unless the person chose light: set before the app paints, so the
-      // page never flashes white on the way in.
+      // Apply the saved palette before the app paints.
       try {
-        if (localStorage.getItem('cineplan_theme') !== 'light') document.documentElement.classList.add('dark');
+        const theme = localStorage.getItem('cineplan_theme');
+        if (theme !== 'light') document.documentElement.classList.add('dark');
+        if (theme === 'neutral-dark') document.documentElement.classList.add('neutral-dark');
       } catch (_) {
         document.documentElement.classList.add('dark');
       }

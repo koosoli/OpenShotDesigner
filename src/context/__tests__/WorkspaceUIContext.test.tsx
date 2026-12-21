@@ -29,7 +29,7 @@ const renderUI = () => renderHook(() => useWorkspaceUI(), { wrapper });
 
 beforeEach(() => {
   localStorage.clear();
-  document.documentElement.classList.remove('dark');
+  document.documentElement.classList.remove('dark', 'neutral-dark');
 });
 afterEach(cleanup);
 
@@ -67,12 +67,23 @@ describe('theme', () => {
     expect(localStorage.getItem('cineplan_theme')).toBe('dark');
   });
 
-  it('toggles back', () => {
+  it('cycles through both dark palettes and back to light', () => {
     const { result } = renderUI();
     act(() => result.current.toggleTheme());
     act(() => result.current.toggleTheme());
+    expect(result.current.theme).toBe('neutral-dark');
+    expect(localStorage.getItem('cineplan_theme')).toBe('neutral-dark');
+    expect([...document.documentElement.classList]).toEqual(expect.arrayContaining(['dark', 'neutral-dark']));
+    act(() => result.current.toggleTheme());
     expect(result.current.theme).toBe('light');
     expect(localStorage.getItem('cineplan_theme')).toBe('light');
+    expect(document.documentElement.classList.contains('neutral-dark')).toBe(false);
+  });
+
+  it('restores the saved neutral dark palette', () => {
+    localStorage.setItem('cineplan_theme', 'neutral-dark');
+    expect(renderUI().result.current.theme).toBe('neutral-dark');
+    expect([...document.documentElement.classList]).toEqual(expect.arrayContaining(['dark', 'neutral-dark']));
   });
 
   it('drives the document class, which is what Tailwind actually reads', () => {

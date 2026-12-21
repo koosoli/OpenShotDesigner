@@ -67,7 +67,13 @@ export type RightTab =
 /** Which sheet the export & print studio opens on. */
 export type ExportSection = import('../domain/printing/productionFolder').BuiltInPrintSection | 'combined';
 
-export type Theme = 'dark' | 'light';
+export type Theme = 'dark' | 'neutral-dark' | 'light';
+
+const nextTheme: Record<Theme, Theme> = {
+  light: 'dark',
+  dark: 'neutral-dark',
+  'neutral-dark': 'light',
+};
 
 export interface WorkspaceUIContextType {
   theme: Theme;
@@ -132,7 +138,7 @@ export const WorkspaceUIProvider = ({
   const [theme, setThemeState] = useState<Theme>(() => {
     try {
       const saved = localStorage.getItem(themeStorageKey);
-      if (saved === 'light' || saved === 'dark') return saved;
+      if (saved === 'light' || saved === 'dark' || saved === 'neutral-dark') return saved;
     } catch {
       // Private browsing and blocked storage both throw here. A theme is not
       // worth failing a mount over.
@@ -151,7 +157,7 @@ export const WorkspaceUIProvider = ({
   );
 
   const toggleTheme = useCallback(
-    () => setTheme(theme === 'dark' ? 'light' : 'dark'),
+    () => setTheme(nextTheme[theme]),
     [setTheme, theme],
   );
 
@@ -159,7 +165,8 @@ export const WorkspaceUIProvider = ({
   // the actual consumer of the theme — the value in context only tells
   // components which way round they are.
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle('dark', theme !== 'light');
+    document.documentElement.classList.toggle('neutral-dark', theme === 'neutral-dark');
   }, [theme]);
 
   // Inspector is the landing tab: every project opens on the plan, and it
