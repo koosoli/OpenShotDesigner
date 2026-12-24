@@ -27,10 +27,10 @@ export const openWorkspaceDb = (): Promise<IDBDatabase> => {
       const finish = (fn: () => void) => {
         if (settled) return;
         settled = true;
-        window.clearTimeout(timer);
+        clearTimeout(timer);
         fn();
       };
-      const timer = window.setTimeout(
+      const timer = setTimeout(
         () => finish(() => reject(new Error('Timed out opening IndexedDB'))),
         OPEN_TIMEOUT_MS,
       );
