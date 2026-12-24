@@ -1,4 +1,6 @@
 export type { Person, PersonKind, CastAssignment, UnavailableRange } from './types';
+export { charactersPlayedBy, characterPortrait, personPortrait } from './castLinks';
+export type { PlayedCharacter, Portrait } from './castLinks';
 export { personUnavailableOn } from './availability';
 export {
   DEFAULT_HEADSHOT_FRAMING,

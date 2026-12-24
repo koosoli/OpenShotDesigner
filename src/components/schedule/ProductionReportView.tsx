@@ -1,3 +1,4 @@
+import { skippedShotsText } from '../../domain/reports/dayProgress';
 import React, { useMemo, useState } from 'react';
 import { ClipboardCheck, Printer } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
@@ -54,9 +55,9 @@ const CAST_HEADERS = ['#', 'Performer', 'Status', 'Make-up', 'On set', '1st meal
  * log, running totals, cast times from the Exhibit G sheet, and the delays,
  * accidents and remarks the 2nd AD writes at wrap.
  */
-export const ProductionReportView: React.FC<{ days: ProductionDay[] }> = ({ days }) => {
+export const ProductionReportView: React.FC<{ days: ProductionDay[]; initialDayId?: string | null }> = ({ days, initialDayId }) => {
   const { project, runCommand } = useFloorPlan();
-  const [dayId, setDayId] = useState<string | null>(() => project.continuityDayFilterId ?? days[0]?.id ?? null);
+  const [dayId, setDayId] = useState<string | null>(() => initialDayId ?? project.continuityDayFilterId ?? days[0]?.id ?? null);
   const day = days.find((candidate) => candidate.id === dayId) ?? days[0];
 
   const report = useMemo(
@@ -130,6 +131,12 @@ export const ProductionReportView: React.FC<{ days: ProductionDay[] }> = ({ days
           columns: [{ header: 'Shot', widthFrac: 20 }, { header: 'Name', widthFrac: 80 }],
           rows: report.shotsNotShot.map((shot) => [shot.shotNumber ?? '', shot.name ?? '']),
           emptyText: 'Every planned shot has takes.',
+        },
+        {
+          heading: 'Skipped',
+          columns: [{ header: 'Shot', widthFrac: 20 }, { header: 'Name', widthFrac: 50 }, { header: 'Reason', widthFrac: 30 }],
+          rows: (report.shotsSkipped ?? []).map((shot) => [shot.shotNumber ?? '', shot.name ?? '', shot.reason ?? '—']),
+          emptyText: 'Nothing was skipped.',
         },
         {
           heading: 'Cast (from the Exhibit G sheet)',
@@ -214,6 +221,9 @@ export const ProductionReportView: React.FC<{ days: ProductionDay[] }> = ({ days
         )}
         {report.shotsNotShot.length > 0 && (
           <p className={`text-[11px] mt-1.5 ${muted}`}>Not shot: {report.shotsNotShot.map((shot) => shot.shotNumber).join(', ')}</p>
+        )}
+        {!!report.shotsSkipped?.length && (
+          <p className={`text-[11px] mt-1.5 ${muted}`}>Skipped: {skippedShotsText(report.shotsSkipped ?? [])}</p>
         )}
       </section>
 

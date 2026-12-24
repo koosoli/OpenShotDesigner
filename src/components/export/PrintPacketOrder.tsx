@@ -16,7 +16,7 @@ import type { ChangePacketPages } from '../../domain/printing/pageArrangement';
 export const printSectionLabels = PRINT_SECTION_LABELS;
 const dossierEssentials: BuiltInPrintSection[] = ['productioncover', 'synopsis', 'treatment', 'noteofintent'];
 
-export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPreview, onSingle, onPrintPdf, onImport, revision, onPreviewFolder, onFormat, hasLogo, onPageLayout, onArrangePages, children }: {
+export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPreview, onSingle, onPrintPdf, onImport, revision, onPreviewFolder, onFormat, hasLogo, onPageLayout, onArrangePages, onClientPlan, children }: {
   title: string;
   folder: ProductionFolder;
   onChange: (sections: string[], moved?: string) => void;
@@ -31,6 +31,8 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
   hasLogo?: boolean;
   onPageLayout: (section: string, page: number, layout: PrintPageLayoutOverride) => void;
   onArrangePages: (change: ChangePacketPages) => void;
+  /** Open the client production plan preset; absent while it is already open. */
+  onClientPlan?: () => void;
   children: (section: string) => ReactNode;
 }) {
   const { sections, placements = {}, pdfs = [] } = folder;
@@ -148,6 +150,10 @@ export function PrintPacketOrder({ title, folder, onChange, onPlacement, onPrevi
           }} className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium hover:bg-surface-hover">
             <Plus size={15} /> Add dossier essentials
           </button>
+          {onClientPlan && <button type="button" onClick={onClientPlan}
+            className="inline-flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-xs font-medium hover:bg-surface-hover">
+            <Files size={15} /> Client production plan preset
+          </button>}
         </div>
         <input type="search" aria-label="Find a print section" placeholder="Find a section" value={search}
           onChange={(event) => setSearch(event.currentTarget.value)}

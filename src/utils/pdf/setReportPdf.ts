@@ -31,6 +31,7 @@
  * `sanitizePdfText` via the shared shell and table renderer.
  */
 
+import { skippedShotsText } from '../../domain/reports/dayProgress';
 import {
   addPdfPage,
   createPdfDocument,
@@ -438,6 +439,10 @@ const drawDailyReport = (
     }
   }
   placed = { page: placed.page, cursorY: placed.cursorY - SECTION_GAP + BLOCK_GAP };
+
+  if (report.shotsSkipped?.length) {
+    placed = drawKeyValue(ctx, placed, `Skipped (${report.shotsSkipped.length})`, skippedShotsText(report.shotsSkipped ?? []));
+  }
 
   if (report.shotsUnscheduled.length > 0) {
     placed = drawSectionTitle(ctx, placed, 'Shot but not scheduled');

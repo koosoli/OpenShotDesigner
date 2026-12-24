@@ -26,7 +26,7 @@ interface PersonAvatarProps {
 export const PersonAvatar: React.FC<PersonAvatarProps> = ({
   person,
   size = 32,
-  fallbackClassName = 'bg-slate-500/20 text-slate-400',
+  fallbackClassName = 'bg-slate-500/20 text-ink',
   className = '',
 }) => {
   const src = useAssetImageSrc(person.headshotAssetId);

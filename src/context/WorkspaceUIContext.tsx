@@ -45,6 +45,11 @@ import type { ReactNode } from 'react';
 
 /** The panel showing in the right-hand dock. */
 export type RightTab =
+  | 'story'
+  | 'overview'
+  | 'bible'
+  | 'interviews'
+  | 'delivery'
   | 'shots'
   | 'storyboard'
   | 'script'
@@ -67,6 +72,9 @@ export type RightTab =
 /** Which sheet the export & print studio opens on. */
 export type ExportSection = import('../domain/printing/productionFolder').BuiltInPrintSection | 'combined';
 
+/** A ready-made folder the studio can open on without touching the saved one. */
+export type ExportPreset = 'client-plan';
+
 export type Theme = 'dark' | 'neutral-dark' | 'light';
 
 const nextTheme: Record<Theme, Theme> = {
@@ -74,6 +82,8 @@ const nextTheme: Record<Theme, Theme> = {
   dark: 'neutral-dark',
   'neutral-dark': 'light',
 };
+
+export interface RecordFocus { kind: 'character' | 'person'; id: string }
 
 export interface WorkspaceUIContextType {
   theme: Theme;
@@ -100,12 +110,18 @@ export interface WorkspaceUIContextType {
   closeDashboard: () => void;
 
 
+  /** A record another workspace asked to be shown; the target panel clears it. */
+  recordFocus: RecordFocus | null;
+  openRecord: (focus: RecordFocus) => void;
+  clearRecordFocus: () => void;
+
   viewfinderFrame: { cameraId: string; shotId: string; slotKey: string } | null;
   setViewfinderFrame: (frame: WorkspaceUIContextType['viewfinderFrame']) => void;
 
   isExportModalOpen: boolean;
   exportSection: ExportSection;
-  openExportModal: (section?: ExportSection) => void;
+  exportPreset: ExportPreset | null;
+  openExportModal: (section?: ExportSection, preset?: ExportPreset) => void;
   setExportSection: (section: ExportSection) => void;
   closeExportModal: () => void;
 }
@@ -180,12 +196,23 @@ export const WorkspaceUIProvider = ({
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [exportSection, setExportSection] = useState<ExportSection>('combined');
 
+  const [exportPreset, setExportPreset] = useState<ExportPreset | null>(null);
+
+  const [recordFocus, setRecordFocus] = useState<RecordFocus | null>(null);
+  const openRecord = useCallback((focus: RecordFocus) => {
+    setRecordFocus(focus);
+    setActiveRightTab(focus.kind === 'character' ? 'bible' : 'contacts');
+    setRightPanelOpen(true);
+  }, []);
+  const clearRecordFocus = useCallback(() => setRecordFocus(null), []);
+
   const openDashboard = useCallback(() => setIsDashboardOpen(true), []);
   const closeDashboard = useCallback(() => setIsDashboardOpen(false), []);
   const closeExportModal = useCallback(() => setIsExportModalOpen(false), []);
 
-  const openExportModal = useCallback((section?: ExportSection) => {
+  const openExportModal = useCallback((section?: ExportSection, preset?: ExportPreset) => {
     if (section) setExportSection(section);
+    setExportPreset(preset ?? null);
     setIsExportModalOpen(true);
   }, []);
 
@@ -201,6 +228,9 @@ export const WorkspaceUIProvider = ({
       setActiveRightTab,
       isRightPanelOpen,
       setRightPanelOpen,
+      recordFocus,
+      openRecord,
+      clearRecordFocus,
       quickSearchOpen,
       setQuickSearchOpen,
       isDashboardOpen,
@@ -210,6 +240,7 @@ export const WorkspaceUIProvider = ({
       setViewfinderFrame,
       isExportModalOpen,
       exportSection,
+      exportPreset,
       openExportModal,
       setExportSection,
       closeExportModal,
@@ -220,6 +251,9 @@ export const WorkspaceUIProvider = ({
       toggleTheme,
       activeRightTab,
       isRightPanelOpen,
+      recordFocus,
+      openRecord,
+      clearRecordFocus,
       quickSearchOpen,
       isDashboardOpen,
       openDashboard,
@@ -227,6 +261,7 @@ export const WorkspaceUIProvider = ({
       viewfinderFrame,
       isExportModalOpen,
       exportSection,
+      exportPreset,
       openExportModal,
       closeExportModal,
     ],

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations';
@@ -18,6 +19,7 @@ test('aims a fixture independently, supports undo/redo and retains aim after rel
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Fixture beam aim');
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.getByRole('button', { name: 'Declutter Floor Plan', exact: true }).click();
   await page.getByRole('button', { name: 'Light beams', exact: true }).click();
   const fixture = page.locator('#floor-plan-canvas-container .fixture-softbox-dome').first();

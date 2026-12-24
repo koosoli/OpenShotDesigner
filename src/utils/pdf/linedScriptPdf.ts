@@ -38,6 +38,7 @@ import type { PdfHeaderLogo } from './document';
 import { embedScriptFonts, type ScriptFonts } from './scriptFonts';
 import type { ScriptTextStyle } from '../../types';
 import { styleRuns, uppercaseScriptText } from '../../domain/script/editing';
+import { coverageSegments, showsHighlights, showsLines, type CoverageView } from '../../domain/script/coverage';
 import { hasTitlePageContent, paginateScreenplay, resolveTitlePage, screenplayLayoutOptions } from '../../domain/script';
 import type { ScreenplayLayout, ScreenplayTitlePage } from '../../domain/script';
 import { degrees, rgb } from 'pdf-lib';
@@ -95,6 +96,8 @@ export interface LinedScriptPdfInput {
   showSceneNumbers?: boolean;
   /** Shot linings drawn in the right margin; lines need `id`s to be found. */
   marks?: LinedScriptPdfMark[];
+  /** Coverage as highlighted words, lining lines (the default), both or neither. */
+  coverage?: CoverageView;
 }
 
 /** One shot's lining: a vertical line beside the lines it covers, with its number in a bubble. */
@@ -102,6 +105,9 @@ export interface LinedScriptPdfMark {
   startLineId: string;
   endLineId: string;
   label: string;
+  /** Character offsets inside the first / last line, for highlighting part of a line. */
+  startOffset?: number;
+  endOffset?: number;
   /** Stroke colour, #rrggbb. */
   color?: string;
   /** The shot carries on past the end of the range: an arrowhead instead of a crossbar. */
@@ -353,6 +359,8 @@ const drawLinings = (
   ctx: PdfDocumentContext, fonts: ScriptFonts, page: PDFPage,
   laid: { lines: Array<{ index: number; row: number }> },
   placed: readonly PlacedMark[], laneCount: number, baselineOf: (row: number) => number,
+  /** False with highlights alone: each shot keeps its numbered bubble, without the stroke. */
+  strokes: boolean,
 ): void => {
   if (!laid.lines.length || !placed.length) return;
   const available = ctx.pageWidth - (ctx.margins.left + ctx.contentWidth + LINING_START) - 8;
@@ -381,6 +389,19 @@ const drawLinings = (
       ? covered.filter(([index]) => index >= entry.wavyFrom! && index <= entry.wavyTo!) : [];
     const wavyTop = wavy.length ? Math.max(...wavy.map(([, r]) => r.top)) : undefined;
     const wavyBottom = wavy.length ? Math.min(...wavy.map(([, r]) => r.bottom)) : undefined;
+    const bubble = () => {
+      if (!startsHere) return;
+      const label = fonts.clean(entry.mark.label);
+      const size = 7;
+      const width = fonts.bold.widthOfTextAtSize(label, size);
+      const radius = Math.max(4.5, width / 2 + 2);
+      page.drawCircle({ x, y: top + radius, size: radius, borderColor: color, borderWidth: 0.8, color: rgb(1, 1, 1) });
+      page.drawText(label, { x: x - width / 2, y: top + radius - size / 3, size, font: fonts.bold, color });
+    };
+    if (!strokes) {
+      bubble();
+      continue;
+    }
     const straight = (from: number, to: number) => {
       if (from - to > 0.5) page.drawLine({ start: { x, y: from }, end: { x, y: to }, thickness: 0.9, color });
     };
@@ -404,14 +425,7 @@ const drawLinings = (
       page.drawLine({ start: { x: x - 3, y: bottom + 4 }, end: { x, y: bottom }, thickness: 0.9, color });
       page.drawLine({ start: { x: x + 3, y: bottom + 4 }, end: { x, y: bottom }, thickness: 0.9, color });
     }
-    if (startsHere) {
-      const label = fonts.clean(entry.mark.label);
-      const size = 7;
-      const width = fonts.bold.widthOfTextAtSize(label, size);
-      const radius = Math.max(4.5, width / 2 + 2);
-      page.drawCircle({ x, y: top + radius, size: radius, borderColor: color, borderWidth: 0.8, color: rgb(1, 1, 1) });
-      page.drawText(label, { x: x - width / 2, y: top + radius - size / 3, size, font: fonts.bold, color });
-    }
+    bubble();
   }
 };
 
@@ -506,6 +520,11 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
     : [];
   const laneCount = placedMarks.reduce((max, entry) => Math.max(max, entry.lane + 1), 0);
 
+  const coverage = input.coverage ?? 'lines';
+  const segments = showsHighlights(coverage) && input.marks?.length
+    ? coverageSegments(printLines.map((line, index) => ({ ...line, id: line.id ?? `pdf-line-${index}` })), input.marks)
+    : null;
+
   const sourceCursors = new Map<number, number>();
   pagination.pages.forEach((laid, pageIndex) => {
     const page = addPdfPage(ctx);
@@ -538,8 +557,25 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
       const y = baselineOf(line.row);
       if (text) {
         let x = ctx.margins.left + line.col * COURIER_CHAR_WIDTH;
+        // Where this printed row starts in its source paragraph.
+        const start = line.kind === 'body' && source ? source.text.indexOf(line.text, sourceCursors.get(line.index) ?? 0) : -1;
+        if (start >= 0) {
+          sourceCursors.set(line.index, start + line.text.length);
+          // Highlighter ink first, so the words print over it. As on screen: one
+          // wash for the most specific shot, thin rules for the others.
+          for (const segment of segments?.get(source.id ?? `pdf-line-${line.index}`) ?? []) {
+            const from = Math.max(0, segment.start - start);
+            const to = Math.min(line.text.length, segment.end - start);
+            if (to <= from) continue;
+            const box = { x: x + from * COURIER_CHAR_WIDTH, width: (to - from) * COURIER_CHAR_WIDTH };
+            const top = segment.marks[segment.marks.length - 1];
+            page.drawRectangle({ ...box, y: y - 3, height: SCRIPT_LINE_HEIGHT, color: parseColor(top.color), opacity: 0.24 });
+            segment.marks.slice(0, -1).forEach((mark, i) => page.drawRectangle({
+              ...box, y: y - 3 + i * 2, height: 1.2, color: parseColor(mark.color),
+            }));
+          }
+        }
         if (line.kind === 'body' && source?.styles?.length) {
-          const start = source.text.indexOf(line.text, sourceCursors.get(line.index) ?? 0);
           if (start < 0) throw new Error('Cannot map screenplay formatting onto the printed page.');
           const spans = source.styles.map((s) => ({ ...s, start: s.start - start, end: s.end - start }));
           for (const run of styleRuns(line.text, spans)) {
@@ -551,7 +587,6 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
             x += width;
           }
           if (line.suffix) page.drawText(fonts.clean(line.suffix), { x, y, size: COURIER_SIZE, font: bold ? fonts.bold : fonts.regular });
-          sourceCursors.set(line.index, start + line.text.length);
         } else {
           page.drawText(text, { x, y, size: COURIER_SIZE, font: bold ? fonts.bold : fonts.regular });
         }
@@ -565,7 +600,7 @@ export const createLinedScriptPdf = async (input: LinedScriptPdfInput): Promise<
       }
       if (line.kind === 'body' && source?.revised) drawRevisionMark(ctx, page, y);
     }
-    drawLinings(ctx, fonts, page, laid, placedMarks, laneCount, baselineOf);
+    if (coverage !== 'none') drawLinings(ctx, fonts, page, laid, placedMarks, laneCount, baselineOf, showsLines(coverage));
   });
 
   return finalizePdfDocument(ctx);

@@ -17,7 +17,7 @@ const folder: ProductionFolder = {
 describe('production folder', () => {
   it('migrates schema 49 and accepts portable 3D framing and shot-list settings', () => {
     const previous = { ...createProject({ title: 'Winter unit' }), schemaVersion: 49, productionFolder: folder };
-    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 55 });
+    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 57 });
     const sceneView = { angle: 90, tilt: 45, zoom: 2, panX: .25, panY: 0, lighting: true, bounce: false, ambient: .4, lightTilt: 20 };
     const options = { ...folder.options, floorplan: { blueprint: false, scene3d: true, sceneView },
       shotlist: { thumbnails: true, thumbnailSize: 'XL' as const } };
@@ -30,7 +30,7 @@ describe('production folder', () => {
 
   it('preserves legacy project content and clones page overrides against new PDF and day IDs', () => {
     const previous = { ...createProject({ title: 'Winter unit' }), schemaVersion: 48, productionFolder: folder };
-    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 55 });
+    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 57 });
     const source = { ...folder, sections: [...folder.sections, 'callsheets'], callSheetDayIds: ['day-old'],
       pageArrangement: { order: [{ section: annexId, page: 2 }], removed: [{ section: 'callsheets', dayId: 'day-old', page: 1 }] } };
     expect(isProductionFolder(source)).toBe(true);
@@ -45,21 +45,21 @@ describe('production folder', () => {
 
   it('migrates schema 47 and remaps individual sheet settings on imported PDFs', () => {
     const previous = { ...createProject({ title: 'Winter unit' }), schemaVersion: 47, productionFolder: folder };
-    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 55 });
+    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 57 });
     const copy = cloneProductionFolder({ ...folder, pageLayouts: { [annexId]: { '2': { orientation: 'portrait', scale: .8 } } } });
     expect(copy.pageLayouts?.[copy.pdfs![0].id]?.['2']).toEqual({ orientation: 'portrait', scale: .8 });
     expect(isProductionFolder(copy)).toBe(true);
   });
   it('migrates schema 46 without changing the existing order or attached PDFs', () => {
     const previous = { ...createProject({ title: 'Winter unit' }), schemaVersion: 46, productionFolder: folder };
-    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 55 });
+    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 57 });
   });
 
   it('migrates schema 45 exactly, including existing writer blocks', () => {
     const previous = createProject({ title: 'Winter unit' });
     previous.schemaVersion = 45;
     previous.productionDocuments = { intent: [{ kind: 'heading', runs: [{ text: 'Follow the rehearsals' }] }] };
-    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 55 });
+    expect(migrateProject(previous).project).toEqual({ ...previous, schemaVersion: 57 });
   });
 
   it('keeps PDF references in project packages and remaps them during a copy', () => {

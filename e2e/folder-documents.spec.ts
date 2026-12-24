@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { strToU8, zipSync } from 'fflate';
-import { openWorkspace } from './workspace';
+import { openWorkspace, openFloorPlan } from './workspace';
 
 const { PDFDocument } = createRequire(import.meta.url)('pdf-lib/dist/pdf-lib.js') as typeof import('pdf-lib');
 const word = {
@@ -23,6 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByLabel('Production title', { exact: true }).fill('External files');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
 });
 
 test('append editable Word text without replacing the existing draft', async ({ page }) => {

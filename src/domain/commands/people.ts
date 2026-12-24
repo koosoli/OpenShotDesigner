@@ -42,6 +42,14 @@ const castOf = (project: Project): CastAssignment[] => project.castAssignments ?
 const nameOf = (person: Person | undefined, fallbackId: string): string =>
   person?.displayName?.trim() || `contact ${fallbackId.slice(0, 8)}`;
 
+/** Director and DP names are mirrored onto the project, so a rename has to follow. */
+export const renamedHeadFields = (project: Project, people: Person[], personId: string): Partial<Project> => {
+  const before = peopleOf(project).find((person) => person.id === personId);
+  const after = people.find((person) => person.id === personId);
+  if (!before || before.displayName === after?.displayName) return {};
+  return projectHeadFieldsFor(people);
+};
+
 export interface UpsertPersonInput {
   person: Person;
 }
@@ -57,7 +65,7 @@ export const upsertPersonCommand = (
   const existing = peopleOf(project).some((person) => person.id === input.person.id);
   const people = upsertPerson(peopleOf(project), input.person);
   return {
-    project: { ...project, people },
+    project: { ...project, ...renamedHeadFields(project, people, input.person.id), people },
     meta: {
       type: 'upsertPerson',
       entityId: input.person.id,
@@ -117,6 +125,14 @@ export const removePersonCommand = (
   const clearedPickups = (project.productionDays ?? []).filter((day) =>
     day.callSheet?.pickups?.some((pickup) => pickup.personId === input.personId),
   ).length;
+  // On-camera entries outlive the contact (they carry releases), so they keep
+  // what the contact last said and lose only the link.
+  const onCamera = project.onCamera?.map((entry) => {
+    if (entry.personId !== input.personId) return entry;
+    const role = removed.role ?? entry.role;
+    const organisation = removed.company ?? entry.organisation;
+    return { ...entry, personId: undefined, name: removed.displayName, ...(role ? { role } : {}), ...(organisation ? { organisation } : {}) };
+  });
   const references = clearedCast + clearedLocations + clearedTasks + clearedPickups;
 
   /**
@@ -136,6 +152,7 @@ export const removePersonCommand = (
     project: {
       ...project,
       ...headPatch,
+      ...(onCamera ? { onCamera } : {}),
       people: next.people,
       castAssignments: next.castAssignments,
       locations: next.locations as Project['locations'],
@@ -204,6 +221,24 @@ export const assignCastCommand = (
         : `Vacate ${characterName}`,
     },
   };
+};
+
+export interface CastNewActorInput {
+  characterId: string;
+  personId: string;
+  name: string;
+  age?: string;
+  characters?: Project['characters'];
+}
+
+/** Add a new contact and cast them, as one undo step. */
+export const castNewActorCommand = (project: Project, input: CastNewActorInput): CommandResult => {
+  if (!input.name.trim()) throw new Error('castNewActor: the actor needs a name.');
+  const age = input.age?.trim();
+  const added = upsertPersonCommand(project, {
+    person: { id: input.personId, displayName: input.name, kind: 'cast', department: 'Cast', ...(age ? { age } : {}) },
+  });
+  return assignCastCommand(added.project, input);
 };
 
 export interface SetCastNumberInput {

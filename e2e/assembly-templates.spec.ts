@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { unzipSync, strFromU8 } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
@@ -10,6 +11,7 @@ test('places the classroom from the drawing toolbar and Shift+Space and reloads 
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Classroom templates');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.getByRole('complementary', { name: 'Drawing tools' }).getByRole('button', { name: 'Templates', exact: true }).click();
   const templates = page.getByRole('region', { name: 'Floor plan templates' });
   await templates.getByRole('button', { name: /Classroom · 24 seats/ }).click();

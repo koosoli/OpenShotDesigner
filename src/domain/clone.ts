@@ -470,6 +470,80 @@ export const cloneProjectWithNewIds = (
 
   if (project.productionFolder) next.productionFolder = cloneProductionFolder(project.productionFolder, dayIdMap);
 
+  // Day results name shots, which were reissued above.
+  project.productionDays?.forEach((day, index) => {
+    const cloned = next.productionDays?.[index];
+    if (cloned && day.shotResults) {
+      cloned.shotResults = day.shotResults.flatMap((entry) => {
+        const shotId = remap(shotIdMap, entry.shotId);
+        return shotId ? [{ ...entry, shotId }] : [];
+      });
+    }
+  });
+
+  // v57 records: fresh ids, with character, person and on-camera links followed.
+  const copiedCharacters = new Map((project.characters ?? []).map((character, index) => [character.id, next.characters![index].id]));
+  const copiedPeople = new Map((project.people ?? []).map((person, index) => [person.id, next.people![index].id]));
+  const onCameraIds = new Map((project.onCamera ?? []).map((person) => [person.id, createId('oncamera')]));
+  if (project.characterProfiles) {
+    next.characterProfiles = project.characterProfiles.map((profile) => ({
+      ...profile,
+      characterId: remapRequired(copiedCharacters, profile.characterId),
+      ...(profile.imageIds ? { imageIds: [...profile.imageIds] } : {}),
+    }));
+  }
+  if (project.brief) {
+    next.brief = { ...structuredClone(project.brief), contactPersonId: remap(copiedPeople, project.brief.contactPersonId) };
+  }
+  if (project.worldNotes) next.worldNotes = project.worldNotes.map((note) => ({ ...note, id: createId('world') }));
+  if (project.referenceLinks) next.referenceLinks = project.referenceLinks.map((link) => ({ ...link, id: createId('reflink') }));
+  if (project.onCamera) {
+    next.onCamera = project.onCamera.map((person) => ({
+      ...person,
+      id: remapRequired(onCameraIds, person.id),
+      ...(person.personId ? { personId: remap(copiedPeople, person.personId) } : {}),
+    }));
+  }
+  if (project.interviews) {
+    next.interviews = project.interviews.map((interview) => ({
+      ...interview,
+      id: createId('interview'),
+      ...(interview.onCameraId ? { onCameraId: remap(onCameraIds, interview.onCameraId) } : {}),
+      questions: (interview.questions ?? []).map((question) => ({ ...question, id: createId('question') })),
+    }));
+  }
+  if (project.deliverables) next.deliverables = project.deliverables.map((item) => ({ ...item, id: createId('deliverable') }));
+
+  // Story beats point at scenes (heading line ids) and characters; both were
+  // reissued above. Beat ids are reissued too, and the links follow them.
+  if (project.storyBoard) {
+    const beatIds = new Map(project.storyBoard.beats.map((beat) => [beat.id, createId('beat')]));
+    const characterIds = new Map((project.characters ?? []).map((character, index) => [character.id, next.characters![index].id]));
+    const actIds = new Map(project.storyBoard.acts.map((act) => [act.id, createId('storyact')]));
+    const canvasIds = new Map((project.storyBoard.canvases ?? []).map((canvas) => [canvas.id, createId('storycanvas')]));
+    const onCanvas = (canvasId: string | undefined) => (canvasId ? { canvasId: remapRequired(canvasIds, canvasId) } : {});
+    next.storyBoard = {
+      ...project.storyBoard,
+      ...(project.storyBoard.canvases
+        ? { canvases: project.storyBoard.canvases.map((canvas) => ({ ...canvas, id: remapRequired(canvasIds, canvas.id) })) }
+        : {}),
+      acts: project.storyBoard.acts.map((act) => ({ ...act, id: remapRequired(actIds, act.id), ...onCanvas(act.canvasId) })),
+      beats: project.storyBoard.beats.map((beat) => ({
+        ...beat,
+        id: remapRequired(beatIds, beat.id),
+        ...onCanvas(beat.canvasId),
+        ...(beat.collapsedInto ? { collapsedInto: remapRequired(actIds, beat.collapsedInto) } : {}),
+        ...(beat.sceneIds ? { sceneIds: beat.sceneIds.map((id) => remapRequired(lineIdMap, id)) } : {}),
+        ...(beat.characterIds ? { characterIds: beat.characterIds.map((id) => remapRequired(characterIds, id)) } : {}),
+      })),
+      links: project.storyBoard.links.map((link) => ({
+        id: createId('storylink'),
+        from: remapRequired(beatIds, link.from),
+        to: remapRequired(beatIds, link.to),
+      })),
+    };
+  }
+
   // Actor markers and binder notes both reference project-level script
   // characters; follow the character id remap (same collection order, so zip
   // old → new ids). Hoisted out of the block below because the binder needs it

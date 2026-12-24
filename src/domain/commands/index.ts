@@ -152,3 +152,5 @@ export type {
 } from './connections';
 export { linkSetupToSceneCommand, setupsOutOfStep, syncSetupsWithScriptCommand } from './scriptSetups';
 export type { LinkSetupToSceneInput, SyncSetupsWithScriptInput } from './scriptSetups';
+export { setStoryBoardCommand } from './story';
+export { setProjectSectionCommand } from './projectSection';

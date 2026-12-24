@@ -1,0 +1,64 @@
+import React, { useState } from 'react';
+import { CalendarPlus } from 'lucide-react';
+import { useFloorPlan } from '../../context/FloorPlanContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { addScheduleBlockCommand } from '../../domain/commands/schedule';
+import { interviewScheduleBlock, interviewSlotLabel } from '../../domain/client/interviews';
+import type { Interview } from '../../domain/client/types';
+import { requestScheduleView } from '../../utils/uiPrefs';
+import { fieldClass, primaryButton, toolButton } from './fields';
+
+/** Book this interview on a shooting day as a strip, which the call sheet prints. */
+export const SlotForm: React.FC<{ interview: Interview }> = ({ interview }) => {
+  const { project, runCommand } = useFloorPlan();
+  const { setActiveRightTab } = useWorkspaceUI();
+  const days = project.productionDays ?? [];
+  const [dayId, setDayId] = useState('');
+  const [minutes, setMinutes] = useState('45');
+  const day = days.find((candidate) => candidate.id === dayId) ?? days[0];
+  const label = interviewSlotLabel(interview);
+  const slots = new Set((project.scheduleBlocks ?? []).filter((block) => block.kind === 'manual' && block.label === label).map((block) => block.id));
+  const booked = days.filter((candidate) => candidate.scheduleBlockIds.some((id) => slots.has(id)));
+
+  const openSchedule = (view: 'stripboard' | 'callsheets') => {
+    requestScheduleView(view);
+    setActiveRightTab('schedule');
+  };
+
+  if (!day) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 text-sm text-ink-muted">
+        There are no shooting days yet.
+        <button type="button" className={toolButton} onClick={() => openSchedule('stripboard')}>Open the schedule</button>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        runCommand(addScheduleBlockCommand, { block: interviewScheduleBlock(interview, Number(minutes)), dayId: day.id }, { domain: 'schedule' });
+      }}
+    >
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+        Shooting day
+        <select className={fieldClass} value={day.id} onChange={(event) => setDayId(event.target.value)}>
+          {days.map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}{candidate.date ? ` · ${candidate.date}` : ''}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+        Minutes
+        <input type="number" min={5} step={5} className={`${fieldClass} w-24`} value={minutes} onChange={(event) => setMinutes(event.target.value)} />
+      </label>
+      <button type="submit" className={primaryButton}><CalendarPlus className="size-3.5" /> Add slot</button>
+      {booked.length > 0 && (
+        <p role="status" className="flex w-full flex-wrap items-center gap-2 text-xs text-ink-muted">
+          On the call sheet for {booked.map((candidate) => candidate.name).join(', ')}.
+          <button type="button" className="min-h-9 font-semibold text-accent-ink hover:underline" onClick={() => openSchedule('callsheets')}>View call sheets</button>
+        </p>
+      )}
+    </form>
+  );
+};

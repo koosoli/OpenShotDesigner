@@ -51,6 +51,25 @@ const unzipExport = async (blob: Blob): Promise<Record<string, Uint8Array>> =>
   unzipSync(new Uint8Array(await blobToBytes(blob)));
 
 describe('project package v2 (ZIP)', () => {
+  it.each([
+    ['v1', exportProjectPackage, parseProjectPackage],
+    ['v2', exportProjectPackageV2, parseProjectPackageV2],
+  ] as const)('packs cover, character and release files (%s)', async (_, pack, parse) => {
+    const store = createIdbAssetStore();
+    const ids: string[] = [];
+    for (const byte of [1, 2, 3, 4]) ids.push((await store.put(new Blob([new Uint8Array([byte, 9])]), { mimeType: 'image/png' })).id);
+    const [cover, face, release, form] = ids;
+    const project = makeProjectWithAsset(cover);
+    project.moodBoards = [];
+    project.coverImageId = cover;
+    project.characterProfiles = [{ characterId: 'c', imageIds: [face] }];
+    project.onCamera = [{ id: 'o', name: 'Sam', release: 'signed', releaseAssetId: release }];
+    project.releaseForm = { name: 'form.pdf', assetId: form };
+
+    const parsed = await parse(await pack(project));
+    expect(parsed.assets.map((asset) => asset.id).sort()).toEqual([...ids].sort());
+  });
+
   it('round-trips export -> parse -> import with byte-faithful assets', async () => {
     const store = createIdbAssetStore();
     const bytes = new Uint8Array([0, 1, 2, 250, 251, 255]);

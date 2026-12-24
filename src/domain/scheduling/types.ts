@@ -21,6 +21,14 @@ export interface CallSheetIssueRevision {
   acknowledgements: CallSheetAcknowledgement[];
 }
 
+/** How a scheduled shot ended on the day, as ticked on the call sheet or on set. */
+export interface ShotDayResult {
+  shotId: string;
+  result: 'done' | 'skipped';
+  /** Why it was skipped, e.g. "Rain". */
+  reason?: string;
+}
+
 export interface ProductionDay {
   id: string;
   /** ISO date string (yyyy-mm-dd), optional so planning can start undated. */
@@ -125,6 +133,8 @@ export interface ProductionDay {
     issues?: CallSheetIssueRevision[];
   };
   scheduleBlockIds: string[];
+  /** v57: shots ticked done or skipped on this day. */
+  shotResults?: ShotDayResult[];
 }
 
 export interface ProductionCalendarEvent {

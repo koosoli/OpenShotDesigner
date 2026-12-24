@@ -8,6 +8,8 @@ import { isSceneRenderView, type SceneRenderView } from './sceneRenderView';
 import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from './shotListPresentation';
 
 export const PRINT_SECTION_LABELS = {
+  overview: 'Overview', brief: 'Brief', storybeats: 'Story beats', bible: 'Bible',
+  interviews: 'Interviews', delivery: 'Delivery & releases',
   productioncover: 'Production cover', synopsis: 'Synopsis', treatment: 'Treatment',
   noteofintent: 'Note of intent', productionnotes: 'Production notes',
   floorplan: 'Floor Plan Blueprint', shotlist: 'Shot List', storyboard: 'Storyboard',
@@ -29,6 +31,7 @@ export const DEFAULT_PRINT_SECTIONS: BuiltInPrintSection[] = [
 ];
 
 export const PRINT_CATALOG = {
+  'Story and client': ['overview', 'brief', 'storybeats', 'bible', 'interviews', 'delivery'],
   'Production documents': ['productioncover', 'synopsis', 'treatment', 'noteofintent', 'productionnotes', 'moodboard', 'crew', 'locationreport', 'budgetreport', 'taskreport'],
   'Plans and coverage': ['floorplan', 'shotlist', 'storyboard', 'coverage'],
   'Script': ['linedscript', 'avscript', 'sides', 'scriptreports'],

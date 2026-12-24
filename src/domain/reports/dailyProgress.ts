@@ -80,6 +80,8 @@ export interface DailyProgressReport {
   shotsAttempted: number;
   /** Planned shots with no takes at all — the gap list. */
   shotsNotShot: ChecklistShot[];
+  /** Planned shots marked skipped on the day, with the reason given. */
+  shotsSkipped?: Array<ChecklistShot & { reason?: string }>;
   /** Shot today without being planned for today: pickups, safeties, inserts. */
   shotsUnscheduled: ChecklistShot[];
 
@@ -277,7 +279,23 @@ export const dailyProgressReport = (
   options: DailyProgressOptions = {},
 ): DailyProgressReport => {
   const tolerance = options.onScheduleToleranceMinutes ?? 15;
-  const checklist = dayChecklist(day.scheduleBlockIds, blocks, sources, allTakes, day.id);
+  const logged = dayChecklist(day.scheduleBlockIds, blocks, sources, allTakes, day.id);
+  // Ticks on the call sheet or on set count alongside the take log.
+  const results = new Map((day.shotResults ?? []).map((entry) => [entry.shotId, entry]));
+  const planned = logged.planned.map((shot) => {
+    const result = results.get(shot.shotId)?.result;
+    return result ? { ...shot, covered: result === 'done', attemptedNotCovered: false } : shot;
+  });
+  const checklist = {
+    ...logged,
+    planned,
+    notShot: planned.filter((shot) => shot.takeCount === 0 && !results.has(shot.shotId)),
+    noGoodTake: planned.filter((shot) => shot.attemptedNotCovered),
+  };
+  const skipped = planned.flatMap((shot) => {
+    const result = results.get(shot.shotId);
+    return result?.result === 'skipped' ? [{ ...shot, ...(result.reason ? { reason: result.reason } : {}) }] : [];
+  });
   const dayTakes = allTakes.filter((take) => take.productionDayId === day.id);
 
   const coveredShotIds = new Set(
@@ -366,6 +384,7 @@ export const dailyProgressReport = (
     shotsCovered: coveredShotIds.size,
     shotsAttempted: checklist.noGoodTake.length,
     shotsNotShot: checklist.notShot,
+    ...(skipped.length ? { shotsSkipped: skipped } : {}),
     shotsUnscheduled: checklist.unscheduled,
 
     takesLogged: dayTakes.length,

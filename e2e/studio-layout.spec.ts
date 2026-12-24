@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 
 test('navigate settings, pin a workspace and switch shot layouts beside the plan', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/');
   await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
+  await openFloorPlan(page);
   await page.getByLabel('Jump to plan settings').selectOption({ label: 'Layers' });
   const layers = page.locator('[data-settings-section="Layers"]');
   await expect(layers).toHaveAttribute('aria-expanded', 'true');
@@ -48,10 +50,12 @@ test('filter the library, resume a plan and restore its panels after focusing', 
   await expect(library.getByText('Continue', { exact: true })).toBeVisible();
   await library.getByLabel('Production title', { exact: true }).fill('Studio test');
   await library.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.getByRole('button', { name: 'Project library', exact: true }).click();
   await search.fill('studio TEST');
   await expect(library.locator('.library-project')).toHaveCount(1);
   await library.getByText('Continue', { exact: true }).click();
+  await openFloorPlan(page);
 
   const focus = page.getByRole('button', { name: 'Focus floor plan' });
   const rail = page.getByRole('navigation', { name: 'Production navigator' });
@@ -77,6 +81,7 @@ test('phone drawing tools remain reachable above the inspector sheet', async ({ 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/');
   await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'More tools', exact: true }).click();
   const drawing = page.getByRole('complementary', { name: 'Drawing tools' });

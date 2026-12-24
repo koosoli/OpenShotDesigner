@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { unzipSync, strFromU8 } from 'fflate';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
-import { openWorkspace } from './workspace';
+import { openWorkspace, openFloorPlan } from './workspace';
 import { FULL_PAGE_PHOTO_FRAME } from '../src/domain/productionWriting/photoFrame';
 import { createRequire } from 'node:module';
 
@@ -14,6 +14,7 @@ test('crops an uploaded cover photo, positions its title and reopens the package
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Rising tides');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await openWorkspace(page, 'Documents');
   await page.getByText('Photo cover', { exact: true }).click();
   await page.getByRole('button', { name: 'Use template', exact: true }).click();

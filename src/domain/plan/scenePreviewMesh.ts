@@ -1,5 +1,6 @@
 import type { PreviewSolid } from './assetPreview';
 import { prismFaces } from './wallPreview';
+import { smoothShade } from './mannequinMesh';
 import type { ViewfinderPose } from '../camera/viewfinderScene';
 import { faceNormal, previewRgb, type LightBlocker, type PreviewLight, type Vec3 } from './sceneLighting';
 import { previewReflectorBounces } from './previewReflectorBounce';
@@ -35,7 +36,15 @@ const FLOOR_SURFACE = -1;
 const UNKNOWN_SURFACE = -2;
 const point = (p: PreviewSolid['corners'][number]): Vec3 => [p.x, p.y, p.z];
 
+const boundsCache = new WeakMap<readonly PreviewSolid[], { min: Vec3; max: Vec3 }>();
+
 export function sceneBounds(solids: readonly PreviewSolid[]) {
+  let bounds = boundsCache.get(solids);
+  if (!bounds) boundsCache.set(solids, bounds = measureBounds(solids));
+  return bounds;
+}
+
+function measureBounds(solids: readonly PreviewSolid[]) {
   const min: Vec3 = [Infinity, Infinity, Infinity];
   const max: Vec3 = [-Infinity, -Infinity, -Infinity];
   for (const solid of solids) for (const p of solid.corners) {
@@ -55,15 +64,36 @@ function surfaceIndices(solids: readonly PreviewSolid[]) {
 
 /** Lit output keeps position, normal and tint per vertex; light is evaluated per pixel. Unlit output is pre-shaded per face. */
 export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?: SceneLightingOptions): ScenePreviewMesh {
-  const vertices: number[] = [];
   const surfaces = surfaceIndices(solids);
   const sources = new Map(lighting?.lights.map(light => [light.id, light]));
   const dark: Vec3 = [0, 0, 0];
+  // A finite floor, tiled so that its per-pixel light pools and any clipping stay local.
+  const { min, max } = sceneBounds(solids);
+  const width = Math.max(4000, max[0] - min[0] + 4000);
+  const depth = Math.max(4000, max[1] - min[1] + 4000);
+  const countX = Math.min(64, Math.ceil(width / 500));
+  const countY = Math.min(64, Math.ceil(depth / 500));
+  // Written straight into one typed array: a few figures are already millions of floats.
+  let triangleCount = countX * countY * 2;
+  for (const solid of solids) {
+    triangleCount += solid.smooth ? solid.smooth.triangles.length / 3
+      : prismFaces(solid.corners.length / 2).reduce((sum, face) => sum + face.length - 2, 0);
+  }
+  const stride = lighting ? LIT_STRIDE : UNLIT_STRIDE;
+  const vertices = new Float32Array(triangleCount * 3 * stride);
+  let at = 0;
   const addTriangle = (a: Vec3, b: Vec3, c: Vec3, tint: Vec3, surface: number, normal: Vec3, emission = dark) => {
     const shade = .72 + .28 * Math.max(0, -normal[0] * .36 - normal[1] * .48 + normal[2] * .8);
     for (const vertex of [a, b, c]) {
-      if (lighting) vertices.push(...vertex, ...normal, ...tint, surface, ...emission);
-      else vertices.push(...vertex, ...tint.map(v => v * shade));
+      vertices[at++] = vertex[0]; vertices[at++] = vertex[1]; vertices[at++] = vertex[2];
+      if (lighting) {
+        vertices[at++] = normal[0]; vertices[at++] = normal[1]; vertices[at++] = normal[2];
+        vertices[at++] = tint[0]; vertices[at++] = tint[1]; vertices[at++] = tint[2];
+        vertices[at++] = surface;
+        vertices[at++] = emission[0]; vertices[at++] = emission[1]; vertices[at++] = emission[2];
+      } else {
+        vertices[at++] = tint[0] * shade; vertices[at++] = tint[1] * shade; vertices[at++] = tint[2] * shade;
+      }
     }
   };
   for (const solid of solids) {
@@ -74,18 +104,29 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
     // Relative display brightness of a lamp surface. It does not add another light source.
     const emission = source ? source.color.map(channel => channel * source.intensity * 4) as Vec3 : dark;
     const surface = surfaces.get(solid.wallId) ?? UNKNOWN_SURFACE;
+    if (solid.smooth) {
+      const { normals, triangles } = solid.smooth;
+      for (const i of triangles) {
+        const p = points[i], n = normals[i];
+        vertices[at++] = p[0]; vertices[at++] = p[1]; vertices[at++] = p[2];
+        if (lighting) {
+          vertices[at++] = n.x; vertices[at++] = n.y; vertices[at++] = n.z;
+          vertices[at++] = tint[0]; vertices[at++] = tint[1]; vertices[at++] = tint[2];
+          vertices[at++] = surface;
+          at += 3; // No emission: the array starts zeroed.
+        } else {
+          const shade = smoothShade(n.x, n.y, n.z);
+          vertices[at++] = tint[0] * shade; vertices[at++] = tint[1] * shade; vertices[at++] = tint[2] * shade;
+        }
+      }
+      continue;
+    }
     for (const face of prismFaces(points.length / 2)) {
       const a = points[face[0]];
       const normal = faceNormal(a, points[face[1]], points[face[2]]);
       for (let i = 1; i < face.length - 1; i++) addTriangle(a, points[face[i]], points[face[i + 1]], tint, surface, normal, emission);
     }
   }
-  // A finite floor, tiled so that its per-pixel light pools and any clipping stay local.
-  const { min, max } = sceneBounds(solids);
-  const width = Math.max(4000, max[0] - min[0] + 4000);
-  const depth = Math.max(4000, max[1] - min[1] + 4000);
-  const countX = Math.min(64, Math.ceil(width / 500));
-  const countY = Math.min(64, Math.ceil(depth / 500));
   const x0 = (min[0] + max[0] - width) / 2, y0 = (min[1] + max[1] - depth) / 2;
   for (let x = 0; x < countX; x++) for (let y = 0; y < countY; y++) {
     const a: Vec3 = [x0 + x * width / countX, y0 + y * depth / countY, -5];
@@ -105,7 +146,7 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
     });
   }
   return {
-    vertices: new Float32Array(vertices),
+    vertices: at === vertices.length ? vertices : vertices.slice(0, at),
     lit,
   };
 }

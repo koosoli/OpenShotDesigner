@@ -1254,6 +1254,22 @@ export interface Project {
    */
   logisticsDayFilterId?: string;
   moodBoards?: import('../domain/moodboard').MoodBoard[];
+  /** v56: acts, beats and cause-and-effect links (domain/story). */
+  storyBoard?: import('../domain/story/types').StoryBoard;
+  /** v57: wording and defaults only (domain/client). */
+  projectType?: import('../domain/client/types').ProjectType;
+  /** v57: numbering style and camera settings for new shots. */
+  shotDefaults?: import('../domain/shots/defaults').ShotDefaults;
+  /** v57: the project's picture on the overview (asset reference). */
+  coverImageId?: string;
+  brief?: import('../domain/client/types').ProjectBrief;
+  characterProfiles?: import('../domain/client/types').CharacterProfile[];
+  worldNotes?: import('../domain/client/types').WorldNote[];
+  referenceLinks?: import('../domain/client/types').ReferenceLink[];
+  interviews?: import('../domain/client/types').Interview[];
+  onCamera?: import('../domain/client/types').OnCameraPerson[];
+  releaseForm?: import('../domain/client/types').ReleaseForm;
+  deliverables?: import('../domain/client/types').Deliverable[];
   /** Production task board (v13). Optional and absent-safe. */
   taskBoards?: import('../domain/tasks').TaskBoard[];
   tasks?: import('../domain/tasks').Task[];

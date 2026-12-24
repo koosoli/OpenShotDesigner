@@ -83,7 +83,9 @@ export const validateSetup = (
 
   // --- Shot references -----------------------------------------------------
   for (const shot of setup.shots) {
-    if (!cameraIds.has(shot.cameraId)) {
+    // An empty camera is a shot with none assigned (an unplanned shot added on
+    // set, or one detached from its camera), not a broken reference.
+    if (shot.cameraId && !cameraIds.has(shot.cameraId)) {
       issues.push(issue('error', 'DANGLING_CAMERA_REF', `Shot "${shot.name}" references missing camera "${shot.cameraId}".`, shot.id));
     }
     for (const actorId of shot.subjectActorIds || []) {

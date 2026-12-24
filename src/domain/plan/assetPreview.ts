@@ -13,6 +13,7 @@ import { elementElevationMm } from './elevation';
 import { pathAssetPreview } from './pathAssetPreview';
 import { buildPlanArchitecture } from './planArchitecture';
 import { dollyTrackGaugeMm } from './dollyTrackDimensions';
+import { buildMannequin, personDetailFor, type PersonDetail } from './mannequinMesh';
 
 export interface PreviewSolid {
   wallId: string;
@@ -21,6 +22,11 @@ export interface PreviewSolid {
   reflectingWall?: boolean;
   color: string;
   corners: { x: number; y: number; z: number }[];
+  /**
+   * Smooth triangle mesh (people). When present, `corners` are its vertices rather than
+   * a prism; `normals` match them and `triangles` indexes them, anticlockwise from outside.
+   */
+  smooth?: { normals: { x: number; y: number; z: number }[]; triangles: number[] };
 }
 
 const BOX_RIM = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -35,12 +41,13 @@ const ROUND_RIM = Array.from({ length: 24 }, (_, index) => {
  * sit where their beams point.
  */
 export function buildAssetPreview(elements: FloorPlanElement[], layers: PlanLayer[] | undefined, grid: GridSettings,
-  options: { lightTiltDeg?: number } = {}): PreviewSolid[] {
+  options: { lightTiltDeg?: number; personDetail?: PersonDetail } = {}): PreviewSolid[] {
   const scale = convertLength(1, grid.unit, 'mm') / grid.pixelsPerUnit;
   if (!Number.isFinite(scale) || scale <= 0) return [];
   const hidden = new Set(layers?.filter((layer) => !layer.visible).map((layer) => layer.id));
   const hostedOpenings = new Set(elements.some(e => e.type === 'door' || e.type === 'window')
     ? buildPlanArchitecture(elements, layers, grid)?.walls.flatMap(w => w.openings.map(o => o.elementId)) : []);
+  const personDetail = options.personDetail ?? personDetailFor(elements.filter(e => e.type === 'actor').length);
   return elements.flatMap((element) => {
     if (element.visible === false || hidden.has(element.layerId ?? '') || ![element.x, element.y, element.rotation].every(Number.isFinite)) return [];
     const angle = element.rotation * Math.PI / 180;
@@ -95,14 +102,16 @@ export function buildAssetPreview(elements: FloorPlanElement[], layers: PlanLaye
       case 'actor': {
         const sourceHeight = element.heightCm;
         const height = sourceHeight && Number.isFinite(sourceHeight) && sourceHeight > 0 ? sourceHeight * 10 : 1750;
-        const hip = height * (element.isStanding ? .49 : .27);
-        const shoulder = hip + height * .35;
-        return [
-          box(140, 180, 0, hip, '#334155', -85),
-          box(140, 180, 0, hip, '#334155', 85),
-          box(390, 230, hip, shoulder, element.color || '#38bdf8'),
-          box(200, 205, shoulder, shoulder + height * .16, '#e0ac86'),
-        ];
+        return buildMannequin({ heightMm: height, seated: !element.isStanding, color: element.color || '#38bdf8', detail: personDetail })
+          .map((part): PreviewSolid => ({
+            wallId: element.id,
+            color: part.color,
+            corners: part.positions.map(([u, v, z]) => place(u, v, z)),
+            smooth: {
+              normals: part.normals.map(([u, v, z]) => ({ x: u * c - v * s, y: u * s + v * c, z })),
+              triangles: part.triangles,
+            },
+          }));
       }
       case 'prop':
       case 'shape': {

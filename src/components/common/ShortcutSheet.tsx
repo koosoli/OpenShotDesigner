@@ -70,6 +70,8 @@ const GROUPS: Array<{ group: string; items: Array<[string, string]> }> = [
       ['Tab at the end of a line', 'New character after action, parenthetical after dialogue'],
       ['Tab on an empty line · Shift + Tab', 'Change the line’s kind forwards · backwards'],
       ['int. ext. est. i/e on an action line', 'Becomes a scene heading'],
+      ['Ctrl / ⌘ + Shift + S', 'Make a shot from the selected text or current line'],
+      ['Ctrl / ⌘ + G', 'Scene list: filter and jump to a scene'],
       ['Ctrl / ⌘ + D on a character', 'Dual dialogue (beside the speech above)'],
       ['↑ ↓', 'Previous · next line'],
       ['Backspace on an empty line', 'Remove it'],

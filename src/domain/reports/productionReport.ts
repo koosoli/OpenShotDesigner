@@ -76,6 +76,10 @@ export const productionReportToDate = (project: Project, dayId: string): Product
   const takesToDate = takes.filter((take) => take.productionDayId !== undefined && shootingDayIds.has(take.productionDayId));
   for (const take of takesToDate) if (take.isGoodTake === true && take.slateTag === undefined) coveredShots.add(take.shotId);
 
+  for (const day of days.slice(0, index + 1)) {
+    for (const entry of day.shotResults ?? []) if (entry.result === 'done') coveredShots.add(entry.shotId);
+  }
+
   const scenes = (project.scriptScenes ?? []).filter((scene) => !scene.omitted);
   const lengthOf = (sceneNumber: string) => scenes.find((scene) => scene.sceneNumber?.trim() === sceneNumber)?.pageLengthEighths;
   const completedLengths = [...completedScenes].map(lengthOf);

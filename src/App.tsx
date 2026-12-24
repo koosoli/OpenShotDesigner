@@ -82,6 +82,21 @@ const BudgetPanel = lazyWithRetry(() =>
 const TaskBoardPanel = lazyWithRetry(() =>
   import('./components/tasks/TaskBoardPanel').then((m) => ({ default: m.TaskBoardPanel })),
 );
+const OverviewPanel = lazyWithRetry(() =>
+  import('./components/overview/OverviewPanel').then((m) => ({ default: m.OverviewPanel })),
+);
+const BiblePanel = lazyWithRetry(() =>
+  import('./components/bible/BiblePanel').then((m) => ({ default: m.BiblePanel })),
+);
+const InterviewsPanel = lazyWithRetry(() =>
+  import('./components/interviews/InterviewsPanel').then((m) => ({ default: m.InterviewsPanel })),
+);
+const DeliveryPanel = lazyWithRetry(() =>
+  import('./components/delivery/DeliveryPanel').then((m) => ({ default: m.DeliveryPanel })),
+);
+const StoryPanel = lazyWithRetry(() =>
+  import('./components/story/StoryPanel').then((m) => ({ default: m.StoryPanel })),
+);
 const StoryboardPanel = lazyWithRetry(() =>
   import('./components/storyboard/StoryboardPanel').then((m) => ({ default: m.StoryboardPanel })),
 );
@@ -435,6 +450,16 @@ const MainLayout: React.FC = () => {
               <Suspense fallback={<PanelFallback />}>
               {activeRightTab === 'shots' ? (
                 <ShotListPanel />
+              ) : activeRightTab === 'overview' ? (
+                <OverviewPanel />
+              ) : activeRightTab === 'bible' ? (
+                <BiblePanel />
+              ) : activeRightTab === 'interviews' ? (
+                <InterviewsPanel />
+              ) : activeRightTab === 'delivery' ? (
+                <DeliveryPanel />
+              ) : activeRightTab === 'story' ? (
+                <StoryPanel />
               ) : activeRightTab === 'storyboard' ? (
                 <StoryboardPanel />
               ) : activeRightTab === 'script' ? (

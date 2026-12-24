@@ -13,6 +13,7 @@ import { deriveScriptBreakdown, scriptScenesHaveDriftedIds } from '../domain/scr
 import { hasProductionSceneNumbers, normaliseSceneNumbers } from '../domain/script/numbering';
 import { pruneBreakdownScriptLines, screenplayLayoutOptions } from '../domain/script';
 import { editScriptText } from '../domain/script/editing';
+import { rebaseMarkOffsets } from '../domain/script/coverage';
 
 export const useScreenplay = (input: {
   project: Project;
@@ -68,6 +69,7 @@ export const useScreenplay = (input: {
         }),
         locked,
       );
+      const nextById = new Map(numbered.map((line) => [line.id, line]));
       // Derive old/new scene lists so removed headings can be detected.
       //
       // The persisted characters MUST be passed in. `buildCharacterCatalog`
@@ -113,9 +115,10 @@ export const useScreenplay = (input: {
           ...setup,
           // The legacy per-setup copy is cleared so there is one source of truth.
           scriptLines: undefined,
-          scriptMarks: (setup.scriptMarks || []).filter(
-            (mark) => ids.has(mark.startLineId) && ids.has(mark.endLineId)
-          ),
+          scriptMarks: (setup.scriptMarks || [])
+            .filter((mark) => ids.has(mark.startLineId) && ids.has(mark.endLineId))
+            // A lining over part of a line stays on its words as they are edited.
+            .map((mark) => rebaseMarkOffsets(mark, previousById, nextById)),
         })),
         /**
          * Breakdown tags pointing at deleted lines are pruned HERE rather than

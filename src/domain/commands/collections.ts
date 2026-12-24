@@ -7,6 +7,7 @@
  * undo ("Add task board", "Edit power plan") instead of "Update project
  * metadata", and two writes in one tick both land.
  */
+import { renamedHeadFields } from './people';
 import type { Project } from '../../types';
 import type { MoodBoard } from '../moodboard';
 import type { Task, TaskBoard } from '../tasks';
@@ -103,8 +104,9 @@ export const patchPersonCommand = (
 ): CommandResult => {
   const person = (project.people ?? []).find((candidate) => candidate.id === input.personId);
   if (!person) throw new Error(`patchPerson: unknown person id "${input.personId}".`);
+  const people = (project.people ?? []).map((candidate) => (candidate.id === input.personId ? { ...candidate, ...input.updates } : candidate));
   return {
-    project: { ...project, people: (project.people ?? []).map((candidate) => (candidate.id === input.personId ? { ...candidate, ...input.updates } : candidate)) },
+    project: { ...project, ...renamedHeadFields(project, people, input.personId), people },
     meta: { ...meta('patchPerson', input.description ?? `Edit ${person.displayName}`), entityId: person.id },
   };
 };

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { createProject } from '../src/utils/projectLibrary';
 
@@ -16,6 +17,7 @@ test('saves formatted production documents locally and round-trips them through 
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('The rehearsal');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   const writer = await openWriter(page);
   const intent = writer.getByRole('textbox', { name: 'Note of intent' });
   await writer.getByLabel('Document font').selectOption('serif');

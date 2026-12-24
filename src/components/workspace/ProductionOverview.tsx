@@ -21,8 +21,12 @@ export function ProductionOverview({ onChoose, onClose }: {
   }, []);
 
   const groups = [
-    { label: 'Floor plan', modules: [{ id: 'inspector' as const, label: 'Floor plan & Inspector' }] },
-    ...MODULE_PICKER_GROUPS,
+    ...MODULE_PICKER_GROUPS.map(group => ({
+      label: group.label,
+      modules: group.label === 'Shoot prep'
+        ? [{ id: 'inspector' as const, label: 'Floor plan & Inspector' }, ...group.modules]
+        : [...group.modules],
+    })),
   ].map(group => ({
     label: group.label,
     modules: group.modules.filter(({ id, label }) => {

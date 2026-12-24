@@ -143,6 +143,11 @@ interface FloorPlanCanvasProps {
   onPendingPressHandled?: () => void;
 }
 
+/** Half the room a symbol and its label need around its centre, in plan units. */
+const SYMBOL_MARGIN = 45;
+/** A nearly empty plan is shown at a comfortable size, not blown up to fill the window. */
+const MAX_FIT_SCALE = 1.5;
+
 export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = false, onToggleSplit, fitRequested = false, onFitted, fitOnSceneChange = true, pendingPress = null, onPendingPressHandled }) => {
   const { activeSetup, project, selectedElementIds, selectedShotId, highlightedElementId, activeTool, activeShapeType, activeCableType, playback, selectElement, selectElements, clearSelection, addElement, updateElement, updateShot, updateSetupMeta, updateMultipleElements, deleteSelectedElements, updateBackgroundImage, removeBackgroundImage, runCommand, backgroundImages, selectedBackgroundId, setSelectedBackgroundId, calibratingBackgroundId, cancelBackgroundCalibration, undo, redo, setTool, setCanvasOffset, setCanvasTransform, zoomIn, zoomOut, resetZoom, openViewfinder, displaySettings, updateDisplaySettings, setGridSettings, duplicateSelected, copySelectedElements, pasteElements, commitCurrentState, setCanvasViewport } = useFloorPlan();
   const { theme, setActiveRightTab, setRightPanelOpen, setViewfinderFrame } = useWorkspaceUI();
@@ -497,6 +502,11 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
 
     activeSetup.elements.forEach((el) => {
       includePoint(el.x, el.y);
+      // Actors, cameras and lights are symbols with a label, not points.
+      if (el.type === 'actor' || el.type === 'camera' || el.type === 'light') {
+        includePoint(el.x - SYMBOL_MARGIN, el.y - SYMBOL_MARGIN);
+        includePoint(el.x + SYMBOL_MARGIN, el.y + SYMBOL_MARGIN);
+      }
       if (hasEndpoints(el)) {
         includePoint(el.x2, el.y2);
       }
@@ -535,7 +545,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
     const pad = 0.12; // 12% breathing room around the content
     const fitScale = Math.max(
       0.15,
-      Math.min(4.0, Math.min((vw * (1 - pad)) / contentW, (vh * (1 - pad)) / contentH))
+      Math.min(MAX_FIT_SCALE, Math.min((vw * (1 - pad)) / contentW, (vh * (1 - pad)) / contentH))
     );
 
     const midX = (bounds.minX + bounds.maxX) / 2;

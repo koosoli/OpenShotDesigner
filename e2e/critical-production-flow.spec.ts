@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseProjectFile, openMoreMenu, openWorkspace } from './workspace';
+import { chooseProjectFile, openMoreMenu, openWorkspace, openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations';
@@ -9,6 +9,7 @@ const createExampleProject = async (page: Page, title: string) => {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
 };
 
@@ -183,7 +184,7 @@ test('deleting a shot removes schedule, storyboard, script and take references',
   );
 
   await importProject(page, fixture);
-  await page.getByRole('button', { name: /Shot list/ }).click();
+  await openWorkspace(page, 'Shot list');
   await page.getByRole('button', { name: 'Delete Shot', exact: true }).first().click();
   await expect(page.getByText('Saved locally')).toBeVisible();
 

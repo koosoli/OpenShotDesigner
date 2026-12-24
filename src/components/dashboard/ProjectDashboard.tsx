@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Archive,
   Camera,
   Clapperboard,
   Cloud,
@@ -46,6 +47,7 @@ import { threeWayMerge, resolveMergeConflicts, type MergeConflict } from '../../
 import { migrateProject } from '../../domain/migrations';
 import { MergeConflictDialog } from './MergeConflictDialog';
 import type { Project } from '../../types';
+import type { ProjectType } from '../../domain/client/types';
 import {
   cloudCopyFileName,
   planCloudSave,
@@ -64,6 +66,12 @@ import {
 } from '../../utils/cloud/webdav';
 import { listUnreadableProjects, readProject } from '../../utils/projectLibrary';
 import { ProjectStarter } from './ProjectStarter';
+import { buildExampleProject } from '../../utils/exampleProjects';
+import { DailyBackupsButton, LibraryCardFiling, LibraryCardProgress, RecentlyDeleted } from './LibraryExtras';
+import { ProjectImage } from '../common/ProjectImage';
+import { groupLibrary, workspaceOf, type LibraryEntryMeta } from '../../domain/library/organise';
+import { patchLibraryMeta, readLibraryMeta } from '../../utils/libraryMeta';
+import { retainedProjects } from '../../utils/projectVault';
 import '../../styles/library.css';
 import { useDialogs } from '../dialog/DialogProvider';
 import {
@@ -125,13 +133,17 @@ const formatUpdated = (iso: string): string => {
  */
 export const ProjectDashboard: React.FC = () => {
   const { project, projects, activeProjectId, createNewProject, openProjectById, duplicateProject, renameProject, deleteProjectById, loadProjectFromJson, restoreRevision, applyMergedProject } = useFloorPlan();
-  const { isDashboardOpen, closeDashboard, theme } = useWorkspaceUI();
+  const { isDashboardOpen, closeDashboard, theme, setActiveRightTab } = useWorkspaceUI();
   const { choose, notice } = useDialogs();
 
   const isLight = theme === 'light';
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newTitle, setNewTitle] = useState('');
+  const [newType, setNewType] = useState<ProjectType | ''>('');
+  const [newLogline, setNewLogline] = useState('');
   const [filter, setFilter] = useState('');
+  const [libraryMeta, setLibraryMeta] = useState(readLibraryMeta);
+  const [showArchived, setShowArchived] = useState(false);
   const [startWithSamples, setStartWithSamples] = useState(false);
   // Read on every render rather than memoised: it is a Map spread, and the
   // registry is filled by readProject as the library hydrates, so any memo key
@@ -214,15 +226,22 @@ export const ProjectDashboard: React.FC = () => {
 
   if (!isDashboardOpen) return null;
   const query = filter.trim().toLowerCase();
-  const visibleProjects = projects.filter(entry =>
-    `${entry.title} ${entry.director ?? ''}`.toLowerCase().includes(query));
+  const groups = groupLibrary(projects, libraryMeta, { query, archived: showArchived });
+  const visibleCount = groups.reduce((total, group) => total + group.projects.length, 0);
+  const archivedCount = projects.filter((entry) => libraryMeta[entry.id]?.archived).length;
+  const workspaces = [...new Set(projects.map((entry) => workspaceOf(entry, libraryMeta)).filter(Boolean))].sort();
+  const fileProject = (id: string, patch: LibraryEntryMeta) => setLibraryMeta(patchLibraryMeta(id, patch));
 
   const handleCreate = () => {
     createNewProject({
       title: newTitle.trim() || 'Untitled production',
       withSampleScenes: startWithSamples,
+      projectType: newType || undefined,
+      logline: newLogline,
     });
     setNewTitle('');
+    setNewType('');
+    setNewLogline('');
   };
 
   /** Commit a parsed file: register media, remap upgraded ids, load, optionally bind. */
@@ -616,6 +635,8 @@ export const ProjectDashboard: React.FC = () => {
       const saved = projects
         .map((entry) => (entry.id === project.id ? project : readProject(entry.id)))
         .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      // Backups and recently deleted projects still need their media.
+      saved.push(...await retainedProjects());
       setStorageInspection(await inspectAssetStorage(saved));
     } finally {
       setStorageBusy(false);
@@ -694,8 +715,14 @@ export const ProjectDashboard: React.FC = () => {
       <div className="library-width py-5 sm:py-9">
         <div className="mb-8">
             <ProjectStarter title={newTitle} samples={startWithSamples} onTitle={setNewTitle}
+              projectType={newType} logline={newLogline} onProjectType={setNewType} onLogline={setNewLogline}
               onSamples={setStartWithSamples} onCreate={handleCreate}
-              onImport={() => fileInputRef.current?.click()} onOpen={handleNativeOpen} />
+              onImport={() => fileInputRef.current?.click()} onOpen={handleNativeOpen}
+              onExample={(kind) => {
+                const result = loadProjectFromJson(buildExampleProject(kind));
+                if (result.ok) setActiveRightTab('overview');
+                else void notice({ title: 'Example could not be opened', message: result.message });
+              }} />
             <input ref={fileInputRef} type="file" accept=".osd,.json,application/json" onChange={handleImport} className="hidden" />
           {listRecentProjectFiles().length > 0 && (
             <div className="mt-3 text-[11px] opacity-80">
@@ -758,14 +785,19 @@ export const ProjectDashboard: React.FC = () => {
             <h1 className="text-2xl font-semibold tracking-tight">Your productions</h1>
             <span className="rounded-md bg-surface-muted text-ink-muted px-2 py-0.5 text-xs font-semibold">{projects.length}</span>
           </div>
+          {(archivedCount > 0 || showArchived) && (
+            <button type="button" aria-pressed={showArchived} onClick={() => setShowArchived((current) => !current)} className={`${ghostButton} ml-auto`}>
+              <Archive className="w-3.5 h-3.5" /> {showArchived ? 'Back to current' : `Archived (${archivedCount})`}
+            </button>
+          )}
           <label className="flex items-center gap-2 border border-line-strong rounded-lg bg-surface text-ink-muted px-3 focus-within:border-accent max-sm:w-full">
             <Search size={16} />
             <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
               className="w-full sm:w-56 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
-              placeholder="Search title or director" aria-label="Search productions" />
+              placeholder="Search title, director or workspace" aria-label="Search productions" />
           </label>
         </div>
-        {query && !visibleProjects.length && <p role="status" className="py-6 text-sm text-ink-muted">
+        {query && !visibleCount && <p role="status" className="py-6 text-sm text-ink-muted">
           No matching productions. <button className="text-accent-ink underline" onClick={() => setFilter('')}>Clear search</button>
         </p>}
 
@@ -781,14 +813,21 @@ export const ProjectDashboard: React.FC = () => {
           </div>
         ) : (
           <div className="grid gap-3">
-            {visibleProjects.map((entry) => {
+            {groups.map((group) => (
+              <React.Fragment key={group.workspace || 'unfiled'}>
+                {(groups.length > 1 || group.workspace) && (
+                  <h2 className="mt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">{group.workspace || 'No workspace'}</h2>
+                )}
+                {group.projects.map((entry) => {
               const isActive = entry.id === activeProjectId;
               return (
                 <div
                   key={entry.id}
                   className={`library-project ${panel}`}
                 >
-                  <div className="library-frame" aria-hidden="true"><Clapperboard size={30} /></div>
+                  <div className="library-frame" aria-hidden="true">
+                    <ProjectImage imageRef={entry.coverImageId} alt="" className="size-full rounded-[inherit] object-cover" fallback={<Clapperboard size={30} />} />
+                  </div>
                   <div className="min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2">
                     {renamingId === entry.id ? (
@@ -840,6 +879,7 @@ export const ProjectDashboard: React.FC = () => {
                   <p className="text-xs text-ink-muted break-words">
                     {entry.director ? `${entry.director} · ` : ''}saved {formatUpdated(entry.updatedAt)}
                   </p>
+                  <LibraryCardProgress entry={entry} project={isActive ? project : null} />
 
                   </div>
                   <div className="library-actions">
@@ -965,6 +1005,16 @@ export const ProjectDashboard: React.FC = () => {
                       )}
                     </button>
 
+                    <LibraryCardFiling
+                      entry={entry}
+                      workspace={workspaceOf(entry, libraryMeta)}
+                      workspaces={workspaces}
+                      archived={!!libraryMeta[entry.id]?.archived}
+                      className={ghostButton}
+                      onChange={(patch) => fileProject(entry.id, patch)}
+                    />
+                    <DailyBackupsButton projectId={entry.id} title={entry.title} className={ghostButton} />
+
                     {confirmDeleteId === entry.id ? (
                       <span className="flex items-center gap-1 ml-auto">
                         <button
@@ -993,9 +1043,13 @@ export const ProjectDashboard: React.FC = () => {
                   </div>
                 </div>
               );
-            })}
+                })}
+              </React.Fragment>
+            ))}
           </div>
         )}
+
+        <RecentlyDeleted className={ghostButton} refreshKey={projects.length} />
 
         {projects.length > 0 && backupIsStale(backupAt) && (
           <div className="mt-5 flex items-center gap-3 text-xs text-ink-muted">

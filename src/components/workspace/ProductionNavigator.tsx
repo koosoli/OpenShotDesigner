@@ -36,6 +36,9 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
 }
 
 /** Every workspace of the production, one click away, on screens wide enough for a rail. */
+/** The floor plan is not a module panel, so the rail lists it into its group by hand. */
+const FLOOR_PLAN_GROUP = 'Shoot prep';
+
 export function ProductionNavigator() {
   const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
@@ -99,8 +102,7 @@ export function ProductionNavigator() {
         <Search className="studio-rail-icon" /><span>Find a workspace</span>
       </button>
       <div className="studio-rail-content studio-scroll">
-        <RailLink id={tabsLayout ? undefined : 'tab-inspector'} icon={PencilRuler} label="Floor plan" name="Open Floor plan"
-          current={!isRightPanelOpen || isCurrent('inspector')} onClick={() => choose('inspector')} />
+        {moduleLink('overview', 'Overview')}
         {pinned.length > 0 && <section aria-label="Pinned workspaces" className="studio-rail-group studio-pinned">
           {!collapsed && <h2 className="studio-rail-heading">Pinned</h2>}
           {pinned.map(({ id, label }) => (
@@ -110,7 +112,10 @@ export function ProductionNavigator() {
         </section>}
         {groups.map(group => {
           const open = collapsed || !folded.includes(group.label);
-          const holdsCurrent = group.modules.some(module => isCurrent(module.id));
+          const holdsCurrent = group.modules.some(module => module.id !== 'overview' && isCurrent(module.id))
+            || (group.label === FLOOR_PLAN_GROUP && isCurrent('inspector'));
+          // Overview sits at the top of the rail; the floor plan leads shoot prep.
+          const listed = group.modules.filter(module => module.id !== 'overview');
           return <section key={group.label} aria-label={`${group.label} workspaces`} className="studio-rail-group">
             <h2>
               <button type="button" className="studio-rail-heading" aria-expanded={open}
@@ -120,7 +125,11 @@ export function ProductionNavigator() {
                 <ChevronDown className="size-3.5" />
               </button>
             </h2>
-            {open && group.modules.map(({ id, label }) => id === 'schedule' && !collapsed
+            {open && group.label === FLOOR_PLAN_GROUP && (
+              <RailLink id={tabsLayout ? undefined : 'tab-inspector'} icon={PencilRuler} label="Floor plan" name="Open Floor plan"
+                current={!isRightPanelOpen || isCurrent('inspector')} onClick={() => choose('inspector')} />
+            )}
+            {open && listed.map(({ id, label }) => id === 'schedule' && !collapsed
               ? scheduleDestinations.map(({ view, label: viewLabel, icon }) => (
                 <RailLink key={view} icon={icon} label={viewLabel} name={`Open ${viewLabel}`}
                   current={isCurrent('schedule') && scheduleView === view}

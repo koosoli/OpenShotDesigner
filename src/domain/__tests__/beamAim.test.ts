@@ -43,7 +43,7 @@ describe('fixture beam aim', () => {
       { ...fixture, id: 'custom', beamPanDeg: 15, beamTiltDeg: 0, elevationMm: 3000, path: [{ id: 'move', x: 10, y: 20, beat: 2 }] }] }] };
     const source = structuredClone(old);
     const first = migrateProject(old).project;
-    expect(first).toEqual({ ...source, schemaVersion: 55 }); expect(old).toEqual(source);
+    expect(first).toEqual({ ...source, schemaVersion: 57 }); expect(old).toEqual(source);
     expect(migrateProject(old).project).toEqual(first);
   });
 });

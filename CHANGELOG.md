@@ -4,6 +4,47 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.28.0] - 2026-12-24
+
+### Added
+
+- **Overview.** Projects now open on a page showing the cover, logline, progress of each stage with
+  one highlighted next step, storyboard frames and progress of the shoot. The production name,
+  director, cinematographer, production company and client can be edited there.
+- **3D view gestures.** Pinch to zoom and two fingers to pan in Live 3D; double-click resets.
+- **Story beats.** Logline, beats and cause-and-effect links with an open threads list, optional
+  collapsible acts, several canvases, a minimap, pinch zoom and "Tidy up".
+- **Bible & brief.** Character profiles with reference images, world notes, files and links, and a
+  client brief with concept approval. Actor details are the same records as on the Crew page.
+- **Interviews** with must-asks, an on-set mode, good answers and call sheet slots.
+- **Delivery & releases.** Deliverables, on-camera release status, signed release files and erasing a
+  person's data.
+- **Storyboard** drawing on frames, image paste, an image library and full-screen present mode with
+  animatic playback.
+- **Script.** Shot coverage as highlights, lining lines or both, a searchable scene navigator, and a
+  Script column in the shot list.
+- **Schedule, library and shot list.** Skip reasons and per-day shot progress, daily backups,
+  grouping and archiving in the project library, example projects and shot defaults.
+- **Printing and sharing.** Print Studio sections for the new workspaces, a client production plan,
+  and view-only HTML files for client, cast and crew.
+- Project schema v57.
+
+### Changed
+
+- People in the 3D views are smooth, human-shaped figures instead of blocks.
+- Navigation is grouped into Develop, Shoot prep, Production office, Technical, Schedule and Client
+  work, with Overview on top and Floor plan first in Shoot prep.
+- Much faster 3D views: unlit Live 3D is drawn by WebGL, and rebuilding a scene with people takes a
+  small fraction of the time.
+- Quick search finds the floor plan by "floor" or "floorplan" and lists it first.
+
+### Fixed
+
+- A project containing unplanned shots (added from Continuity) can be imported again. Shots with no
+  camera assigned were rejected as "references missing camera", and were dropped when sharing a live
+  collaboration session. Existing exported files import as they are (#28).
+- Fitting a floor plan no longer zooms a nearly empty one until its symbols hang off the edges.
+
 ## [1.27.0] - 2026-12-18
 
 ### Added

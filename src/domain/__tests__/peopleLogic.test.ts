@@ -99,7 +99,7 @@ describe('CSV round-trip', () => {
   it('exports every person and re-imports them with fresh ids', () => {
     const csv = peopleToCsv(people);
     expect(csv.split('\n')[0]).toBe(
-      'Name,Type,Department,Role,Work phone,Private phone,Production phone,Email,Company,Address,Rate,Emergency contact,Hotel,Hotel address,Check-in,Check-out,Notes',
+      'Name,Type,Department,Role,Work phone,Private phone,Production phone,Email,Company,Address,Rate,Emergency contact,Hotel,Hotel address,Check-in,Check-out,Notes,Actor age',
     );
     expect(csv).toContain('"Needs 7am pickup, ""north gate"""');
     const imported = parsePeopleCsv(csv);

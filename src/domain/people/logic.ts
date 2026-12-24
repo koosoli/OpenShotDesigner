@@ -240,6 +240,7 @@ const CSV_COLUMNS: Array<PersonTextField> = [
   'hotelCheckIn',
   'hotelCheckOut',
   'notes',
+  'age',
 ];
 
 /**
@@ -256,6 +257,7 @@ type PersonTextField = {
 const CSV_HEADERS: Record<PersonTextField, string> = {
   id: 'Id',
   displayName: 'Name',
+  age: 'Actor age',
   kind: 'Type',
   department: 'Department',
   role: 'Role',
@@ -306,6 +308,7 @@ export const parsePeopleCsv = (text: string): Person[] => {
       if (cell === column.toLowerCase() || cell === CSV_HEADERS[column].toLowerCase()) return column;
     }
     if (cell === 'name' || cell === 'full name') return 'displayName';
+    if (cell === 'age') return 'age';
     if (cell === 'dept') return 'department';
     if (cell === 'position' || cell === 'title') return 'role';
     if (cell === 'mobile' || cell === 'cell' || cell === 'telephone' || cell === 'phone') return 'phone';

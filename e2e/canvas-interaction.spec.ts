@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 
 test('rotation guides let clicks reach the selected actor while the rotation knob remains interactive', async ({ page }) => {
   await page.goto('/');
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Rotation hit testing');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.locator('.actor-element').first().getByText('A', { exact: true }).click();
   await expect(page.getByLabel('Element Name / Label', { exact: true })).toBeVisible();
 

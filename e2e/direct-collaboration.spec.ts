@@ -1,5 +1,5 @@
 import { expect, test, type Page, type BrowserContext, type WebSocketRoute } from '@playwright/test';
-import { chooseProjectFile, openWorkspace } from './workspace';
+import { chooseProjectFile, openWorkspace, openFloorPlan } from './workspace';
 import { createProject } from '../src/utils/projectLibrary';
 
 const baseUrl = process.env.COLLAB_TEST_BASE_URL ?? 'http://127.0.0.1:3000/';
@@ -9,6 +9,7 @@ async function create(page: Page, title: string, url = baseUrl) {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.getByLabel('Project title', { exact: true })).toHaveValue(title);
 }
 async function join(page: Page, invite: string) {
@@ -238,6 +239,8 @@ test('direct collaboration transfers a chunked thousand-object plan and applies 
     await chooseProjectFile(a);
     await (await chooser).setFiles({ name: 'large-direct.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(project)) });
     await expect(a.getByLabel('Project title', { exact: true })).toHaveValue(project.title);
+    // An imported project opens on the Overview.
+    await openFloorPlan(a);
     await a.getByRole('button', { name: 'Live collaboration', exact: true }).click();
     await a.getByRole('button', { name: 'Start collaboration', exact: true }).click();
     await expect(a.getByLabel('Invitation link', { exact: true })).toBeVisible();

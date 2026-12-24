@@ -47,6 +47,7 @@ import {
   Vector2D,
 } from '../types';
 import { createId } from '../domain/ids';
+import { landingTab } from '../domain/workspace/overview';
 import { applyProjectCommand } from '../domain/project';
 import type { ProjectChange, ProjectCommandDomain, ProjectCommandMetadata } from '../domain/project';
 import type { CommandResult } from '../domain/commands';
@@ -54,10 +55,14 @@ import { applyMergedProjectCommand, deleteShotCommand } from '../domain/commands
 import { stripAnnotationsTargeting } from '../domain/plan/annotations';
 import { nextActorLetter, nextCameraLabel } from '../domain/plan/cameraLabels';
 import { hasEndpoints, hasSize } from '../domain/plan/elementGuards';
+import { moveToTrash } from '../utils/projectVault';
 import { buildShotForSetup } from '../domain/shots/createShot';
+import { formatShotNumber, freeShotNumber, type ShotNumberStyle } from '../domain/shots/defaults';
+import { sortByScriptOrder } from '../domain/shots/scriptOrder';
 import { insertedShotNumber, takenShotNumbers } from '../domain/shots/numbering';
 import { useStableContextValue } from './stableContextValue';
 import { useWorkspaceUI } from './WorkspaceUIContext';
+import type { RightTab } from './WorkspaceUIContext';
 import { deriveScriptBreakdown } from '../domain/script/logic';
 import { rowsAfterShotRemoval } from '../domain/script';
 
@@ -204,7 +209,7 @@ interface FloorPlanContextType {
   moveShot: (shotId: string, direction: 'up' | 'down') => void;
   moveShotToScene: (shotId: string, sourceSetupId: string, targetSetupId: string, targetIndex?: number) => void;
   renumberAllShots: (format?: 'scene_slash_number' | 'scene_alphabetic' | 'numeric' | 'alphabetic') => void;
-  sortShotsBy: (criteria: 'custom' | 'shotNumber' | 'camera' | 'lens' | 'status') => void;
+  sortShotsBy: (criteria: 'custom' | 'shotNumber' | 'camera' | 'lens' | 'status' | 'scriptOrder') => void;
   createCameraAndShot: (pos?: Vector2D) => { cameraId: string; shotId: string };
 
   // Lined script: highlight a range of screenplay lines -> shot + vertical line
@@ -558,7 +563,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // production. `FloorPlanProvider` still DRIVES some of it — selecting an
   // element on the canvas opens the inspector — which is why
   // `WorkspaceUIProvider` is mounted outside this one.
-  const { activeRightTab, setActiveRightTab, closeDashboard } = useWorkspaceUI();
+  const { activeRightTab, setActiveRightTab, setRightPanelOpen, closeDashboard } = useWorkspaceUI();
 
   const activeSetup =
     project.setups.find((s) => s.id === project.activeSetupId) || project.setups[0];
@@ -854,6 +859,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           shotId,
           cameraId: id,
           cameraColors: CAMERA_COLOR_PALETTE,
+          defaults: project.shotDefaults,
           // Placing a camera on the plan is the act of adding one, so it never
           // reuses a neighbour's even in single-camera mode.
           forceNewCamera: true,
@@ -863,11 +869,11 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             shotSize: 'MS',
             framingDescription: 'Framed on subject',
             estDurationSeconds: 15,
-            lensMm: partial.focalLength || 35,
+            lensMm: partial.focalLength || project.shotDefaults?.lensMm || 35,
           },
           cameraOverrides: {
             ...baseDefaults,
-            sensorFormat: partial.sensorFormat || 'Super35',
+            sensorFormat: partial.sensorFormat || project.shotDefaults?.sensorFormat || 'Super35',
             rigType: activeCameraRig,
             throwDistance: 280,
             cameraModel: 'Cinema Camera',
@@ -1437,6 +1443,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         cameraId,
         shotData,
         cameraColors: CAMERA_COLOR_PALETTE,
+        defaults: project.shotDefaults,
       });
       createdCameraId = shot.cameraId;
 
@@ -1494,6 +1501,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         shotId,
         cameraId,
         cameraColors: CAMERA_COLOR_PALETTE,
+        defaults: project.shotDefaults,
         cameraPosition: getNewCameraPosition(),
         // An insert is its own setup on the floor plan, so it always gets its
         // own camera rather than sharing the neighbour's.
@@ -1514,7 +1522,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const renumbered = options?.renumberRest
         ? shots.map((entry, index) => ({
             ...entry,
-            shotNumber: `${prevSetup.sceneNumber || '1'}/${index + 1}`,
+            shotNumber: formatShotNumber(project.shotDefaults?.numberStyle ?? 'scene_slash_number', prevSetup.sceneNumber || '1', index),
             order: index + 1,
           }))
         : shots.map((entry, index) => ({ ...entry, order: index + 1 }));
@@ -1623,7 +1631,10 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // Numbered against every scene's shots: the lined script shows the whole
     // production, so two setups covering script scene 8 must not both say 8/1.
     const shotsInScene = allShots.filter((shot) => shot.sceneNumber === sceneNum).length;
-    const shotNumber = `${sceneNum}/${shotsInScene + 1}`;
+    const defaults = project.shotDefaults;
+    const shotNumber = defaults?.numberStyle
+      ? freeShotNumber(defaults.numberStyle, sceneNum, allShots.filter((shot) => shot.sceneNumber === sceneNum))
+      : `${sceneNum}/${shotsInScene + 1}`;
 
     const existingCameras = activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[];
     const isMultiCam = activeSetup.shootMode === 'multi_cam';
@@ -1633,7 +1644,9 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     const shotId = newShotId();
     const camId = createId('cam');
-    const lens = 35;
+    const lens = defaults?.lensMm ?? 35;
+    const sensor = defaults?.sensorFormat ?? 'Super35';
+    const aspect = defaults?.aspectRatio ?? activeSetup.aspectRatio ?? '16:9';
 
     const newCamera: CameraElement = {
       id: camId,
@@ -1647,9 +1660,9 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       locked: false,
       visible: true,
       focalLength: lens,
-      sensorFormat: 'Super35',
-      fovAngle: calculateFovAngle(lens, 'Super35'),
-      aspectRatio: '16:9',
+      sensorFormat: sensor,
+      fovAngle: calculateFovAngle(lens, sensor),
+      aspectRatio: defaults?.aspectRatio ?? '16:9',
       cameraHeight: 'Eye Level',
       rigType: activeCameraRig,
       throwDistance: 300,
@@ -1674,8 +1687,8 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       lensMm: lens,
       cameraAngle: 'Eye Level',
       movement: 'Static',
-      aspectRatio: activeSetup.aspectRatio || '16:9',
-      frameRate: 24,
+      aspectRatio: aspect,
+      frameRate: defaults?.frameRate ?? 24,
       subjectActorIds: [],
       framingDescription: range.description || '',
       actionScriptNotes: coveredText.slice(0, 600),
@@ -2448,21 +2461,13 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }));
   };
 
-  const renumberAllShots = (format: 'scene_slash_number' | 'scene_alphabetic' | 'numeric' | 'alphabetic' = 'scene_slash_number') => {
+  const renumberAllShots = (format: ShotNumberStyle = project.shotDefaults?.numberStyle ?? 'scene_slash_number') => {
     // Renumbering covers whatever is committed, in its committed order — the
     // scene number included, since another handler may have changed it in the
     // same render.
     commitSetupUpdate((prevSetup) => {
       const scene = prevSetup.sceneNumber || '1';
-      const numberAt = (index: number): string => {
-        const letter =
-          String.fromCharCode(65 + (index % 26)) + (index >= 26 ? `${Math.floor(index / 26)}` : '');
-        if (format === 'numeric') return `${index + 1}`;
-        if (format === 'alphabetic') return letter;
-        if (format === 'scene_alphabetic') return `${scene}${letter}`;
-        // scene_slash_number (Default: 1/1, 1/2, 1/3...)
-        return `${scene}/${index + 1}`;
-      };
+      const numberAt = (index: number) => formatShotNumber(format, scene, index);
       return {
         ...prevSetup,
         shots: reorderCommittedShots(
@@ -2474,8 +2479,10 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
-  const sortShotsBy = (criteria: 'custom' | 'shotNumber' | 'camera' | 'lens' | 'status') => {
-    const sorted = [...activeSetup.shots];
+  const sortShotsBy = (criteria: 'custom' | 'shotNumber' | 'camera' | 'lens' | 'status' | 'scriptOrder') => {
+    const sorted = criteria === 'scriptOrder'
+      ? sortByScriptOrder(activeSetup.shots, allScriptMarks, project.scriptLines ?? [])
+      : [...activeSetup.shots];
     if (criteria === 'shotNumber') {
       sorted.sort((a, b) => (a.shotNumber || '').localeCompare(b.shotNumber || '', undefined, { numeric: true }));
     } else if (criteria === 'camera') {
@@ -2751,7 +2758,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [project.id]);
 
-  const loadProjectIntoWorkspace = (next: Project) => {
+  const loadProjectIntoWorkspace = (next: Project, tab: RightTab = landingTab()) => {
     setProject(next);
     setActiveProjectId(next.id);
     // A fresh project starts a fresh undo timeline.
@@ -2762,7 +2769,8 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setSelectedShotId(null);
     setSelectedBackgroundId(null);
     setCalibratingBackgroundId(null);
-    setActiveRightTab('inspector');
+    setActiveRightTab(tab);
+    if (tab === 'overview') setRightPanelOpen(true);
     closeDashboard();
   };
 
@@ -2771,16 +2779,18 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const created = buildProject(options);
     writeProject(created);
     setProjects(loadLibrary());
-    loadProjectIntoWorkspace(created);
+    loadProjectIntoWorkspace(created, landingTab());
   };
 
   const openProjectById = (id: string) => {
     if (id === project.id) {
+      setActiveRightTab(landingTab());
+      setRightPanelOpen(true);
       closeDashboard();
       return;
     }
     const next = readProject(id);
-    if (next) loadProjectIntoWorkspace(next);
+    if (next) loadProjectIntoWorkspace(next, landingTab());
   };
 
   const applyMergedProject = (projectId: string, merged: Project, description: string) => {
@@ -2813,6 +2823,9 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const deleteProjectById = (id: string) => {
+    // Recoverable for a while from the library's "Recently deleted".
+    const doomed = id === project.id ? project : readProject(id);
+    if (doomed) void moveToTrash(doomed);
     removeProject(id);
     const remaining = loadLibrary();
     setProjects(remaining);

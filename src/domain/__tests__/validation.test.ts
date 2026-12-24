@@ -58,6 +58,12 @@ describe('validateProject', () => {
     expect(errorCodes(validateProject(projectWithSetup(setup)))).toEqual(['DANGLING_CAMERA_REF']);
   });
 
+  it('accepts a shot with no camera assigned, such as an unplanned one (#28)', () => {
+    const setup = makeCleanSetup();
+    setup.shots.push(makeShot({ id: 'unplanned-shot', name: 'Unplanned', cameraId: '' }));
+    expect(errorCodes(validateProject(projectWithSetup(setup)))).toEqual([]);
+  });
+
   it('reports DANGLING_ACTOR_REF when a shot subject does not exist', () => {
     const setup = makeCleanSetup();
     setup.shots[0].subjectActorIds = ['ghost-actor'];

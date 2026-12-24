@@ -29,6 +29,7 @@
 import { calculateFovAngle } from '../../utils/geometry';
 import { nextCameraLabel } from '../plan/cameraLabels';
 import type { CameraElement, FloorPlanElement, Shot } from '../../types';
+import { freeShotNumber, type ShotDefaults } from './defaults';
 
 /** The slice of a setup this needs. Keeps it callable from inside an updater. */
 export interface ShotHostSetup {
@@ -50,6 +51,8 @@ export interface BuildShotOptions {
   cameraPosition?: { x: number; y: number; rotation?: number };
   /** Palette to pick the new camera's colour from, in order. */
   cameraColors: readonly string[];
+  /** The production's numbering style and camera settings. */
+  defaults?: ShotDefaults;
   /**
    * Fields merged onto a newly created camera, applied last so a caller's
    * explicit value wins. Exists so the floor-plan "add a camera" path — which
@@ -121,18 +124,22 @@ export const nextShotNumberFor = (setup: ShotHostSetup, order: number): string =
  */
 export const buildShotForSetup = (options: BuildShotOptions): BuiltShot => {
   const { setup, shotId, cameraId, shotData, cameraPosition, cameraColors } = options;
-  const { cameraOverrides, shotName, forceNewCamera } = options;
+  const { cameraOverrides, shotName, forceNewCamera, defaults } = options;
 
   const existingCameras = setup.elements.filter(
     (element): element is CameraElement => element.type === 'camera',
   );
   const isMultiCam = setup.shootMode === 'multi_cam';
   const order = shotData?.order ?? setup.shots.length + 1;
-  const shotNumber = shotData?.shotNumber ?? nextShotNumberFor(setup, order);
+  const shotNumber = shotData?.shotNumber ?? (defaults?.numberStyle
+    ? freeShotNumber(defaults.numberStyle, setup.sceneNumber || '1', setup.shots)
+    : nextShotNumberFor(setup, order));
+  const defaultLens = defaults?.lensMm ?? DEFAULT_LENS_MM;
+  const sensorFormat = defaults?.sensorFormat ?? 'Super35';
 
   let resolvedCameraId = shotData?.cameraId ?? '';
   let cameraLabel = shotData?.cameraLabel ?? (isMultiCam ? nextCameraLabel(existingCameras) : 'A');
-  let lensMm = shotData?.lensMm ?? DEFAULT_LENS_MM;
+  let lensMm = shotData?.lensMm ?? defaultLens;
   let camera: CameraElement | undefined;
 
   if (!resolvedCameraId) {
@@ -156,9 +163,9 @@ export const buildShotForSetup = (options: BuildShotOptions): BuiltShot => {
         locked: false,
         visible: true,
         focalLength: lensMm,
-        sensorFormat: 'Super35',
-        fovAngle: calculateFovAngle(lensMm, 'Super35'),
-        aspectRatio: '16:9',
+        sensorFormat,
+        fovAngle: calculateFovAngle(lensMm, sensorFormat),
+        aspectRatio: defaults?.aspectRatio ?? '16:9',
         cameraHeight: 'Eye Level',
         rigType: 'Tripod',
         throwDistance: 320,
@@ -185,8 +192,8 @@ export const buildShotForSetup = (options: BuildShotOptions): BuiltShot => {
     shotSize: shotData?.shotSize || 'MS',
     cameraAngle: shotData?.cameraAngle || 'Eye Level',
     movement: shotData?.movement || 'Static',
-    aspectRatio: shotData?.aspectRatio || '16:9',
-    frameRate: shotData?.frameRate ?? 24,
+    aspectRatio: shotData?.aspectRatio || defaults?.aspectRatio || '16:9',
+    frameRate: shotData?.frameRate ?? defaults?.frameRate ?? 24,
     subjectActorIds: shotData?.subjectActorIds ?? [],
     framingDescription: shotData?.framingDescription || '',
     status: shotData?.status || 'planned',

@@ -11,6 +11,7 @@ import {
   subscribeSaveState,
   writeProject,
 } from '../utils/projectLibrary';
+import { maybeWriteDailyBackup } from '../utils/projectVault';
 
 export const AUTOSAVE_DEBOUNCE_MS = 300;
 
@@ -57,6 +58,7 @@ export const useAutosave = (
       setProjects(loadLibrary());
       setStorageWarning(null);
       maybeWriteBackupSnapshot(target);
+      void maybeWriteDailyBackup(target);
     } catch (error) {
       setStorageWarning(
         error instanceof Error && /another browser tab/i.test(error.message)

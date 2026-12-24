@@ -4,6 +4,8 @@ import { breakdownCategoryLabel, breakdownCategoryTint, breakdownTagsForLine, om
 import type { BreakdownItem, LineHighlight, NameMention, ScriptSelectionRange } from '../../domain/script';
 import { formatPageEighths } from '../../domain/reports';
 import { StyledScriptText } from './StyledScriptText';
+import { CoverageText } from './CoverageText';
+import { coverageSegments, nextCoveringMark, showsHighlights, showsLines, type CoverageView } from '../../domain/script/coverage';
 
 /** Stable identity so the default prop does not re-run the tag lookup each render. */
 const EMPTY_BREAKDOWN_ITEMS: BreakdownItem[] = [];
@@ -143,6 +145,10 @@ interface LinedScriptPageProps {
   showSceneNumbers?: boolean;
   selection?: ScriptSelectionRange | null;
   selectedShotId?: string | null;
+  /** Coverage drawn as highlighted words, lining lines, both or neither. */
+  coverage?: CoverageView;
+  /** A click on highlighted words. */
+  onSelectHighlight?: (mark: ScriptMark) => void;
   /**
    * Tagged breakdown elements, so the words that carry one are marked on the
    * page. Optional and empty by default: the print builder renders the same
@@ -188,6 +194,8 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
   showSceneNumbers = true,
   selection = null,
   selectedShotId = null,
+  coverage = 'lines',
+  onSelectHighlight,
   breakdownItems = EMPTY_BREAKDOWN_ITEMS,
   highlightedBreakdownItemId = null,
   onSelectBreakdownItem,
@@ -230,7 +238,24 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
   }, [marks, dragEdge]);
 
   const laidOutMarks = useMemo(() => layoutMarks(previewMarks, indexById), [previewMarks, indexById]);
-  const laneCount = laidOutMarks.reduce((max, entry) => Math.max(max, entry.lane + 1), 0);
+  const highlighted = showsHighlights(coverage);
+  const lined = showsLines(coverage);
+  // Highlights alone still name their shots: the bubbles stay, the strokes go.
+  const laneCount = coverage === 'none' ? 0 : laidOutMarks.reduce((max, entry) => Math.max(max, entry.lane + 1), 0);
+  const segments = useMemo(
+    () => (highlighted ? coverageSegments(lines, previewMarks) : null),
+    [highlighted, lines, previewMarks],
+  );
+
+  const selectHighlightAt = (event: React.MouseEvent) => {
+    if (!onSelectHighlight || event.shiftKey || window.getSelection()?.toString()) return;
+    const hit = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-coverage]')].find((span) =>
+      [...span.getClientRects()].some((rect) =>
+        event.clientX >= rect.left && event.clientX <= rect.right && event.clientY >= rect.top && event.clientY <= rect.bottom));
+    const ids = hit?.dataset.coverage?.split(' ') ?? [];
+    const mark = nextCoveringMark(previewMarks.filter((item) => ids.includes(item.id)), selectedShotId);
+    if (mark) onSelectHighlight(mark);
+  };
 
   /**
    * Vertical position of a character inside a line. Used when a lining covers
@@ -409,6 +434,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
           const highlight = lineHighlights?.get(line.id);
           const mentions = line.omitted ? undefined : nameMentions?.get(line.id);
           const pageEighths = type === 'scene' && !line.omitted ? scenePageEighths?.get(line.id) : undefined;
+          const covering = segments?.get(line.id);
 
           return (
             <div
@@ -419,12 +445,13 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                 else lineRefs.current.delete(line.id);
               }}
               onPointerDown={(event) => onLinePointerDown?.(event, line.id)}
-              className={`relative rounded-sm transition-colors ${onLinePointerDown ? 'cursor-text' : ''} ${
+              onClick={covering ? selectHighlightAt : undefined}
+              className={`relative isolate rounded-sm transition-colors ${onLinePointerDown ? 'cursor-text' : ''} ${
                 isLineFullSelected
                   ? isLight || print
                     ? 'bg-amber-200/70 ring-1 ring-amber-400/60'
                     : 'bg-amber-400/25 ring-1 ring-amber-400/40'
-                  : inSelectedShot && !partialCover && !print
+                  : inSelectedShot && !partialCover && !print && lined && !highlighted
                     ? isLight
                       ? 'bg-sky-100'
                       : 'bg-sky-500/10'
@@ -443,6 +470,16 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
               }}
               title={highlight?.label}
             >
+              {/* Highlighter ink, behind the words. */}
+              {covering && (
+                <span
+                  aria-hidden
+                  className={`absolute inset-0 -z-10 whitespace-pre-wrap break-words pointer-events-none text-transparent ${layout.className} ${type === 'character' && boldCharacters ? 'font-bold' : ''}`}
+                  style={{ opacity: 1 }}
+                >
+                  <CoverageText text={line.text} segments={covering} selectedShotId={selectedShotId} />
+                </span>
+              )}
               {highlight && (
                 <span
                   aria-hidden
@@ -584,7 +621,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
               ))}
 
               {/* Tint only the covered words when the selected lining is partial */}
-              {covered && (covered.start > 0 || covered.end < line.text.length) && (
+              {lined && !highlighted && covered && partialCover && (
                 <span
                   aria-hidden
                   className="absolute inset-0 whitespace-pre-wrap break-words pointer-events-none"
@@ -601,7 +638,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
 
         {/* Lining lines: one vertical stroke per shot, in the right-hand margin */}
         <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 5 }}>
-          {laidOutMarks.map(({ mark, from, to, lane }) => {
+          {coverage !== 'none' && laidOutMarks.map(({ mark, from, to, lane }) => {
             const start = positions[lines[from]?.id];
             const end = positions[lines[to]?.id];
             if (!start || !end) return null;
@@ -655,7 +692,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                 }}
               >
                 {/* Slanted description, the way it is written on a lined script */}
-                {description && (
+                {lined && description && (
                   <span
                     className="absolute font-semibold whitespace-nowrap pointer-events-none"
                     style={{
@@ -692,7 +729,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                   ) : null}
                 </button>
 
-                <svg width={LANE_WIDTH} height={height} className="overflow-visible">
+                {lined && <svg width={LANE_WIDTH} height={height} className="overflow-visible">
                   {/* Start crossbar */}
                   <line
                     x1={centre - 5}
@@ -734,10 +771,10 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                       strokeWidth={strokeWidth}
                     />
                   )}
-                </svg>
+                </svg>}
 
                 {/* Drag handles to extend / shorten the lining (screen only) */}
-                {!print && onExtendMark && isActive && (
+                {!print && lined && onExtendMark && isActive && (
                   <>
                     <button
                       onPointerDown={(event) => {
@@ -762,7 +799,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                   </>
                 )}
 
-                {!print && onDeleteMark && (
+                {!print && lined && onDeleteMark && (
                   <button
                     onClick={() => onDeleteMark(mark.id)}
                     title="Remove this lining and its shot"

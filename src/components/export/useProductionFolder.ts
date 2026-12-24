@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { clientPlanFolder } from '../../domain/printing/clientDocuments';
 import { DEFAULT_PRINT_SECTIONS, isBuiltInPrintSection, type FolderPdf, type ProductionFolder } from '../../domain/printing/productionFolder';
 import { importFolderPdf } from '../../utils/pdf/folderPdfAssets';
 import type { PagePlacement } from '../../domain/printing/pagePlacement';
@@ -6,14 +9,21 @@ import { usePersistentUiState } from '../../utils/usePersistentUiState';
 
 export function useProductionFolder() {
   const { project, commitProject } = useFloorPlan();
+  const { exportPreset } = useWorkspaceUI();
+  // A preset is a working copy: arranging it never rewrites the saved folder.
+  const [presetFolder, setPresetFolder] = useState<ProductionFolder>();
   const [legacyOrder] = usePersistentUiState<string[]>(`print.sections.${project.id}`, DEFAULT_PRINT_SECTIONS);
   const [legacyLayout] = usePersistentUiState<Record<string, PagePlacement>>(`print.placements.${project.id}`, {});
   const fallback: ProductionFolder = {
     sections: [...new Set(legacyOrder.filter(isBuiltInPrintSection))],
     placements: Object.fromEntries(Object.entries(legacyLayout).filter(([id]) => isBuiltInPrintSection(id))),
   };
-  const folder = project.productionFolder ?? fallback;
+  const folder = exportPreset ? presetFolder ?? clientPlanFolder(project) : project.productionFolder ?? fallback;
   const updateFolder = (update: (current: ProductionFolder) => ProductionFolder, label: string) => {
+    if (exportPreset) {
+      setPresetFolder((current) => update(current ?? clientPlanFolder(project)));
+      return;
+    }
     commitProject((previous) => previous.id === project.id
       ? { productionFolder: update(previous.productionFolder ?? fallback) }
       : {}, { label, domain: 'project' });
@@ -36,5 +46,5 @@ export function useProductionFolder() {
     }, replaceId ? 'Replace imported document' : 'Add documents to production folder');
     return { id: documents.length ? replaceId ?? documents[0].id : undefined, errors };
   }
-  return { folder, updateFolder, addDocuments };
+  return { folder, presetFolder, updateFolder, addDocuments };
 }

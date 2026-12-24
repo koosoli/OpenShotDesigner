@@ -13,6 +13,7 @@
  * prints "Not marked", which is a different fact from "Packed".
  */
 
+import { skippedShotsText } from '../../domain/reports/dayProgress';
 import {
   addPdfPage,
   createPdfDocument,
@@ -268,6 +269,10 @@ export const createDailyProgressPdf = async (input: DailyProgressPdfInput): Prom
       cursor = drawKeyValue(ctx, cursor, 'Shot with no good take', String(report.shotsAttempted));
     }
     cursor = { page: cursor.page, cursorY: cursor.cursorY - SECTION_GAP + BLOCK_GAP };
+  }
+
+  if (report.shotsSkipped?.length) {
+    cursor = drawKeyValue(ctx, cursor, `Skipped (${report.shotsSkipped.length})`, skippedShotsText(report.shotsSkipped ?? []));
   }
 
   if (report.shotsUnscheduled.length > 0) {

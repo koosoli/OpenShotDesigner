@@ -23,6 +23,7 @@ export interface QuickSearchCommand {
 }
 
 const aliases: Partial<Record<RightTab, string>> = {
+  inspector: 'floorplan blueprint set plan inspector scene settings',
   script: 'screenplay writing screenplay editor script',
   storyboard: 'story board frames',
   shots: 'shotlist shots coverage',
@@ -85,7 +86,7 @@ export function useQuickSearchCommands(cameraIcon: ReactNode): QuickSearchComman
 
     ];
     const pages: QuickSearchCommand[] = [
-      { id: 'inspector' as const, label: 'Floor plan & Inspector' },
+      { id: 'inspector' as const, label: 'Floor plan' },
       ...PICKABLE_MODULES,
     ].map(({ id, label }) => {
       const Icon = workspaceIcons[id];

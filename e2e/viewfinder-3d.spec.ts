@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 
 test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 
@@ -8,6 +9,7 @@ test('renders, edits and reloads a captured 3D storyboard frame', async ({ page,
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('3D Viewfinder');
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.getByRole('button', { name: 'Viewfinder', exact: true }).click();
   const finder = page.getByRole('dialog', { name: /Director's Optical Viewfinder/ });
   const scene = finder.getByRole('img', { name: '3D camera view' });
@@ -109,6 +111,8 @@ test('renders, edits and reloads a captured 3D storyboard frame', async ({ page,
     await restored.getByRole('button', { name: 'Import project file', exact: true }).click();
     await (await file).setFiles(path);
     await expect(restored.getByRole('textbox', { name: 'Project title' })).toHaveValue('3D Viewfinder');
+    // An imported project opens on the Overview.
+    await openFloorPlan(restored);
     await restored.getByRole('button', { name: /^Edit storyboard for shot/ }).first().dblclick();
     const reopened = restored.getByRole('dialog', { name: /Director's Optical Viewfinder/ });
     const savedImage = reopened.getByRole('img', { name: /^Storyboard for shot/ });

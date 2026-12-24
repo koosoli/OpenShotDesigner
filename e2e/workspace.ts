@@ -19,6 +19,15 @@ export const openWorkspace = async (page: Page, name: string) => {
   await page.getByRole('button', { name, exact: true }).click();
 };
 
+/** A new or reopened project lands on the Overview; this goes to the plan. */
+export const openFloorPlan = async (page: Page) => {
+  const link = page
+    .getByRole('navigation', { name: 'Production navigator' })
+    .getByRole('button', { name: 'Open Floor plan', exact: true });
+  // Without the rail, the plan's companion is the Inspector tab on the strip.
+  await link.or(page.locator('#tab-inspector')).click();
+};
+
 /** The top bar's More menu: files, templates, theme and settings. */
 export const openMoreMenu = (page: Page) =>
   page.getByRole('button', { name: 'More controls', exact: true }).click();

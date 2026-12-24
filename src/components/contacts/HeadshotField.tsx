@@ -9,6 +9,8 @@ interface HeadshotFieldProps {
   draft: Person;
   onChange: (person: Person) => void;
   isLight: boolean;
+  /** False hides the crop control, for places that commit every change. */
+  reframe?: boolean;
 }
 
 /**
@@ -25,7 +27,7 @@ interface HeadshotFieldProps {
  * may reference the same bytes, and orphan collection is a store-wide job
  * rather than something a form should do on a keystroke.
  */
-export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, isLight }) => {
+export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, isLight, reframe = true }) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, i
       {/* Reframing needs the picture on screen to be any use, so it appears
           only once there is one — and only when it has actually resolved, since
           a project can arrive without its assets. */}
-      {src && (
+      {reframe && src && (
         <HeadshotReframer
           src={src}
           framing={draft.headshotFraming}

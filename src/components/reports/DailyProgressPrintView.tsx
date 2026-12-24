@@ -1,4 +1,5 @@
 import React from 'react';
+import { skippedShotsText } from '../../domain/reports/dayProgress';
 import { ProjectImage } from '../common/ProjectImage';
 import {
   dailyProgressReport,
@@ -258,6 +259,10 @@ export const DailyProgressPrintView: React.FC<DailyProgressPrintViewProps> = ({
                 </p>
               )}
             </div>
+          )}
+
+          {!!report.shotsSkipped?.length && (
+            <p><b>Skipped:</b> {skippedShotsText(report.shotsSkipped ?? [])}</p>
           )}
 
           {report.shotsUnscheduled.length > 0 && (

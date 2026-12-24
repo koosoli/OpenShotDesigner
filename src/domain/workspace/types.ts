@@ -10,6 +10,11 @@ export type ModuleId =
   | 'assets'
   | 'annotations'
   // Create family
+  | 'overview'
+  | 'bible'
+  | 'story'
+  | 'interviews'
+  | 'delivery'
   | 'script'
   | 'documents'
   | 'av_script'

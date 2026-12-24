@@ -12,6 +12,11 @@ export type PersonKind = 'crew' | 'cast' | 'talent' | 'contact' | 'client' | 'ar
 export interface Person {
   id: string;
   displayName: string;
+  /**
+   * The person's own age, free text ("34"). A character's age is a different
+   * fact and lives on its `CharacterProfile`. Never printed on paperwork.
+   */
+  age?: string;
   kind?: PersonKind;
   department?: string;
   /** One or more job titles; `/` is the canonical separator (CSV imports also accept `,`, `;` and `|`). */

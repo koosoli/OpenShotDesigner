@@ -4,6 +4,7 @@ import { buildAssetPreview, type PreviewSolid } from '../plan/assetPreview';
 import { buildWallPreview, prismFaces } from '../plan/wallPreview';
 import { convertLength } from '../units';
 import { elementElevationMm } from '../plan/elevation';
+import { smoothShade } from '../plan/mannequinMesh';
 import { buildLightBlockers, buildPreviewLights } from '../plan/sceneLighting';
 import { buildScenePreviewMesh, type ScenePreviewMesh } from '../plan/scenePreviewMesh';
 
@@ -108,8 +109,18 @@ export function buildViewfinderMesh(setup: Pick<SceneSetup, 'elements' | 'layers
   });
   const mesh: number[] = [];
   const faces = new Map<number, number[][]>();
-  for (const { wallId, color, corners } of solids) {
+  for (const { wallId, color, corners, smooth } of solids) {
     if (!corners.every(({ x, y, z }) => [x, y, z].every(Number.isFinite))) continue;
+    if (smooth) {
+      const tint = rgb(color);
+      for (const i of smooth.triangles) {
+        const { x, y, z } = corners[i];
+        const n = smooth.normals[i];
+        const shade = smoothShade(n.x, n.y, n.z);
+        mesh.push(x, y, z, tint[0] * shade, tint[1] * shade, tint[2] * shade);
+      }
+      continue;
+    }
     const sides = corners.length / 2;
     let polygons = faces.get(sides);
     if (!polygons) faces.set(sides, polygons = prismFaces(sides));

@@ -25,7 +25,7 @@ describe('cover photo frame', () => {
     const legacy = { ...createProject({ title: 'Rising tides' }), schemaVersion: 52,
       productionDocuments: { coverStyle: 'photo', photoCover: DEFAULT_PHOTO_COVER } };
     const { project } = migrateProject(legacy);
-    expect(project.schemaVersion).toBe(55);
+    expect(project.schemaVersion).toBe(57);
     expect(photoCoverFrame(project.productionDocuments!.photoCover!)).toEqual(PHOTO_COVER_FIELD);
     const full = { ...DEFAULT_PHOTO_COVER, frame: FULL_PAGE_PHOTO_FRAME };
     expect(isPhotoCover(full)).toBe(true);

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { DayShotProgress } from '../schedule/DayShotProgress';
 import { OnSetCastClock } from './OnSetCastClock';
 import {
   Check,
@@ -386,6 +387,8 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
             />
           </div>
         </div>
+
+        {selectedDay && <DayShotProgress day={selectedDay} />}
 
         {selectedDay && stripboardDay && (
           <div className={`rounded-2xl border p-3 ${panelClass}`}>

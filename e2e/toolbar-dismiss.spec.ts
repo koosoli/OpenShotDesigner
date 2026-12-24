@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 
 test('dismisses drawing-tool pickers without activating a placement tool', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1100 });
@@ -6,6 +7,7 @@ test('dismisses drawing-tool pickers without activating a placement tool', async
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Tool menu checklist');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   const drawing = page.getByRole('complementary', { name: 'Drawing tools' });
   const architecture = drawing.getByRole('button', { name: /Architecture & Fixtures/ });
   const select = drawing.getByRole('button', { name: /Select . Move/ });

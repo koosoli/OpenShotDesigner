@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseProjectFile } from './workspace';
+import { chooseProjectFile, openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { createCollaborationRelay } from '../server/collaborationRelay';
 import type { Project } from '../src/types';
@@ -19,6 +19,7 @@ async function create(page: Page, title: string) {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.getByRole('textbox', { name: 'Project title', exact: true })).toHaveValue(title);
 }
 async function snapshot(page: Page): Promise<Project> {

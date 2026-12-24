@@ -17,6 +17,9 @@ export interface ProjectSummary {
   setupCount: number;
   shotCount: number;
   hasScript: boolean;
+  /** Production company, the default workspace in the library. */
+  company?: string;
+  coverImageId?: string;
 }
 
 export interface ProjectStore {

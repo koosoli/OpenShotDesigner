@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations/types';
@@ -22,6 +23,7 @@ async function openScript(page: Page) {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Writing smoke test');
   await page.getByLabel(/Start with the example scenes/).uncheck();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.locator('#tab-script').click();
   await page.locator('input[type="file"][accept*=".celtx"]').setInputFiles({ name: 'writing.fdx', mimeType: 'application/xml', buffer: Buffer.from(SOURCE) });
   await page.getByText('Screenplay', { exact: true }).click();

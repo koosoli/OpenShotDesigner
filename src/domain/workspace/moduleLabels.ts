@@ -3,12 +3,20 @@ import type { ModuleId } from './types';
 /** One grouping for the navigator, the workspace switcher, New Project and Settings. */
 export const MODULE_PICKER_GROUPS = [
   {
-    label: 'Create',
+    label: 'Develop',
     modules: [
-      { id: 'shots', label: 'Shot list' },
-      { id: 'storyboard', label: 'Storyboard' },
+      { id: 'overview', label: 'Overview' },
+      { id: 'bible', label: 'Bible & brief' },
+      { id: 'story', label: 'Story beats' },
       { id: 'script', label: 'Script' },
       { id: 'moodboard', label: 'Moodboard' },
+    ],
+  },
+  {
+    label: 'Shoot prep',
+    modules: [
+      { id: 'storyboard', label: 'Storyboard' },
+      { id: 'shots', label: 'Shot list' },
     ],
   },
   {
@@ -37,6 +45,13 @@ export const MODULE_PICKER_GROUPS = [
       { id: 'schedule', label: 'Schedule, call sheets & time reports' },
       { id: 'run_of_show', label: 'Run of show' },
       { id: 'continuity', label: 'Continuity' },
+    ],
+  },
+  {
+    label: 'Client work',
+    modules: [
+      { id: 'interviews', label: 'Interviews' },
+      { id: 'delivery', label: 'Delivery & releases' },
     ],
   },
 ] as const satisfies ReadonlyArray<{ label: string; modules: ReadonlyArray<{ id: ModuleId; label: string }> }>;

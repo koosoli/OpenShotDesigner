@@ -16,6 +16,7 @@ import { callSheetPdfInputFromData } from '../../utils/pdf/callSheetData';
 import { StandingCallSheetEditor } from './StandingCallSheetEditor';
 import { CallSheetPrintView } from '../reports/CallSheetPrintView';
 import { LocationMapCapture } from './LocationMapCapture';
+import { DayShotProgress } from './DayShotProgress';
 import { SetLocationLink } from '../locations/SetLocationLink';
 import { ProjectImage } from '../common/ProjectImage';
 import { bytesToBlob, downloadBlob, safeFileName } from '../../utils/download';
@@ -27,6 +28,8 @@ interface CallSheetWorkspaceProps {
   sheet: CallSheetData | null;
   updateDay: (dayId: string, updates: Partial<ProductionDay>) => void;
   onPrint: (day: ProductionDay, currentSheet?: CallSheetData) => void;
+  /** Opens the production report for the selected day, at wrap. */
+  onOpenReport?: () => void;
   isLight: boolean;
 }
 
@@ -56,6 +59,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
   sheet,
   updateDay,
   onPrint,
+  onOpenReport,
   isLight,
 }) => {
   const { project, runCommand } = useFloorPlan();
@@ -690,6 +694,8 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 </button>
               </div>
             </div>
+
+            <DayShotProgress day={selectedDay} onOpenReport={onOpenReport} />
 
             {people.length > 0 && (
               <div className={`mb-3 rounded-lg border p-2 flex items-center gap-2 bg-surface border-line-strong`}>

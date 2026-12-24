@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 
@@ -15,6 +16,7 @@ const createExampleProject = async (page: Page, title: string) => {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
 };
 

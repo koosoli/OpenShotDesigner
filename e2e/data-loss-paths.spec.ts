@@ -12,7 +12,7 @@
  * quietly going stale. Both were fixed; neither was verified in a browser.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { openWorkspace } from './workspace';
+import { openWorkspace, openFloorPlan } from './workspace';
 
 /**
  * Replace the native save picker with a recording stub.
@@ -63,6 +63,7 @@ const queuePickerName = (page: Page, name: string) =>
 const createProject = async (page: Page, title: string) => {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
 };
 
@@ -71,6 +72,7 @@ const createExampleProject = async (page: Page, title: string) => {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
 };
 

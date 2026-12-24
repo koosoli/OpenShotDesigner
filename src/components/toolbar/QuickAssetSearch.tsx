@@ -439,11 +439,16 @@ export const QuickAssetSearch: React.FC = () => {
     const items: ResultItem[] = [];
     if (activeCategory === 'all') {
       const normalizedQuery = normalizeText(q);
+      // Spaces are ignored for workspace names, so "floorplan" and "shotlist" find them.
+      const compact = (value: string) => normalizeText(value).replace(/\s+/g, '');
+      // The workspace being named comes first, ahead of commands that only mention it.
+      const names = (item: { label: string; detail: string }) =>
+        item.detail === 'Workspace page' && compact(item.label.replace(/^Open /, '')).startsWith(compact(q));
       commandItems
         .filter((item): item is Extract<ResultItem, { kind: 'command' }> => item.kind === 'command')
-        .filter((item) => normalizeText(`${item.label} ${item.detail} ${item.keywords}`).includes(normalizedQuery))
-        .sort((a, b) => Number(normalizeText(b.label.replace(/^Open /, '')) === normalizedQuery)
-          - Number(normalizeText(a.label.replace(/^Open /, '')) === normalizedQuery))
+        .filter((item) => normalizeText(`${item.label} ${item.detail} ${item.keywords}`).includes(normalizedQuery)
+          || compact(item.label).includes(compact(q)))
+        .sort((a, b) => Number(names(b)) - Number(names(a)))
         .slice(0, 18)
         .forEach((item) => items.push(item));
     }

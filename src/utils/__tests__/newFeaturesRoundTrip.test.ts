@@ -13,6 +13,33 @@ import { exportProjectPackage } from '../projectPackage';
 import { exportProjectPackageV2 } from '../projectPackageV2';
 import { createProject, readProject, writeProject } from '../projectLibrary';
 
+/** Story board and every v57 section, as one comparable value. */
+const PLANNING = {
+  projectType: 'brand',
+  storyBoard: {
+    logline: 'One batch of coffee, roaster to cup.',
+    mainTitle: 'Film',
+    canvases: [{ id: 'cv', title: 'B story' }],
+    acts: [
+      { id: 'act', title: 'Act 1', x: 0, y: 0, width: 520, height: 520 },
+      { id: 'act-b', title: 'Harbour', x: 0, y: 0, width: 520, height: 520, canvasId: 'cv', collapsed: true },
+    ],
+    beats: [
+      { id: 'b1', title: 'Dawn', x: 20, y: 60, sceneIds: ['h1'], characterIds: ['ch-ana'], notes: 'Fog' },
+      { id: 'b2', title: 'First sip', x: 300, y: 60, endsThread: true },
+      { id: 'b3', title: 'Tide', x: 24, y: 40, canvasId: 'cv', collapsedInto: 'act-b' },
+    ],
+    links: [{ id: 'l1', from: 'b1', to: 'b2' }],
+  },
+  brief: { client: 'Roastery', concept: 'Follow the beans', brandColors: ['#663311'], approval: { by: 'Karin', date: '2026-12-01' } },
+  characterProfiles: [{ characterId: 'ch-ana', age: '20s', backstory: 'Left home', arc: 'Returns' }],
+  worldNotes: [{ id: 'w1', title: 'Harbour', body: 'Always foggy' }],
+  referenceLinks: [{ id: 'r1', title: 'Mood', url: 'https://example.com/a' }],
+  interviews: [{ id: 'i1', name: 'Anneke', onCameraId: 'o1', questions: [{ id: 'q1', section: 'Start', text: 'Why here?', mustAsk: true, asked: true, goodAnswer: true, answer: 'The quay', timecode: '01:12:30' }] }],
+  onCamera: [{ id: 'o1', name: 'Anneke', release: 'signed', signedOn: '2026-12-02' }],
+  deliverables: [{ id: 'd1', title: 'Master', aspect: '16:9', durationSeconds: 60, status: 'editing', dueDate: '2027-01-11' }],
+} satisfies Partial<Project>;
+
 const withNewFeatures = (): Project => {
   const base = createProject({ title: 'Round trip' });
   const first = base.setups[0];
@@ -26,6 +53,8 @@ const withNewFeatures = (): Project => {
   ];
   return {
     ...base,
+    ...structuredClone(PLANNING),
+    characters: [{ id: 'ch-ana', canonicalName: 'ANA', aliases: [] }],
     scriptLines,
     setups: [
       {
@@ -48,6 +77,7 @@ const withNewFeatures = (): Project => {
 };
 
 const expectFeatures = (project: Project) => {
+  expect(project).toMatchObject(PLANNING);
   const [first, second] = project.setups;
   expect(first.canvasScale).toBe(0.73);
   expect(first.canvasOffset).toEqual({ x: 120, y: -40 });

@@ -1,5 +1,6 @@
 import { WRITING_PRINT_SECTIONS, WRITING_TITLES, type WritingKind } from '../../domain/productionWriting/document';
 import { appendSectionPages } from './packetPages';
+import { createClientSectionPdf } from './clientPdfs';
 import { renderSupplementalFolderPdf } from './supplementalFolderPdfs';
 import { stampPacketPageNumbers } from './packetPageNumbers';
 import type { BlueprintPresentation } from '../../domain/printing/presentation';
@@ -183,6 +184,8 @@ export interface SectionPdfContext {
   /** Shot list: include storyboard frames at this size (as the shot list shows them). */
   /** Screenplay: with shot linings, without, or both one after the other. */
   scriptLinings?: 'lined' | 'plain' | 'both';
+  /** How coverage shows on the lined script: highlights, lines (default), both or neither. */
+  scriptCoverage?: import('../../domain/script/coverage').CoverageView;
   /** Shot list: print the shots of every scene instead of the open one only. */
   shotListAllScenes?: boolean;
   /** Scene ids in the order they print (shot list across scenes). */
@@ -190,6 +193,12 @@ export interface SectionPdfContext {
   shotListBoards?: { size: import('./shotListPdf').ShotListBoardSize; aspectRatio: number };
   /** Script reports: print only these sections (all when absent). */
   scriptReportSections?: ScriptReportsPdfSections;
+  /** A copy that leaves the production: no planning notes, open threads or releases. */
+  clientSafe?: boolean;
+  /** Storyboard: every scene's frames instead of the open one only. */
+  storyboardAllScenes?: boolean;
+  /** Shot list: add the screenplay text each shot covers. */
+  shotListScript?: boolean;
   /** Technical connections: pages to include and optional diagram subset. */
   connections?: { diagrams: boolean; patchLists: boolean; diagramIds?: string[] };
 }
@@ -310,6 +319,18 @@ export const renderSectionPdf = async (
   const date = project.date && /^\d{4}-\d{2}-\d{2}$/.test(project.date) ? project.date : undefined;
 
   switch (section) {
+    case 'overview':
+    case 'brief':
+    case 'storybeats':
+    case 'bible':
+    case 'interviews':
+    case 'delivery': {
+      const bytes = await createClientSectionPdf(section, {
+        project, productionTitle: title, showPageNumbers: ctx.showPageNumbers, logoPngBytes, clientSafe: ctx.clientSafe,
+      });
+      const names = { overview: 'overview', brief: 'brief', storybeats: 'story-beats', bible: 'bible', interviews: 'interviews', delivery: 'delivery' };
+      return renderedPdf(bytes, buildPdfFilename({ production: title, document: names[section] }));
+    }
     case 'callsheets':
     case 'shootingschedule':
     case 'budgetreport':
@@ -336,7 +357,12 @@ export const renderSectionPdf = async (
         productionTitle: title,
         subtitle: listed.length > 1 ? `All scenes (${listed.length})`
           : `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
-        rows: shotListRowsFromSetups(listed),
+        rows: shotListRowsFromSetups(ctx.clientSafe
+          ? listed.map((setup) => ({ ...setup, shots: setup.shots.map((shot) => ({ ...shot, equipmentNotes: undefined })) }))
+          : listed,
+        ctx.shotListScript
+          ? { marks: (project.setups ?? []).flatMap((setup) => setup.scriptMarks ?? []), lines: ctx.scriptLines }
+          : undefined),
         ...(ctx.shotListBoards
           ? { storyboards: await shotListStoryboards(listed, ctx.shotListBoards.size, ctx.shotListBoards.aspectRatio) }
           : {}),
@@ -345,11 +371,20 @@ export const renderSectionPdf = async (
       return renderedPdf(bytes, buildPdfFilename({ production: title, document: 'shot-list' }));
     }
     case 'storyboard': {
-      const frames = await storyboardFramesOf(activeSetup, ctx.omitBlankStoryboardFrames ?? false);
+      const boarded = ctx.storyboardAllScenes && project.setups?.length
+        ? orderPrintScenes(project.setups, ctx.printSceneOrder) : [activeSetup];
+      const frames: Awaited<ReturnType<typeof storyboardFramesOf>> = [];
+      for (const setup of boarded) {
+        const own = await storyboardFramesOf(setup, ctx.omitBlankStoryboardFrames ?? false);
+        frames.push(...(boarded.length > 1
+          ? own.map((frame) => ({ ...frame, shotNumber: `Sc ${setup.sceneNumber} · ${frame.shotNumber ?? ''}` }))
+          : own));
+      }
       const bytes = await createStoryboardPdf({
         showPageNumbers: ctx.showPageNumbers,
         productionTitle: title,
-        subtitle: `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
+        subtitle: boarded.length > 1 ? `All scenes (${boarded.length})`
+          : `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
         frames,
         orientation: 'landscape',
         ...logo,
@@ -361,6 +396,8 @@ export const renderSectionPdf = async (
       const linings = ctx.scriptLinings ?? 'lined';
       const shotMarks = (project.setups ?? []).flatMap((setup) => setup.scriptMarks ?? []).map((mark) => ({
         startLineId: mark.startLineId, endLineId: mark.endLineId, label: mark.label, color: mark.color,
+        ...(mark.startOffset !== undefined ? { startOffset: mark.startOffset } : {}),
+        ...(mark.endOffset !== undefined ? { endOffset: mark.endOffset } : {}),
         ...(mark.continuesNext ? { continuesNext: true } : {}),
         ...(mark.wavyStartLineId && mark.wavyEndLineId ? { wavyStartLineId: mark.wavyStartLineId, wavyEndLineId: mark.wavyEndLineId } : {}),
       }));
@@ -390,7 +427,7 @@ export const renderSectionPdf = async (
         scriptTitle: project.scriptTitle || (ctx.showScriptTitlePage ? title : undefined),
         boldCharacters: ctx.boldScriptCharacters ?? false,
         showSceneNumbers: ctx.showSceneNumbers ?? true,
-        ...(plain ? {} : { marks: shotMarks }),
+        ...(plain ? {} : { marks: shotMarks, coverage: ctx.scriptCoverage ?? 'lines' }),
         ...logo,
       });
       const filename = buildLinedScriptPdfFilename({ productionTitle: title });

@@ -60,6 +60,14 @@ describe('shared floor plan model', () => {
     expect(element.name).toBe('Actor left');
   });
 
+  it('keeps shots that have no camera assigned', () => {
+    const original = createProject({ title: 'Unplanned' });
+    const shot = original.setups[0].shots[0];
+    original.setups[0].shots.push({ ...shot, id: 'unplanned-shot', cameraId: '' });
+    const doc = new Y.Doc(); seedDocument(doc, roomProject(original));
+    expect(readDocument(doc)!.setups[0].shots.some((s) => s.cameraId === '')).toBe(true);
+  });
+
   it('does not resurrect a camera deleted while an offline peer moved it', () => {
     const { a, b, seed } = peers();
     const id = seed.setups[0].elements[1].id;

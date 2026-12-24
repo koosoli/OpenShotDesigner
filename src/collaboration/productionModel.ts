@@ -45,6 +45,10 @@ export function productionProject(project: Project, omitMedia = true, title = `$
       }
       for (const row of value.avScriptRows ?? []) delete row.storyboardImage;
       for (const person of value.people ?? []) delete person.headshotAssetId;
+      delete value.coverImageId;
+      delete value.releaseForm;
+      for (const profile of value.characterProfiles ?? []) delete profile.imageIds;
+      for (const person of value.onCamera ?? []) delete person.releaseAssetId;
       for (const location of value.locations ?? []) {
         location.referenceAssetIds = [];
         // Legacy projects can use entire inline image URLs as photo-map keys.
@@ -230,7 +234,7 @@ function reconcileReferences(project: Project): void {
   if (!setupIds.has(project.activeSetupId)) project.activeSetupId = project.setups[0]?.id ?? '';
   for (const setup of project.setups) {
     const ids = new Set(setup.elements.map((element) => element.id));
-    setup.shots = setup.shots.filter((shot) => ids.has(shot.cameraId)).map((shot) => ({ ...shot, subjectActorIds: shot.subjectActorIds.filter((id) => ids.has(id)) }));
+    setup.shots = setup.shots.filter((shot) => !shot.cameraId || ids.has(shot.cameraId)).map((shot) => ({ ...shot, subjectActorIds: shot.subjectActorIds.filter((id) => ids.has(id)) }));
     const shots = new Set(setup.shots.map((shot) => shot.id));
     const lines = new Set([...(project.scriptLines ?? []), ...(setup.scriptLines ?? [])].map((line) => line.id));
     for (const shot of setup.shots) if (shot.scriptLineId && !lines.has(shot.scriptLineId)) delete shot.scriptLineId;
@@ -287,7 +291,7 @@ export function productionView(shared: Project, local?: Project): Project {
   const photo = documents?.photoCover;
   const previousPhoto = local?.productionDocuments?.photoCover?.image;
   if (photo?.image && photo.image.id === previousPhoto?.id) photo.image = attachment(photo.image, previousPhoto, ['assetId']);
-  return { ...attachment(shared, local, ['logo']), ...projectReferences(shared, id), id, ...(local?.updatedAt ? { updatedAt: local.updatedAt } : {}), activeSetupId,
+  return { ...attachment(shared, local, ['logo', 'coverImageId', 'releaseForm']), ...projectReferences(shared, id), id, ...(local?.updatedAt ? { updatedAt: local.updatedAt } : {}), activeSetupId,
     setups: shared.setups.map((setup) => {
       const old = local?.setups.find((candidate) => candidate.id === setup.id);
       return { ...attachment(setup, old, ['backgroundImage', 'backgroundImages']),
@@ -301,6 +305,8 @@ export function productionView(shared: Project, local?: Project): Project {
     locations: records(shared.locations, local?.locations, (location, previous) => ({ ...attachment(location, previous, ['referenceAssetIds']),
       ...(location.scout && previous?.scout?.photos ? { scout: { ...location.scout, photos: previous.scout.photos } } : {}),
     })),
+    characterProfiles: shared.characterProfiles?.map((profile) => attachment(profile, local?.characterProfiles?.find((old) => old.characterId === profile.characterId), ['imageIds'])),
+    onCamera: records(shared.onCamera, local?.onCamera, (person, previous) => attachment(person, previous, ['releaseAssetId'])),
     moodBoards: records(projectReferences(shared, id).moodBoards ?? shared.moodBoards, local?.moodBoards, (board, previous) => ({ ...board, cards: records(board.cards, previous?.cards, (card, old) => attachment(card, old, ['assetId']))! })),
     productionDays: records(shared.productionDays, local?.productionDays, (day, previous) => ({ ...day, ...(day.callSheet ? { callSheet: attachment(day.callSheet, previous?.callSheet, ['mapAssetId', 'locationMaps']) } : {}) })),
     trussProfiles: records(shared.trussProfiles, local?.trussProfiles, (profile, previous) => attachment(profile, previous, ['gdtfAssetId', 'geometryAssetId'])),

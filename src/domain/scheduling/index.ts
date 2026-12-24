@@ -2,6 +2,7 @@ export type {
   CallSheetAcknowledgement,
   CallSheetIssueRevision,
   ProductionDay,
+  ShotDayResult,
   ScheduleBlock,
   ProductionCalendarEvent,
 } from './types';

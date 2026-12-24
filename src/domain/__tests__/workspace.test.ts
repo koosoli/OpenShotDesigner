@@ -7,9 +7,9 @@ describe('workspaces', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids).toEqual(expect.arrayContaining([
       'shots', 'storyboard', 'script', 'moodboard', 'documents', 'locations', 'contacts', 'budget', 'tasks',
-      'equipment', 'connections', 'power', 'rigging', 'logistics', 'schedule', 'run_of_show', 'continuity',
+      'story', 'overview', 'bible', 'interviews', 'delivery', 'equipment', 'connections', 'power', 'rigging', 'logistics', 'schedule', 'run_of_show', 'continuity',
     ]));
-    expect(ids).toHaveLength(17);
+    expect(ids).toHaveLength(22);
   });
 
   it('has no group with a single workspace', () => {

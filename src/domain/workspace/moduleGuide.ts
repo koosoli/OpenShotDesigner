@@ -45,6 +45,27 @@ export const MODULE_GUIDE: Partial<Record<ModuleId | 'inspector', ModuleGuide>> 
     purpose: 'Edit whatever is selected on the plan, and the scene it belongs to.',
     feeds: 'Follows your selection. With nothing selected it shows the scene and how the plan is drawn.',
   },
+  overview: {
+    purpose: 'Where the production stands, and the next thing to do.',
+    feeds: 'Read from every other workspace; nothing here is kept separately.',
+  },
+  bible: {
+    purpose: 'Characters, world, references, and the client brief.',
+    feeds: 'Characters come from the script; what you write about them stays here.',
+  },
+  interviews: {
+    purpose: 'Question lists per person, with must-asks and an on-set mode.',
+    feeds: 'People you add, or anyone listed as on camera.',
+    output: 'Interview sheet.',
+  },
+  delivery: {
+    purpose: 'What you owe at the end, and who has signed a release.',
+    feeds: 'Deliverables and on-camera people you add.',
+  },
+  story: {
+    purpose: 'Acts and beats, linked by cause and effect, so you can find the story before writing it.',
+    feeds: 'Beats you add. Scenes and characters come from the script; "New scene" writes a heading into it.',
+  },
   shots: {
     purpose: 'The coverage for this scene: one row per shot, in the order you intend to shoot it.',
     feeds: 'Cameras you place on the floor plan appear here; adding a shot can create its camera.',

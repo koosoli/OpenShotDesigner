@@ -15,6 +15,9 @@ import {
   Lock,
   LockOpen,
   Minus,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
   PenTool,
   Plus,
   Scissors,
@@ -34,7 +37,13 @@ import {
   parseScreenplayTitlePage,
   serializeToFountain,
 } from './screenplayParser';
-import { LinedScriptPage, LANE_WIDTH, PAGE_COLUMNS } from './LinedScriptPage';
+import { LinedScriptPage, LANE_WIDTH, PAGE_COLUMNS, layoutMarks } from './LinedScriptPage';
+import { CoverageBar } from './CoverageBar';
+import { CoverageText, coverageInk } from './CoverageText';
+import { SceneNavigator, sceneSelector, useCurrentScene } from './SceneNavigator';
+import { coverageSegments, nextCoveringMark, showsHighlights, showsLines } from '../../domain/script/coverage';
+import { buildSceneIndex } from '../../domain/script/sceneIndex';
+import { setCoverageView, useCoverageView } from '../../utils/coveragePref';
 import {
   buildCharacterCatalog,
   parseSceneHeading,
@@ -203,6 +212,7 @@ export const ScriptPanel: React.FC = () => {
   const [writingToolsOpen, setWritingToolsOpen] = useState(false);
   const [writingSelection, setWritingSelection] = useState<WritingSelection | null>(null);
 
+  const [focusMode, setFocusMode] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [autoFontSize, setAutoFontSize] = useState(12);
   const [anchorId, setAnchorId] = useState<string | null>(null);
@@ -818,7 +828,7 @@ export const ScriptPanel: React.FC = () => {
 
   // Script highlighter (colour coding by department, character or location).
   const [highlightMode, setHighlightModeState] = useState<HighlightMode>(() =>
-    readUiPref<HighlightMode>('script_highlight', ['off', 'breakdown', 'characters', 'locations'], 'breakdown'),
+    readUiPref<HighlightMode>('script_highlight', ['off', 'breakdown', 'characters', 'locations'], 'off'),
   );
   const [highlightFocus, setHighlightFocus] = useState<string | null>(null);
   const setHighlightMode = (mode: HighlightMode) => {
@@ -1318,6 +1328,140 @@ export const ScriptPanel: React.FC = () => {
     }
   };
 
+  const makeShotFromLine = () => {
+    if (effectiveRange) {
+      createShotFromSelection();
+      return;
+    }
+    const index = activeEditingLineId ? indexById.get(activeEditingLineId) : undefined;
+    if (index === undefined) return;
+    const line = lines[index];
+    let sceneNumber: string | undefined;
+    for (let i = index; i >= 0 && !sceneNumber; i -= 1) sceneNumber = lines[i].sceneNumber;
+    createShotFromScriptRange({ startLineId: line.id, endLineId: line.id, sceneNumber, shotSize, text: line.text });
+  };
+  // Held in a ref so the listener is bound once and never acts on a stale selection.
+  const shortcutRef = useRef<() => void>(() => undefined);
+  shortcutRef.current = makeShotFromLine;
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+        event.preventDefault();
+        event.stopPropagation();
+        shortcutRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  useEffect(() => {
+    if (!focusMode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) setFocusMode(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [focusMode]);
+
+  const coverage = useCoverageView();
+  const coverageOrder = useMemo(() => layoutMarks(marks, indexById), [marks, indexById]);
+  const orderedMarks = useMemo(() => coverageOrder.map((entry) => entry.mark), [coverageOrder]);
+  const editorSegments = useMemo(
+    () => (showsHighlights(coverage) ? coverageSegments(lines, marks) : null),
+    [coverage, lines, marks],
+  );
+  /** Line id → the linings running through it, with their lane. */
+  const editorLanes = useMemo(() => {
+    const map = new Map<string, typeof coverageOrder>();
+    if (coverage === 'none') return map;
+    for (const entry of coverageOrder) {
+      for (let i = entry.from; i <= entry.to; i += 1) {
+        const list = map.get(lines[i].id) ?? [];
+        list.push(entry);
+        map.set(lines[i].id, list);
+      }
+    }
+    return map;
+  }, [coverage, coverageOrder, lines]);
+
+  const selectMark = (mark: (typeof marks)[number]) => {
+    const owner = setupIdForMark(mark.id);
+    if (owner && owner !== activeSetup.id) setActiveSetupId(owner);
+    selectShot(mark.shotId);
+  };
+  /** A click in a highlighted passage of an editor field selects its shot. */
+  const selectAtCaret = (field: HTMLInputElement | HTMLTextAreaElement, lineId: string) => {
+    const caret = field.selectionStart;
+    if (caret === null || caret !== field.selectionEnd) return;
+    const segment = editorSegments?.get(lineId)?.find((item) => caret >= item.start && caret < item.end);
+    const mark = segment && nextCoveringMark(segment.marks, selectedShotId);
+    if (mark) selectMark(mark);
+  };
+  const jumpToMark = (mark: (typeof marks)[number]) => {
+    selectMark(mark);
+    scrollRef.current?.querySelector(sceneSelector(mark.startLineId))?.scrollIntoView({ block: 'center' });
+  };
+  const inkFor = (line: ScriptLine) => {
+    const segments = editorSegments?.get(line.id);
+    return segments ? <CoverageText text={line.text} segments={segments} selectedShotId={selectedShotId} /> : undefined;
+  };
+
+  const scenes = useMemo(() => buildSceneIndex(lines, marks, pageInfo.byLine), [lines, marks, pageInfo]);
+  const scriptView = activeTab === 'screenplay' || activeTab === 'lined_coverage';
+  const panelRef = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observer = new ResizeObserver(() => setNarrow(panel.clientWidth < 640));
+    observer.observe(panel);
+    return () => observer.disconnect();
+  }, []);
+  // The docked list remembers whether it was closed; the drawer always starts closed.
+  const [navDocked, setNavDocked] = useState(() => readUiPref<'open' | 'closed'>('script_scene_nav', ['open', 'closed'], 'open') === 'open');
+  const [navDrawer, setNavDrawer] = useState(false);
+  const [navFocus, setNavFocus] = useState(0);
+  const navOpen = narrow ? navDrawer : navDocked;
+  const setNavOpen = (open: boolean) => {
+    if (narrow) setNavDrawer(open);
+    else {
+      setNavDocked(open);
+      writeUiPref('script_scene_nav', open ? 'open' : 'closed');
+    }
+  };
+  const showNav = scriptView && navOpen && scenes.length > 0;
+  const currentSceneId = useCurrentScene(scrollRef, scenes, `${activeTab}:${fountainViewMode}:${showNav}`);
+  // Ctrl/⌘+G, as in Final Draft's Go To: open the scene list and type.
+  const openNavRef = useRef<() => boolean>(() => false);
+  openNavRef.current = () => {
+    if (!scriptView || !scenes.length) return false;
+    setNavOpen(true);
+    setNavFocus((count) => count + 1);
+    return true;
+  };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'g' && openNavRef.current()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, []);
+
+  const jumpToScene = (lineId: string) => {
+    const screenplay = activeTab === 'screenplay';
+    if (screenplay) {
+      setFountainViewMode('page');
+      focusLine(lineId, 0);
+    }
+    requestAnimationFrame(() => {
+      scrollRef.current?.querySelector(sceneSelector(lineId))?.scrollIntoView({ block: 'start' });
+    });
+  };
+
   const headerButton = `px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors ${
     'border-line-strong bg-surface hover:bg-surface-hover text-ink-soft'
   }`;
@@ -1328,7 +1472,8 @@ export const ScriptPanel: React.FC = () => {
 
   return (
     <div
-      className={`relative h-full flex flex-col bg-surface text-ink`}
+      ref={panelRef}
+      className={`${focusMode ? 'fixed inset-0 z-[60]' : 'relative h-full'} flex flex-col bg-surface text-ink`}
       onFocusCapture={(event) => {
         const target = event.target;
         if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {
@@ -1386,6 +1531,29 @@ export const ScriptPanel: React.FC = () => {
           />
 
           <div className="flex items-center gap-1.5 flex-wrap">
+            {scriptView && scenes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNavOpen(!navOpen);
+                  if (!navOpen) setNavFocus((count) => count + 1);
+                }}
+                aria-expanded={navOpen}
+                title="Scene list: jump and filter (Ctrl/⌘+G)"
+                className={headerButton}
+              >
+                <PanelLeft className="w-3.5 h-3.5" /> Scenes ({scenes.length})
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setFocusMode((current) => !current)}
+              aria-pressed={focusMode}
+              title={focusMode ? 'Leave focus mode (Esc)' : 'Focus mode: the script fills the window'}
+              className={headerButton}
+            >
+              {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />} Focus
+            </button>
             {activeTab === 'screenplay' && <button className={headerButton} aria-expanded={writingToolsOpen} onClick={() => setWritingToolsOpen((open) => !open)}>Writing tools</button>}
             <input
               ref={fileRef}
@@ -1427,7 +1595,7 @@ export const ScriptPanel: React.FC = () => {
             <button
               onClick={() => fileRef.current?.click()}
               className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm"
-              title="Import .fountain, .fdx or .txt screenplay"
+              title="Import a screenplay: PDF, Final Draft (.fdx), Fountain, Word, Celtx or plain text"
             >
               <Upload className="w-3.5 h-3.5" /> Import
             </button>
@@ -1639,6 +1807,28 @@ export const ScriptPanel: React.FC = () => {
         )}
       </div>
 
+      <div className="relative flex-1 min-h-0 flex">
+      {showNav && (
+        <SceneNavigator
+          scenes={scenes}
+          currentId={currentSceneId}
+          drawer={narrow}
+          focusRequest={navFocus}
+          onJump={jumpToScene}
+          onClose={() => setNavOpen(false)}
+        />
+      )}
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+      {scriptView && lines.length > 0 && !(activeTab === 'screenplay' && fountainViewMode === 'raw') && (
+        <CoverageBar
+          view={coverage}
+          onViewChange={setCoverageView}
+          marks={orderedMarks}
+          shots={allShots}
+          selectedShotId={selectedShotId}
+          onSelectMark={jumpToMark}
+        />
+      )}
       {activeTab === 'screenplay' && writingToolsOpen && <ScriptWritingTools
         lines={lines}
         activeLineId={activeEditingLineId}
@@ -1740,8 +1930,10 @@ export const ScriptPanel: React.FC = () => {
                       const columns = elementColumns(line.type, dualSide);
                       // The right column is drawn from where it starts on the page.
                       const offset = dualSide === 'right' ? DUAL_RIGHT_COLUMN : 0;
+                      const lanes = editorLanes.get(line.id);
                       return (
                       <div
+                        {...(line.type === 'scene' ? { 'data-scene-row': line.id } : {})}
                         onClick={() => setActiveEditingLineId(line.id)}
                         onFocus={() => setActiveEditingLineId(line.id)}
                         {...(dualSide ? { title: `Dual dialogue — ${dualSide} column` } : {})}
@@ -1749,6 +1941,52 @@ export const ScriptPanel: React.FC = () => {
                           isSelected ? 'bg-violet-100 dark:bg-violet-950/40 ring-1 ring-violet-500/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800/30'
                         } ${dualSide === 'left' ? 'pl-2 pr-0' : dualSide === 'right' ? 'pl-0 pr-2' : 'px-2'}`}
                       >
+                        {lanes?.map((entry) => {
+                          const starts = lines[entry.from]?.id === line.id;
+                          const ends = lines[entry.to]?.id === line.id;
+                          return (
+                            <React.Fragment key={entry.mark.id}>
+                              {showsLines(coverage) && (
+                                <span
+                                  aria-hidden
+                                  data-coverage-line
+                                  className="absolute w-[3px] pointer-events-none"
+                                  style={{
+                                    right: -(8 + entry.lane * 6),
+                                    top: starts ? 2 : -4,
+                                    bottom: ends ? 2 : 0,
+                                    backgroundColor: entry.mark.color,
+                                    opacity: selectedShotId === entry.mark.shotId ? 1 : 0.7,
+                                  }}
+                                />
+                              )}
+                            </React.Fragment>
+                          );
+                        })}
+                        {lanes?.some((entry) => lines[entry.from]?.id === line.id) && (
+                          <span className="absolute right-0 -top-1.5 z-10 flex gap-0.5 font-sans">
+                            {lanes.filter((entry) => lines[entry.from]?.id === line.id).map(({ mark }) => {
+                              const label = allShots.find((shot) => shot.id === mark.shotId)?.shotNumber || mark.label;
+                              return (
+                                <button
+                                  key={mark.id}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    selectMark(mark);
+                                  }}
+                                  aria-pressed={selectedShotId === mark.shotId}
+                                  aria-label={`Select shot ${label}`}
+                                  className={`px-1 rounded-full border bg-white dark:bg-slate-900 text-[9px] font-bold leading-tight ${selectedShotId === mark.shotId ? 'ring-2 ring-accent' : ''}`}
+                                  style={{ borderColor: mark.color, color: mark.color }}
+                                >
+                                  {label}
+                                </button>
+                              );
+                            })}
+                          </span>
+                        )}
+
                         {/* The right column of a dual block starts mid-page: no gutter. */}
                         {dualSide !== 'right' && (
                         <div className="w-16 flex-shrink-0 opacity-0 group-hover:opacity-80 transition-opacity">
@@ -1816,7 +2054,13 @@ export const ScriptPanel: React.FC = () => {
                               </span>
                             </div>
                           ) : line.type === 'scene' ? (
-                            <div className="flex flex-wrap items-center justify-between gap-y-0.5 font-bold text-amber-800 dark:text-amber-300">
+                            <div
+                              className="flex flex-wrap items-center justify-between gap-y-0.5 rounded font-bold text-amber-800 dark:text-amber-300"
+                              style={editorSegments?.has(line.id) ? coverageInk([...new Set(editorSegments.get(line.id)!.flatMap((segment) => segment.marks))], selectedShotId) : undefined}
+                              onClick={(e) => {
+                                if (e.target instanceof HTMLInputElement) selectAtCaret(e.target, line.id);
+                              }}
+                            >
                               {/* Both margins, like a production draft. The left
                                   one mirrors the right, which is the one you
                                   edit when the numbers are locked. */}
@@ -1874,6 +2118,8 @@ export const ScriptPanel: React.FC = () => {
                                 styles={line.styles}
                                 autoFocus={isSelected}
                                 ariaLabel="Parenthetical"
+                                underlay={inkFor(line)}
+                                onClick={(e) => selectAtCaret(e.currentTarget, line.id)}
                                 value={line.text}
                                 width={columns.width}
                                 onChange={(value) => {
@@ -1891,6 +2137,12 @@ export const ScriptPanel: React.FC = () => {
                             </div>
                           ) : line.type === 'character' ? (
                             <div className="relative flex items-center gap-1">
+                              <span className="relative isolate flex flex-none max-w-full">
+                              {editorSegments?.has(line.id) && (
+                                <span aria-hidden className="absolute inset-0 -z-10 px-1 overflow-hidden whitespace-pre uppercase font-bold text-transparent pointer-events-none">
+                                  {inkFor(line)}
+                                </span>
+                              )}
                               <input
                                 autoFocus={isSelected}
                                 data-line-input={line.id}
@@ -1905,12 +2157,14 @@ export const ScriptPanel: React.FC = () => {
                                   handleLineKeyDown(e, line, idx);
                                 }}
                                 onBlur={() => setSuggest(null)}
+                                onClick={(e) => selectAtCaret(e.currentTarget, line.id)}
                                 // As wide as the name, so it never collapses in a
                                 // dual column and the cue's controls follow it.
-                                style={{ width: `calc(${Math.max((line.text || '').length, 'CHARACTER NAME'.length * (line.text ? 0 : 1), 3) + 1}ch + 0.5rem)` }}
-                                className="flex-none max-w-full bg-transparent outline-none uppercase font-bold text-emerald-800 dark:text-emerald-300 focus:bg-emerald-50 dark:focus:bg-emerald-950/20 px-1 rounded"
+                                style={{ width: `calc(${Math.max((line.text || '').length, 'CHARACTER NAME'.length * (line.text ? 0 : 1), 3) + 1}ch + 0.5rem)`, ...(editorSegments?.has(line.id) ? { background: 'transparent', position: 'relative' } : {}) }}
+                                className="max-w-full bg-transparent outline-none uppercase font-bold text-emerald-800 dark:text-emerald-300 focus:bg-emerald-50 dark:focus:bg-emerald-950/20 px-1 rounded"
                                 placeholder="CHARACTER NAME"
                               />
+                              </span>
                               <select
                                 aria-label="Add or remove a cue extension"
                                 title="V.O., O.S., CONT'D…"
@@ -1962,6 +2216,8 @@ export const ScriptPanel: React.FC = () => {
                               lineId={line.id}
                               styles={line.styles}
                               autoFocus={isSelected}
+                              underlay={inkFor(line)}
+                              onClick={(e) => selectAtCaret(e.currentTarget, line.id)}
                               ariaLabel={line.type === 'dialogue' ? 'Dialogue' : line.type === 'transition' ? 'Transition' : line.type === 'shot' ? 'Shot' : 'Action'}
                               value={line.text}
                               width={columns.width}
@@ -2228,6 +2484,11 @@ export const ScriptPanel: React.FC = () => {
                   showShotSize={displaySettings.showShotSizeInScript !== false}
                   selection={effectiveRange}
                   selectedShotId={selectedShotId}
+                  coverage={coverage}
+                  onSelectHighlight={(mark) => {
+                    clearSelection();
+                    selectMark(mark);
+                  }}
                   breakdownItems={highlightMode === 'breakdown' ? breakdownItems : undefined}
                   highlightedBreakdownItemId={highlightedBreakdownItemId}
                   onSelectBreakdownItem={setHighlightedBreakdownItemId}
@@ -2238,11 +2499,7 @@ export const ScriptPanel: React.FC = () => {
                   scenePageEighths={scenePageEighths}
                   contdLineIds={autoContdIds}
                   onLinePointerDown={handleLinePointerDown}
-                  onSelectMark={(mark) => {
-                    const owner = setupIdForMark(mark.id);
-                    if (owner && owner !== activeSetup.id) setActiveSetupId(owner);
-                    selectShot(mark.shotId);
-                  }}
+                  onSelectMark={selectMark}
                   onExtendMark={handleExtendMark}
                   onDeleteMark={(markId) => deleteScriptMark(markId, { deleteShot: true })}
                   registerLineRefs={(refs) => {
@@ -2467,6 +2724,9 @@ export const ScriptPanel: React.FC = () => {
           )}
         </>
       )}
+
+      </div>
+      </div>
 
       {pendingRevision && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">

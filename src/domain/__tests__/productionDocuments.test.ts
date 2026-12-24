@@ -12,7 +12,7 @@ describe('production documents', () => {
     const cover = [{ kind: 'heading', runs: [{ text: 'Personal cover' }] }] as const;
     const legacy = { ...createProject({ title: 'Winter unit' }), schemaVersion: 50, productionDocuments: { cover } };
     const { project } = migrateProject(legacy);
-    expect(project.schemaVersion).toBe(55);
+    expect(project.schemaVersion).toBe(57);
     expect(project.productionDocuments).toEqual({ cover });
     const styled = { ...project.productionDocuments, coverStyle: 'pitch' as const };
     expect(isProductionDocuments(styled)).toBe(true);
@@ -36,7 +36,7 @@ describe('production documents', () => {
       noteOfIntent: 'Observe the crew.\nFollow the action.',
     };
     const { project } = migrateProject(source);
-    expect(project.schemaVersion).toBe(55);
+    expect(project.schemaVersion).toBe(57);
     expect(project.productionDocuments).toEqual({
       cover: [
         { kind: 'paragraph', align: 'center', runs: [{ text: 'A new film' }] },

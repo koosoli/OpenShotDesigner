@@ -283,7 +283,7 @@ function decodeFields(seed: string, data: ReadonlyMap<string, string>): Project 
   setup.groups?.forEach((item) => assertEditorType(item, 'PlanGroup'));
   // Delete wins across references as well as object records.
   const ids = new Set(setup.elements.map((e) => e.id));
-  setup.shots = setup.shots.filter((s) => ids.has(s.cameraId)).map((s) => ({ ...s, subjectActorIds: s.subjectActorIds?.filter((id) => ids.has(id)) }));
+  setup.shots = setup.shots.filter((s) => !s.cameraId || ids.has(s.cameraId)).map((s) => ({ ...s, subjectActorIds: s.subjectActorIds?.filter((id) => ids.has(id)) }));
   const shots = new Set(setup.shots.map((s) => s.id));
   setup.storyboardOrder = setup.storyboardOrder?.filter((id) => shots.has(id));
   setup.groups = setup.groups?.map((g) => ({ ...g, childIds: g.childIds.filter((id) => ids.has(id)) })).filter((g) => g.childIds.length > 0);

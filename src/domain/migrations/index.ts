@@ -64,6 +64,8 @@ import { migrateV51ToV52 } from './v51-to-v52';
 import { migrateV52ToV53 } from './v52-to-v53';
 import { migrateV53ToV54 } from './v53-to-v54';
 import { migrateV54ToV55 } from './v54-to-v55';
+import { migrateV55ToV56 } from './v55-to-v56';
+import { migrateV56ToV57 } from './v56-to-v57';
 import { migrateV37ToV38 } from './v37-to-v38';
 
 export { CURRENT_PROJECT_SCHEMA_VERSION, MigrationError } from './types';
@@ -280,6 +282,12 @@ export const migrateProject = (raw: unknown): MigrationResult => {
         break;
       case 54:
         current = migrateV54ToV55(current) as unknown as UnknownRecord;
+        break;
+      case 55:
+        current = migrateV55ToV56(current) as unknown as UnknownRecord;
+        break;
+      case 56:
+        current = migrateV56ToV57(current) as unknown as UnknownRecord;
         break;
       default:
         throw new MigrationError(`No migration path from schema version ${v}.`, [

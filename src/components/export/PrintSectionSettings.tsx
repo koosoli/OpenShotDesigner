@@ -1,3 +1,5 @@
+import { COVERAGE_VIEWS } from '../../domain/script/coverage';
+import { setCoverageView, useCoverageView } from '../../utils/coveragePref';
 import { CALENDAR_PRINT_VIEWS, togglePrintView, type BlueprintPortion, type FolderPrintOptions } from '../../domain/printing/productionFolder';
 import { moveScenePrintOrder, orderPrintScenes } from '../../domain/printing/productionFolder';
 import { Scene3DPrintOptions } from './Scene3DPrint';
@@ -21,7 +23,7 @@ function SceneMoveButtons({ name, first, last, onMove }: { name: string; first: 
 
 const fieldClass = 'rounded-md border border-line bg-field px-2 py-1';
 
-export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId, liveBlueprintView, onShowBlueprintView, onSceneOrder }: {
+export function PrintSectionSettings({ section, options, onChange, calendarMonth, folderMode, liveSceneView, onThumbnailSize, connectionDiagrams, scenes, activeSceneId, liveBlueprintView, onShowBlueprintView, onSceneOrder, shotScript, onShotScript }: {
   section: string;
   options: PrintSettings;
   onChange: (patch: FolderPrintOptions) => void;
@@ -37,7 +39,11 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   onShowBlueprintView?: (view: { z: number; panX: number; panY: number }) => void;
   /** Save a new scene print order. */
   onSceneOrder?: (order: string[]) => void;
+  /** Shot list: add the Script column (PDF and CSV). */
+  shotScript?: boolean;
+  onShotScript?: (include: boolean) => void;
 }) {
+  const coverage = useCoverageView();
   let content;
   switch (section) {
     case 'calendar': {
@@ -151,6 +157,14 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             <option value="both">Both: lined, then unlined</option>
           </select>
         </label>
+        {linedscript.linings !== 'plain' && <label className="flex flex-wrap items-center gap-2">Coverage
+          <select className={fieldClass} value={coverage} aria-label="Shot coverage"
+            title="The same choice as in the Script panel, remembered on this device"
+            onChange={(event) => setCoverageView(COVERAGE_VIEWS.find((view) => view === event.target.value) ?? 'both')}>
+            <option value="both">Highlights and lines</option><option value="highlights">Highlights only</option>
+            <option value="lines">Lines only</option><option value="none">Neither</option>
+          </select>
+        </label>}
         {([['titlePage', 'Screenplay title page'], ['bold', 'Bold characters'], ['sceneNumbers', 'Scene numbers']] as const).map(([field, label]) =>
           <label key={field} className="flex items-center gap-1.5">
             <input type="checkbox" checked={linedscript[field]}
@@ -229,6 +243,10 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
             onChange={(event) => onChange({ shotlist: { ...options.shotlist, allScenes: event.target.checked } })} />
           Include shots from all scenes
         </label>
+        {onShotScript && <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={shotScript === true} onChange={(event) => onShotScript(event.target.checked)} />
+          Include script excerpt column
+        </label>}
         {options.shotlist.allScenes && scenes && scenes.length > 1 && <fieldset className="grid gap-1 rounded-md border border-line p-2">
           <legend className="px-1 font-medium">Scene order</legend>
           <ol className="grid max-h-40 gap-0.5 overflow-auto">

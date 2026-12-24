@@ -24,8 +24,12 @@ interface Props {
 }
 export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selectedIds = NO_IDS, onAimLive, onAimCommit }: Props) {
   const { elements, layers, gridSettings } = setup;
+  const [available, setAvailable] = useState(true);
+  // The SVG fallback draws one node per triangle, so it takes the lightest people.
+  const personDetail = available ? undefined : 'low';
   const solids = useMemo(() => [...buildWallPreview(elements, layers, gridSettings, true),
-    ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt })], [elements, layers, gridSettings, view.lightTilt]);
+    ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt, personDetail })],
+  [elements, layers, gridSettings, view.lightTilt, personDetail]);
   const lights = useMemo(() => buildPreviewLights(elements, layers, gridSettings, view.lightTilt), [elements, layers, gridSettings, view.lightTilt]);
   const blockers = useMemo(() => view.lighting ? buildLightBlockers(solids, elements) : [], [solids, elements, view.lighting]);
   const mesh = useMemo(() => buildScenePreviewMesh(solids, view.lighting ? { lights, blockers, ambient: view.ambient, bounce: view.bounce } : undefined),
@@ -38,7 +42,6 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
   const snapshot = useRef(onSnapshot);
   const aimDrag = useRef<{ pointerId: number; id: string; pivot: Vec3; rotationDeg: number; direction: Vec3; length: number; pose: ViewfinderPose } | null>(null);
   useLayoutEffect(() => { snapshot.current = onSnapshot; }, [onSnapshot]);
-  const [available, setAvailable] = useState(true);
   const [tiledSupported, setTiledSupported] = useState(false);
   const [revision, setRevision] = useState(0);
   const fallback = useMemo(() => !available ? projectWallPreview(solids, view.angle, view.tilt) : null,
@@ -121,8 +124,9 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
     {!available && fallback && <svg ref={svg} xmlns="http://www.w3.org/2000/svg" width={width} height={height}
       role="img" aria-label="3D scene fallback" viewBox={sceneFallbackViewBox(fallback.viewBox, view, width / height)} className="size-full">
       <rect x="-10000000" y="-10000000" width="20000000" height="20000000" fill="#0f172a" />
-      {fallback.faces.map(face => <g key={face.key}><polygon points={face.points} fill={face.color} />
-        <polygon points={face.points} fill="black" fillOpacity={face.shade} /></g>)}
+      {fallback.faces.map(face => <g key={face.key}><polygon points={face.points} fill={face.color}
+        stroke={face.seam ? face.color : undefined} strokeWidth={face.seam ? 1.5 : undefined} />
+        {face.shade > 0 && <polygon points={face.points} fill="black" fillOpacity={face.shade} />}</g>)}
     </svg>}
     {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label="Beam aim handles"
       className="pointer-events-none absolute inset-0 size-full print:hidden">

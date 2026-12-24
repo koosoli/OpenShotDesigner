@@ -3,11 +3,12 @@ import { Box, Maximize, Minimize } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { posePlanElements } from '../../domain/plan/poseAtBeat';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
-import { buildWallPreview, projectWallPreview } from '../../domain/plan/wallPreview';
+import { buildWallPreview } from '../../domain/plan/wallPreview';
 import { CanvasQuickControls } from './CanvasQuickControls';
 import { PlanPreviewButton } from './PlanPreviewButton';
 import { SplitCanvasArea } from './SplitCanvasArea';
 import { useConstructCadFrame } from './useConstructCadFrame';
+import { zoomSceneView } from '../../domain/plan/sceneViewGesture';
 import { Scene3DCanvas } from './Scene3DCanvas';
 import { SceneLightingControls } from './SceneLightingControls';
 import { useSceneView } from './useSceneView';
@@ -21,7 +22,6 @@ function LiveWallView({ size }: { size: number }) {
   const { angle, tilt, zoom } = view;
   const setAngle = (fn: (value: number) => number) => updateSceneView(viewKey, { angle: fn(readSceneView(viewKey).angle) });
   const setTilt = (fn: (value: number) => number) => updateSceneView(viewKey, { tilt: fn(readSceneView(viewKey).tilt) });
-  const setZoom = (fn: (value: number) => number) => updateSceneView(viewKey, { zoom: fn(readSceneView(viewKey).zoom) });
   const [viewportSize, setViewportSize] = useState({ width: 640, height: 640 });
   const pan = { x: view.panX * viewportSize.width, y: view.panY * viewportSize.height };
   const [orbiting, setOrbiting] = useState(false);
@@ -50,6 +50,34 @@ function LiveWallView({ size }: { size: number }) {
     return () => observer.disconnect();
   }, [zoom]);
   const drag = useRef<{ id: number; x: number; y: number; orbit: boolean } | null>(null);
+  // Fingers on the view: one orbits, two pinch to zoom and move together to pan.
+  const touches = useRef(new Map<number, { x: number; y: number }>());
+  const fromCentre = (clientX: number, clientY: number) => {
+    const rect = viewport.current!.getBoundingClientRect();
+    return { x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 };
+  };
+  const pinch = () => {
+    const [a, b] = [...touches.current.values()];
+    return { middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, spread: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
+  };
+  const zoomAt = (factor: number, from: { x: number; y: number }, to = from) =>
+    updateSceneView(viewKey, zoomSceneView(readSceneView(viewKey), factor, from, to, viewportSize));
+  // A native listener: React's wheel handler is passive, so a trackpad pinch would zoom the page.
+  const onWheelRef = useRef<(event: WheelEvent) => void>(() => {});
+  onWheelRef.current = (event) => {
+    event.preventDefault();
+    const element = viewport.current!;
+    const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1);
+    // Trackpad pinches arrive as Ctrl+wheel with much smaller steps.
+    zoomAt(Math.exp(-delta * (event.ctrlKey ? .01 : .0025)), fromCentre(event.clientX, event.clientY));
+  };
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const wheel = (event: WheelEvent) => onWheelRef.current(event);
+    element.addEventListener('wheel', wheel, { passive: false });
+    return () => element.removeEventListener('wheel', wheel);
+  }, []);
   const { layers, gridSettings } = activeSetup;
   const elements = useMemo(
     () => posePlanElements(activeSetup.elements, activeSetup.groups, playback.currentBeat),
@@ -59,9 +87,10 @@ function LiveWallView({ size }: { size: number }) {
     () => elements === activeSetup.elements ? activeSetup : { ...activeSetup, elements },
     [activeSetup, elements],
   );
-  const solids = useMemo(() => [
+  // Only the development-time CAD renderer reads these; the WebGL view builds its own.
+  const solids = useMemo(() => !import.meta.env.DEV ? NO_SOLIDS : [
     ...buildWallPreview(elements, layers, gridSettings, true),
-    ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt }),
+    ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt, personDetail: 'low' }),
   ], [elements, layers, gridSettings, view.lightTilt]);
   const nativeFrame = useConstructCadFrame(view.lighting || playback.isPlaying ? NO_SOLIDS : solids, angle, tilt, orbiting, viewportPixels);
   const nativeCanvas = useRef<HTMLCanvasElement>(null);
@@ -69,10 +98,9 @@ function LiveWallView({ size }: { size: number }) {
     if (nativeFrame) nativeCanvas.current?.getContext('2d')?.putImageData(nativeFrame, 0, 0);
   }, [nativeFrame]);
   const hasNativeFrame = Boolean(nativeFrame);
-  const preview = useMemo(
-    () => hasNativeFrame || view.lighting ? null : projectWallPreview(solids, angle, tilt),
-    [solids, angle, tilt, hasNativeFrame, view.lighting],
-  );
+  // The optional CAD renderer draws the unlit view while it is available; otherwise,
+  // and always on the published app, the WebGL renderer does.
+  const webgl = view.lighting || !hasNativeFrame;
 
   return (
     <section aria-label="Live 3D view"
@@ -95,7 +123,16 @@ function LiveWallView({ size }: { size: number }) {
         className="relative min-h-0 w-full flex-1 overflow-hidden overscroll-contain touch-none select-none cursor-grab active:cursor-grabbing"
         onContextMenu={(event) => event.preventDefault()}
         onPointerDown={(event) => {
-          if ((!view.lighting && !hasNativeFrame && !preview) || drag.current || ![0, 1, 2].includes(event.button)) return;
+          if (event.pointerType === 'touch') {
+            touches.current.set(event.pointerId, fromCentre(event.clientX, event.clientY));
+            if (touches.current.size === 2) {
+              event.currentTarget.setPointerCapture(event.pointerId);
+              drag.current = null;
+              setOrbiting(true);
+              return;
+            }
+          }
+          if (!elements.length || touches.current.size > 1 || drag.current || ![0, 1, 2].includes(event.button)) return;
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = {
@@ -105,6 +142,13 @@ function LiveWallView({ size }: { size: number }) {
           setOrbiting(drag.current.orbit);
         }}
         onPointerMove={(event) => {
+          if (touches.current.has(event.pointerId) && touches.current.size === 2) {
+            const before = pinch();
+            touches.current.set(event.pointerId, fromCentre(event.clientX, event.clientY));
+            const after = pinch();
+            zoomAt(after.spread / before.spread, before.middle, after.middle);
+            return;
+          }
           const previous = drag.current;
           if (!previous || previous.id !== event.pointerId) return;
           const dx = event.clientX - previous.x;
@@ -127,24 +171,22 @@ function LiveWallView({ size }: { size: number }) {
           }
         }}
         onPointerUp={(event) => {
+          if (touches.current.delete(event.pointerId) && touches.current.size === 1) setOrbiting(false);
           if (drag.current?.id !== event.pointerId) return;
           drag.current = null;
           setOrbiting(false);
           if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         }}
-        onPointerCancel={() => { drag.current = null; setOrbiting(false); }}
-        onWheel={(event) => {
-          const delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? event.currentTarget.clientHeight : 1);
-          setZoom((value) => Math.max(.25, Math.min(12, value * Math.exp(-delta * .0025))));
-        }}
+        onPointerCancel={(event) => { touches.current.delete(event.pointerId); drag.current = null; setOrbiting(false); }}
+        onDoubleClick={() => updateSceneView(viewKey, { zoom: 1, panX: 0, panY: 0 })}
       >
-        {view.lighting ? (
+        {webgl && elements.length > 0 ? (
           <Scene3DCanvas setup={posedSetup} view={view}
             selectedIds={selectedElementIds}
             onAimLive={(id, aim) => updateElement(id, aim, false)}
             onAimCommit={commitCurrentState}
-            width={Math.max(1, Math.round((orbiting || playback.isPlaying ? 512 : 1600) * Math.min(1, viewportSize.width / viewportSize.height)))}
-            height={Math.max(1, Math.round((orbiting || playback.isPlaying ? 512 : 1600) * Math.min(1, viewportSize.height / viewportSize.width)))} />
+            width={Math.max(1, Math.round((orbiting || playback.isPlaying ? 640 : 1400) * Math.min(1, viewportSize.width / viewportSize.height)))}
+            height={Math.max(1, Math.round((orbiting || playback.isPlaying ? 640 : 1400) * Math.min(1, viewportSize.height / viewportSize.width)))} />
         ) : nativeFrame ? (
           <canvas
             ref={nativeCanvas}
@@ -155,27 +197,12 @@ function LiveWallView({ size }: { size: number }) {
             className="pointer-events-none h-full w-full object-contain"
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
           />
-        ) : preview ? (
-          <svg
-            role="img"
-            aria-label="Live projection of the floor plan and placed assets"
-            viewBox={preview.viewBox}
-            className="pointer-events-none h-full w-full"
-            style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
-          >
-          {preview.faces.map(({ key, points, color, shade }) => (
-            <g key={key}>
-              <polygon points={points} fill={color} />
-              <polygon points={points} fill="black" fillOpacity={shade} />
-            </g>
-          ))}
-          </svg>
         ) : (
           <p className="grid h-full place-items-center px-3 text-center text-xs text-slate-300">Draw a wall or place an asset to preview it here.</p>
         )}
       </div>
       <SceneLightingControls viewKey={viewKey} view={view} />
-      <p className="px-3 py-1.5 text-[10px] text-slate-400">Left-drag to orbit · Right or middle-drag to pan · Scroll to zoom</p>
+      <p className="px-3 py-1.5 text-[10px] text-slate-400">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom · Double-click to reset</p>
     </section>
   );
 }

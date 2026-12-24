@@ -16,6 +16,14 @@ struct Point {
 struct Solid {
     color: String,
     corners: Vec<Point>,
+    smooth: Option<Smooth>,
+}
+
+/// People: `corners` are mesh vertices with per-vertex normals.
+#[derive(Deserialize)]
+struct Smooth {
+    normals: Vec<Point>,
+    triangles: Vec<u32>,
 }
 
 #[derive(Deserialize)]
@@ -51,6 +59,18 @@ fn scene(solids: Vec<Solid>) -> (SceneMesh, DVec3, f64) {
             .unwrap_or(0x64748b);
         let channel = |shift: u32| (((rgb >> shift) & 255) as f32 / 255.0).powf(2.2);
         let color = [channel(16), channel(8), channel(0), 1.0];
+        if let Some(smooth) = solid.smooth {
+            let start = mesh.vertices.len() as u32;
+            mesh.vertices.extend(points.iter().zip(&smooth.normals).map(|(point, n)| {
+                Vertex::plain(point.to_array(), [n.x, -n.y, n.z], color)
+            }));
+            // Mirroring y reverses the winding.
+            for triangle in smooth.triangles.chunks_exact(3) {
+                mesh.indices
+                    .extend([0, 2, 1].map(|corner| start + triangle[corner]));
+            }
+            continue;
+        }
         let sides = points.len() / 2;
         let mut faces: Vec<Vec<usize>> =
             vec![(0..sides).collect(), (sides..2 * sides).rev().collect()];
@@ -98,7 +118,16 @@ fn render(
         }
         if solids
             .iter()
-            .any(|solid| !(6..=128).contains(&solid.corners.len()) || solid.corners.len() % 2 != 0)
+            .any(|solid| match &solid.smooth {
+                Some(smooth) => {
+                    smooth.normals.len() != solid.corners.len()
+                        || smooth
+                            .triangles
+                            .iter()
+                            .any(|&index| index as usize >= solid.corners.len())
+                }
+                None => !(6..=128).contains(&solid.corners.len()) || solid.corners.len() % 2 != 0,
+            })
         {
             return Err("Expected a prism with matching bottom and top vertices".into());
         }

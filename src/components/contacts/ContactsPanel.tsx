@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { cachedScriptBreakdown } from '../../domain/script/breakdownCache';
 import { PanelTitle } from '../common/PanelHeader';
 import {
@@ -30,6 +30,8 @@ import {
   PRODUCTION_DEPARTMENTS,
   keyCrewMember,
   castPersonForCharacter,
+  charactersPlayedBy,
+  personPortrait,
   filterPeople,
   groupPeopleByDepartment,
   parsePeopleCsv,
@@ -38,6 +40,7 @@ import {
 import { buildUsageIndex, usagesFor } from '../../domain/usage';
 import { UsageList } from '../common/UsageList';
 import { ContactRow } from './ContactRow';
+import { PersonRoles } from './PersonRoles';
 import { HeadshotField } from './HeadshotField';
 import { RateCardFields } from '../budget/RateCardFields';
 import { DEFAULT_BUDGET_SETTINGS } from '../../domain/budget';
@@ -55,9 +58,10 @@ interface PersonFormProps {
   onCancel: () => void;
   onDelete?: () => void;
   isLight: boolean;
+  playsCharacter: boolean;
 }
 
-const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight }) => {
+const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter }) => {
   const { project } = useFloorPlan();
   const budgetSettings = project.budget?.settings ?? DEFAULT_BUDGET_SETTINGS;
   const inputCls = `min-h-[34px] w-full rounded-md border px-2 py-1 text-xs outline-none ${
@@ -96,6 +100,7 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
             required
           />
         </label>
+        {field('age', playsCharacter || draft.kind === 'cast' || draft.kind === 'talent' ? 'Actor age' : 'Age')}
         <label className="block space-y-1">
           <span className={labelCls}>Type</span>
           <select value={draft.kind ?? 'other'} onChange={(e) => onChange({ ...draft, kind: e.target.value as PersonKind })} className={inputCls}>
@@ -270,7 +275,7 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
  */
 export const ContactsPanel: React.FC = () => {
   const { project, runCommand, scriptLines } = useFloorPlan();
-  const { theme, openExportModal } = useWorkspaceUI();
+  const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord } = useWorkspaceUI();
   const { confirm } = useDialogs();
   const isLight = theme === 'light';
   const people = useMemo(() => project.people ?? [], [project.people]);
@@ -279,7 +284,16 @@ export const ContactsPanel: React.FC = () => {
   const [query, setQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<PersonKind | 'all'>('all');
   const [departmentFilter, setDepartmentFilter] = useState<string>('all');
-  const [editing, setEditing] = useState<Person | null>(null);
+  const focusId = recordFocus?.kind === 'person' ? recordFocus.id : null;
+  const [editing, setEditing] = useState<Person | null>(() => people.find((person) => person.id === focusId) ?? null);
+  // Fixed at mount, so saving or closing the editor never collapses its group.
+  const [revealedId] = useState(focusId);
+  const editorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusId) return;
+    editorRef.current?.scrollIntoView?.({ block: 'start' });
+    clearRecordFocus();
+  }, [focusId, clearRecordFocus]);
   const [isNew, setIsNew] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -472,7 +486,7 @@ export const ContactsPanel: React.FC = () => {
       )}
 
       {editing && isNew && (
-        <PersonForm draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
+        <PersonForm playsCharacter={false} draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
       )}
 
       {/* Key crew: the named heads paperwork refers to by role. Assignments are
@@ -550,7 +564,7 @@ export const ContactsPanel: React.FC = () => {
         <p className={`text-xs ${mutedCls}`}>No contacts match the current filter.</p>
       ) : (
         groups.map((group) => (
-          <details key={group.department} open={filtering || expandAll} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
+          <details key={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold flex items-center gap-2">
               <ChevronRight className="size-4 text-ink-muted group-open:rotate-90" />
               {group.department}
@@ -562,8 +576,9 @@ export const ContactsPanel: React.FC = () => {
             <div className="space-y-1.5 pt-2">
             {group.people.map((person) =>
               editing && !isNew && editing.id === person.id ? (
-                <React.Fragment key={person.id}>
+                <div key={person.id} ref={editorRef} className="space-y-1.5">
                   <PersonForm
+                    playsCharacter={charactersPlayedBy(project, person.id, breakdown.characters).length > 0}
                     draft={editing}
                     onChange={setEditing}
                     onSave={savePerson}
@@ -571,13 +586,17 @@ export const ContactsPanel: React.FC = () => {
                     onDelete={() => deletePerson(person.id)}
                     isLight={isLight}
                   />
+                  <PersonRoles person={person} catalog={breakdown.characters} />
                   {/* Where this person is used: days, call times, tasks, budget. */}
                   <UsageList entries={usagesFor(usageIndex, 'person', person.id)} isLight={isLight} />
-                </React.Fragment>
+                </div>
               ) : (
                 <ContactRow
                   key={person.id}
                   person={person}
+                  roles={charactersPlayedBy(project, person.id, breakdown.characters)}
+                  portrait={personPortrait(project, person.id)}
+                  onOpenCharacter={(id) => openRecord({ kind: 'character', id })}
                   onEdit={() => {
                     setEditing({ ...person });
                     setIsNew(false);

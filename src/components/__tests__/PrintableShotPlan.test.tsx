@@ -40,6 +40,7 @@ afterEach(cleanup);
  * check below instead of silently shrinking this suite.
  */
 const SECTIONS: ExportSection[] = [
+  'overview', 'brief', 'storybeats', 'bible', 'interviews', 'delivery',
   'floorplan',
   'shotlist',
   'storyboard',
@@ -140,6 +141,7 @@ describe('export studio — section coverage is exhaustive', () => {
     // ship untested. This fails to compile — not merely fails — when the two
     // fall out of step, because the record must name every member.
     const covered: Record<ExportSection, true> = {
+      overview: true, brief: true, storybeats: true, bible: true, interviews: true, delivery: true,
       floorplan: true,
       shotlist: true,
       storyboard: true,

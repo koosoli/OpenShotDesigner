@@ -6753,6 +6753,41 @@ export const PROJECT_SCHEMA = {
                       "ambient",
                       "lightTilt"
                     ]
+                  },
+                  "sceneIds": {
+                    "kind": "array",
+                    "item": {
+                      "kind": "string"
+                    }
+                  },
+                  "views": {
+                    "kind": "array",
+                    "item": {
+                      "kind": "object",
+                      "properties": {
+                        "id": {
+                          "kind": "string"
+                        },
+                        "name": {
+                          "kind": "string"
+                        },
+                        "z": {
+                          "kind": "number"
+                        },
+                        "panX": {
+                          "kind": "number"
+                        },
+                        "panY": {
+                          "kind": "number"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "z",
+                        "panX",
+                        "panY"
+                      ]
+                    }
                   }
                 },
                 "required": [
@@ -6812,6 +6847,23 @@ export const PROJECT_SCHEMA = {
                       {
                         "kind": "literal",
                         "value": true
+                      }
+                    ]
+                  },
+                  "linings": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "lined"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "plain"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "both"
                       }
                     ]
                   }
@@ -6919,12 +6971,31 @@ export const PROJECT_SCHEMA = {
                         "value": "XL"
                       }
                     ]
+                  },
+                  "allScenes": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
                   }
                 },
                 "required": [
                   "thumbnails",
                   "thumbnailSize"
                 ]
+              },
+              "sceneOrder": {
+                "kind": "array",
+                "item": {
+                  "kind": "string"
+                }
               },
               "connections": {
                 "kind": "object",
@@ -6988,6 +7059,44 @@ export const PROJECT_SCHEMA = {
                     "value": true
                   }
                 ]
+              },
+              "stamp": {
+                "kind": "object",
+                "properties": {
+                  "footerText": {
+                    "kind": "string"
+                  },
+                  "watermarkText": {
+                    "kind": "string"
+                  },
+                  "logo": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "pages": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "all"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "first"
+                      }
+                    ]
+                  }
+                },
+                "required": []
               },
               "showPageNumbers": {
                 "kind": "union",
@@ -7654,6 +7763,9 @@ export const PROJECT_SCHEMA = {
               "kind": "string"
             },
             "displayName": {
+              "kind": "string"
+            },
+            "age": {
               "kind": "string"
             },
             "kind": {
@@ -8756,6 +8868,37 @@ export const PROJECT_SCHEMA = {
               "item": {
                 "kind": "string"
               }
+            },
+            "shotResults": {
+              "kind": "array",
+              "item": {
+                "kind": "object",
+                "properties": {
+                  "shotId": {
+                    "kind": "string"
+                  },
+                  "result": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "done"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "skipped"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "shotId",
+                  "result"
+                ]
+              }
             }
           },
           "required": [
@@ -9001,15 +9144,15 @@ export const PROJECT_SCHEMA = {
                 },
                 {
                   "kind": "literal",
+                  "value": "done"
+                },
+                {
+                  "kind": "literal",
                   "value": "in_progress"
                 },
                 {
                   "kind": "literal",
                   "value": "blocked"
-                },
-                {
-                  "kind": "literal",
-                  "value": "done"
                 }
               ]
             },
@@ -9639,6 +9782,669 @@ export const PROJECT_SCHEMA = {
             "title",
             "sections",
             "cards"
+          ]
+        }
+      },
+      "storyBoard": {
+        "kind": "object",
+        "properties": {
+          "logline": {
+            "kind": "string"
+          },
+          "mainTitle": {
+            "kind": "string"
+          },
+          "canvases": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "title": {
+                  "kind": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ]
+            }
+          },
+          "acts": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "title": {
+                  "kind": "string"
+                },
+                "x": {
+                  "kind": "number"
+                },
+                "y": {
+                  "kind": "number"
+                },
+                "width": {
+                  "kind": "number"
+                },
+                "height": {
+                  "kind": "number"
+                },
+                "canvasId": {
+                  "kind": "string"
+                },
+                "collapsed": {
+                  "kind": "union",
+                  "choices": [
+                    {
+                      "kind": "literal",
+                      "value": false
+                    },
+                    {
+                      "kind": "literal",
+                      "value": true
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "x",
+                "y",
+                "width",
+                "height"
+              ]
+            }
+          },
+          "beats": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "title": {
+                  "kind": "string"
+                },
+                "notes": {
+                  "kind": "string"
+                },
+                "x": {
+                  "kind": "number"
+                },
+                "y": {
+                  "kind": "number"
+                },
+                "endsThread": {
+                  "kind": "union",
+                  "choices": [
+                    {
+                      "kind": "literal",
+                      "value": false
+                    },
+                    {
+                      "kind": "literal",
+                      "value": true
+                    }
+                  ]
+                },
+                "sceneIds": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "string"
+                  }
+                },
+                "characterIds": {
+                  "kind": "array",
+                  "item": {
+                    "kind": "string"
+                  }
+                },
+                "canvasId": {
+                  "kind": "string"
+                },
+                "collapsedInto": {
+                  "kind": "string"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "x",
+                "y"
+              ]
+            }
+          },
+          "links": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "from": {
+                  "kind": "string"
+                },
+                "to": {
+                  "kind": "string"
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "to"
+              ]
+            }
+          }
+        },
+        "required": [
+          "acts",
+          "beats",
+          "links"
+        ]
+      },
+      "projectType": {
+        "kind": "union",
+        "choices": [
+          {
+            "kind": "literal",
+            "value": "event"
+          },
+          {
+            "kind": "literal",
+            "value": "fiction"
+          },
+          {
+            "kind": "literal",
+            "value": "brand"
+          },
+          {
+            "kind": "literal",
+            "value": "documentary"
+          },
+          {
+            "kind": "literal",
+            "value": "social"
+          },
+          {
+            "kind": "literal",
+            "value": "music_video"
+          }
+        ]
+      },
+      "shotDefaults": {
+        "kind": "object",
+        "properties": {
+          "numberStyle": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "scene_slash_number"
+              },
+              {
+                "kind": "literal",
+                "value": "scene_alphabetic"
+              },
+              {
+                "kind": "literal",
+                "value": "numeric"
+              },
+              {
+                "kind": "literal",
+                "value": "alphabetic"
+              }
+            ]
+          },
+          "aspectRatio": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "16:9"
+              },
+              {
+                "kind": "literal",
+                "value": "2.39:1"
+              },
+              {
+                "kind": "literal",
+                "value": "1.85:1"
+              },
+              {
+                "kind": "literal",
+                "value": "4:3"
+              },
+              {
+                "kind": "literal",
+                "value": "9:16"
+              }
+            ]
+          },
+          "frameRate": {
+            "kind": "number"
+          },
+          "lensMm": {
+            "kind": "number"
+          },
+          "sensorFormat": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "FullFrame"
+              },
+              {
+                "kind": "literal",
+                "value": "Super35"
+              },
+              {
+                "kind": "literal",
+                "value": "MFT"
+              },
+              {
+                "kind": "literal",
+                "value": "LargeFormat"
+              }
+            ]
+          }
+        },
+        "required": []
+      },
+      "coverImageId": {
+        "kind": "string"
+      },
+      "brief": {
+        "kind": "object",
+        "properties": {
+          "client": {
+            "kind": "string"
+          },
+          "contactName": {
+            "kind": "string"
+          },
+          "contactPersonId": {
+            "kind": "string"
+          },
+          "goal": {
+            "kind": "string"
+          },
+          "audience": {
+            "kind": "string"
+          },
+          "keyMessage": {
+            "kind": "string"
+          },
+          "concept": {
+            "kind": "string"
+          },
+          "deliveryDate": {
+            "kind": "string"
+          },
+          "brandColors": {
+            "kind": "array",
+            "item": {
+              "kind": "string"
+            }
+          },
+          "approval": {
+            "kind": "object",
+            "properties": {
+              "by": {
+                "kind": "string"
+              },
+              "date": {
+                "kind": "string"
+              },
+              "note": {
+                "kind": "string"
+              }
+            },
+            "required": [
+              "by",
+              "date"
+            ]
+          }
+        },
+        "required": []
+      },
+      "characterProfiles": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "characterId": {
+              "kind": "string"
+            },
+            "age": {
+              "kind": "string"
+            },
+            "description": {
+              "kind": "string"
+            },
+            "backstory": {
+              "kind": "string"
+            },
+            "arc": {
+              "kind": "string"
+            },
+            "imageIds": {
+              "kind": "array",
+              "item": {
+                "kind": "string"
+              }
+            }
+          },
+          "required": [
+            "characterId"
+          ]
+        }
+      },
+      "worldNotes": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "title": {
+              "kind": "string"
+            },
+            "body": {
+              "kind": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "body"
+          ]
+        }
+      },
+      "referenceLinks": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "title": {
+              "kind": "string"
+            },
+            "url": {
+              "kind": "string"
+            },
+            "note": {
+              "kind": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "url"
+          ]
+        }
+      },
+      "interviews": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "name": {
+              "kind": "string"
+            },
+            "role": {
+              "kind": "string"
+            },
+            "onCameraId": {
+              "kind": "string"
+            },
+            "questions": {
+              "kind": "array",
+              "item": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string"
+                  },
+                  "section": {
+                    "kind": "string"
+                  },
+                  "text": {
+                    "kind": "string"
+                  },
+                  "followUp": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "mustAsk": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "asked": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "goodAnswer": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": false
+                      },
+                      {
+                        "kind": "literal",
+                        "value": true
+                      }
+                    ]
+                  },
+                  "answer": {
+                    "kind": "string"
+                  },
+                  "timecode": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "questions"
+          ]
+        }
+      },
+      "onCamera": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "name": {
+              "kind": "string"
+            },
+            "role": {
+              "kind": "string"
+            },
+            "organisation": {
+              "kind": "string"
+            },
+            "personId": {
+              "kind": "string"
+            },
+            "isGroup": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "literal",
+                  "value": false
+                },
+                {
+                  "kind": "literal",
+                  "value": true
+                }
+              ]
+            },
+            "release": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "literal",
+                  "value": "missing"
+                },
+                {
+                  "kind": "literal",
+                  "value": "requested"
+                },
+                {
+                  "kind": "literal",
+                  "value": "signed"
+                },
+                {
+                  "kind": "literal",
+                  "value": "notice"
+                },
+                {
+                  "kind": "literal",
+                  "value": "not_needed"
+                }
+              ]
+            },
+            "signedOn": {
+              "kind": "string"
+            },
+            "releaseAssetId": {
+              "kind": "string"
+            },
+            "note": {
+              "kind": "string"
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "release"
+          ]
+        }
+      },
+      "releaseForm": {
+        "kind": "object",
+        "properties": {
+          "name": {
+            "kind": "string"
+          },
+          "assetId": {
+            "kind": "string"
+          }
+        },
+        "required": [
+          "name",
+          "assetId"
+        ]
+      },
+      "deliverables": {
+        "kind": "array",
+        "item": {
+          "kind": "object",
+          "properties": {
+            "id": {
+              "kind": "string"
+            },
+            "title": {
+              "kind": "string"
+            },
+            "aspect": {
+              "kind": "string"
+            },
+            "durationSeconds": {
+              "kind": "number"
+            },
+            "version": {
+              "kind": "string"
+            },
+            "status": {
+              "kind": "union",
+              "choices": [
+                {
+                  "kind": "literal",
+                  "value": "approved"
+                },
+                {
+                  "kind": "literal",
+                  "value": "delivered"
+                },
+                {
+                  "kind": "literal",
+                  "value": "todo"
+                },
+                {
+                  "kind": "literal",
+                  "value": "editing"
+                },
+                {
+                  "kind": "literal",
+                  "value": "review"
+                }
+              ]
+            },
+            "dueDate": {
+              "kind": "string"
+            },
+            "notes": {
+              "kind": "string"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "status"
           ]
         }
       },

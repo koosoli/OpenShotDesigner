@@ -33,6 +33,10 @@ export const collectProjectAssetReferences = (project: Project): ProjectAssetRef
   collectWriting(project);
   (project.revisions ?? []).forEach((revision, index) => collectWriting(revision.snapshot, `revisions[${index}].snapshot.`));
   add(project.logo, 'logo', 'image');
+  add(project.coverImageId, 'coverImageId', 'image');
+  (project.characterProfiles ?? []).forEach((profile, index) => (profile.imageIds ?? []).forEach((id, image) => add(id, `characterProfiles[${index}].imageIds[${image}]`, 'image')));
+  (project.onCamera ?? []).forEach((person, index) => add(person.releaseAssetId, `onCamera[${index}].releaseAssetId`, 'pdf'));
+  add(project.releaseForm?.assetId, 'releaseForm.assetId', 'pdf');
   (project.setups ?? []).forEach((setup, setupIndex) => {
     add(setup.backgroundImage?.url, `setups[${setupIndex}].backgroundImage.url`, 'image');
     (setup.backgroundImages ?? []).forEach((background, index) => add(background.url, `setups[${setupIndex}].backgroundImages[${index}].url`, 'image'));
@@ -102,6 +106,12 @@ export const remapProjectAssetIds = (
   remapWriting(working);
   (working.revisions ?? []).forEach(({ snapshot }) => remapWriting(snapshot));
   if (working.logo) rewrite(working.logo, (next) => { working.logo = next; });
+  rewrite(working.coverImageId, (next) => { working.coverImageId = next; });
+  for (const profile of working.characterProfiles ?? []) {
+    (profile.imageIds ?? []).forEach((id, index) => rewrite(id, (next) => { profile.imageIds![index] = next; }));
+  }
+  for (const person of working.onCamera ?? []) rewrite(person.releaseAssetId, (next) => { person.releaseAssetId = next; });
+  rewrite(working.releaseForm?.assetId, (next) => { working.releaseForm!.assetId = next; });
   for (const setup of working.setups ?? []) {
     if (setup.backgroundImage?.url) {
       rewrite(setup.backgroundImage.url, (next) => { setup.backgroundImage!.url = next; });

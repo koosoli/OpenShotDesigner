@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 
@@ -10,6 +11,7 @@ test('simulates lighting, retains orbit settings and includes an optional 3D she
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill('Lighting and 3D print');
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
   const live = page.getByRole('region', { name: 'Live 3D view' });
   const divider = page.getByRole('separator', { name: 'Resize Live 3D panel' });

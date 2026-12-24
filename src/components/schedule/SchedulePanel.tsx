@@ -950,12 +950,12 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
         )}
       </div>}
 
-      {workspaceView === 'callsheets' && <div className="flex-1 min-h-0"><CallSheetWorkspace days={days} selectedDayId={selectedCallSheetDay?.id ?? null} onSelectDay={setSelectedCallSheetDayId} sheet={selectedCallSheet} updateDay={updateDay} onPrint={requestCallSheetPrint} isLight={isLight} /></div>}
+      {workspaceView === 'callsheets' && <div className="flex-1 min-h-0"><CallSheetWorkspace days={days} selectedDayId={selectedCallSheetDay?.id ?? null} onSelectDay={setSelectedCallSheetDayId} sheet={selectedCallSheet} updateDay={updateDay} onPrint={requestCallSheetPrint} onOpenReport={() => setWorkspaceView('dpr')} isLight={isLight} /></div>}
       {workspaceView === 'coverage' && <div className="flex-1 min-h-0"><CoverageMatrixEditor /></div>}
       {workspaceView === 'dood' && <div className="flex-1 min-h-0 overflow-auto custom-scrollbar p-3"><ScheduleDood isLight={isLight} onOpenBoard={() => setWorkspaceView('stripboard')} /></div>}
       {workspaceView === 'oneliner' && <div className="flex-1 min-h-0"><OneLinerView isLight={isLight} /></div>}
       {workspaceView === 'timereport' && <div className="flex-1 min-h-0"><PerformerTimeReportView days={days} isLight={isLight} /></div>}
-      {workspaceView === 'dpr' && <div className="flex-1 min-h-0"><ProductionReportView days={days} /></div>}
+      {workspaceView === 'dpr' && <div className="flex-1 min-h-0"><ProductionReportView days={days} initialDayId={selectedCallSheetDayId} /></div>}
 
       {printSheet && createPortal(<div className="call-sheet-print-host"><CallSheetPrintView sheet={printSheet} /></div>, document.body)}
       {printView === 'stripboard' && createPortal(

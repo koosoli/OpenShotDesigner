@@ -1,8 +1,15 @@
-import { CameraElement, Project, SceneSetup, Shot } from '../types';
+import { CameraElement, Project, SceneSetup, ScriptLine, ScriptMark, Shot } from '../types';
+import { shotScriptExcerpt } from '../domain/script/shotExcerpt';
 import { effectiveMovement } from './cameraMovement';
 import { downloadCsv, safeFileName } from './download';
 
-export function exportShotListToCsv(setup: SceneSetup, projectTitle: string): void {
+/** Pass to add the Script column: the screenplay text each shot covers. */
+export interface ShotListScriptSource { marks: readonly ScriptMark[]; lines: readonly ScriptLine[] }
+
+const scriptCell = (shot: Shot, script: ShotListScriptSource): string =>
+  `"${shotScriptExcerpt(shot, script.marks, script.lines).replace(/"/g, '""')}"`;
+
+export function exportShotListToCsv(setup: SceneSetup, projectTitle: string, script?: ShotListScriptSource): void {
   const cameras = (setup.elements || []).filter((e) => e.type === 'camera') as CameraElement[];
   const camById = new Map(cameras.map((c) => [c.id, c]));
   const headers = [
@@ -19,6 +26,7 @@ export function exportShotListToCsv(setup: SceneSetup, projectTitle: string): vo
     'Est Duration (s)',
     'Framing & Action Notes',
     'Equipment Notes',
+    ...(script ? ['Script'] : []),
   ];
 
   const rows = setup.shots.map((shot: Shot) => [
@@ -35,6 +43,7 @@ export function exportShotListToCsv(setup: SceneSetup, projectTitle: string): vo
     `"${shot.estDurationSeconds || 0}"`,
     `"${(shot.framingDescription || '').replace(/"/g, '""')}"`,
     `"${(shot.equipmentNotes || '').replace(/"/g, '""')}"`,
+    ...(script ? [scriptCell(shot, script)] : []),
   ]);
 
   const csvContent = [
@@ -52,7 +61,7 @@ export function exportShotListToCsv(setup: SceneSetup, projectTitle: string): vo
 }
 
 /** Exports every setup / scene in the project into a single CSV workbook. */
-export function exportProjectToCsv(project: Project): void {
+export function exportProjectToCsv(project: Project, script?: ShotListScriptSource): void {
   const headers = [
     'Project',
     'Scene',
@@ -68,6 +77,7 @@ export function exportProjectToCsv(project: Project): void {
     'Est Duration (s)',
     'Framing & Action Notes',
     'Equipment Notes',
+    ...(script ? ['Script'] : []),
   ];
 
   const rows: string[] = [];
@@ -91,6 +101,7 @@ export function exportProjectToCsv(project: Project): void {
           `"${shot.estDurationSeconds || 0}"`,
           `"${(shot.framingDescription || '').replace(/"/g, '""')}"`,
           `"${(shot.equipmentNotes || '').replace(/"/g, '""')}"`,
+          ...(script ? [scriptCell(shot, script)] : []),
         ].join(',')
       );
     });

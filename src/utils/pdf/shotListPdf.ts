@@ -18,7 +18,8 @@ import type { PdfOrientation, PdfPageSize } from './document';
 import type { PDFImage } from 'pdf-lib';
 import { drawPdfTable } from './tables';
 import type { PdfTableColumn } from './tables';
-import type { SceneSetup } from '../../types';
+import type { SceneSetup, ScriptLine, ScriptMark } from '../../types';
+import { shotScriptExcerpt } from '../../domain/script/shotExcerpt';
 import type { ShotListBoardSize } from '../../domain/printing/shotListPresentation';
 export type { ShotListBoardSize } from '../../domain/printing/shotListPresentation';
 
@@ -32,6 +33,8 @@ export interface ShotListPdfRow {
   movement: string;
   status: string;
   notes: string;
+  /** Screenplay text the shot covers; the column prints only when rows carry it. */
+  script?: string;
 }
 
 export interface ShotListPdfInput {
@@ -78,7 +81,10 @@ const SHOT_LIST_COLUMNS: PdfTableColumn[] = [
  * Flatten setups (with their shots) into PDF rows in plan order, mirroring
  * the CSV exporter's column choices so paper and spreadsheet agree.
  */
-export const shotListRowsFromSetups = (setups: SceneSetup[]): ShotListPdfRow[] => {
+export const shotListRowsFromSetups = (
+  setups: SceneSetup[],
+  script?: { marks: readonly ScriptMark[]; lines: readonly ScriptLine[] },
+): ShotListPdfRow[] => {
   const rows: ShotListPdfRow[] = [];
   for (const setup of setups) {
     for (const shot of setup.shots ?? []) {
@@ -92,6 +98,7 @@ export const shotListRowsFromSetups = (setups: SceneSetup[]): ShotListPdfRow[] =
         movement: shot.movement || '',
         status: shot.status || '',
         notes: shot.framingDescription || shot.equipmentNotes || '',
+        ...(script ? { script: shotScriptExcerpt(shot, script.marks, script.lines) } : {}),
       });
     }
   }
@@ -148,9 +155,11 @@ export const createShotListPdf = async (input: ShotListPdfInput): Promise<Uint8A
       }
     }
     const boardWidth = boards ? SHOT_LIST_PDF_BOARD_WIDTH[boards.size] : 0;
+    const withScript = input.rows.some((row) => row.script !== undefined);
+    const textColumns: PdfTableColumn[] = withScript ? [...SHOT_LIST_COLUMNS, { header: 'Script', widthFrac: 28 }] : SHOT_LIST_COLUMNS;
     const columns: PdfTableColumn[] = boards
-      ? [{ header: 'Board', widthFrac: (boardWidth / ctx.contentWidth) * 100 }, ...SHOT_LIST_COLUMNS.map((column) => ({ ...column, widthFrac: column.widthFrac * (1 - boardWidth / ctx.contentWidth) }))]
-      : SHOT_LIST_COLUMNS;
+      ? [{ header: 'Board', widthFrac: (boardWidth / ctx.contentWidth) * 100 * (withScript ? 1.28 : 1) }, ...textColumns.map((column) => ({ ...column, widthFrac: column.widthFrac * (1 - boardWidth / ctx.contentWidth) }))]
+      : textColumns;
     const tableRows = input.rows.map((row) => [
       ...(boards ? [''] : []),
       row.scene,
@@ -162,6 +171,7 @@ export const createShotListPdf = async (input: ShotListPdfInput): Promise<Uint8A
       row.movement,
       row.status,
       row.notes,
+      ...(withScript ? [row.script ?? ''] : []),
     ]);
     drawPdfTable(ctx, page, cursorY, columns, tableRows, boards
       ? { imageColumn: { index: 0, height: (boardWidth - 8) / (boards.aspectRatio || 16 / 9), images } }

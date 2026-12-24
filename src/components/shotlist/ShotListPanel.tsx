@@ -6,12 +6,13 @@ import { useDismiss } from '../common/useDismiss';
 import { nextCameraLabel } from '../../domain/plan/cameraLabels';
 import { createPortal } from 'react-dom';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { ShotDefaultsMenu } from './ShotDefaultsMenu';
 import { CameraElement, CameraMovement, Shot, ShotSize, ShotStatus } from '../../types';
 import { CAMERA_ANGLES, CAMERA_MOVEMENTS, SHOT_SIZES, ASPECT_RATIOS } from '../../constants/presets';
 import { parseOption } from '../../domain/optionValue';
 
 /** The sort keys `sortShotsBy` accepts, and the values its <option>s carry. */
-const SHOT_SORT_VALUES = ['custom', 'shotNumber', 'camera', 'lens', 'status'] as const;
+const SHOT_SORT_VALUES = ['custom', 'shotNumber', 'camera', 'lens', 'status', 'scriptOrder'] as const;
 import { keyFrameFit, keyFrameImage } from '../../utils/storyboardFrames';
 import { effectiveMovement, hasCameraMove } from '../../utils/cameraMovement';
 import { exportShotListToCsv } from '../../utils/exportShotList';
@@ -48,6 +49,7 @@ import {
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { shotScriptExcerpt } from '../../domain/script/shotExcerpt';
 
 interface CamPickerOption {
   id: string;
@@ -102,9 +104,10 @@ const CamPicker: React.FC<CamPickerProps> = ({ value, isLight: _isLight, options
 const SHOT_STATUSES: ShotStatus[] = ['planned', 'rehearsed', 'ready', 'taken', 'omitted'];
 
 /** Optional columns of the production table. Shot # and name are never hidden. */
-type ShotColumnKey = 'cam' | 'size' | 'lens' | 'move' | 'angle' | 'takes' | 'status';
+type ShotColumnKey = 'script' | 'cam' | 'size' | 'lens' | 'move' | 'angle' | 'takes' | 'status';
 
 const SHOT_COLUMNS: Array<{ key: ShotColumnKey; label: string }> = [
+  { key: 'script', label: 'Script' },
   { key: 'cam', label: 'Cam' },
   { key: 'size', label: 'Size' },
   { key: 'lens', label: 'Lens' },
@@ -271,6 +274,12 @@ export const ShotListPanel: React.FC = () => {
   );
   const sourceShots = showAllScenes ? project.setups.flatMap((setup) => setup.shots) : activeSetup.shots;
   const isForeignShot = (shot: Shot) => setupIdByShotId.get(shot.id) !== activeSetup.id;
+
+  const excerptFor = (shot: Shot): string =>
+    shotScriptExcerpt(shot, allScriptMarks, project.scriptLines ?? []);
+
+  // The Script column exports when it is on screen.
+  const scriptSource = shows('script') ? { marks: allScriptMarks, lines: project.scriptLines ?? [] } : undefined;
 
   // Filter shots
   const filteredShots = sourceShots.filter((shot) => {
@@ -582,7 +591,7 @@ export const ShotListPanel: React.FC = () => {
 
             {/* Export CSV / Excel */}
             <button
-              onClick={() => exportShotListToCsv(activeSetup, project.title)}
+              onClick={() => exportShotListToCsv(activeSetup, project.title, scriptSource)}
               title="Export Shot List to Excel / CSV spreadsheet"
               aria-label="Export Shot List to Excel / CSV spreadsheet"
               className={`p-1.5 rounded-lg border text-xs transition-colors ${
@@ -599,7 +608,7 @@ export const ShotListPanel: React.FC = () => {
                   const bytes = await createShotListPdf({
                     productionTitle: project.title,
                     subtitle: `Scene ${activeSetup.sceneNumber || ''} — ${activeSetup.name || ''}`.trim(),
-                    rows: shotListRowsFromSetups([activeSetup]),
+                    rows: shotListRowsFromSetups([activeSetup], scriptSource),
                     // Boards print when the list shows them, at the size it shows them.
                     ...(showStoryboards && hasStoryboards
                       ? { storyboards: await shotListStoryboards([activeSetup], boardSize, sceneAspectRatio) }
@@ -632,6 +641,7 @@ export const ShotListPanel: React.FC = () => {
               >
                 <option value="custom">Sort: Manual Order</option>
                 <option value="shotNumber">Sort: Shot Number</option>
+                <option value="scriptOrder">Sort: Script Order</option>
                 <option value="camera">Sort: Camera (A-Z)</option>
                 <option value="lens">Sort: Focal Length</option>
                 <option value="status">Sort: Status</option>
@@ -692,6 +702,8 @@ export const ShotListPanel: React.FC = () => {
               )}
             </div>
           </div>
+
+          <ShotDefaultsMenu />
 
           {/* Filters & columns. The camera and status filters existed in state
               with no way to set them; column visibility is new. Both are view
@@ -1289,6 +1301,13 @@ export const ShotListPanel: React.FC = () => {
                       </div>
                     </div>
 
+                    {/* The covered lines, in screenplay type. */}
+                    {shows('script') && excerptFor(shot) && (
+                      <p title={excerptFor(shot)} className="osd-script-excerpt line-clamp-3 rounded-lg bg-surface-sunken p-2 text-ink-soft">
+                        {excerptFor(shot)}
+                      </p>
+                    )}
+
                     {/* Framing & Action description */}
                     <div>
                       <label htmlFor={`${fieldId}-framing-action-notes`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">FRAMING & ACTION NOTES</label>
@@ -1337,6 +1356,7 @@ export const ShotListPanel: React.FC = () => {
                   {showStoryboards && <th className="py-2.5 px-2 w-12">Story</th>}
                   <th className="py-2.5 px-2 w-14">Shot #</th>
                   <th className="py-2.5 px-2">Shot Name / Action</th>
+                  {shows('script') && <th className="py-2.5 px-2 w-44">Script</th>}
                   {shows('cam') && <th className="py-2.5 px-2 w-24">Cam</th>}
                   {shows('size') && <th className="py-2.5 px-2 w-16">Size</th>}
                   {shows('lens') && <th className="py-2.5 px-2 w-16">Lens</th>}
@@ -1459,6 +1479,15 @@ export const ShotListPanel: React.FC = () => {
                           }`}
                         />
                       </td>
+
+                      {/* The lines this shot covers, in screenplay type. Derived, so read-only. */}
+                      {shows('script') && (
+                        <td className="py-2 px-2 align-middle">
+                          <p title={excerptFor(shot) || undefined} className="osd-script-excerpt line-clamp-2 min-w-28 max-w-56 text-ink-soft">
+                            {excerptFor(shot) || '—'}
+                          </p>
+                        </td>
+                      )}
 
                       {/* Camera Combobox */}
                       {shows('cam') && (

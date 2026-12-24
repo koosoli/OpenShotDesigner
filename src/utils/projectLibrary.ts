@@ -17,6 +17,8 @@ import {
 import { deriveScriptBreakdown } from '../domain/script/logic';
 import { projectHeadFieldsFor } from '../domain/people';
 import { createId } from '../domain/ids';
+import { emptyStoryBoard } from '../domain/story/logic';
+import { isClientType } from '../domain/workspace/overview';
 import { cloneProjectWithNewIds } from '../domain/clone';
 import {
   CURRENT_PROJECT_SCHEMA_VERSION,
@@ -335,6 +337,8 @@ export const summarize = (project: Project): ProjectSummary => ({
   setupCount: project.setups.length,
   shotCount: project.setups.reduce((total, setup) => total + setup.shots.length, 0),
   hasScript: (project.scriptLines || []).length > 0,
+  ...(project.productionCompany ? { company: project.productionCompany } : {}),
+  ...(project.coverImageId ? { coverImageId: project.coverImageId } : {}),
 });
 
 export const loadLibrary = (): ProjectSummary[] =>
@@ -602,6 +606,8 @@ export interface NewProjectOptions {
   withSampleScenes?: boolean;
   /** Start with nothing on the plan: no Camera A, Actor A and Shot 1. */
   emptyStage?: boolean;
+  projectType?: import('../domain/client/types').ProjectType;
+  logline?: string;
 }
 
 /** An empty setup with no bootstrap elements. */
@@ -709,6 +715,14 @@ export const createProject = (options: NewProjectOptions = {}): Project => {
     setups,
     activeSetupId: setups[0].id,
     avScriptRows: initialAVRows,
+    ...(options.projectType ? { projectType: options.projectType } : {}),
+    ...(options.logline?.trim()
+      ? {
+          storyBoard: { ...emptyStoryBoard(), logline: options.logline.trim() },
+          // Client work shows this sentence as the brief's key message.
+          ...(isClientType(options.projectType) ? { brief: { keyMessage: options.logline.trim() } } : {}),
+        }
+      : {}),
     ...(withSamples
       ? {
           scriptTitle: 'Sample scene',

@@ -3,7 +3,7 @@ import * as Y from 'yjs';
 import { createProject } from '../../utils/projectLibrary';
 import type { Project } from '../../types';
 import { LOCAL_ORIGIN, MAX_DOCUMENT_BYTES, localChanges, projectView, readDocument, seedDocument, writeLocalChanges } from '../model';
-import { assertProductionProject, decodeProductionFields, productionFields, productionProject } from '../productionModel';
+import { assertProductionProject, decodeProductionFields, productionFields, productionProject, productionView } from '../productionModel';
 import { validateIncomingUpdate } from '../validateUpdate';
 
 const copy = (project: Project): Project => JSON.parse(JSON.stringify(project));
@@ -31,6 +31,27 @@ describe('whole-production collaboration', () => {
     expect(seed.director).toBe(original.director);
     expect(readDocument(a)).toEqual(seed);
     expect(Y.encodeStateAsUpdate(a).length).toBeLessThan(MAX_DOCUMENT_BYTES);
+  });
+
+  it('keeps shots that have no camera assigned', () => {
+    const original = createProject({ title: 'Unplanned', withSampleScenes: true });
+    const shot = original.setups[0].shots[0];
+    original.setups[0].shots.push({ ...shot, id: 'unplanned-shot', cameraId: '' });
+    const doc = new Y.Doc(); seedDocument(doc, productionProject(original));
+    expect(readDocument(doc)!.setups[0].shots.some((s) => s.cameraId === '')).toBe(true);
+  });
+
+  it('keeps local cover, release and profile files when a shared copy comes back', () => {
+    const original = createProject({ title: 'Local files' });
+    original.coverImageId = 'asset-sha256-cover';
+    original.releaseForm = { name: 'form.pdf', assetId: 'asset-sha256-form' };
+    original.onCamera = [{ id: 'oc-1', name: 'Sam', release: 'signed', releaseAssetId: 'asset-sha256-release' }];
+    original.characterProfiles = [{ characterId: 'char-1', imageIds: ['asset-sha256-face'] }];
+    const merged = productionView(productionProject(original), original);
+    expect(merged.coverImageId).toBe('asset-sha256-cover');
+    expect(merged.releaseForm).toEqual(original.releaseForm);
+    expect(merged.onCamera).toEqual(original.onCamera);
+    expect(merged.characterProfiles).toEqual(original.characterProfiles);
   });
 
   it('removes media from every module and revision snapshot without touching the original', () => {

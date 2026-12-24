@@ -28,7 +28,7 @@ export function CoverPaper({ styleId, font, logo, picture, photoLayout, children
       color: design.ink, fontFamily: WRITING_FONTS[font].family,
     }}>
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 -z-10 aspect-[210/297]" style={{ backgroundColor: design.paper }}>
-      {design.decoration.map(([x, y, width, height, tone]) => <div key={`${x}:${y}:${tone}`} className="absolute"
+      {design.decoration.map(([x, y, width, height, tone]) => <div key={`${x}:${y}:${width}:${height}:${tone}`} className="absolute"
         style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${width * 100}%`, height: `${height * 100}%`, backgroundColor: design[tone] }} />)}
       {placeholder && <div className="absolute" style={{
         left: `${placeholder.x * 100}%`, top: `${placeholder.y * 100}%`, width: `${placeholder.width * 100}%`,

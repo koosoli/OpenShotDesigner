@@ -31,11 +31,15 @@ export const ScreenplayLineField = React.forwardRef<
     ariaLabel: string;
     className?: string;
     right?: boolean;
+    /** Highlighter ink laid under the text (invisible letters, same wrapping). */
+    underlay?: React.ReactNode;
+    onClick?: (event: React.MouseEvent<HTMLTextAreaElement>) => void;
   }
->(({ lineId, value, styles, width, onChange, onKeyDown, onBlur, autoFocus, placeholder, ariaLabel, className = '', right }, ref) => {
+>(({ lineId, value, styles, width, onChange, onKeyDown, onBlur, autoFocus, placeholder, ariaLabel, className = '', right, underlay, onClick }, ref) => {
   const rows = Math.max(1, wrapScreenplayText(value || placeholder || '', width).length);
   return (
-    <div className={`relative ${className}`} style={{ width: `${width}ch`, maxWidth: '100%' }}>
+    <div className={`relative isolate ${className}`} style={{ width: `${width}ch`, maxWidth: '100%' }}>
+    {underlay && <div aria-hidden className={`absolute inset-0 -z-10 pointer-events-none whitespace-pre-wrap break-words leading-[inherit] text-transparent ${right ? 'text-right' : ''}`}>{underlay}</div>}
     {!!styles?.length && <div aria-hidden className={`absolute inset-0 pointer-events-none whitespace-pre-wrap break-words leading-[inherit] ${right ? 'text-right' : ''}`}><StyledScriptText text={value} styles={styles} /></div>}
     <textarea
       ref={ref}
@@ -56,11 +60,12 @@ export const ScreenplayLineField = React.forwardRef<
       }}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
+      onClick={onClick}
       placeholder={placeholder}
       className={`block resize-none overflow-hidden bg-transparent outline-none rounded leading-[inherit] p-0 ${right ? 'text-right' : ''} ${className}`}
       // The column is exactly the printed width; the browser's word wrap at
       // that width matches the page's.
-      style={{ width: '100%', maxWidth: '100%', font: 'inherit', letterSpacing: 'inherit', ...(styles?.length ? { color: 'transparent', caretColor: '#64748b', background: 'transparent', position: 'relative' } : {}) }}
+      style={{ width: '100%', maxWidth: '100%', font: 'inherit', letterSpacing: 'inherit', ...(underlay ? { background: 'transparent', position: 'relative' } : {}), ...(styles?.length ? { color: 'transparent', caretColor: '#64748b', background: 'transparent', position: 'relative' } : {}) }}
     />
     </div>
   );

@@ -3,6 +3,12 @@ import type { BuiltInPrintSection } from '../../domain/printing/productionFolder
 import type { ScheduleView } from '../../utils/uiPrefs';
 
 export const printSectionDestination: Partial<Record<BuiltInPrintSection, { workspace: RightTab; schedule?: ScheduleView }>> = {
+  overview: { workspace: 'overview' },
+  brief: { workspace: 'bible' },
+  storybeats: { workspace: 'story' },
+  bible: { workspace: 'bible' },
+  interviews: { workspace: 'interviews' },
+  delivery: { workspace: 'delivery' },
   floorplan: { workspace: 'inspector' },
   shotlist: { workspace: 'shots' },
   storyboard: { workspace: 'storyboard' },

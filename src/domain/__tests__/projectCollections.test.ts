@@ -45,6 +45,11 @@ const ID_BEARING_COLLECTIONS = [
   'takes',
   'continuityNotes',
   'connectionDiagrams',
+  'worldNotes',
+  'referenceLinks',
+  'interviews',
+  'onCamera',
+  'deliverables',
 ] as const;
 
 type CollectionName = (typeof ID_BEARING_COLLECTIONS)[number];

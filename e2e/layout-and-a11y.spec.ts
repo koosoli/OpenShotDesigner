@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { openFloorPlan } from './workspace';
 
 /**
  * Phone layout and accessibility, on a fresh example project.
@@ -14,6 +15,7 @@ const createExampleProject = async (page: Page, title: string) => {
   await page.getByPlaceholder('Production title (e.g. The Long Walk Home)').fill(title);
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await openFloorPlan(page);
   await expect(page.locator('#top-navbar')).toBeVisible();
 };
 
@@ -75,7 +77,7 @@ test.describe('phone layout', () => {
 test.describe('accessibility', () => {
   for (const theme of ['light', 'dark'] as const) {
     test(`every module has no serious axe violations (${theme})`, async ({ page }) => {
-      test.setTimeout(180_000);
+      test.setTimeout(420_000);
       await page.addInitScript((value) => localStorage.setItem('cineplan_theme', value), theme);
       await createExampleProject(page, `Axe ${theme}`);
 

@@ -105,6 +105,7 @@ import { useImageRefSrcs } from '../../utils/assetImages';
 import { keyFrameFit, keyFrameImage } from '../../utils/storyboardFrames';
 import { currentRevisionColor } from '../../domain/script/revisionColors';
 import { pageLabels } from '../../domain/script/pageLock';
+import { useCoverageView } from '../../utils/coveragePref';
 import { SHOT_LIST_BOARD_SIZES, readShotListBoardSize, readShotListBoardsShown, writeUiPref } from '../../utils/uiPrefs';
 import type { ShotListBoardSize } from '../../utils/uiPrefs';
 
@@ -122,6 +123,7 @@ import { PrintPageLayout } from './PrintPageLayout';
 import { DeclutterMenu } from './DeclutterMenu';
 import { PrintSectionSettings, type PrintSettings } from './PrintSectionSettings';
 import { useProductionFolder } from './useProductionFolder';
+import { usePersistentUiState } from '../../utils/usePersistentUiState';
 import { useSceneView } from '../canvas/useSceneView';
 import { WRITING_PRINT_SECTIONS, type WritingKind } from '../../domain/productionWriting/document';
 import { floorPlanSceneSetups, orderPrintScenes, type FolderPrintOptions } from '../../domain/printing/productionFolder';
@@ -138,7 +140,7 @@ import { formatDocumentDate } from '../../domain/documentFormat';
 
 export const PrintableShotPlan: React.FC = () => {
   const { project, activeSetup: contextSetup, scriptLines, allScriptMarks, allShots, avScriptRows, displaySettings } = useFloorPlan();
-  const { isExportModalOpen, closeExportModal, exportSection, setExportSection } = useWorkspaceUI();
+  const { isExportModalOpen, closeExportModal, exportSection, setExportSection, exportPreset, openExportModal } = useWorkspaceUI();
   const { notice } = useDialogs();
   // While several scenes are printed one after another the studio shows each in turn.
   const [capturedSetupId, setCapturedSetupId] = useState<string | null>(null);
@@ -155,7 +157,8 @@ export const PrintableShotPlan: React.FC = () => {
   const [defaultShowStoryboards, setDefaultShowStoryboards] = useState(false);
   // Board size follows the shot list's S/M/L/XL, and changing it here changes it there.
   const [defaultBoardSize, setDefaultBoardSize] = useState<ShotListBoardSize>(readShotListBoardSize);
-  const { folder, updateFolder, addDocuments } = useProductionFolder();
+  const { folder, presetFolder, updateFolder, addDocuments } = useProductionFolder();
+  const [shotScript, setShotScript] = usePersistentUiState(`print.shotScript.${project.id}`, false);
   const sceneView = useSceneView(project.id + ':' + contextSetup.id);
   const settings: PrintSettings = {
     calendar: folder.options?.calendar ?? { views: ['list'] },
@@ -178,7 +181,7 @@ export const PrintableShotPlan: React.FC = () => {
   const writingKind = WRITING_PRINT_SECTIONS[exportSection as keyof typeof WRITING_PRINT_SECTIONS] as WritingKind | undefined;
   const folderMode = exportSection === 'combined';
   const sections = folderMode ? folder.sections : [exportSection];
-  const hasDetail = !folderMode && !writingKind && !['calendar', 'callsheets', 'shootingschedule', 'locationreport', 'budgetreport', 'taskreport'].includes(exportSection);
+  const hasDetail = !folderMode && !writingKind && !['overview', 'brief', 'storybeats', 'bible', 'interviews', 'delivery', 'calendar', 'callsheets', 'shootingschedule', 'locationreport', 'budgetreport', 'taskreport'].includes(exportSection);
   const includes = (section: PacketSection) => sections.includes(section);
   const { scope: scriptScope, bold: boldScriptCharacters, sceneNumbers: showSceneNumbers, titlePage: showScriptTitlePage } = settings.linedscript;
   const { scope: equipmentScope, contents: equipmentContents } = settings.equipment;
@@ -543,11 +546,12 @@ export const PrintableShotPlan: React.FC = () => {
     (activeSetup.backgroundImages ?? []).filter((img) => img.visible).map((img) => img.url),
   );
 
+  const coverage = useCoverageView();
   const previewRevision = useMemo(() => ({
     project, activeSetup: contextSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
-    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates,
+    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates, exportPreset, presetFolder, shotScript, coverage,
   }), [project, contextSetup, scriptLines, sceneView, floorPlanZoom, showStoryboards, boardSize, exportViewMode,
-    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates]);
+    customOverrides, exportBoardId, sidesSceneIds, sidesCharacter, reportSections, crewShowRates, exportPreset, presetFolder, shotScript, coverage]);
   const [detailSection, setDetailSection] = useState<PacketSection>();
   if (!isExportModalOpen) return null;
 
@@ -668,7 +672,10 @@ export const PrintableShotPlan: React.FC = () => {
     if (floorPlanSvgRef.current && needsFloorPlan && settings.floorplan.blueprint && !multiScene.floorPlanScenes) await waitForImages(floorPlanSvgRef.current);
     return {
       ...multiScene,
-      project, activeSetup, scriptLines, avScriptRows, allShots,
+      project: exportPreset ? { ...project, productionFolder: folder } : project,
+      activeSetup, scriptLines, avScriptRows, allShots,
+      ...(exportPreset === 'client-plan' ? { clientSafe: true, storyboardAllScenes: true } : {}),
+      shotListScript: shotScript,
       callSheetDayIds: folder.callSheetDayIds,
       linedScriptLines: printedScriptLines,
       boldScriptCharacters, showSceneNumbers, showScriptTitlePage, sidesSceneIds, sidesCharacter: sidesCharacter || undefined,
@@ -679,6 +686,7 @@ export const PrintableShotPlan: React.FC = () => {
       connections: settings.connections,
       shotListAllScenes: settings.shotlist.allScenes === true,
       scriptLinings: settings.linedscript.linings ?? 'lined',
+      scriptCoverage: coverage,
       printSceneOrder: settings.sceneOrder,
       ...(showStoryboards ? { shotListBoards: { size: boardSize, aspectRatio: sceneAspectRatio } } : {}),
       scriptReportSections: reportSections, crewShowRates,
@@ -704,6 +712,7 @@ export const PrintableShotPlan: React.FC = () => {
       folderMode={folderMode} liveSceneView={sceneView} onThumbnailSize={setBoardSize}
       connectionDiagrams={project.connectionDiagrams} scenes={project.setups} activeSceneId={contextSetup.id}
       onSceneOrder={(sceneOrder) => changeSettings({ sceneOrder })}
+      shotScript={shotScript} onShotScript={setShotScript}
       liveBlueprintView={floorPlanZoom} onShowBlueprintView={setFloorPlanZoom} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
       <legend className="px-1 text-sm font-semibold">Section settings</legend>
@@ -877,7 +886,7 @@ export const PrintableShotPlan: React.FC = () => {
             {(exportSection === 'shotlist') && (
               <div className="flex items-center gap-1">
                 <button
-                  onClick={() => exportShotListToCsv(activeSetup, project.title)}
+                  onClick={() => exportShotListToCsv(activeSetup, project.title, shotScript ? { marks: allScriptMarks, lines: scriptLines } : undefined)}
                   title="Download this scene's shot list as Excel / CSV"
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
@@ -885,7 +894,7 @@ export const PrintableShotPlan: React.FC = () => {
                   <span>CSV</span>
                 </button>
                 <button
-                  onClick={() => exportProjectToCsv(project)}
+                  onClick={() => exportProjectToCsv(project, shotScript ? { marks: allScriptMarks, lines: scriptLines } : undefined)}
                   title="Download the whole project (all scenes) as Excel / CSV"
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
@@ -1189,7 +1198,12 @@ export const PrintableShotPlan: React.FC = () => {
           </div>
         )}
 
-        {folderMode && <PrintPacketOrder title={project.title} folder={folder} revision={previewRevision}
+        {exportPreset === 'client-plan' && <div role="status" className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-muted px-4 py-1.5 text-xs text-ink">
+          <span>Client production plan: private notes, open threads and releases are left out. Changes here are not saved to your folder.</span>
+          <button type="button" className="rounded border border-line bg-surface px-2 py-0.5 font-medium hover:bg-surface-hover"
+            onClick={() => openExportModal('combined')}>Back to my folder</button>
+        </div>}
+        {folderMode && <PrintPacketOrder key={exportPreset ?? 'saved'} title={project.title} folder={folder} revision={previewRevision}
           onChange={(next, moved) => updateFolder((current) => ({
             ...current, sections: next, pageArrangement: moved ? moveArrangedSection(current.pageArrangement, moved, next) : current.pageArrangement,
           }), 'Arrange production folder')}
@@ -1197,6 +1211,7 @@ export const PrintableShotPlan: React.FC = () => {
           onSingle={setExportSection} onPrintPdf={(id) => void handlePdf(true, [id])} onImport={addDocuments}
           onPlacement={(id, placement) => updateFolder((current) => ({ ...current, placements: { ...current.placements, [id]: placement } }), 'Position print section')}
           onPreview={getPreview} onPreviewFolder={getFolderPdf} onPageLayout={changePageLayout}
+          onClientPlan={exportPreset ? undefined : () => openExportModal('combined', 'client-plan')}
           hasLogo={!!project.logo}
           onFormat={(patch) => updateFolder((current) => ({ ...current, presentation: { ...current.presentation, ...patch } }), 'Format production folder')}
         >{(id) => <>
@@ -2126,6 +2141,7 @@ export const PrintableShotPlan: React.FC = () => {
                       <LinedScriptPage
                         lines={settings.linedscript.linings === 'plain' ? scriptLines : printedScriptLines}
                         marks={settings.linedscript.linings === 'plain' ? [] : allScriptMarks}
+                        coverage={coverage}
                         shots={allShots}
                         fontSize={11}
                         showShotSize={eff.showShotSizeInScript !== false}
