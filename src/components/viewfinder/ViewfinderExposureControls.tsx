@@ -2,6 +2,7 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { CameraElement, Shot } from '../../types';
 import type { OpticalSetting } from '../../domain/camera/opticalComparison';
 import { APERTURES, ASPECT_RATIOS, FRAME_RATES, ISO_VALUES, ND_FILTERS, SENSOR_FORMATS, SHUTTER_ANGLES } from '../../constants/presets';
+import { useLanguage } from '../../i18n/LanguageContext';
 const CAMERA_HEIGHTS: NonNullable<CameraElement['cameraHeight']>[] = [
   'Ground',
   'Knee',
@@ -14,12 +15,27 @@ const CAMERA_HEIGHTS: NonNullable<CameraElement['cameraHeight']>[] = [
   'Dutch Angle',
 ];
 
+const CAMERA_HEIGHT_LABEL_KEYS: Record<NonNullable<CameraElement['cameraHeight']>, 'vf.heightGround' | 'vf.heightKnee' | 'vf.heightWaist' | 'vf.heightEyeLevel' | 'vf.heightHigh' | 'vf.heightLowAngle' | 'vf.heightHighAngle' | 'vf.heightOverhead' | 'vf.heightDutch' | 'vf.heightBirdsEye' | 'vf.heightWormsEye'> = {
+  Ground: 'vf.heightGround',
+  Knee: 'vf.heightKnee',
+  Waist: 'vf.heightWaist',
+  'Eye Level': 'vf.heightEyeLevel',
+  High: 'vf.heightHigh',
+  'Low Angle': 'vf.heightLowAngle',
+  'High Angle': 'vf.heightHighAngle',
+  "Overhead / Bird's Eye": 'vf.heightOverhead',
+  'Dutch Angle': 'vf.heightDutch',
+  "Bird's Eye": 'vf.heightBirdsEye',
+  "Worm's Eye": 'vf.heightWormsEye',
+};
+
 const hudSelect =
   'bg-slate-950 border border-slate-800 text-slate-200 rounded-md px-1.5 py-0.5 text-xs font-mono focus:outline-none focus:border-sky-500 cursor-pointer';
 
 interface Props { selectedCamera: CameraElement; targetShot: Shot | undefined; changeOptics: (next: Partial<OpticalSetting>) => void }
 
 export function ViewfinderExposureControls({ selectedCamera, targetShot, changeOptics }: Props) {
+  const { t } = useLanguage();
   const { updateElement, updateShot } = useFloorPlan();
   const aperture = selectedCamera.aperture || 'f/2.8';
   const iso = selectedCamera.iso ?? 800;
@@ -29,10 +45,10 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
   return (<>
         {/* 3a. Exposure & recording settings — everything on the HUD is editable */}
         <div className="px-4 py-2 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-          <span className="text-slate-400 font-medium">Exposure:</span>
+          <span className="text-slate-400 font-medium">{t('vf.exposure')}</span>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-500">Iris</span>
+            <span className="text-slate-500">{t('vf.iris')}</span>
             <select
               value={aperture}
               onChange={(e) => updateElement(selectedCamera.id, { aperture: e.target.value })}
@@ -62,7 +78,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
           </label>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-500">Shutter</span>
+            <span className="text-slate-500">{t('vf.shutter')}</span>
             <select
               value={shutterAngle}
               onChange={(e) => updateElement(selectedCamera.id, { shutterAngle: Number(e.target.value) })}
@@ -82,7 +98,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
               value={frameRate}
               onChange={(e) => targetShot && updateShot(targetShot.id, { frameRate: Number(e.target.value) })}
               disabled={!targetShot}
-              title={targetShot ? 'Frame rate for this shot' : 'This camera has no shot yet'}
+              title={targetShot ? t('vf.frameRateTitle') : t('vf.noShotYet')}
               className={`${hudSelect} ${targetShot ? '' : 'opacity-40 cursor-not-allowed'}`}
             >
               {FRAME_RATES.map((value) => (
@@ -109,7 +125,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
           </label>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-500">Sensor</span>
+            <span className="text-slate-500">{t('vf.sensor')}</span>
             <select
               value={selectedCamera.sensorFormat}
               onChange={(e) => changeOptics({ sensorFormat: e.target.value as CameraElement['sensorFormat'] })}
@@ -124,7 +140,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
           </label>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-500">Ratio</span>
+            <span className="text-slate-500">{t('vf.ratio')}</span>
             <select
               value={selectedCamera.aspectRatio}
               onChange={(e) =>
@@ -141,7 +157,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
           </label>
 
           <label className="flex items-center gap-1.5">
-            <span className="text-slate-500">Height</span>
+            <span className="text-slate-500">{t('inspector.height')}</span>
             <select
               value={selectedCamera.cameraHeight || 'Eye Level'}
               onChange={(e) =>
@@ -151,7 +167,7 @@ export function ViewfinderExposureControls({ selectedCamera, targetShot, changeO
             >
               {CAMERA_HEIGHTS.map((value) => (
                 <option key={value} value={value} className="bg-slate-900">
-                  {value}
+                  {t(CAMERA_HEIGHT_LABEL_KEYS[value])}
                 </option>
               ))}
             </select>

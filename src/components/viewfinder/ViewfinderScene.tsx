@@ -5,6 +5,7 @@ import { createViewfinderMeshCache } from '../../domain/camera/viewfinderMeshCac
 import { createViewfinderRenderer } from './viewfinderWebGL';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useSceneView } from '../canvas/useSceneView';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface Props {
   setup: SceneSetup;
@@ -16,6 +17,7 @@ interface Props {
 }
 
 export function ViewfinderScene({ setup, camera, slotKey, aspectRatio, canvasRef, onReady }: Props) {
+  const { t } = useLanguage();
   const { project } = useFloorPlan();
   const view = useSceneView(project.id + ':' + setup.id);
   const { elements, layers, gridSettings } = setup;
@@ -51,5 +53,5 @@ export function ViewfinderScene({ setup, camera, slotKey, aspectRatio, canvasRef
     onReady(Boolean(pose && renderer.current?.draw(mesh, pose, { ground: !view.lighting })));
   }, [mesh, pose, width, height, onReady, revision, view.lighting]);
 
-  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label="3D camera view" className="block size-full" />;
+  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={t('vf.scene3d')} className="block size-full" />;
 }

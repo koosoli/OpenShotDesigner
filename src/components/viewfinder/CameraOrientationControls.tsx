@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import { getViewfinderTilt, MAX_CAMERA_TILT_DEG } from '../../domain/camera/viewfinderScene';
 import type { CameraElement } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface Props {
   camera: CameraElement;
@@ -20,6 +21,7 @@ function Axis({ label, min, max, value, disabled, precision, onChange, onCommit 
   onChange: (degrees: number, record?: boolean) => void;
   onCommit: () => void;
 }) {
+  const { t } = useLanguage();
   const drag = useRef<{ pointerId: number; x: number; start: number; last: number } | null>(null);
   const finish = (event: PointerEvent<HTMLInputElement>) => {
     if (drag.current?.pointerId !== event.pointerId) return;
@@ -30,7 +32,7 @@ function Axis({ label, min, max, value, disabled, precision, onChange, onCommit 
     <label className="flex items-center gap-2 text-xs text-slate-300">
       <span>{label}</span>
       <input type="range" min={min} max={max} step="any" value={value} disabled={disabled}
-        title={precision < 1 ? 'Drag to adjust framing at this focal length' : undefined}
+        title={precision < 1 ? t('vf.dragFraming') : undefined}
         className="w-24 touch-none accent-sky-500 cursor-pointer disabled:cursor-default"
         onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
         onKeyDown={(event) => {
@@ -64,17 +66,18 @@ function Axis({ label, min, max, value, disabled, precision, onChange, onCommit 
 }
 
 export function CameraOrientationControls({ camera, tiltDisabled, onPan, onTilt, onCommit }: Props) {
+  const { t } = useLanguage();
   const precision = camera.focalLength > 35 ? Math.max(0.01, 35 / camera.focalLength) : 1;
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Axis label="Pan" min={0} max={360} value={((camera.rotation % 360) + 360) % 360}
+      <Axis label={t('vf.pan')} min={0} max={360} value={((camera.rotation % 360) + 360) % 360}
         onChange={onPan} precision={precision} onCommit={onCommit} />
-      <Axis label="Tilt" min={-MAX_CAMERA_TILT_DEG} max={MAX_CAMERA_TILT_DEG} value={getViewfinderTilt(camera)}
+      <Axis label={t('vf.tilt')} min={-MAX_CAMERA_TILT_DEG} max={MAX_CAMERA_TILT_DEG} value={getViewfinderTilt(camera)}
         disabled={tiltDisabled} onChange={onTilt} precision={precision} onCommit={onCommit} />
       {camera.tiltDeg != null && (
-        <button type="button" onClick={() => onTilt(null)} disabled={tiltDisabled} title="Restore the tilt from the height preset"
+        <button type="button" onClick={() => onTilt(null)} disabled={tiltDisabled} title={t('vf.resetTiltTitle')}
           className="rounded px-1.5 py-1 text-xs text-slate-300 hover:bg-slate-800 disabled:opacity-50">
-          Reset tilt
+          {t('vf.resetTilt')}
         </button>
       )}
     </div>

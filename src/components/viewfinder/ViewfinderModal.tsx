@@ -43,8 +43,45 @@ import {
 
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { formatPlanDistance } from '../../domain/plan/gridUnits';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 export const ViewfinderModal: React.FC = () => {
+  const { t } = useLanguage();
+  // Stored height/rig/slot values stay English; only their display is mapped.
+  const heightLabel = (height: string): string => {
+    const keys: Record<string, I18nKey> = {
+      Ground: 'vf.heightGround', Knee: 'vf.heightKnee', Waist: 'vf.heightWaist',
+      'Eye Level': 'vf.heightEyeLevel', High: 'vf.heightHigh', 'Low Angle': 'vf.heightLowAngle',
+      'High Angle': 'vf.heightHighAngle', "Overhead / Bird's Eye": 'vf.heightOverhead',
+      'Dutch Angle': 'vf.heightDutch', "Bird's Eye": 'vf.heightBirdsEye', "Worm's Eye": 'vf.heightWormsEye',
+    };
+    return keys[height] ? t(keys[height]) : height;
+  };
+  const rigLabel = (rig: string): string => {
+    const keys: Record<string, I18nKey> = {
+      Tripod: 'canvasShot.rig.Tripod',
+      'Broadcast Pedestal': 'canvasShot.rig.BroadcastPedestal',
+      'Dana Dolly': 'canvasShot.rig.DanaDolly',
+      Slider: 'canvasShot.rig.Slider',
+      Steadicam: 'storyboard.movementValue.steadicam',
+      Gimbal: 'canvasShot.rig.Gimbal',
+      'Jib / Crane': 'canvasShot.rig.Jib_Crane',
+      TechnoCrane: 'canvasShot.rig.TechnoCrane',
+      Handheld: 'storyboard.movementValue.handheld',
+      Drone: 'canvasShot.rig.Drone',
+      'Car Mount': 'canvasShot.rig.CarMount',
+      'Cable Cam': 'canvasShot.rig.CableCam',
+    };
+    return keys[rig] ? t(keys[rig]) : rig;
+  };
+  const slotLabel = (label: string): string => {
+    if (label === 'Start') return t('storyboard.slot.start');
+    if (label === 'End') return t('storyboard.slot.end');
+    if (label === 'Frame') return t('storyboard.slot.frame');
+    const beat = /^Beat (\d+)$/.exec(label);
+    return beat ? t('storyboard.slot.beat', { number: beat[1] }) : label;
+  };
   const {
     activeSetup,
     isViewfinderOpen,
@@ -118,7 +155,7 @@ export const ViewfinderModal: React.FC = () => {
     setFrozenFrame(null);
     setVideoReady(false);
     if (!navigator.mediaDevices?.getUserMedia) {
-      setLiveError('This browser cannot open a camera. Use “Photo file” instead.');
+      setLiveError(t('vf.noCameraBrowser'));
       return;
     }
     try {
@@ -142,8 +179,8 @@ export const ViewfinderModal: React.FC = () => {
     } catch (error) {
       setLiveError(
         (error as DOMException)?.name === 'NotAllowedError'
-          ? 'Camera permission was declined — allow it in the browser and try again.'
-          : 'No camera available on this device.'
+          ? t('vf.cameraDeclined')
+          : t('vf.noCameraDevice')
       );
     }
   };
@@ -204,15 +241,15 @@ export const ViewfinderModal: React.FC = () => {
           className="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center max-w-md shadow-2xl"
         >
           <Camera className="w-12 h-12 mx-auto text-slate-500 mb-3" />
-          <h3 id="viewfinder-no-cameras-title" className="text-base font-bold text-white mb-1">No Cameras on Floor Plan</h3>
+          <h3 id="viewfinder-no-cameras-title" className="text-base font-bold text-white mb-1">{t('vf.noCameras')}</h3>
           <p className="text-xs text-slate-400 mb-4">
-            Add a camera to your scene setup to view the simulated optical viewfinder.
+            {t('vf.noCamerasHint')}
           </p>
           <button
             onClick={closeViewfinder}
             className="px-4 py-2 bg-accent hover:bg-accent-hover text-white rounded-lg text-xs font-semibold"
           >
-            Close Viewfinder
+            {t('vf.closeViewfinder')}
           </button>
         </div>
       </div>
@@ -365,10 +402,14 @@ export const ViewfinderModal: React.FC = () => {
   const showsRealImage = !!liveStream || !!frozenFrame || (showStoryboard && !!shownStoryboard);
 
   const framingNotes = () => {
-    const caption = `Shot on Cam ${selectedCamera.cameraLabel} (${focal}mm, ${selectedCamera.aspectRatio}).`;
+    const caption = t('canvasShot.shotOnCam', {
+      label: selectedCamera.cameraLabel,
+      focal,
+      aspect: selectedCamera.aspectRatio,
+    });
     if (sceneReady) return caption;
     const subjectNames = visibleActors.map((a) => a.actor.name || a.actor.characterLetter).join(', ');
-    return `${caption} In frame: ${subjectNames || 'Empty frame'}.`;
+    return t('canvasShot.inFrame', { caption, names: subjectNames || t('canvasShot.emptyFrame') });
   };
 
   /** Subjects inside this camera's FOV, shaped for renderSimulatedFrame. */
@@ -397,7 +438,7 @@ export const ViewfinderModal: React.FC = () => {
       showRuleOfThirds,
       showSafeAreas,
       showCrosshair,
-      caption: `CAM ${selectedCamera.cameraLabel} · ${focal}mm · ${selectedCamera.aspectRatio || '16:9'} · ${selectedCamera.cameraHeight || 'Eye Level'}`,
+      caption: `CAM ${selectedCamera.cameraLabel} · ${focal}mm · ${selectedCamera.aspectRatio || '16:9'} · ${heightLabel(selectedCamera.cameraHeight || 'Eye Level')}`,
       subjects: sceneReady ? [] : buildSimulatedSubjects(),
     });
 
@@ -413,7 +454,7 @@ export const ViewfinderModal: React.FC = () => {
       if (liveStream) {
         const frame = frozenFrame || grabFrame();
         if (!frame) {
-          setLiveError('The camera picture is not ready yet — wait until you can see it, then save.');
+          setLiveError(t('vf.notReadySave'));
           return;
         }
         setFrozenFrame(frame);
@@ -430,10 +471,10 @@ export const ViewfinderModal: React.FC = () => {
           ...(ref ? { storyboardFrames: { [START_SLOT]: { image: ref, fit: 'cover' } } } : {}),
         });
         if (ref) setShowStoryboard(true);
-        if (image && !ref) setLiveError('The shot was created. The frame could not be saved to local media storage.');
+        if (image && !ref) setLiveError(t('vf.shotCreatedFrameFailed'));
         setSaveNote(ref
-          ? `Created a shot for Cam ${selectedCamera.cameraLabel} and saved its board.`
-          : `Created a shot for Cam ${selectedCamera.cameraLabel}.`);
+          ? t('vf.createdShotBoard', { label: selectedCamera.cameraLabel })
+          : t('vf.createdShot', { label: selectedCamera.cameraLabel }));
       }
       setSavedFeedback(true);
       setTimeout(() => setSavedFeedback(false), 2200);
@@ -450,14 +491,14 @@ export const ViewfinderModal: React.FC = () => {
     if (liveStream) {
       const frame = frozenFrame || grabFrame();
       if (!frame) {
-        setLiveError('The camera picture is not ready yet — wait until you can see it, then save.');
+        setLiveError(t('vf.notReadySave'));
         return;
       }
       setFrozenFrame(frame);
       videoRef.current?.pause();
       const image = await storeCapturedFrame(frame);
       if (!image) {
-        setLiveError('This frame could not be saved to local media storage.');
+        setLiveError(t('vf.frameSaveFailed'));
         return;
       }
       // Same slot-aware path as the shutter: the still lands in the resolved
@@ -468,7 +509,7 @@ export const ViewfinderModal: React.FC = () => {
       });
       setShowStoryboard(true);
       setPhotoFeedback(true);
-      setSaveNote(`Storyboard and framing saved to shot ${targetShot.shotNumber}.`);
+      setSaveNote(t('vf.storyboardFramingSaved', { number: targetShot.shotNumber }));
       setTimeout(() => setPhotoFeedback(false), 2200);
     } else {
       // Preserve existing storyboard art when saving the framing metadata.
@@ -481,14 +522,14 @@ export const ViewfinderModal: React.FC = () => {
           ...setFramePatch(targetShot, currentSlotKey, { image: ref, fit: 'cover' }),
         });
         setShowStoryboard(true);
-        setSaveNote(`Framing and board saved to shot ${targetShot.shotNumber}.`);
+        setSaveNote(t('vf.framingBoardSaved', { number: targetShot.shotNumber }));
       } else {
         updateShot(targetShot.id, framing);
-        if (boardImage) setLiveError('Framing was saved. The frame could not be saved to local media storage.');
+        if (boardImage) setLiveError(t('vf.framingSavedFrameFailed'));
         setSaveNote(
           existingArt
-            ? `Framing saved to shot ${targetShot.shotNumber}. Its board was kept.`
-            : `Framing saved to shot ${targetShot.shotNumber}.`,
+            ? t('vf.framingSavedBoardKept', { number: targetShot.shotNumber })
+            : t('vf.framingSaved', { number: targetShot.shotNumber }),
         );
       }
     }
@@ -579,7 +620,7 @@ export const ViewfinderModal: React.FC = () => {
   const saveStoryboardImage = async (image: string) => {
     const ref = await storeCapturedFrame(image);
     if (!ref) {
-      setLiveError('This frame could not be saved to local media storage.');
+      setLiveError(t('vf.frameSaveFailed'));
       return;
     }
     const slotName = resolvedSlot?.label ? `${resolvedSlot.label.toLowerCase()} frame` : 'storyboard';
@@ -588,8 +629,8 @@ export const ViewfinderModal: React.FC = () => {
       updateShot(targetShot.id, setFramePatch(targetShot, currentSlotKey, { image: ref, fit: 'cover' }));
       setSaveNote(
         currentSlotKey === START_SLOT
-          ? `Saved as the storyboard of shot ${targetShot.shotNumber}.`
-          : `Saved as the ${slotName} of shot ${targetShot.shotNumber}.`
+          ? t('vf.savedAsStoryboard', { number: targetShot.shotNumber })
+          : t('vf.savedAsSlot', { slot: slotName, number: targetShot.shotNumber })
       );
     } else {
       addShot({
@@ -599,7 +640,7 @@ export const ViewfinderModal: React.FC = () => {
         framingDescription: framingNotes(),
         storyboardFrames: { [START_SLOT]: { image: ref, fit: 'cover' } },
       });
-      setSaveNote(`Created a shot for Cam ${selectedCamera.cameraLabel} and saved the storyboard to it.`);
+      setSaveNote(t('vf.createdShotStoryboard', { label: selectedCamera.cameraLabel }));
     }
     setShowStoryboard(true);
     setPhotoFeedback(true);
@@ -611,13 +652,13 @@ export const ViewfinderModal: React.FC = () => {
 
     const video = videoRef.current;
     if (!video || !video.videoWidth) {
-      setLiveError('The camera picture is not ready yet — wait until you can see it, then capture.');
+      setLiveError(t('vf.notReadyCapture'));
       return;
     }
 
     const frame = grabFrame();
     if (!frame) {
-      setLiveError('That frame could not be read from the camera.');
+      setLiveError(t('vf.frameReadFailed'));
       return;
     }
 
@@ -634,7 +675,7 @@ export const ViewfinderModal: React.FC = () => {
     setLiveError(null);
     const image = renderFinderBoardImage();
     if (!image) {
-      setLiveError('The virtual camera image could not be read from the canvas.');
+      setLiveError(t('vf.canvasReadFailed'));
       return;
     }
     saveStoryboardImage(image);
@@ -656,7 +697,7 @@ export const ViewfinderModal: React.FC = () => {
         stopLiveCamera();
         saveStoryboardImage(ref);
       })
-      .catch(() => setLiveError('That photo could not be read.'));
+      .catch(() => setLiveError(t('vf.photoReadFailed')));
     event.target.value = '';
   };
 
@@ -682,7 +723,7 @@ export const ViewfinderModal: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 id="viewfinder-title" className="text-sm font-bold text-white tracking-wide uppercase">
-                  Director's Optical Viewfinder
+                  {t('vf.title')}
                 </h3>
                 <span className="px-2 py-0.5 text-xs font-mono font-bold bg-accent text-white rounded">
                   CAM {selectedCamera.cameraLabel}
@@ -692,7 +733,7 @@ export const ViewfinderModal: React.FC = () => {
                 </span>
               </div>
               <p className="text-[11px] text-slate-400">
-                {selectedCamera.name} • Height: {selectedCamera.cameraHeight || 'Eye Level'} • Rig: {selectedCamera.rigType || 'Tripod'}
+                {t('vf.heightRig', { name: selectedCamera.name, height: heightLabel(selectedCamera.cameraHeight || 'Eye Level'), rig: rigLabel(selectedCamera.rigType || 'Tripod') })}
               </p>
             </div>
           </div>
@@ -703,8 +744,8 @@ export const ViewfinderModal: React.FC = () => {
               <div className="flex items-center border border-slate-700 rounded-lg overflow-hidden bg-slate-800">
                 <button
                   onClick={() => selectViewfinderCamera(prevCamera.id)}
-                  title={`Previous Camera (${prevCamera.cameraLabel})`}
-                  aria-label={`Previous Camera (${prevCamera.cameraLabel})`}
+                  title={t('vf.prevCamera', { label: prevCamera.cameraLabel })}
+                  aria-label={t('vf.prevCamera', { label: prevCamera.cameraLabel })}
                   className="p-1.5 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
@@ -716,14 +757,14 @@ export const ViewfinderModal: React.FC = () => {
                 >
                   {cameras.map((c) => (
                     <option key={c.id} value={c.id} className="bg-slate-900 text-white">
-                      Cam {c.cameraLabel}: {c.name} ({c.focalLength}mm)
+                      {t('vf.camOption', { label: c.cameraLabel, name: c.name, focal: c.focalLength })}
                     </option>
                   ))}
                 </select>
                 <button
                   onClick={() => selectViewfinderCamera(nextCamera.id)}
-                  title={`Next Camera (${nextCamera.cameraLabel})`}
-                  aria-label={`Next Camera (${nextCamera.cameraLabel})`}
+                  title={t('vf.nextCamera', { label: nextCamera.cameraLabel })}
+                  aria-label={t('vf.nextCamera', { label: nextCamera.cameraLabel })}
                   className="p-1.5 hover:bg-slate-700 text-slate-300 hover:text-white transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
@@ -733,8 +774,8 @@ export const ViewfinderModal: React.FC = () => {
 
             <button
               onClick={closeViewfinder}
-              title="Close the viewfinder"
-              aria-label="Close the viewfinder"
+              title={t('vf.closeTheViewfinder')}
+              aria-label={t('vf.closeTheViewfinder')}
               className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ml-2"
             >
               <X className="w-5 h-5" />
@@ -775,14 +816,14 @@ export const ViewfinderModal: React.FC = () => {
 
             {/* Frozen capture: the exact moment that was taken */}
             {frozenFrame && (
-              <img src={frozenFrame} alt="Captured frame" className="absolute inset-0 w-full h-full object-cover z-[6]" />
+              <img src={frozenFrame} alt={t('vf.capturedFrame')} className="absolute inset-0 w-full h-full object-cover z-[6]" />
             )}
 
             {/* Attached storyboard art, shown as the frame's backing plate */}
             {!liveStream && showStoryboard && shownStoryboard && (
               <ProjectImage
                 imageRef={shownStoryboard}
-                alt={`Storyboard for shot ${targetShot?.shotNumber}`}
+                alt={t('vf.storyboardForShot', { number: targetShot?.shotNumber ?? '' })}
                 className="absolute inset-0 w-full h-full z-[5]"
                 style={{ objectFit: resolvedSlot?.frame?.fit || 'cover' }}
               />
@@ -830,10 +871,10 @@ export const ViewfinderModal: React.FC = () => {
             {showSafeAreas && (
               <>
                 <div className="absolute inset-[5%] border border-yellow-400/30 rounded pointer-events-none z-20">
-                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-yellow-400/50">90% ACTION SAFE</span>
+                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-yellow-400/50">{t('vf.actionSafe')}</span>
                 </div>
                 <div className="absolute inset-[10%] border border-cyan-400/30 rounded pointer-events-none z-20">
-                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-cyan-400/50">80% TITLE SAFE</span>
+                  <span className="absolute top-1 left-1.5 text-[10px] font-mono text-cyan-400/50">{t('vf.titleSafe')}</span>
                 </div>
               </>
             )}
@@ -841,9 +882,9 @@ export const ViewfinderModal: React.FC = () => {
             {opticalComparison && opticalComparison.direction !== 'same' && (
               <div className="absolute top-12 right-4 z-40 w-48 rounded-lg border border-slate-500/60 bg-black/80 p-2.5 text-[10px] font-mono text-slate-200 shadow-2xl backdrop-blur pointer-events-none" data-testid="optical-framing-comparison">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <span className="font-black uppercase tracking-wide text-sky-300">Framing change</span>
+                  <span className="font-black uppercase tracking-wide text-sky-300">{t('vf.framingChange')}</span>
                   <span className={opticalComparison.direction === 'tighter' ? 'text-amber-300' : 'text-emerald-300'}>
-                    {opticalComparison.direction === 'tighter' ? 'TIGHTER' : 'WIDER'}
+                    {opticalComparison.direction === 'tighter' ? t('vf.tighter') : t('vf.wider')}
                   </span>
                 </div>
                 <div className="relative h-20 rounded border border-slate-600 bg-slate-950/80 overflow-hidden">
@@ -851,13 +892,13 @@ export const ViewfinderModal: React.FC = () => {
                     className="absolute left-1/2 top-1/2 h-[72%] -translate-x-1/2 -translate-y-1/2 border border-dashed border-slate-300/80"
                     style={{ width: `${opticalComparison.previousWidthPercent * 0.9}%` }}
                   >
-                    <span className="absolute -top-3 left-0 text-[10px] text-slate-300">PREV</span>
+                    <span className="absolute -top-3 left-0 text-[10px] text-slate-300">{t('vf.prev')}</span>
                   </div>
                   <div
                     className="absolute left-1/2 top-1/2 h-[72%] -translate-x-1/2 -translate-y-1/2 border-2 border-sky-400 bg-sky-400/5"
                     style={{ width: `${opticalComparison.currentWidthPercent * 0.9}%` }}
                   >
-                    <span className="absolute -bottom-3 right-0 text-[10px] font-black text-sky-300">NOW</span>
+                    <span className="absolute -bottom-3 right-0 text-[10px] font-black text-sky-300">{t('vf.now')}</span>
                   </div>
                 </div>
                 <div className="mt-2 flex justify-between gap-2">
@@ -865,7 +906,7 @@ export const ViewfinderModal: React.FC = () => {
                   <span className="text-sky-300">{focal}mm/{selectedCamera.sensorFormat}</span>
                 </div>
                 <div className="mt-1 text-slate-400">
-                  H-FOV {opticalComparison.previousFov.toFixed(1)}° → {opticalComparison.currentFov.toFixed(1)}° · subjects {opticalComparison.magnificationRatio.toFixed(2)}×
+                  {t('vf.subjectsRatio', { prev: opticalComparison.previousFov.toFixed(1), current: opticalComparison.currentFov.toFixed(1), ratio: opticalComparison.magnificationRatio.toFixed(2) })}
                 </div>
               </div>
             )}
@@ -875,8 +916,8 @@ export const ViewfinderModal: React.FC = () => {
               <div className="absolute bottom-10 left-0 right-0 z-40 flex flex-col items-center gap-1.5">
                 <button
                   onClick={captureLiveFrame}
-                  title="Take this frame as the storyboard (Space)"
-                  aria-label="Take this frame as the storyboard (Space)"
+                  title={t('vf.shutterTitle')}
+                  aria-label={t('vf.shutterTitle')}
                   className={`w-14 h-14 rounded-full border-4 shadow-2xl flex items-center justify-center transition-transform active:scale-95 ${
                     videoReady
                       ? 'border-white bg-red-600 hover:bg-red-500'
@@ -887,8 +928,8 @@ export const ViewfinderModal: React.FC = () => {
                 </button>
                 <span className="px-2 py-0.5 rounded bg-black/70 text-[10px] font-mono text-white">
                   {videoReady
-                    ? `LIVE ${videoRef.current?.videoWidth || 0}×${videoRef.current?.videoHeight || 0} — press to capture`
-                    : 'Starting camera…'}
+                    ? t('vf.livePressCapture', { width: videoRef.current?.videoWidth || 0, height: videoRef.current?.videoHeight || 0 })
+                    : t('vf.startingCamera')}
                 </span>
               </div>
             )}
@@ -902,17 +943,17 @@ export const ViewfinderModal: React.FC = () => {
                   }`}
                 >
                   {frozenFrame
-                    ? `CAPTURED ${resolvedSlot?.short || 'FRAME'}`
+                    ? t('vf.capturedSlot', { slot: resolvedSlot?.short || 'FRAME' })
                     : liveStream
-                      ? `LIVE · FOV SIM ${livePreviewFraming.scale.toFixed(2)}×${livePreviewFraming.sourceLimited ? ' · DEVICE LIMIT' : ''}`
-                      : `STORYBOARD ${targetShot?.shotNumber || ''}${
+                      ? `${t('vf.liveFovSim', { scale: livePreviewFraming.scale.toFixed(2) })}${livePreviewFraming.sourceLimited ? t('vf.deviceLimit') : ''}`
+                      : `${t('vf.storyboardSlot', { number: targetShot?.shotNumber || '' })}${
                           resolvedSlot?.short ? ` · ${resolvedSlot.short}` : ''
                         }`}
                 </span>
               </div>
             ) : (
               <span className="absolute top-12 left-4 z-30 pointer-events-none rounded bg-black/70 px-2 py-0.5 text-[10px] font-mono font-bold text-slate-100">
-                {sceneReady ? '3D CAMERA' : '2D BLOCKING'}
+                {sceneReady ? t('vf.camera3d') : t('vf.blocking2d')}
               </span>
             )}
 
@@ -925,7 +966,7 @@ export const ViewfinderModal: React.FC = () => {
               <div className="flex items-center gap-3 text-slate-200 bg-black/60 px-2.5 py-1 rounded backdrop-blur-xs">
                 <span>FPS: {frameRate.toFixed(2)}</span>
                 <span>
-                  SHUTTER: {shutterAngle}° {shutterSpeed ? `(1/${shutterSpeed})` : ''}
+                  {t('vf.shutterHud', { angle: shutterAngle })} {shutterSpeed ? `(1/${shutterSpeed})` : ''}
                 </span>
                 <span className="text-amber-400 font-bold">{aperture}</span>
                 <span>ISO: {iso}</span>
@@ -937,10 +978,10 @@ export const ViewfinderModal: React.FC = () => {
             {/* Cinematic Camera Telemetry HUD Overlay (Bottom) */}
             <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-[11px] font-mono text-slate-300 drop-shadow z-30 pointer-events-none">
               <div className="bg-black/60 px-2 py-0.5 rounded backdrop-blur-xs">
-                <span>{selectedCamera.aspectRatio} CINEMA</span>
+                <span>{t('vf.cinema', { ratio: selectedCamera.aspectRatio })}</span>
               </div>
               <div className="flex items-center gap-3 bg-black/60 px-2.5 py-0.5 rounded backdrop-blur-xs">
-                <span>SENSOR: {selectedCamera.sensorFormat}</span>
+                <span>{t('vf.sensorHud', { sensor: selectedCamera.sensorFormat })}</span>
                 <span className="text-sky-400">H-FOV: {fovAngle}°</span>
                 <span>ROT: {selectedCamera.rotation}°</span>
               </div>
@@ -959,8 +1000,8 @@ export const ViewfinderModal: React.FC = () => {
             <span>{saveNote}</span>
             <button
               onClick={() => setSaveNote(null)}
-              title="Dismiss this message"
-              aria-label="Dismiss this message"
+              title={t('vf.dismissMessage')}
+              aria-label={t('vf.dismissMessage')}
               className="opacity-70 hover:opacity-100"
             >
               <X className="w-3.5 h-3.5" />
@@ -975,7 +1016,7 @@ export const ViewfinderModal: React.FC = () => {
         <div className="p-4 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
           {/* Quick Focal Length / Prime Lenses */}
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-400 font-medium">Lenses:</span>
+            <span className="text-xs text-slate-400 font-medium">{t('vf.lenses')}</span>
             <div className="flex items-center gap-1">
               {FOCAL_LENGTH_PRESETS.slice(0, 7).map((mm) => (
                 <button
@@ -1023,14 +1064,14 @@ export const ViewfinderModal: React.FC = () => {
             {/* Which camera keyframe is being boarded */}
             {frameSlots.length > 1 && (
               <div className="flex items-center gap-1">
-                <span className="text-[10px] text-slate-500 uppercase tracking-wide">Frame</span>
+                <span className="text-[10px] text-slate-500 uppercase tracking-wide">{t('vf.frame')}</span>
                 <div className="flex items-center rounded-lg border border-slate-700 overflow-hidden">
                   {frameSlots.map((slot) => (
                     <button
                       key={slot.key}
                       onClick={() => setCaptureSlot(slot.key)}
-                      title={`Board the frame at ${slot.label.toLowerCase()} of the move${
-                        slot.frame?.image ? ' (already boarded)' : ''
+                      title={`${t('vf.boardFrameTitle', { slot: slotLabel(slot.label).toLowerCase() })}${
+                        slot.frame?.image ? t('vf.alreadyBoarded') : ''
                       }`}
                       className={`px-2 py-1 text-[11px] font-semibold flex items-center gap-1 ${
                         currentSlotKey === slot.key
@@ -1040,7 +1081,7 @@ export const ViewfinderModal: React.FC = () => {
                           : 'bg-slate-950 text-slate-300'
                       }`}
                     >
-                      {slot.label}
+                      {slotLabel(slot.label)}
                       {slot.frame?.image && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
                     </button>
                   ))}
@@ -1058,11 +1099,11 @@ export const ViewfinderModal: React.FC = () => {
                       setSaveNote(null);
                       videoRef.current?.play().catch(() => undefined);
                     }}
-                    title="Discard this frame and go back to the live picture"
+                    title={t('vf.retakeTitle')}
                     className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg border bg-slate-950 text-slate-200 border-slate-700 hover:text-white"
                   >
                     <RotateCw className="w-3.5 h-3.5" />
-                    <span>Retake</span>
+                    <span>{t('vf.retake')}</span>
                   </button>
                 ) : null}
                 {!frozenFrame && (
@@ -1070,15 +1111,15 @@ export const ViewfinderModal: React.FC = () => {
                   onClick={captureLiveFrame}
                   title={
                     targetShot
-                      ? 'Capture this frame as the shot\'s storyboard'
-                      : 'Capture — a shot is created for this camera automatically'
+                      ? t('vf.captureAsStoryboard')
+                      : t('vf.captureAutoShot')
                   }
                   className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg shadow-sm transition-colors ${
                     photoFeedback ? 'bg-emerald-700 text-white' : 'bg-accent hover:bg-accent-hover text-white'
                   }`}
                 >
                   <Camera className="w-3.5 h-3.5" />
-                  <span>{photoFeedback ? 'Storyboard attached!' : 'Capture frame'}</span>
+                  <span>{photoFeedback ? t('vf.storyboardAttached') : t('vf.captureFrame')}</span>
                 </button>
                 )}
                 {!frozenFrame && (
@@ -1087,8 +1128,8 @@ export const ViewfinderModal: React.FC = () => {
                     facingMode === 'environment' ? 'user' : 'environment',
                     { cameraId: selectedCamera.id, ...currentOptics },
                   )}
-                  title="Switch between the front and rear camera"
-                  aria-label="Switch between the front and rear camera"
+                  title={t('vf.switchCamera')}
+                  aria-label={t('vf.switchCamera')}
                   className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border bg-slate-950 text-slate-300 border-slate-800 hover:text-white"
                 >
                   <SwitchCamera className="w-3.5 h-3.5" />
@@ -1099,11 +1140,11 @@ export const ViewfinderModal: React.FC = () => {
                     setFrozenFrame(null);
                     stopLiveCamera();
                   }}
-                  title="Stop the camera"
+                  title={t('vf.stopCamera')}
                   className="flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border bg-slate-950 text-rose-400 border-rose-500/40 hover:text-rose-300"
                 >
                   <VideoOff className="w-3.5 h-3.5" />
-                  <span>Stop</span>
+                  <span>{t('vf.stop')}</span>
                 </button>
               </>
             ) : (
@@ -1112,24 +1153,24 @@ export const ViewfinderModal: React.FC = () => {
                   facingMode,
                   { cameraId: selectedCamera.id, ...currentOptics },
                 )}
-                title="Open this device's camera inside the viewfinder (webcam, phone or iPad) and shoot the storyboard through these guides"
+                title={t('vf.liveCameraTitle')}
                 className="flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg shadow-sm bg-accent hover:bg-accent-hover text-white"
               >
                 <Video className="w-3.5 h-3.5" />
-                <span>Live camera</span>
+                <span>{t('vf.liveCamera')}</span>
               </button>
             )}
 
             {!liveStream && (
               <button
                 onClick={captureSimulatedFrame}
-                title="Save the virtual camera frame and guides as this shot's storyboard"
+                title={t('vf.boardVirtualTitle')}
                 className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg shadow-sm transition-colors ${
                   photoFeedback ? 'bg-emerald-700 text-white' : 'bg-accent hover:bg-accent-hover text-white'
                 }`}
               >
                 <PenTool className="w-3.5 h-3.5" />
-                <span>{photoFeedback ? 'Board saved!' : 'Board this frame'}</span>
+                <span>{photoFeedback ? t('vf.boardSaved') : t('vf.boardThisFrame')}</span>
               </button>
             )}
 
@@ -1140,15 +1181,15 @@ export const ViewfinderModal: React.FC = () => {
                   ? 'bg-emerald-700 text-white border-emerald-500'
                   : 'bg-slate-950 text-slate-300 border-slate-800 hover:text-white'
               }`}
-              title="Attach a photo from a file (on iPad and mobile this opens the camera app)"
+              title={t('vf.photoFileTitle')}
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>Photo file</span>
+              <span>{t('vf.photoFile')}</span>
             </button>
 
             {targetShot && shownStoryboard && showStoryboard && !liveStream && (
               <label className="flex items-center gap-1 text-xs text-slate-300">
-                Image fit
+                {t('vf.imageFit')}
                 <select
                   className="rounded border border-slate-700 bg-slate-950 p-1"
                   value={resolvedSlot?.frame?.fit ?? 'cover'}
@@ -1160,8 +1201,8 @@ export const ViewfinderModal: React.FC = () => {
                   }}
                   disabled={!resolvedSlot?.frame?.image}
                 >
-                  <option value="cover">Fill frame</option>
-                  <option value="contain">Fit image</option>
+                  <option value="cover">{t('vf.fillFrame')}</option>
+                  <option value="contain">{t('vf.fitImage')}</option>
                 </select>
               </label>
             )}
@@ -1169,7 +1210,7 @@ export const ViewfinderModal: React.FC = () => {
             {targetShot && keyFrameImage(targetShot) && !liveStream && (
               <button
                 onClick={() => setShowStoryboard((shown) => !shown)}
-                title="Show or hide the attached storyboard inside the finder"
+                title={t('vf.boardToggleTitle')}
                 aria-pressed={showStoryboard}
                 className={`flex items-center gap-1 px-2.5 py-1 text-xs rounded-lg border transition-colors ${
                   showStoryboard
@@ -1178,7 +1219,7 @@ export const ViewfinderModal: React.FC = () => {
                 }`}
               >
                 <ImageIcon className="w-3.5 h-3.5" />
-                <span>Board</span>
+                <span>{t('vf.board')}</span>
               </button>
             )}
             <button
@@ -1191,7 +1232,7 @@ export const ViewfinderModal: React.FC = () => {
               }`}
             >
               <Grid className="w-3.5 h-3.5" />
-              <span>Thirds</span>
+              <span>{t('vf.thirds')}</span>
             </button>
 
             <button
@@ -1204,7 +1245,7 @@ export const ViewfinderModal: React.FC = () => {
               }`}
             >
               <Crosshair className="w-3.5 h-3.5" />
-              <span>Cross</span>
+              <span>{t('vf.cross')}</span>
             </button>
 
             <button
@@ -1217,7 +1258,7 @@ export const ViewfinderModal: React.FC = () => {
               }`}
             >
               <Shield className="w-3.5 h-3.5" />
-              <span>Safe</span>
+              <span>{t('vf.safe')}</span>
             </button>
 
             {/* Save Framing to Selected Shot */}
@@ -1225,8 +1266,8 @@ export const ViewfinderModal: React.FC = () => {
               onClick={handleSaveFramingToShot}
               title={
                 targetShot
-                  ? 'Save the framing and board the current view into the selected Frame slot of this shot'
-                  : 'Create a shot for this camera with this framing (and its picture, when one is available)'
+                  ? t('vf.saveFramingTitle')
+                  : t('vf.createShotTitle')
               }
               className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-lg shadow-sm transition-colors ${
                 savedFeedback
@@ -1237,10 +1278,10 @@ export const ViewfinderModal: React.FC = () => {
               <Save className="w-3.5 h-3.5" />
               <span>
                 {savedFeedback
-                  ? 'Saved to shot!'
+                  ? t('vf.savedToShot')
                   : liveStream
-                    ? 'Capture & save to shot'
-                    : 'Save Framing & Board to Shot'}
+                    ? t('vf.captureSaveShot')
+                    : t('vf.saveFramingBoard')}
               </span>
             </button>
           </div>

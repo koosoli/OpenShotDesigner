@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { SUPPORTED_LANGUAGES, translate, type I18nKey } from '../dictionary';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { detectLanguage, I18N_KEYS, SUPPORTED_LANGUAGES, translate, type I18nKey } from '../dictionary';
 
-const KEYS: I18nKey[] = [
+/** The original chrome keys, which every supported language translates. */
+const CHROME_KEYS: I18nKey[] = [
   'save.saving',
   'save.saved',
   'save.error',
@@ -22,16 +23,53 @@ const KEYS: I18nKey[] = [
 ];
 
 describe('i18n dictionary', () => {
-  it('covers every key in every supported language with no empty strings', () => {
+  afterEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('covers every original chrome key in every supported language with no empty strings', () => {
     for (const lang of SUPPORTED_LANGUAGES) {
-      for (const key of KEYS) {
+      for (const key of CHROME_KEYS) {
         const value = translate(lang, key);
         expect(value, `${lang}:${key}`).toBeTruthy();
       }
     }
   });
 
+  it('translates every key into Chinese (no English fallback left in zh)', () => {
+    for (const key of I18N_KEYS) {
+      const value = translate('zh', key);
+      expect(value, `zh:${key}`).toBeTruthy();
+      // A zh value identical to English is only acceptable for strings with
+      // no translatable words (brand/format names, symbols).
+      if (value === translate('en', key)) {
+        expect(value, `zh:${key} should differ from English`).not.toMatch(/[A-Za-z]{3,}\s+[A-Za-z]{3,}/);
+      }
+    }
+  });
+
+  it('falls back to English for keys German has not translated yet', () => {
+    expect(translate('de', 'workspace.shots')).toBe(translate('en', 'workspace.shots'));
+    // …while the original German chrome strings stay German.
+    expect(translate('de', 'common.save')).toBe('Speichern');
+  });
+
   it('falls back to English for unknown languages', () => {
     expect(translate('fr' as never, 'save.saved')).toBe(translate('en', 'save.saved'));
+  });
+
+  it('fills {placeholder} params and leaves unknown placeholders alone', () => {
+    expect(translate('zh', 'top.sceneSetups', { count: 3 })).toContain('3');
+    expect(translate('en', 'top.sceneSetups')).toContain('{count}');
+  });
+
+  it('detects Chinese from the browser and honours a stored choice', () => {
+    vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
+    expect(detectLanguage()).toBe('zh');
+    localStorage.setItem('openshotdesigner_lang', 'en');
+    expect(detectLanguage()).toBe('en');
+    localStorage.setItem('openshotdesigner_lang', 'zh');
+    expect(detectLanguage()).toBe('zh');
   });
 });

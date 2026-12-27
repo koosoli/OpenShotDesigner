@@ -11,6 +11,15 @@ import { useDialogs } from '../dialog/DialogProvider';
 import type { CoverTemplate } from '../../domain/productionWriting/coverTemplates';
 import { DEFAULT_PHOTO_COVER, photoCoverTitle, splitPhotoCover, type PhotoCover } from '../../domain/productionWriting/photoCover';
 import { PhotoCoverEditor, type PhotoCoverPageLayout } from '../productionWriting/PhotoCoverEditor';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Writing document names for display; domain titles stay English for exports/history. */
+const WRITING_TITLE_KEYS: Record<WritingKind, I18nKey> = {
+  cover: 'shell.writing.kind.cover', intent: 'shell.writing.kind.intent',
+  synopsis: 'shell.writing.kind.synopsis', treatment: 'shell.writing.kind.treatment',
+  notes: 'shell.writing.kind.notes',
+};
 
 const empty: WritingBlock[] = [];
 const documentIcons = { cover: PanelsTopLeft, synopsis: AlignLeft, treatment: BookOpen, intent: FileText, notes: NotebookPen };
@@ -21,6 +30,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
   printHost?: React.RefObject<HTMLDialogElement | null>;
 }) {
   const { project, commitProject, commitCurrentState } = useFloorPlan();
+  const { t } = useLanguage();
   const { confirm } = useDialogs();
   const [kind, setKind] = useState(initialKind);
   const [focused, setFocused] = useState(false);
@@ -60,7 +70,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
         return { productionDocuments: { ...documents, [kind]: [...existing, ...blocks] } };
       }, { label: `Append Word document to ${WRITING_TITLES[kind]}`, domain: 'project' });
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Word import failed.');
+      setError(reason instanceof Error ? reason.message : t('shell.writing.wordImportFailed'));
     } finally { setImporting(false); }
   };
   const change = (blocks: WritingBlock[]) => {
@@ -122,7 +132,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
         downloadBlob(bytesToBlob(bytes, 'application/pdf'), filename);
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The document could not be exported.');
+      setError(error instanceof Error ? error.message : t('writing.exportFailed'));
     } finally {
       setExporting(false);
     }
@@ -131,7 +141,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
   return (
       <div className="writing-desk flex h-full flex-col overflow-y-auto" data-focused={focused}>
         <header className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          <PanelTitle icon={<NotebookPen />} title={focused ? WRITING_TITLES[kind] : 'Production documents'} className="mr-auto" />
+          <PanelTitle icon={<NotebookPen />} title={focused ? t(WRITING_TITLE_KEYS[kind]) : t('writing.productionDocuments')} className="mr-auto" />
           {!focused && !isPhoto && <>
             <input ref={wordInput} hidden type="file" accept=".docx" onChange={event => {
               const file = event.target.files?.[0];
@@ -139,34 +149,34 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
               if (file) void appendWord(file);
             }} />
             <button type="button" disabled={importing} onClick={() => wordInput.current?.click()}
-              title={`Append .docx text and tables to ${WRITING_TITLES[kind]}. Images and page layout are not imported.`}
+              title={t('writing.appendWordTitle', { title: t(WRITING_TITLE_KEYS[kind]) })}
               className="flex items-center gap-1.5 rounded-lg border border-line px-3 py-2 text-xs font-semibold hover:bg-surface-hover">
-              <FileText size={15} />{importing ? 'Importing…' : 'Append Word'}
+              <FileText size={15} />{importing ? t('writing.importing') : t('writing.appendWord')}
             </button>
           </>}
-          <button type="button" aria-pressed={focused} aria-label="Focus writing"
+          <button type="button" aria-pressed={focused} aria-label={t('writing.focusWriting')}
             className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold bg-surface-muted hover:bg-surface-hover"
             onClick={() => setFocused(!focused)}>
-            <Focus size={15} />{focused ? 'Show tools' : 'Focus'}
+            <Focus size={15} />{focused ? t('writing.showTools') : t('writing.focus')}
           </button>
           <button type="button" disabled={exporting} onClick={() => { setError(''); void exportPdf(false); }}
             className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
-            <Download size={15} aria-hidden="true" /> Download PDF
+            <Download size={15} aria-hidden="true" /> {t('writing.downloadPdf')}
           </button>
           <button type="button" disabled={exporting} onClick={() => { setError(''); void exportPdf(true); }}
             className="inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-2 text-xs font-semibold hover:bg-surface-hover disabled:opacity-50">
-            <Printer size={15} aria-hidden="true" /> Print
+            <Printer size={15} aria-hidden="true" /> {t('writing.print')}
           </button>
-          {onClose && <button type="button" onClick={close} aria-label="Close document editor" className="rounded-md p-2 hover:bg-surface-hover"><X size={18} /></button>}
+          {onClose && <button type="button" onClick={close} aria-label={t('writing.closeDocumentEditor')} className="rounded-md p-2 hover:bg-surface-hover"><X size={18} /></button>}
         </header>
         {error && <p role="alert" className="border-b border-line bg-warn-soft px-4 py-2 text-sm text-ink">{error}</p>}
-        <div role="group" aria-label="Dossier document" className="writing-kinds flex gap-1 border-b border-line px-3 py-2">
+        <div role="group" aria-label={t('writing.dossierDocument')} className="writing-kinds flex gap-1 border-b border-line px-3 py-2">
           {productionWritingKinds.map((doc) => {
             const Icon = documentIcons[doc];
             return (
             <button type="button" key={doc} aria-pressed={kind === doc} onClick={() => { finish(); setKind(doc); setError(''); }}
               className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-surface-hover aria-pressed:bg-accent-soft aria-pressed:text-accent-ink">
-              <Icon size={16} />{WRITING_TITLES[doc]}
+              <Icon size={16} />{t(WRITING_TITLE_KEYS[doc])}
             </button>
             );
           })}
@@ -180,9 +190,9 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
             }, { label: 'Clear production cover layout', domain: 'project' });
           }} onApply={async (template) => {
           if (coverHasContent && !await confirm({
-            title: 'Replace the production cover?',
-            message: 'Applying this template replaces the current cover. You can undo the change.',
-            confirmLabel: 'Replace cover',
+            title: t('shell.writing.replaceCoverTitle'),
+            message: t('shell.writing.replaceCoverMessage'),
+            confirmLabel: t('shell.writing.replaceCover'),
           })) return;
           applyCoverLayout(template, true);
         }} />}
@@ -195,6 +205,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
 }
 
 function ProductionWriterDialog({ initialKind, onClose }: { initialKind: WritingKind; onClose: () => void }) {
+  const { t } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
@@ -202,7 +213,7 @@ function ProductionWriterDialog({ initialKind, onClose }: { initialKind: Writing
     return () => element?.close();
   }, []);
   return (
-    <dialog ref={dialog} aria-label="Production documents"
+    <dialog ref={dialog} aria-label={t('writing.productionDocuments')}
       onCancel={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -217,12 +228,13 @@ function ProductionWriterDialog({ initialKind, onClose }: { initialKind: Writing
 }
 
 export function ProductionWriting({ initialKind = 'cover' }: { initialKind?: WritingKind }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}
         className="mb-2 inline-flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm font-semibold hover:bg-surface-hover">
-        <FileText size={16} aria-hidden="true" /> Open document editor
+        <FileText size={16} aria-hidden="true" /> {t('writing.openDocumentEditor')}
       </button>
       {open && <ProductionWriterDialog initialKind={initialKind} onClose={() => setOpen(false)} />}
     </>
