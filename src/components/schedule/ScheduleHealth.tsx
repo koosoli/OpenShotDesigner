@@ -2,6 +2,8 @@ import React from 'react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { scheduleHealthSourcesFor, scheduleIssues } from '../../domain/scheduling';
 import { PlanningWarnings } from '../common/PlanningWarnings';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { scheduleIssueMessage } from '../../i18n/catalogDisplay';
 
 /**
  * Schedule health warnings above the stripboard.
@@ -23,6 +25,7 @@ export interface ScheduleHealthProps {
 }
 
 export const ScheduleHealth: React.FC<ScheduleHealthProps> = ({ isLight }) => {
+  const { t, lang } = useLanguage();
   const { project, displaySettings } = useFloorPlan();
 
   const issues = React.useMemo(
@@ -50,13 +53,9 @@ export const ScheduleHealth: React.FC<ScheduleHealthProps> = ({ isLight }) => {
 
   return (
     <PlanningWarnings
-      title="Schedule health"
-      clearMessage={
-        'Checked company moves, how far a day spreads, the cast booked across that distance, ' +
-        'turnaround between wrap and the next call, and whether the work fits the published day. ' +
-        'Nothing found — which is these five questions answered, not a verdict on the schedule.'
-      }
-      issues={issues}
+      title={t('schedule.scheduleHealth')}
+      clearMessage={t('schedule.checkedCompanyMovesHowFarADay')}
+      issues={issues.map((issue) => ({ ...issue, message: scheduleIssueMessage(t, lang, issue) }))}
       isLight={isLight}
     />
   );

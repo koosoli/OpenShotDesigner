@@ -83,6 +83,10 @@ import {
   updateProductionDayCommand,
   updateScheduleBlockCommand,
 } from '../../domain/commands';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { blockKindDisplay, scheduleImportErrorDisplay, stripLabelDisplay } from './displayLabels';
+import { shotSizeDisplay } from '../script/displayLabels';
 import { buildCallSheetProjectContext, callSheetForDay } from '../../domain/reports';
 
 const MANUAL_TYPES: ManualType[] = [
@@ -103,6 +107,7 @@ const formatMinutes = (total: number): string => {
 };
 
 export const SchedulePanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, activeSetup, scriptLines, avScriptRows, allShots } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const { confirm, notice } = useDialogs();
@@ -114,24 +119,22 @@ export const SchedulePanel: React.FC = () => {
     try {
       plan = planScheduleCsvImport(await file.text(), project.scriptScenes ?? []);
     } catch (error) {
-      await notice({ title: 'Schedule import', message: error instanceof Error ? error.message : 'The file could not be read.' });
+      await notice({ title: t('schedule.scheduleImport'), message: error instanceof Error ? scheduleImportErrorDisplay(t, error.message) : t('schedule.theFileCouldNotBeRead') });
       return;
     }
     if (plan.days.length === 0) {
       await notice({
-        title: 'Schedule import',
+        title: t('schedule.scheduleImport'),
         message: plan.unmatchedScenes.length
-          ? `None of the scenes in ${file.name} are in this screenplay (${plan.unmatchedScenes.slice(0, 12).join(', ')}). Import or write the screenplay first.`
-          : `No scheduled scenes found in ${file.name}.`,
+          ? t('schedule.noneOfTheScenesInFileAre', { file: file.name, scenes: plan.unmatchedScenes.slice(0, 12).join(', ') })
+          : t('schedule.noScheduledScenesFoundInFile', { file: file.name }),
       });
       return;
     }
     const ok = await confirm({
-      title: 'Import schedule',
-      message: `${file.name}: ${plan.days.length} shooting day${plan.days.length === 1 ? '' : 's'} with ${plan.sceneCount} scene strip${plan.sceneCount === 1 ? '' : 's'}, added after the days you already have.${plan.unmatchedScenes.length ? `
-
-Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(', ')}${plan.unmatchedScenes.length > 20 ? '…' : ''}.` : ''}`,
-      confirmLabel: 'Import',
+      title: t('schedule.importSchedule'),
+      message: t('schedule.fileDaysShootingDaysWithStripsScene', { file: file.name, days: plan.days.length, strips: plan.sceneCount }) + (plan.unmatchedScenes.length ? t('schedule.notInThisScreenplaySoLeftOut', { scenes: plan.unmatchedScenes.slice(0, 20).join(', ') + (plan.unmatchedScenes.length > 20 ? '…' : '') }) : ''),
+      confirmLabel: t('script.import'),
     });
     if (!ok) return;
     runCommand(importScheduleCommand, { ...materializeScheduleImport(plan, createId), source: file.name }, { domain: 'schedule' });
@@ -432,9 +435,9 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
       return;
     }
     void confirm({
-      title: 'Print draft call sheet?',
-      message: `This call sheet has ${sheet.warnings.length} readiness warning${sheet.warnings.length === 1 ? '' : 's'}:\n\n${sheet.warnings.join('\n')}\n\nPrint draft anyway?`,
-      confirmLabel: 'Print draft',
+      title: t('schedule.printDraftCallSheet'),
+      message: t('schedule.thisCallSheetHasCountReadinessWarnings', { count: sheet.warnings.length, warnings: sheet.warnings.join('\n') }),
+      confirmLabel: t('schedule.printDraft'),
     }).then((confirmed) => {
       if (!confirmed) return;
       setPrintSheet(sheet);
@@ -488,7 +491,7 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
       .then(({ bytes }) => printPdfBytes(bytes))
       .catch((error: unknown) => {
         if (section !== 'calendar') setPrintView(section);
-        else void notice({ title: 'Calendar print failed', message: error instanceof Error ? error.message : 'The calendar PDF could not be created.' });
+        else void notice({ title: t('schedule.calendarPrintFailed'), message: error instanceof Error ? error.message : t('schedule.theCalendarPDFCouldNotBeCreated') });
       });
   };
 
@@ -497,7 +500,7 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     if (!section) return;
     void import('../../utils/pdf/exportStudio')
       .then(({ downloadSectionPdf }) => downloadSectionPdf(section, sectionContext()))
-      .catch((error: unknown) => notice({ title: 'PDF export failed', message: error instanceof Error ? error.message : 'The PDF could not be created.' }));
+      .catch((error: unknown) => notice({ title: t('schedule.pdfExportFailed'), message: error instanceof Error ? error.message : t('schedule.thePDFCouldNotBeCreated') }));
   };
 
   const addScheduledBlock = (block: ScheduleBlock, dayId: string | null, index?: number) => {
@@ -640,20 +643,20 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
             ? 'bg-blue-100 border-blue-300 text-blue-950 dark:bg-blue-950/50 dark:border-blue-800 dark:text-blue-50'
             : 'bg-surface border-line-strong text-ink'
       : 'bg-surface border-line';
-    const displayNumber = scene?.sceneNumber ?? setup?.sceneNumber ?? (block.kind === 'shots' ? (block.shotIds.length === 1 ? firstBlockShot?.shot.shotNumber ?? 'SHOT' : `${block.shotIds.length}×`) : block.kind.slice(0, 2).toUpperCase());
-    const primaryLabel = scene?.heading ?? setup?.name ?? (block.kind === 'shots' && block.shotIds.length === 1 ? firstBlockShot?.shot.name : undefined) ?? blockLabel(block, labelCtx);
+    const displayNumber = scene?.sceneNumber ?? setup?.sceneNumber ?? (block.kind === 'shots' ? (block.shotIds.length === 1 ? firstBlockShot?.shot.shotNumber ?? t('scheduleScript.strip.shotBadge') : `${block.shotIds.length}×`) : block.kind.slice(0, 2).toUpperCase());
+    const primaryLabel = scene?.heading ?? setup?.name ?? (block.kind === 'shots' && block.shotIds.length === 1 ? firstBlockShot?.shot.name : undefined) ?? stripLabelDisplay(t, blockLabel(block, labelCtx));
     const secondaryLabel = scene
-      ? `${scene.intExt?.replace('_', '/') ?? 'SCENE'} · ${scene.timeOfDay ?? 'TIME TBD'}${scene.synopsis ? ` · ${scene.synopsis}` : ''}`
+      ? `${scene.intExt?.replace('_', '/') ?? t('script.scene')} · ${scene.timeOfDay ?? t('script.timeTBD')}${scene.synopsis ? ` · ${scene.synopsis}` : ''}`
       : setup
-        ? `${setup.timeOfDay} · ${setup.location || 'LOCATION TBD'} · ${setup.shots.length} SHOTS`
+        ? `${setup.timeOfDay} · ${setup.location || t('script.locationTBD')} · ${t('script.countSHOTS', { count: setup.shots.length })}`
         : block.kind === 'shots'
-          ? `${firstBlockShot?.setup.name ?? 'SETUP TBD'} · ${blockShots.map(({ shot }) => `${shot.cameraLabel} ${shot.shotSize}`).join(' + ')}`
-        : block.kind;
+          ? `${firstBlockShot?.setup.name ?? t('script.setupTBD')} · ${blockShots.map(({ shot }) => `${shot.cameraLabel} ${shotSizeDisplay(t, shot.shotSize)}`).join(' + ')}`
+        : blockKindDisplay(t, block.kind);
 
     if (isManual && day) {
       return (
         <li key={block.id} draggable onDragStart={handleDragStart(block.id)} onDragEnd={handleDragEnd} onDragOver={allowDrop(targetKey)} onDrop={handleDrop(day.id, indexInDay)} className={`${manualTone} text-white min-h-9 flex items-center gap-2 px-2.5 text-[10px] font-black uppercase tracking-wider ${draggedBlockId === block.id ? 'opacity-40' : ''}`}>
-          <GripVertical className="w-3.5 h-3.5 opacity-60 cursor-grab" /><span className="flex-1">{blockLabel(block, labelCtx)}</span><input type="number" min={0} value={block.estimatedMinutes ?? ''} onChange={(event) => updateBlock(block.id, { estimatedMinutes: event.target.value === '' ? undefined : Number(event.target.value) })} placeholder="—" aria-label="Estimated minutes" className="w-10 bg-black/20 rounded px-1 py-0.5 text-right font-mono" /><span className="opacity-90">min</span><button onClick={() => placeBlock(block.id, null)} title="Return to unscheduled" aria-label="Return to unscheduled"><ChevronLeft className="w-3.5 h-3.5" /></button>
+          <GripVertical className="w-3.5 h-3.5 opacity-60 cursor-grab" /><span className="flex-1">{stripLabelDisplay(t, blockLabel(block, labelCtx))}</span><input type="number" min={0} value={block.estimatedMinutes ?? ''} onChange={(event) => updateBlock(block.id, { estimatedMinutes: event.target.value === '' ? undefined : Number(event.target.value) })} placeholder="—" aria-label={t('schedule.estimatedMinutes')} className="w-10 bg-black/20 rounded px-1 py-0.5 text-right font-mono" /><span className="opacity-90">min</span><button onClick={() => placeBlock(block.id, null)} title={t('schedule.returnToUnscheduled')} aria-label={t('schedule.returnToUnscheduled')}><ChevronLeft className="w-3.5 h-3.5" /></button>
         </li>
       );
     }
@@ -664,17 +667,17 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     const omittedLabel = block.kind === 'scene' ? block.omittedLabel : undefined;
     if (omittedLabel !== undefined) {
       return (
-        <li key={block.id} draggable onDragStart={handleDragStart(block.id)} onDragEnd={handleDragEnd} onDragOver={allowDrop(targetKey)} onDrop={handleDrop(day ? day.id : null, indexInDay)} title="This scene was deleted from the screenplay. Delete this strip to remove it entirely." className={`group border border-dashed transition-all ${draggedBlockId === block.id ? 'opacity-40' : ''} bg-slate-100 dark:bg-slate-900/60 border-line-strong text-ink-muted`}>
+        <li key={block.id} draggable onDragStart={handleDragStart(block.id)} onDragEnd={handleDragEnd} onDragOver={allowDrop(targetKey)} onDrop={handleDrop(day ? day.id : null, indexInDay)} title={t('schedule.thisSceneWasDeletedFromTheScreenplay')} className={`group border border-dashed transition-all ${draggedBlockId === block.id ? 'opacity-40' : ''} bg-slate-100 dark:bg-slate-900/60 border-line-strong text-ink-muted`}>
           <div className={`grid items-center min-h-10 ${day ? 'grid-cols-[22px_42px_1fr_68px]' : 'grid-cols-[22px_42px_1fr_42px]'}`}>
             <span className="flex justify-center cursor-grab"><GripVertical className={`w-3.5 h-3.5 ${mutedText}`} /></span>
             <span className="font-mono text-[10px] font-black text-center opacity-70">OM.</span>
             <div className="min-w-0 px-2 border-l border-inherit">
               <div className="text-[10px] font-black truncate line-through decoration-1">{omittedLabel}</div>
-              <div className="text-[10px] uppercase font-bold tracking-wide opacity-70">Omitted from screenplay · {day ? 'kept for records' : 'unscheduled'}</div>
+              <div className="text-[10px] uppercase font-bold tracking-wide opacity-70">{t('schedule.omittedFromScreenplay')} {day ? t('schedule.keptForRecords') : t('schedule.unscheduled')}</div>
             </div>
             <span className="flex items-center justify-end gap-1 pr-1">
-              <button onClick={() => deleteBlock(block.id)} title="Delete this omitted strip" aria-label="Delete this omitted strip" className={`${iconBtnClass} !min-w-6 !min-h-6 hover:!text-red-500`}><Trash2 className="w-3 h-3" /></button>
-              {!day && <button onClick={() => days[0] && placeBlock(block.id, days[0].id)} disabled={!days.length} title="Add to first shooting day" aria-label="Add to first shooting day" className={`${iconBtnClass} !min-w-5 !min-h-7 disabled:opacity-30`}><ChevronRight className="w-3.5 h-3.5" /></button>}
+              <button onClick={() => deleteBlock(block.id)} title={t('schedule.deleteThisOmittedStrip')} aria-label={t('schedule.deleteThisOmittedStrip')} className={`${iconBtnClass} !min-w-6 !min-h-6 hover:!text-red-500`}><Trash2 className="w-3 h-3" /></button>
+              {!day && <button onClick={() => days[0] && placeBlock(block.id, days[0].id)} disabled={!days.length} title={t('schedule.addToFirstShootingDay')} aria-label={t('schedule.addToFirstShootingDay')} className={`${iconBtnClass} !min-w-5 !min-h-7 disabled:opacity-30`}><ChevronRight className="w-3.5 h-3.5" /></button>}
             </span>
           </div>
         </li>
@@ -691,13 +694,13 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
             <span className="text-[10px] font-bold text-center">{formatPageEighths(stripScriptScene?.pageLengthEighths)}</span>
             <span
               className="text-[10px] font-bold font-mono text-center truncate px-1"
-              title={castNumbers.length ? `Cast ${castNumbers.join(', ')}` : undefined}
+              title={castNumbers.length ? t('schedule.castNumbers', { numbers: castNumbers.join(', ') }) : undefined}
             >
               {castNumbers.length ? castNumbers.join(', ') : '—'}
             </span>
             <label className="flex items-center justify-center text-[10px] font-mono"><input type="number" min={0} value={block.estimatedMinutes ?? ''} onChange={(event) => updateBlock(block.id, { estimatedMinutes: event.target.value === '' ? undefined : Math.max(0, Number(event.target.value)) })} placeholder="—" className={`w-9 rounded border px-1 py-1 text-right bg-surface-sunken border-line-strong`} />m</label>
-            <span className="flex items-center justify-end gap-0.5 pr-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100"><button onClick={() => moveWithinDay(day, block.id, 'up')} disabled={indexInDay === 0} title="Move earlier in the day" aria-label="Move earlier in the day" className={`${iconBtnClass} !min-w-6 !min-h-6 disabled:opacity-20`}><ChevronUp className="w-3 h-3" /></button><button onClick={() => moveWithinDay(day, block.id, 'down')} disabled={indexInDay === day.scheduleBlockIds.length - 1} title="Move later in the day" aria-label="Move later in the day" className={`${iconBtnClass} !min-w-6 !min-h-6 disabled:opacity-20`}><ChevronDown className="w-3 h-3" /></button><button onClick={() => placeBlock(block.id, null)} className={`${iconBtnClass} !min-w-6 !min-h-6`} title="Return to unscheduled" aria-label="Return to unscheduled"><ChevronLeft className="w-3 h-3" /></button></span>
-          </> : <span className="flex items-center"><button onClick={() => days[0] && placeBlock(block.id, days[0].id)} disabled={!days.length} title="Add to first shooting day" aria-label="Add to first shooting day" className={`${iconBtnClass} !min-w-5 !min-h-7 disabled:opacity-30`}><ChevronRight className="w-3.5 h-3.5" /></button><button onClick={() => deleteBlock(block.id)} title="Delete schedule item" aria-label="Delete schedule item" className={`${iconBtnClass} !min-w-5 !min-h-7 hover:!text-red-500`}><Trash2 className="w-3 h-3" /></button></span>}
+            <span className="flex items-center justify-end gap-0.5 pr-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100"><button onClick={() => moveWithinDay(day, block.id, 'up')} disabled={indexInDay === 0} title={t('schedule.moveEarlierInTheDay')} aria-label={t('schedule.moveEarlierInTheDay')} className={`${iconBtnClass} !min-w-6 !min-h-6 disabled:opacity-20`}><ChevronUp className="w-3 h-3" /></button><button onClick={() => moveWithinDay(day, block.id, 'down')} disabled={indexInDay === day.scheduleBlockIds.length - 1} title={t('schedule.moveLaterInTheDay')} aria-label={t('schedule.moveLaterInTheDay')} className={`${iconBtnClass} !min-w-6 !min-h-6 disabled:opacity-20`}><ChevronDown className="w-3 h-3" /></button><button onClick={() => placeBlock(block.id, null)} className={`${iconBtnClass} !min-w-6 !min-h-6`} title={t('schedule.returnToUnscheduled')} aria-label={t('schedule.returnToUnscheduled')}><ChevronLeft className="w-3 h-3" /></button></span>
+          </> : <span className="flex items-center"><button onClick={() => days[0] && placeBlock(block.id, days[0].id)} disabled={!days.length} title={t('schedule.addToFirstShootingDay')} aria-label={t('schedule.addToFirstShootingDay')} className={`${iconBtnClass} !min-w-5 !min-h-7 disabled:opacity-30`}><ChevronRight className="w-3.5 h-3.5" /></button><button onClick={() => deleteBlock(block.id)} title={t('schedule.deleteScheduleItem')} aria-label={t('schedule.deleteScheduleItem')} className={`${iconBtnClass} !min-w-5 !min-h-7 hover:!text-red-500`}><Trash2 className="w-3 h-3" /></button></span>}
         </div>
       </li>
     );
@@ -712,28 +715,28 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     return (
       <section key={day.id} onDragOver={allowDrop(`day:${day.id}`)} onDrop={handleDrop(day.id)} className={`overflow-hidden rounded-lg border shadow-sm ${dropTarget === `day:${day.id}` ? 'border-cyan-500 ring-2 ring-cyan-500/20' : 'border-line-strong bg-surface'}`}>
         <div className="bg-slate-900 text-white px-3 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          <div className="flex items-center gap-3 flex-1 min-w-[21rem]"><div className="w-9 h-9 rounded-md bg-cyan-500 text-slate-950 flex flex-col items-center justify-center leading-none shrink-0"><span className="text-[10px] font-black uppercase">Day</span><span className="text-base font-black">{dayIndex + 1}</span></div>
-          <div className="min-w-0 flex-1"><input aria-label={`Name of ${day.name || 'this day'}`} value={day.name} onChange={(event) => updateDay(day.id, { name: event.target.value })} className="w-full bg-transparent text-sm font-black outline-none placeholder:text-slate-500" placeholder={`Shooting day ${dayIndex + 1}`} /><div className="mt-1 flex items-center gap-2 whitespace-nowrap text-[10px] text-slate-400"><input type="date" aria-label={`Date of ${day.name}`} value={day.date ?? ''} onChange={(event) => updateDay(day.id, { date: event.target.value || undefined })} className="w-[7.5rem] bg-transparent font-mono outline-none [color-scheme:dark]" /><span>CALL</span><input aria-label={`Crew call on ${day.name}`} value={day.crewCall ?? ''} onChange={(event) => updateDay(day.id, { crewCall: event.target.value || undefined })} placeholder="07:00" className="w-12 bg-transparent font-mono text-white outline-none" /><span>WRAP</span><input aria-label={`Planned wrap on ${day.name}`} value={day.plannedWrap ?? ''} onChange={(event) => updateDay(day.id, { plannedWrap: event.target.value || undefined })} placeholder="18:30" className="w-12 bg-transparent font-mono text-white outline-none" /></div></div></div>
-          <div className="text-right shrink-0 ml-auto"><div className="text-[11px] font-black font-mono">{formatMinutes(summary.totalEstimatedMinutes)}</div><div className="text-[10px] text-slate-400 whitespace-nowrap">{shootableCount} shoot items · {day.scheduleBlockIds.length} strips</div></div>
-          <button onClick={() => { setSelectedCallSheetDayId(day.id); setWorkspaceView('callsheets'); }} className="h-8 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5"><FileCheck2 className="w-3.5 h-3.5" /> Call sheet</button>
-          <button onClick={() => deleteDay(day.id)} title="Delete this shooting day" aria-label="Delete this shooting day" className="w-8 h-8 rounded-md hover:bg-red-500/20 text-slate-400 hover:text-red-400 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
+          <div className="flex items-center gap-3 flex-1 min-w-[21rem]"><div className="w-9 h-9 rounded-md bg-cyan-500 text-slate-950 flex flex-col items-center justify-center leading-none shrink-0"><span className="text-[10px] font-black uppercase">{t('schedule.day')}</span><span className="text-base font-black">{dayIndex + 1}</span></div>
+          <div className="min-w-0 flex-1"><input aria-label={t('schedule.nameOfDay', { day: day.name || t('schedule.thisDay') })} value={day.name} onChange={(event) => updateDay(day.id, { name: event.target.value })} className="w-full bg-transparent text-sm font-black outline-none placeholder:text-slate-500" placeholder={t('schedule.shootingDayNumber', { number: dayIndex + 1 })} /><div className="mt-1 flex items-center gap-2 whitespace-nowrap text-[10px] text-slate-400"><input type="date" aria-label={t('schedule.dateOfDay', { day: day.name })} value={day.date ?? ''} onChange={(event) => updateDay(day.id, { date: event.target.value || undefined })} className="w-[7.5rem] bg-transparent font-mono outline-none [color-scheme:dark]" /><span>{t('schedule.call')}</span><input aria-label={t('schedule.crewCallOnDay', { day: day.name })} value={day.crewCall ?? ''} onChange={(event) => updateDay(day.id, { crewCall: event.target.value || undefined })} placeholder="07:00" className="w-12 bg-transparent font-mono text-white outline-none" /><span>{t('schedule.wrapLabel')}</span><input aria-label={t('schedule.plannedWrapOnDay', { day: day.name })} value={day.plannedWrap ?? ''} onChange={(event) => updateDay(day.id, { plannedWrap: event.target.value || undefined })} placeholder="18:30" className="w-12 bg-transparent font-mono text-white outline-none" /></div></div></div>
+          <div className="text-right shrink-0 ml-auto"><div className="text-[11px] font-black font-mono">{formatMinutes(summary.totalEstimatedMinutes)}</div><div className="text-[10px] text-slate-400 whitespace-nowrap">{t('schedule.countShootItemsStripsStrips', { count: shootableCount, strips: day.scheduleBlockIds.length })}</div></div>
+          <button onClick={() => { setSelectedCallSheetDayId(day.id); setWorkspaceView('callsheets'); }} className="h-8 px-2.5 rounded-md bg-white/10 hover:bg-white/20 text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5"><FileCheck2 className="w-3.5 h-3.5" /> {t('schedule.callSheet')}</button>
+          <button onClick={() => deleteDay(day.id)} title={t('schedule.deleteThisShootingDay')} aria-label={t('schedule.deleteThisShootingDay')} className="w-8 h-8 rounded-md hover:bg-red-500/20 text-slate-400 hover:text-red-400 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
         </div>
         {(() => {
           const dayLocations = resolveDayLocations(day);
           if (!dayLocations.length) return null;
           return (
             <div className={`px-3 py-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-bold border-b bg-surface-sunken border-line text-ink-soft`}>
-              <span className="uppercase tracking-wider text-[10px] text-cyan-700 dark:text-cyan-400 font-black">Locations</span>
+              <span className="uppercase tracking-wider text-[10px] text-cyan-700 dark:text-cyan-400 font-black">{t('workspace.short.locations')}</span>
               {dayLocations.map((location, index) => (
                 <span key={`${location.name}-${index}`} className="px-1.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-800 dark:text-cyan-300 max-w-[220px] truncate" title={location.address ?? location.name}>{location.name}</span>
               ))}
             </div>
           );
         })()}
-        <div className={`grid grid-cols-[22px_42px_minmax(170px,1fr)_54px_64px_58px_68px] px-0 min-h-6 items-center text-[10px] font-black uppercase tracking-wider border-b bg-surface-sunken text-ink-muted border-line`}><span></span><span className="text-center">Sc.</span><span className="px-2">Scene / schedule item</span><span className="text-center">Pages</span><span className="text-center">Cast #</span><span className="text-center">Time</span><span></span></div>
+        <div className={`grid grid-cols-[22px_42px_minmax(170px,1fr)_54px_64px_58px_68px] px-0 min-h-6 items-center text-[10px] font-black uppercase tracking-wider border-b bg-surface-sunken text-ink-muted border-line`}><span></span><span className="text-center">{t('schedule.sc')}</span><span className="px-2">{t('schedule.sceneScheduleItem')}</span><span className="text-center">{t('script.pages')}</span><span className="text-center">{t('schedule.castHash')}</span><span className="text-center">{t('script.time')}</span><span></span></div>
         <ol className="divide-y divide-slate-200 dark:divide-slate-800">{day.scheduleBlockIds.map((blockId, index) => { const block = blocks.find((candidate) => candidate.id === blockId); return block ? renderBlockRow(block, { day, indexInDay: index }) : null; })}</ol>
-        {day.scheduleBlockIds.length === 0 && <div className={`m-2 min-h-14 rounded-md border border-dashed flex items-center justify-center text-[10px] ${mutedText} border-line-strong`}>Drag scene strips or banners into this shooting day</div>}
-        <div className={`h-8 px-3 flex items-center justify-between border-t text-[10px] font-black uppercase tracking-wide bg-surface-sunken border-line-strong text-ink-soft`}><span>End of day {dayIndex + 1} of {days.length}</span><span className="font-mono">{shootableCount} shoot items · {formatMinutes(summary.totalEstimatedMinutes)} · {day.date || 'date TBD'}</span></div>
+        {day.scheduleBlockIds.length === 0 && <div className={`m-2 min-h-14 rounded-md border border-dashed flex items-center justify-center text-[10px] ${mutedText} border-line-strong`}>{t('schedule.dragSceneStripsOrBannersIntoThis')}</div>}
+        <div className={`h-8 px-3 flex items-center justify-between border-t text-[10px] font-black uppercase tracking-wide bg-surface-sunken border-line-strong text-ink-soft`}><span>{t('schedule.endOfDayNumberOfTotal', { number: dayIndex + 1, total: days.length })}</span><span className="font-mono">{t('schedule.countShootItemsMinutesDate', { count: shootableCount, minutes: formatMinutes(summary.totalEstimatedMinutes), date: day.date || t('schedule.dateTBD') })}</span></div>
       </section>
     );
   };
@@ -745,16 +748,16 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
     <div className={`h-full overflow-hidden flex flex-col ${isLight ? 'bg-[#f3f5f7]' : 'bg-slate-950'}`}>
       <header className={`shrink-0 border-b bg-surface border-line`}>
         <div className="min-h-12 px-4 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <PanelTitle icon={<CalendarDays />} title="Production schedule" subtitle={`${days.length} shoot days · ${days.reduce((sum, day) => sum + day.scheduleBlockIds.length, 0)} scheduled strips · ${pooledBlockIds.length + unscheduledScenes.length + unscheduledSetups.length + unscheduledShots.length} available items`} />
+          <PanelTitle icon={<CalendarDays />} title={t('schedule.productionSchedule')} subtitle={t('schedule.daysShootDaysStripsScheduledStripsItems', { days: days.length, strips: days.reduce((sum, day) => sum + day.scheduleBlockIds.length, 0), items: pooledBlockIds.length + unscheduledScenes.length + unscheduledSetups.length + unscheduledShots.length })} />
           <div className="flex items-center gap-2">
             {workspaceView === 'stripboard' && (
               <button
                 type="button"
                 onClick={() => setActiveRightTab('contacts')}
-                title="Assign performers and edit their production cast numbers"
+                title={t('schedule.assignPerformersAndEditTheirProductionCast')}
                 className={`h-8 px-2.5 rounded-md text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-ink-soft hover:bg-surface-hover`}
               >
-                <Users className="w-3.5 h-3.5" /><span className="hidden sm:inline">Cast numbers</span>
+                <Users className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('schedule.castNumbers2')}</span>
               </button>
             )}
             {workspaceView === 'stripboard' && (
@@ -762,16 +765,16 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
                 <button
                   type="button"
                   onClick={() => scheduleImportRef.current?.click()}
-                  title="Import a schedule exported from another tool or a spreadsheet (CSV with a Scene column)"
+                  title={t('schedule.importAScheduleExportedFromAnotherTool')}
                   className="h-8 px-2.5 rounded-md text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-ink-soft hover:bg-surface-hover"
                 >
-                  <Upload className="w-3.5 h-3.5" /><span className="hidden sm:inline">Import CSV</span>
+                  <Upload className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('schedule.importCSV')}</span>
                 </button>
                 <input
                   ref={scheduleImportRef}
                   type="file"
                   accept=".csv,.tsv,.txt,text/csv"
-                  aria-label="Schedule CSV file"
+                  aria-label={t('schedule.scheduleCSVFile')}
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
@@ -786,55 +789,55 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
                 type="button"
                 onClick={handlePrintCurrent}
                 disabled={workspaceView === 'callsheets' && !selectedCallSheetDay}
-                title="Print this view (the same document as the PDF)"
-                aria-label="Print this schedule view"
+                title={t('schedule.printThisViewTheSameDocumentAs')}
+                aria-label={t('schedule.printThisScheduleView')}
                 className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md border border-line-strong text-ink-soft hover:bg-surface-hover disabled:opacity-40"
               >
                 <Printer className="h-3.5 w-3.5" />
               </button>
             )}
             {pdfSection() && (
-              <PdfExportButton onClick={handleDownloadCurrent} title="Download this schedule view as a PDF" />
+              <PdfExportButton onClick={handleDownloadCurrent} title={t('schedule.downloadThisScheduleViewAsAPDF')} />
             )}
           </div>
         </div>
         <div className="px-4 pb-2 flex">
           <ViewSwitcher
-            label="Schedule view"
+            label={t('schedule.scheduleView')}
             widthPerLabel={80}
             value={workspaceView}
             onChange={setWorkspaceView}
             items={[
-              { id: 'stripboard', icon: StripboardIcon, label: 'Board' },
-              { id: 'oneliner', icon: ListOrdered, label: 'One-liner' },
+              { id: 'stripboard', icon: StripboardIcon, label: t('schedule.board') },
+              { id: 'oneliner', icon: ListOrdered, label: t('scheduleDest.oneliner') },
               { id: 'dood', icon: DoodIcon, label: 'DOOD' },
-              { id: 'calendar', icon: CalendarRange, label: 'Timeline' },
-              { id: 'callsheets', icon: FileCheck2, label: 'Call sheets' },
-              { id: 'coverage', icon: Users, label: 'Coverage' },
-              { id: 'timereport', icon: TimeSheetIcon, label: 'Time report' },
-              { id: 'dpr', icon: ClipboardCheck, label: 'Day report' },
+              { id: 'calendar', icon: CalendarRange, label: t('scheduleDest.calendar') },
+              { id: 'callsheets', icon: FileCheck2, label: t('callsheet.callSheets') },
+              { id: 'coverage', icon: Users, label: t('scheduleDest.coverage') },
+              { id: 'timereport', icon: TimeSheetIcon, label: t('scheduleDest.timereport') },
+              { id: 'dpr', icon: ClipboardCheck, label: t('scheduleDest.dpr') },
             ]}
           />
         </div>
       </header>
 
-      {hasIssues && <div className="shrink-0 px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[10px] font-bold text-amber-900 flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5" />{conflicts.length + danglingRefs.length} schedule integrity warning{conflicts.length + danglingRefs.length === 1 ? '' : 's'} need attention.</div>}
+      {hasIssues && <div className="shrink-0 px-3 py-1.5 bg-amber-50 border-b border-amber-200 text-[10px] font-bold text-amber-900 flex items-center gap-2"><AlertTriangle className="w-3.5 h-3.5" />{t('schedule.countScheduleIntegrityWarningsNeedAttention', { count: conflicts.length + danglingRefs.length })}</div>}
 
       {workspaceView === 'stripboard' && <div className="schedule-board relative flex-1 min-h-0 flex overflow-hidden">
         {whatIf && <WhatIfPanel whatIf={whatIf} />}
         <aside onDragOver={allowDrop('pool')} onDrop={handleDrop(null)} className={`w-[150px] sm:w-[205px] shrink-0 border-r flex flex-col min-h-0 bg-surface border-line`}>
-          <div className="p-2.5 border-b border-inherit"><div className="flex items-center justify-between"><h3 className="text-[10px] font-black uppercase tracking-[0.14em] flex items-center gap-1.5"><Inbox className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />Unscheduled</h3><span className="text-[10px] font-mono font-bold text-slate-500">{pooledBlockIds.length + unscheduledScenes.length + unscheduledSetups.length + unscheduledShots.length}</span></div><div className="relative mt-2"><Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" /><input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} placeholder="Search scenes, setups, shots" className={`${inputClass} !min-h-8 !pl-7 !text-[10px]`} /></div></div>
+          <div className="p-2.5 border-b border-inherit"><div className="flex items-center justify-between"><h3 className="text-[10px] font-black uppercase tracking-[0.14em] flex items-center gap-1.5"><Inbox className="w-3.5 h-3.5 text-cyan-700 dark:text-cyan-400" />{t('schedule.unscheduled2')}</h3><span className="text-[10px] font-mono font-bold text-slate-500">{pooledBlockIds.length + unscheduledScenes.length + unscheduledSetups.length + unscheduledShots.length}</span></div><div className="relative mt-2"><Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-slate-400" /><input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} placeholder={t('schedule.searchScenesSetupsShots')} className={`${inputClass} !min-h-8 !pl-7 !text-[10px]`} /></div></div>
           <div className="flex-1 overflow-y-auto custom-scrollbar p-2 space-y-1.5">
-            {selectedShotIds.size > 0 && <div className={`sticky top-0 z-10 rounded-md border p-1.5 flex items-center gap-1.5 shadow-sm bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-950`}><span className="flex-1 text-[10px] font-black">{selectedShotIds.size} shots selected</span><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleShots([...selectedShotIds], days[0].id)} className="h-6 px-2 rounded bg-cyan-500 text-slate-950 text-[10px] font-black disabled:opacity-40">Add to day 1</button><button type="button" onClick={() => setSelectedShotIds(new Set())} title="Clear the shot selection" aria-label="Clear the shot selection" className="w-6 h-6 text-sm opacity-70">×</button></div>}
-            {unscheduledScenes.map((scene) => <div key={scene.id} draggable onDragStart={handleDragStart(`scene:${scene.id}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/50`}><div className="flex"><div className="w-7 bg-amber-400 text-amber-950 flex items-center justify-center font-mono text-[10px] font-black">{scene.sceneNumber}</div><div className="min-w-0 flex-1 px-2 py-2"><div className="text-[10px] font-black truncate">{scene.heading}</div><div className={`mt-0.5 text-[10px] font-bold uppercase ${mutedText}`}>{scene.intExt?.replace('_', '/') ?? 'SCENE'} · {scene.timeOfDay ?? 'TBD'} · {formatPageEighths(scene.pageLengthEighths)}</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleScene(scene.id, days[0].id)} title="Add to first shooting day" aria-label="Add to first shooting day" className="w-7 shrink-0 flex items-center justify-center text-amber-800 hover:bg-amber-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>)}
-            {unscheduledSetups.map((setup) => <div key={setup.id} draggable onDragStart={handleDragStart(`setup:${setup.id}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab bg-cyan-50 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-800/50`}><div className="flex"><div className="w-7 bg-cyan-500 text-slate-950 flex items-center justify-center font-mono text-[10px] font-black">SET</div><div className="min-w-0 flex-1 px-2 py-2"><div className="text-[10px] font-black truncate">{setup.name}</div><div className={`mt-0.5 text-[10px] font-bold uppercase truncate ${mutedText}`}>{setup.sceneNumber || 'No scene'} · {setup.location || 'Location TBD'} · {setup.shots.length} shots</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleSetup(setup.id, days[0].id)} title="Add to first shooting day" aria-label="Add to first shooting day" className="w-7 shrink-0 flex items-center justify-center text-cyan-800 hover:bg-cyan-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>)}
-            {unscheduledShots.map(({ shot, setup }) => { const selected = selectedShotIds.has(shot.id); const dragIds = selected ? [...selectedShotIds] : [shot.id]; return <div key={shot.id} draggable onDragStart={handleDragStart(`shots:${dragIds.join(',')}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab transition-colors ${selected ? 'ring-2 ring-violet-500 border-violet-500' : 'bg-violet-50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-800/50'}`}><div className="flex items-stretch"><label className="w-7 shrink-0 flex items-center justify-center bg-violet-500/15"><input type="checkbox" checked={selected} onChange={() => toggleShotSelection(shot.id)} aria-label={`Select shot ${shot.shotNumber}`} className="accent-violet-600" /></label><div className="min-w-0 flex-1 px-2 py-1.5"><div className="text-[10px] font-black truncate">{shot.shotNumber} · {shot.name}</div><div className={`mt-0.5 text-[10px] font-bold uppercase truncate ${mutedText}`}>{shot.cameraLabel} · {shot.shotSize} · {shot.lensMm}mm · {setup.name}</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleShots([shot.id], days[0].id)} title={`Add shot ${shot.shotNumber} to first shooting day`} aria-label={`Add shot ${shot.shotNumber} to first shooting day`} className="w-7 shrink-0 flex items-center justify-center text-violet-700 hover:bg-violet-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>; })}
+            {selectedShotIds.size > 0 && <div className={`sticky top-0 z-10 rounded-md border p-1.5 flex items-center gap-1.5 shadow-sm bg-slate-900 dark:bg-white border-slate-900 dark:border-white text-white dark:text-slate-950`}><span className="flex-1 text-[10px] font-black">{t('schedule.countShotsSelected', { count: selectedShotIds.size })}</span><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleShots([...selectedShotIds], days[0].id)} className="h-6 px-2 rounded bg-cyan-500 text-slate-950 text-[10px] font-black disabled:opacity-40">{t('schedule.addToDay1')}</button><button type="button" onClick={() => setSelectedShotIds(new Set())} title={t('schedule.clearTheShotSelection')} aria-label={t('schedule.clearTheShotSelection')} className="w-6 h-6 text-sm opacity-70">×</button></div>}
+            {unscheduledScenes.map((scene) => <div key={scene.id} draggable onDragStart={handleDragStart(`scene:${scene.id}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800/50`}><div className="flex"><div className="w-7 bg-amber-400 text-amber-950 flex items-center justify-center font-mono text-[10px] font-black">{scene.sceneNumber}</div><div className="min-w-0 flex-1 px-2 py-2"><div className="text-[10px] font-black truncate">{scene.heading}</div><div className={`mt-0.5 text-[10px] font-bold uppercase ${mutedText}`}>{scene.intExt?.replace('_', '/') ?? 'SCENE'} · {scene.timeOfDay ?? 'TBD'} · {formatPageEighths(scene.pageLengthEighths)}</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleScene(scene.id, days[0].id)} title={t('schedule.addToFirstShootingDay')} aria-label={t('schedule.addToFirstShootingDay')} className="w-7 shrink-0 flex items-center justify-center text-amber-800 hover:bg-amber-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>)}
+            {unscheduledSetups.map((setup) => <div key={setup.id} draggable onDragStart={handleDragStart(`setup:${setup.id}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab bg-cyan-50 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-800/50`}><div className="flex"><div className="w-7 bg-cyan-500 text-slate-950 flex items-center justify-center font-mono text-[10px] font-black">{t('scheduleScript.strip.setupBadge')}</div><div className="min-w-0 flex-1 px-2 py-2"><div className="text-[10px] font-black truncate">{setup.name}</div><div className={`mt-0.5 text-[10px] font-bold uppercase truncate ${mutedText}`}>{setup.sceneNumber || t('schedule.noScene')} · {setup.location || t('schedule.locationTBD')} · {t('top.shotsCount', { count: setup.shots.length })}</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleSetup(setup.id, days[0].id)} title={t('schedule.addToFirstShootingDay')} aria-label={t('schedule.addToFirstShootingDay')} className="w-7 shrink-0 flex items-center justify-center text-cyan-800 hover:bg-cyan-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>)}
+            {unscheduledShots.map(({ shot, setup }) => { const selected = selectedShotIds.has(shot.id); const dragIds = selected ? [...selectedShotIds] : [shot.id]; return <div key={shot.id} draggable onDragStart={handleDragStart(`shots:${dragIds.join(',')}`)} onDragEnd={handleDragEnd} className={`border rounded-md overflow-hidden cursor-grab transition-colors ${selected ? 'ring-2 ring-violet-500 border-violet-500' : 'bg-violet-50 dark:bg-violet-950/20 border-violet-200 dark:border-violet-800/50'}`}><div className="flex items-stretch"><label className="w-7 shrink-0 flex items-center justify-center bg-violet-500/15"><input type="checkbox" checked={selected} onChange={() => toggleShotSelection(shot.id)} aria-label={t('schedule.selectShotShot', { shot: shot.shotNumber })} className="accent-violet-600" /></label><div className="min-w-0 flex-1 px-2 py-1.5"><div className="text-[10px] font-black truncate">{shot.shotNumber} · {shot.name}</div><div className={`mt-0.5 text-[10px] font-bold uppercase truncate ${mutedText}`}>{shot.cameraLabel} · {shotSizeDisplay(t, shot.shotSize)} · {shot.lensMm}mm · {setup.name}</div></div><button type="button" disabled={!days.length} onClick={() => days[0] && scheduleShots([shot.id], days[0].id)} title={t('schedule.addShotShotToFirstShootingDay', { shot: shot.shotNumber })} aria-label={t('schedule.addShotShotToFirstShootingDay', { shot: shot.shotNumber })} className="w-7 shrink-0 flex items-center justify-center text-violet-700 hover:bg-violet-200 disabled:opacity-30"><ChevronRight className="w-3.5 h-3.5" /></button></div></div>; })}
             {pooledBlockIds.map((block) => renderBlockRow(block))}
-            {!unscheduledScenes.length && !unscheduledSetups.length && !unscheduledShots.length && !pooledBlockIds.length && <div className={`py-8 text-center text-[10px] ${mutedText}`}>Everything is scheduled.</div>}
+            {!unscheduledScenes.length && !unscheduledSetups.length && !unscheduledShots.length && !pooledBlockIds.length && <div className={`py-8 text-center text-[10px] ${mutedText}`}>{t('schedule.everythingIsScheduled')}</div>}
           </div>
-          <div className="p-2 border-t border-inherit space-y-1.5"><div className="flex gap-1"><select aria-label="Banner type" value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as ManualType)} className={`${inputClass} !min-h-8 !w-[74px] !text-[10px]`}>{MANUAL_TYPES.map((type) => <option key={type} value={type}>{MANUAL_TYPE_LABELS[type]}</option>)}</select><input aria-label="Banner label" value={newBlockLabel} onChange={(event) => setNewBlockLabel(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addManualBlock()} placeholder="Banner label" className={`${inputClass} !min-h-8 !text-[10px]`} /><button onClick={addManualBlock} title="Add this banner to the schedule" aria-label="Add this banner to the schedule" className="w-8 h-8 rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0"><Plus className="w-3.5 h-3.5" /></button></div><button onClick={addDay} className="w-full h-8 rounded-md bg-cyan-700 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"><CalendarDays className="w-3.5 h-3.5" />Add shooting day</button></div>
+          <div className="p-2 border-t border-inherit space-y-1.5"><div className="flex gap-1"><select aria-label={t('schedule.bannerType')} value={newBlockType} onChange={(event) => setNewBlockType(event.target.value as ManualType)} className={`${inputClass} !min-h-8 !w-[74px] !text-[10px]`}>{MANUAL_TYPES.map((type) => <option key={type} value={type}>{t(({ meal: 'schedule.meal', move: 'schedule.move', rehearsal: 'callsheet.rehearsal', load_in: 'schedule.loadIn', strike: 'schedule.strike', other: 'schedule.other' } as Record<ManualType, I18nKey>)[type])}</option>)}</select><input aria-label={t('schedule.bannerLabel')} value={newBlockLabel} onChange={(event) => setNewBlockLabel(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addManualBlock()} placeholder={t('schedule.bannerLabel')} className={`${inputClass} !min-h-8 !text-[10px]`} /><button onClick={addManualBlock} title={t('schedule.addThisBannerToTheSchedule')} aria-label={t('schedule.addThisBannerToTheSchedule')} className="w-8 h-8 rounded-md bg-slate-900 text-white dark:bg-white dark:text-slate-950 flex items-center justify-center shrink-0"><Plus className="w-3.5 h-3.5" /></button></div><button onClick={addDay} className="w-full h-8 rounded-md bg-cyan-700 hover:bg-cyan-500 text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5"><CalendarDays className="w-3.5 h-3.5" />{t('schedule.addShootingDay')}</button></div>
         </aside>
-        <main className="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-3 space-y-3">{days.length > 0 && <ScheduleHealth isLight={isLight} />}{days.map(renderDayBoard)}{!days.length && <div className={`h-40 rounded-lg border border-dashed flex flex-col items-center justify-center gap-2 ${mutedText} bg-surface border-line-strong`}><CalendarDays className="w-6 h-6" /><p className="text-[10px] font-bold">Add your first shooting day, then drag scenes onto the board.</p></div>}</main>
+        <main className="flex-1 min-w-0 overflow-y-auto custom-scrollbar p-3 space-y-3">{days.length > 0 && <ScheduleHealth isLight={isLight} />}{days.map(renderDayBoard)}{!days.length && <div className={`h-40 rounded-lg border border-dashed flex flex-col items-center justify-center gap-2 ${mutedText} bg-surface border-line-strong`}><CalendarDays className="w-6 h-6" /><p className="text-[10px] font-bold">{t('schedule.addYourFirstShootingDayThenDrag')}</p></div>}</main>
       </div>}
 
       {workspaceView === 'calendar' && <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-3 space-y-3">
@@ -842,11 +845,11 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
           <div className={`flex p-0.5 rounded-md border border-line-strong bg-field`}>
             {(['timeline', 'month', 'list'] as const).map((mode) => (
               <button key={mode} onClick={() => setCalendarMode(mode)} aria-pressed={calendarMode === mode} className={`px-2.5 py-1 rounded text-[10px] font-bold transition-colors ${calendarMode === mode ? 'bg-accent text-white' : mutedText}`}>
-                {mode === 'timeline' ? 'Timeline' : mode === 'month' ? 'Month' : 'List'}
+                {mode === 'timeline' ? t('scheduleDest.calendar') : mode === 'month' ? t('schedule.month') : t('schedule.list')}
               </button>
             ))}
           </div>
-          <span className={`text-[10px] ${mutedText}`}>{calendarEvents.length} event{calendarEvents.length === 1 ? '' : 's'} · {days.filter((day) => day.date).length} dated shooting day{days.filter((day) => day.date).length === 1 ? '' : 's'}</span>
+          <span className={`text-[10px] ${mutedText}`}>{t('schedule.eventsEventsDaysDatedShootingDays', { events: calendarEvents.length, days: days.filter((day) => day.date).length })}</span>
         </div>
         {selectedEvent && (
           <CalendarEventEditor
@@ -877,8 +880,8 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
           />
           <section className={`rounded-lg border overflow-hidden ${cardClass}`}>
             <div className={`px-3 py-2 border-b border-line bg-surface-sunken`}>
-              <h3 className="text-[10px] font-black uppercase tracking-wider">Daily shooting schedule</h3>
-              <p className={`text-[10px] ${mutedText}`}>{selectedCalendarDate ?? 'Select a day in the month above'}.</p>
+              <h3 className="text-[10px] font-black uppercase tracking-wider">{t('schedule.dailyShootingSchedule')}</h3>
+              <p className={`text-[10px] ${mutedText}`}>{selectedCalendarDate ?? t('schedule.selectADayInTheMonthAbove')}.</p>
             </div>
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {printableBoardDays
@@ -889,37 +892,37 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
                     <div>
                       <div className="text-[10px] font-black">{day.name}</div>
                       <div className={`text-[10px] font-mono ${mutedText}`}>{day.date}</div>
-                      <div className={`text-[10px] ${mutedText}`}>{day.crewCall ?? 'Call TBD'} - {day.plannedWrap ?? 'Wrap TBD'}</div>
+                      <div className={`text-[10px] ${mutedText}`}>{day.crewCall ?? t('schedule.callTBD')} - {day.plannedWrap ?? t('schedule.wrapTBD')}</div>
                     </div>
                     <ol className="space-y-0.5 min-w-0">
                       {day.items.map((item, index) => (
-                        <li key={`${item.label}-${index}`} className="text-[10px] truncate" title={item.label}>
-                          <span className="font-mono text-slate-400 mr-1.5">{index + 1}.</span>{item.label}
+                        <li key={`${item.label}-${index}`} className="text-[10px] truncate" title={stripLabelDisplay(t, item.label)}>
+                          <span className="font-mono text-slate-400 mr-1.5">{index + 1}.</span>{stripLabelDisplay(t, item.label)}
                         </li>
                       ))}
-                      {day.items.length === 0 && <li className={`text-[10px] ${mutedText}`}>No strips scheduled.</li>}
+                      {day.items.length === 0 && <li className={`text-[10px] ${mutedText}`}>{t('schedule.noStripsScheduled')}</li>}
                     </ol>
                     <span className={`text-[10px] font-mono font-bold ${mutedText}`}>{formatMinutes(day.totalMinutes)}</span>
                   </article>
                 ))}
               {!printableBoardDays.some((day) => day.date === selectedCalendarDate) && (
-                <p className={`px-3 py-4 text-[10px] ${mutedText}`}>No shooting day is scheduled on this date.</p>
+                <p className={`px-3 py-4 text-[10px] ${mutedText}`}>{t('schedule.noShootingDayIsScheduledOnThis')}</p>
               )}
             </div>
           </section>
         </>)}
         {calendarMode === 'timeline' && <>
         <div className={`rounded-lg border p-2.5 grid grid-cols-[1fr_130px_130px_auto] gap-2 items-end ${cardClass}`}>
-          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Event or milestone
-            <input value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addCalendarEvent()} placeholder="Tech scout, principal photography, picture lock…" className={`${inputClass} mt-1 !min-h-8`} />
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">{t('schedule.eventOrMilestone')}
+            <input value={newEventTitle} onChange={(event) => setNewEventTitle(event.target.value)} onKeyDown={(event) => event.key === 'Enter' && addCalendarEvent()} placeholder={t('schedule.techScoutPrincipalPhotographyPictureLock')} className={`${inputClass} mt-1 !min-h-8`} />
           </label>
-          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Start (optional)
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">{t('schedule.startOptional')}
             <input type="date" value={newEventStart} onChange={(event) => setNewEventStart(event.target.value)} className={`${inputClass} mt-1 !min-h-8`} />
           </label>
-          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">End (optional)
+          <label className="text-[10px] font-black uppercase tracking-wider text-slate-500">{t('schedule.endOptional')}
             <input type="date" value={newEventEnd} onChange={(event) => setNewEventEnd(event.target.value)} className={`${inputClass} mt-1 !min-h-8`} />
           </label>
-          <button onClick={addCalendarEvent} disabled={!newEventTitle.trim()} title="New lines default to the first production day — drag them into place on the timeline." className="h-8 px-3 rounded-md bg-cyan-700 text-white text-[10px] font-black disabled:opacity-40">Add line</button>
+          <button onClick={addCalendarEvent} disabled={!newEventTitle.trim()} title={t('schedule.newLinesDefaultToTheFirstProduction')} className="h-8 px-3 rounded-md bg-cyan-700 text-white text-[10px] font-black disabled:opacity-40">{t('schedule.addLine')}</button>
         </div>
         <TimelineCalendar
           events={calendarEvents}
@@ -929,19 +932,19 @@ Not in this screenplay, so left out: ${plan.unmatchedScenes.slice(0, 20).join(',
           onDeleteEvent={deleteCalendarEvent}
           onUpdateDay={updateDay}
         />
-        <p className={`text-[10px] ${mutedText}`}>Drag a clip to move it between days · drag its edges to resize the period · shooting-day clips re-date their day. New lines start on the first production day. Switch to Month to edit category, status, assignees and notes.</p>
+        <p className={`text-[10px] ${mutedText}`}>{t('schedule.dragAClipToMoveItBetween')}</p>
         </>}
         {calendarMode === 'list' && (
           <section className={`rounded-lg border overflow-hidden ${cardClass}`}>
             <div className={`px-3 py-2 border-b border-line bg-surface-sunken`}>
-              <h3 className="text-[10px] font-black uppercase tracking-wider">Shooting-day list</h3>
-              <p className={`text-[10px] ${mutedText}`}>Every dated day and every scheduled strip.</p>
+              <h3 className="text-[10px] font-black uppercase tracking-wider">{t('schedule.shootingDayList')}</h3>
+              <p className={`text-[10px] ${mutedText}`}>{t('schedule.everyDatedDayAndEveryScheduledStrip')}</p>
             </div>
             <div className="divide-y divide-slate-200 dark:divide-slate-800">
               {[...printableBoardDays].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? '')).map((day) => (
                 <article key={day.id} className="grid grid-cols-[120px_1fr_auto] gap-3 px-3 py-2.5 items-start">
-                  <div><div className="text-[10px] font-black">{day.name}</div><div className={`text-[10px] font-mono ${mutedText}`}>{day.date ?? 'Date TBD'}</div></div>
-                  <ol className="space-y-0.5 min-w-0">{day.items.map((item, index) => <li key={`${item.label}-${index}`} className="text-[10px] truncate"><span className="font-mono text-slate-400 mr-1.5">{index + 1}.</span>{item.label}</li>)}</ol>
+                  <div><div className="text-[10px] font-black">{day.name}</div><div className={`text-[10px] font-mono ${mutedText}`}>{day.date ?? t('schedule.dateTBD2')}</div></div>
+                  <ol className="space-y-0.5 min-w-0">{day.items.map((item, index) => <li key={`${item.label}-${index}`} className="text-[10px] truncate"><span className="font-mono text-slate-400 mr-1.5">{index + 1}.</span>{stripLabelDisplay(t, item.label)}</li>)}</ol>
                   <span className={`text-[10px] font-mono font-bold ${mutedText}`}>{formatMinutes(day.totalMinutes)}</span>
                 </article>
               ))}

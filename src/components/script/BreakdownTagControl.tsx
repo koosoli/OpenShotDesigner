@@ -9,6 +9,8 @@ import {
   tagBreakdownItem,
 } from '../../domain/script';
 import type { BreakdownCategory, BreakdownSourceRange } from '../../domain/script';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { breakdownCategoryDisplay } from './displayLabels';
 
 interface BreakdownTagControlProps {
   /** Script line ids the selection covers — the element's source in the script. */
@@ -38,6 +40,7 @@ export const BreakdownTagControl: React.FC<BreakdownTagControlProps> = ({
   selectedText,
   isLight: _isLight,
 }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const [category, setCategory] = useState<BreakdownCategory>('prop');
   const [name, setName] = useState('');
@@ -77,13 +80,13 @@ export const BreakdownTagControl: React.FC<BreakdownTagControlProps> = ({
         value={category}
         onMouseDown={(event) => event.stopPropagation()}
         onChange={(event) => setCategory(event.target.value as BreakdownCategory)}
-        aria-label="Which department this element belongs to" title="Which department this element belongs to"
+        aria-label={t('script.whichDepartmentThisElementBelongsTo')} title={t('script.whichDepartmentThisElementBelongsTo')}
         className={field}
         style={{ borderLeft: `3px solid ${breakdownCategoryTint(category)}` }}
       >
         {BREAKDOWN_CATEGORIES.map((entry) => (
           <option key={entry.value} value={entry.value}>
-            {entry.label}
+            {breakdownCategoryDisplay(t, entry.value)}
           </option>
         ))}
       </select>
@@ -96,8 +99,8 @@ export const BreakdownTagControl: React.FC<BreakdownTagControlProps> = ({
             tag();
           }
         }}
-        placeholder={suggestion ? `Element name (${suggestion})` : 'Element name'}
-        aria-label="Leave blank to use the highlighted words" title="Leave blank to use the highlighted words"
+        placeholder={suggestion ? t('script.elementNameSuggestion', { suggestion }) : t('script.elementName')}
+        aria-label={t('script.leaveBlankToUseTheHighlightedWords')} title={t('script.leaveBlankToUseTheHighlightedWords')}
         className={`flex-1 min-w-[9rem] ${field}`}
       />
       <button
@@ -106,14 +109,14 @@ export const BreakdownTagControl: React.FC<BreakdownTagControlProps> = ({
         disabled={!effectiveName}
         title={
           existing
-            ? `Add this scene to “${existing.name}”, which is already tagged elsewhere`
-            : 'Add the highlighted text to the scene breakdown as an element'
+            ? t('script.addThisSceneToNameWhichIs', { name: existing.name })
+            : t('script.addTheHighlightedTextToTheScene')
         }
         className={`px-3 py-1.5 rounded-lg text-white text-[11px] font-semibold flex items-center gap-1 ${
           effectiveName ? 'bg-amber-600 hover:bg-amber-500' : 'bg-slate-500 opacity-40 cursor-not-allowed'
         }`}
       >
-        <Tag className="w-3.5 h-3.5" /> {existing ? 'Add to element' : 'Tag element'}
+        <Tag className="w-3.5 h-3.5" /> {existing ? t('script.addToElement') : t('script.tagElement')}
       </button>
     </>
   );

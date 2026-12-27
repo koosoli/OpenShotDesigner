@@ -14,6 +14,8 @@ import {
   type CoverageMatrix,
 } from '../../domain/scheduling';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { cameraColumnDisplay } from './displayLabels';
 
 /**
  * Multi-camera coverage matrix editor (plan §15.3): rows plan what each
@@ -22,6 +24,7 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
  * without a screenplay or cue sheet (plan rule 1).
  */
 export const CoverageMatrixEditor: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, activeSetup } = useFloorPlan();
   const { theme } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -69,11 +72,11 @@ export const CoverageMatrixEditor: React.FC = () => {
       .filter((key) => !cueById.has(key) && !shotById.has(key))
       .map((key) => ({
         key,
-        label: matrix.rowLabels?.[key]?.trim() || 'Untitled row',
+        label: matrix.rowLabels?.[key]?.trim() || t('schedule.untitledRow'),
         kind: 'manual' as const,
       }));
     return [...shotRows, ...cueRows, ...manualRows];
-  }, [cues, shots, matrix.rowKeys, matrix.rowLabels]);
+  }, [cues, shots, matrix.rowKeys, matrix.rowLabels, t]);
 
   const update = (next: CoverageMatrix) => runCommand(setCoverageMatrixCommand, { matrix: next }, { domain: 'schedule' });
 
@@ -109,33 +112,33 @@ export const CoverageMatrixEditor: React.FC = () => {
       <div className={`flex items-center justify-between pb-2 border-b border-line`}>
         <PanelTitle
           icon={<Users />}
-          title="Coverage matrix"
-          subtitle="Each camera's job per moment — alongside the shot-by-shot list."
+          title={t('schedule.coverageMatrix')}
+          subtitle={t('schedule.eachCameraSJobPerMomentAlongside')}
         />
         <span className="text-[10px] font-mono text-ink-muted">
-          {cameraLabels.length} cams · {shots.length} shots · {rows.length} rows
+          {t('schedule.camsCamsShotsShotsRowsRows', { cams: cameraLabels.length, shots: shots.length, rows: rows.length })}
         </span>
       </div>
 
       {/* Camera columns */}
       <div className="flex items-end gap-1.5 flex-wrap">
         <label className="flex flex-col gap-1 w-44">
-          <span className={`text-[10px] font-medium ${mutedText}`}>Camera name/label</span>
+          <span className={`text-[10px] font-medium ${mutedText}`}>{t('schedule.cameraNameLabel')}</span>
           <input
             value={newCamera}
             onChange={(event) => setNewCamera(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && addCamera()}
-            placeholder="A, B, Drone, Jib…"
-            aria-label="New camera column"
+            placeholder={t('schedule.aBDroneJib')}
+            aria-label={t('schedule.newCameraColumn')}
             className={inputClass}
           />
         </label>
         <button onClick={addCamera} disabled={!newCamera.trim()} className={primaryBtnClass}>
-          <Plus className="w-3.5 h-3.5" /> Column
+          <Plus className="w-3.5 h-3.5" /> {t('schedule.column')}
         </button>
         {activeSetup.elements.some((el) => el.type === 'camera') && (
           <p className={`text-[10px] max-w-[240px] leading-snug ${mutedText}`}>
-            Cameras placed on the active scene are offered as columns automatically.
+            {t('schedule.camerasPlacedOnTheActiveSceneAre')}
           </p>
         )}
       </div>
@@ -143,8 +146,8 @@ export const CoverageMatrixEditor: React.FC = () => {
       {cameraLabels.length === 0 ? (
         <div className={`rounded-xl border-2 border-dashed p-6 text-center border-line-strong bg-surface-sunken`}>
           <Clapperboard className="w-8 h-8 mx-auto mb-2 opacity-40 text-accent-ink" />
-          <p className="text-xs font-bold">Add your first camera column above</p>
-          <p className={`mt-1 text-[10px] ${mutedText}`}>Columns are cameras; rows are moments (cues or custom entries).</p>
+          <p className="text-xs font-bold">{t('schedule.addYourFirstCameraColumnAbove')}</p>
+          <p className={`mt-1 text-[10px] ${mutedText}`}>{t('schedule.columnsAreCamerasRowsAreMomentsCues')}</p>
         </div>
       ) : (
         <>
@@ -152,16 +155,16 @@ export const CoverageMatrixEditor: React.FC = () => {
             <table className="text-[11px] border-collapse min-w-full">
               <thead>
                 <tr className={'bg-surface-sunken'}>
-                  <th className={`px-2 py-1.5 text-left sticky left-0 z-10 bg-surface-sunken text-ink-muted`}>Moment</th>
+                  <th className={`px-2 py-1.5 text-left sticky left-0 z-10 bg-surface-sunken text-ink-muted`}>{t('schedule.moment')}</th>
                   {cameraLabels.map((cam) => (
                     <th key={cam} className="px-1.5 py-1 min-w-[120px]">
                       <span className="inline-flex items-center gap-1 font-semibold">
-                        {cam}
+                        {cameraColumnDisplay(t, cam)}
                         {matrix.cameraIds.includes(cam) && (
                           <button
                             onClick={() => update(removeCoverageColumn(matrix, cam))}
-                            title={`Remove column ${cam}`}
-                            aria-label={`Remove column ${cam}`}
+                            title={t('schedule.removeColumnCam', { cam: cameraColumnDisplay(t, cam) })}
+                            aria-label={t('schedule.removeColumnCam', { cam: cameraColumnDisplay(t, cam) })}
                             className="p-0.5 rounded hover:bg-red-500/20 text-red-400"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -176,7 +179,7 @@ export const CoverageMatrixEditor: React.FC = () => {
                 {rows.length === 0 && (
                   <tr>
                     <td colSpan={cameraLabels.length + 1} className={`px-3 py-6 text-center ${mutedText}`}>
-                      No rows yet — add run-of-show cues or create manual rows below.
+                      {t('schedule.noRowsYetAddRunOfShow')}
                     </td>
                   </tr>
                 )}
@@ -188,28 +191,28 @@ export const CoverageMatrixEditor: React.FC = () => {
                           <input
                             value={matrix.rowLabels?.[row.key] ?? ''}
                             onChange={(event) => update(renameCoverageRow(matrix, row.key, event.target.value))}
-                            placeholder="Row name"
-                            aria-label="Row name"
+                            placeholder={t('schedule.rowName')}
+                            aria-label={t('schedule.rowName')}
                             className={`${cellInputClass} !w-36`}
                           />
                           <button
                             onClick={() => update(removeCoverageRow(matrix, row.key))}
-                            title="Remove row"
-                            aria-label="Remove row"
+                            title={t('schedule.removeRow')}
+                            aria-label={t('schedule.removeRow')}
                             className="p-1 rounded hover:bg-red-500/20 text-red-400"
                           >
                             <Trash2 className="w-3 h-3" />
                           </button>
                         </span>
                       ) : row.kind === 'shot' ? (
-                        <span className={`inline-flex items-center gap-1.5 font-medium text-ink-soft`} title={`Shot ${row.shotNumber} — ${row.label}`}>
-                          <span className="px-1 py-0.5 rounded text-[10px] uppercase font-black bg-violet-500/15 text-violet-600 dark:text-violet-300">shot</span>
+                        <span className={`inline-flex items-center gap-1.5 font-medium text-ink-soft`} title={t('schedule.shotShotLabel', { shot: row.shotNumber, label: row.label })}>
+                          <span className="px-1 py-0.5 rounded text-[10px] uppercase font-black bg-violet-500/15 text-violet-600 dark:text-violet-300">{t('schedule.shot')}</span>
                           <span className="font-mono font-black text-violet-600 dark:text-violet-300">{row.shotNumber || '—'}</span>
                           <span className="max-w-48 truncate">{row.label}</span>
                         </span>
                       ) : (
                         <span className={`font-medium text-ink-soft`} title={row.label}>
-                          <span className="mr-1.5 px-1 py-0.5 rounded text-[10px] uppercase font-black align-middle bg-accent-soft text-accent-ink">cue</span>
+                          <span className="mr-1.5 px-1 py-0.5 rounded text-[10px] uppercase font-black align-middle bg-accent-soft text-accent-ink">{t('schedule.cue')}</span>
                           {row.label}
                         </span>
                       )}
@@ -220,7 +223,7 @@ export const CoverageMatrixEditor: React.FC = () => {
                           value={matrix.cells[row.key]?.[cam] ?? ''}
                           onChange={(event) => update(setCoverageCell(matrix, row.key, cam, event.target.value))}
                           placeholder="—"
-                          aria-label={`${row.label} — ${cam}`}
+                          aria-label={`${row.label} — ${cameraColumnDisplay(t, cam)}`}
                           className={cellInputClass}
                         />
                       </td>
@@ -234,22 +237,22 @@ export const CoverageMatrixEditor: React.FC = () => {
           {/* Manual rows work without run-of-show cues (rule 1). */}
           <div className="flex items-end gap-1.5 flex-wrap">
             <label className="flex flex-col gap-1 w-56">
-              <span className={`text-[10px] font-medium ${mutedText}`}>New row (moment)</span>
+              <span className={`text-[10px] font-medium ${mutedText}`}>{t('schedule.newRowMoment')}</span>
               <input
                 value={newRowLabel}
                 onChange={(event) => setNewRowLabel(event.target.value)}
                 onKeyDown={(event) => event.key === 'Enter' && addRow()}
-                placeholder="Soundcheck, Singer MCU, Halftime…"
-                aria-label="New coverage row"
+                placeholder={t('schedule.soundcheckSingerMCUHalftime')}
+                aria-label={t('schedule.newCoverageRow')}
                 className={inputClass}
               />
             </label>
             <button onClick={addRow} disabled={!newRowLabel.trim()} className={primaryBtnClass}>
-              <Plus className="w-3.5 h-3.5" /> Row
+              <Plus className="w-3.5 h-3.5" /> {t('schedule.row')}
             </button>
           </div>
           <p className={`text-[10px] ${mutedText}`}>
-            Rows follow your run-of-show cues when present; manual rows are independent entries.
+            {t('schedule.rowsFollowYourRunOfShowCues')}
           </p>
         </>
       )}

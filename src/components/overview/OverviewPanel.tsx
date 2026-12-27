@@ -15,6 +15,17 @@ import { useDismiss } from '../common/useDismiss';
 import { useDialogs } from '../dialog/DialogProvider';
 import { ShareActions } from '../share/ShareActions';
 import { ShootSummary } from './ShootSummary';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { overviewStageAction, overviewStageDetail } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Stage names by id; the domain keeps its English titles. Detail/action
+ *  are domain text localised for display in `i18n/catalogDisplay`. */
+const STAGE_TITLE_KEYS: Record<StageId, I18nKey> = {
+  story: 'overview.stage.story', script: 'overview.stage.script', storyboard: 'overview.stage.storyboard',
+  shots: 'overview.stage.shots', schedule: 'overview.stage.schedule', brief: 'overview.stage.brief',
+  concept: 'overview.stage.concept', delivery: 'overview.stage.delivery',
+};
 
 const stageIcons: Record<StageId, typeof FileText> = {
   story: Waypoints, script: FileText, storyboard: Clapperboard, shots: ListOrdered, schedule: CalendarDays,
@@ -31,6 +42,7 @@ const toolButton = 'flex items-center gap-1.5 rounded-lg border border-line bg-s
 const imageIn = (data: DataTransfer | null) => [...(data?.files ?? [])].find((file) => file.type.startsWith('image/'));
 
 export const OverviewPanel: React.FC = () => {
+  const { t, lang } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { setActiveRightTab, openExportModal } = useWorkspaceUI();
   const { notice } = useDialogs();
@@ -44,7 +56,7 @@ export const OverviewPanel: React.FC = () => {
   const overview = deriveOverview(project, todayIso());
   const client = isClientType(project.projectType);
   const headline = headlineOf(project);
-  const headlineLabel = client ? 'Key message' : 'Logline';
+  const headlineLabel = client ? t('overview.keyMessage') : t('overview.logline');
   const next = overview.stages.find((stage) => stage.status === 'next');
   const allDone = overview.stages.every((stage) => stage.status === 'done');
   const shots = project.setups.flatMap((setup) => setup.shots);
@@ -56,9 +68,9 @@ export const OverviewPanel: React.FC = () => {
     .slice(0, 6);
   const scenes = (project.scriptScenes ?? []).filter((scene) => !scene.omitted).length || project.setups.length;
   const facts: Array<[string, number, RightTab]> = [
-    ['scenes', scenes, 'script'],
-    ['shots', shots.length, 'shots'],
-    ['shoot days', project.productionDays?.length ?? 0, 'schedule'],
+    [t('overview.factScenes'), scenes, 'script'],
+    [t('overview.factShots'), shots.length, 'shots'],
+    [t('overview.factShootDays'), project.productionDays?.length ?? 0, 'schedule'],
   ];
 
   const setCover = (coverImageId: string | undefined, description: string) =>
@@ -75,11 +87,11 @@ export const OverviewPanel: React.FC = () => {
     if (event.key === 'Enter') event.currentTarget.blur();
   };
   const details: Array<{ label: string; value: string; save: (value: string) => void }> = [
-    { label: 'Director', value: project.director ?? '', save: (director) => saveDetails({ director }) },
-    { label: 'Cinematographer', value: project.cinematographer ?? '', save: (cinematographer) => saveDetails({ cinematographer }) },
-    { label: 'Production company', value: project.productionCompany ?? '', save: (productionCompany) => saveDetails({ productionCompany }) },
+    { label: t('overview.director'), value: project.director ?? '', save: (director) => saveDetails({ director }) },
+    { label: t('overview.cinematographer'), value: project.cinematographer ?? '', save: (cinematographer) => saveDetails({ cinematographer }) },
+    { label: t('overview.productionCompany'), value: project.productionCompany ?? '', save: (productionCompany) => saveDetails({ productionCompany }) },
     {
-      label: 'Client',
+      label: t('overview.client'),
       value: project.brief?.client ?? '',
       save: (name) => runCommand(setProjectSectionCommand, { sections: { brief: { ...project.brief, client: name } }, description: 'Edit client' }, { domain: 'project' }),
     },
@@ -92,7 +104,7 @@ export const OverviewPanel: React.FC = () => {
       const { assetId } = await storeImageAsset(file, { maxSize: 1920, source: 'project cover' });
       setCover(assetId, 'Set cover image');
     } catch (error) {
-      await notice({ title: 'Image not added', message: error instanceof Error ? error.message : 'That image could not be read.' });
+      await notice({ title: t('overview.imageNotAdded'), message: error instanceof Error ? error.message : t('overview.imageUnreadable') });
     } finally {
       setBusy(false);
     }
@@ -121,7 +133,7 @@ export const OverviewPanel: React.FC = () => {
     >
       <div className="@container mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:px-6 sm:py-5">
         <section
-          aria-label="Cover and summary"
+          aria-label={t('overview.coverAndSummary')}
           className="grid overflow-hidden rounded-3xl border border-line bg-surface shadow-sm @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"
         >
           <div
@@ -132,33 +144,33 @@ export const OverviewPanel: React.FC = () => {
           >
             <ProjectImage
               imageRef={project.coverImageId}
-              alt={`Cover for ${project.title}`}
+              alt={t('overview.coverFor', { title: project.title })}
               className="absolute inset-0 size-full object-cover"
               fallback={(
                 <button type="button" onClick={() => fileRef.current?.click()} className="group absolute inset-0 flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-indigo-500/25 via-violet-500/10 to-emerald-500/15 p-4 text-center text-ink-muted hover:from-indigo-500/35">
                   <span className="grid size-12 place-items-center rounded-2xl bg-surface shadow-sm group-hover:scale-105 motion-safe:transition-transform">
                     <ImagePlus className="size-6 text-accent-ink" aria-hidden="true" />
                   </span>
-                  <span className="text-sm font-semibold text-ink">Add a cover image</span>
-                  <span className="text-xs">Click, drop a file or paste</span>
+                  <span className="text-sm font-semibold text-ink">{t('overview.addCoverImage')}</span>
+                  <span className="text-xs">{t('overview.addCoverHint')}</span>
                 </button>
               )}
             />
             {project.coverImageId && (
               <div className="absolute bottom-3 left-3 flex gap-1.5">
-                <button type="button" className={overlayButton} onClick={() => fileRef.current?.click()}><ImagePlus className="size-3.5" /> Change image</button>
-                <button type="button" className={overlayButton} aria-label="Remove cover image" title="Remove cover image" onClick={() => setCover(undefined, 'Remove cover image')}><X className="size-3.5" /></button>
+                <button type="button" className={overlayButton} onClick={() => fileRef.current?.click()}><ImagePlus className="size-3.5" /> {t('overview.changeImage')}</button>
+                <button type="button" className={overlayButton} aria-label={t('overview.removeCoverImage')} title={t('overview.removeCoverImage')} onClick={() => setCover(undefined, 'Remove cover image')}><X className="size-3.5" /></button>
               </div>
             )}
-            {busy && <p role="status" className="absolute inset-x-0 top-0 bg-surface p-1 text-center text-xs">Adding image…</p>}
+            {busy && <p role="status" className="absolute inset-x-0 top-0 bg-surface p-1 text-center text-xs">{t('overview.addingImage')}</p>}
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => { void addCover(event.target.files?.[0]); event.target.value = ''; }} />
           </div>
 
           <div className="flex min-w-0 flex-col gap-3 p-5 @3xl:p-6">
             <header className="flex flex-wrap items-center gap-2">
               <select
-                aria-label="Project type"
-                title="Changes wording and suggested steps only. Every workspace stays available."
+                aria-label={t('overview.projectType')}
+                title={t('overview.projectTypeTitle')}
                 value={project.projectType ?? 'fiction'}
                 onChange={(event) => {
                   const type = PROJECT_TYPES.find((item) => item.id === event.target.value)?.id;
@@ -171,12 +183,12 @@ export const OverviewPanel: React.FC = () => {
                 }}
                 className="rounded-full border border-line-strong bg-field px-3 py-1 text-xs font-semibold text-ink"
               >
-                {PROJECT_TYPES.map((type) => <option key={type.id} value={type.id}>{type.label}</option>)}
+                {PROJECT_TYPES.map((type) => <option key={type.id} value={type.id}>{t(`projectType.${type.id}` as I18nKey)}</option>)}
               </select>
-              <div role="toolbar" aria-label="Share and print" className="ml-auto flex gap-1.5">
+              <div role="toolbar" aria-label={t('overview.shareAndPrint')} className="ml-auto flex gap-1.5">
                 <div ref={shareMenu} className="relative">
                   <button type="button" className={toolButton} aria-expanded={sharing} onClick={() => setSharing(!sharing)}>
-                    <Share2 className="size-3.5" aria-hidden="true" /> Share
+                    <Share2 className="size-3.5" aria-hidden="true" /> {t('overview.share')}
                   </button>
                   {sharing && (
                     <div className="absolute right-0 top-full z-30 mt-1 w-80 max-w-[85vw] rounded-lg border border-line bg-surface p-3 shadow-xl">
@@ -185,17 +197,17 @@ export const OverviewPanel: React.FC = () => {
                   )}
                 </div>
                 <button type="button" className={toolButton} onClick={() => openExportModal()}>
-                  <Printer className="size-3.5" aria-hidden="true" /> Print
+                  <Printer className="size-3.5" aria-hidden="true" /> {t('overview.print')}
                 </button>
               </div>
             </header>
 
-            <h2 className="sr-only">{project.title || 'Untitled production'}</h2>
+            <h2 className="sr-only">{project.title || t('overview.untitledProduction')}</h2>
             <input
               key={`title:${project.id}:${project.title}`}
               defaultValue={project.title}
-              aria-label="Production name"
-              placeholder="Name your production"
+              aria-label={t('overview.productionName')}
+              placeholder={t('overview.nameYourProduction')}
               onBlur={(event) => saveDetail({ title: event.target.value.trim() || project.title }, project.title, event.target)}
               onKeyDown={commitOnEnter}
               className={`${inlineField} text-3xl font-bold tracking-tight`}
@@ -207,20 +219,20 @@ export const OverviewPanel: React.FC = () => {
                 key={`${project.id}:${headline}`}
                 defaultValue={headline}
                 rows={2}
-                placeholder={client ? 'The one thing the audience should take away' : 'The story in one sentence'}
+                placeholder={client ? t('overview.keyMessagePlaceholder') : t('overview.loglinePlaceholder')}
                 onBlur={(event) => saveHeadline(event.target.value)}
                 className="-mx-2 mt-0.5 block max-h-40 w-full resize-none rounded-lg border border-transparent bg-transparent px-2 py-1 font-serif text-xl leading-snug text-ink field-sizing-content placeholder:italic placeholder:text-ink-muted hover:border-line focus:border-line-strong focus:bg-field"
               />
             </label>
 
-            <div role="group" aria-label="Production details" className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <div role="group" aria-label={t('overview.productionDetails')} className="grid grid-cols-2 gap-x-4 gap-y-2">
               {details.map((detail) => (
                 <label key={detail.label} className="block min-w-0">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">{detail.label}</span>
                   <input
                     key={`${project.id}:${detail.value}`}
                     defaultValue={detail.value}
-                    placeholder="Add…"
+                    placeholder={t('overview.addPlaceholder')}
                     onBlur={(event) => { if (event.target.value !== detail.value) detail.save(event.target.value); }}
                     onKeyDown={commitOnEnter}
                     className={`${inlineField} text-sm font-semibold`}
@@ -242,23 +254,23 @@ export const OverviewPanel: React.FC = () => {
             <div className="mt-auto flex flex-wrap items-center gap-3 pt-2">
               {next ? (
                 <button type="button" onClick={() => setActiveRightTab(next.tab)} className="flex items-center gap-2 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-accent-hover">
-                  Your next step: {next.action} <ArrowRight className="size-4" aria-hidden="true" />
+                  {t('overview.nextStepAction', { action: overviewStageAction(t, lang, next) })} <ArrowRight className="size-4" aria-hidden="true" />
                 </button>
               ) : (
                 <p className="flex items-center gap-2 text-sm font-semibold">
                   <Check className="size-4 text-emerald-500" aria-hidden="true" />
-                  {allDone ? 'Every stage is done.' : 'Nothing is waiting on you here.'}
+                  {allDone ? t('overview.everyStageDone') : t('overview.nothingWaiting')}
                 </p>
               )}
               <button type="button" onClick={() => setActiveRightTab('inspector')} className="flex items-center gap-2 rounded-xl border border-line-strong px-4 py-2.5 text-sm font-semibold hover:bg-surface-hover">
-                <PencilRuler className="size-4 text-accent-ink" aria-hidden="true" /> Open floor plan
+                <PencilRuler className="size-4 text-accent-ink" aria-hidden="true" /> {t('overview.openFloorPlan')}
               </button>
             </div>
           </div>
         </section>
 
-        <section aria-label="Where you are">
-          <h3 className="mb-2 text-base font-semibold">Where you are</h3>
+        <section aria-label={t('overview.whereYouAre')}>
+          <h3 className="mb-2 text-base font-semibold">{t('overview.whereYouAre')}</h3>
           <ol className="grid grid-cols-1 gap-4 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-5">
             {overview.stages.map((stage, index) => {
               const Icon = stageIcons[stage.id];
@@ -277,16 +289,16 @@ export const OverviewPanel: React.FC = () => {
                         {done ? <Check className="size-4" aria-hidden="true" /> : index + 1}
                       </span>
                       <span className={`text-[10px] font-bold uppercase tracking-wider ${isNext ? 'text-accent-ink' : 'text-ink-muted'}`}>
-                        {isNext ? 'Next step' : done ? 'Done' : 'Later'}
+                        {isNext ? t('overview.nextStep') : done ? t('overview.done') : t('overview.later')}
                       </span>
                     </span>
-                    <span className="flex items-center gap-1.5 text-sm font-semibold"><Icon className="size-4 text-accent-ink" aria-hidden="true" /> {stage.title}</span>
-                    <span className="text-xs text-ink-muted">{stage.detail}</span>
-                    <span role="progressbar" aria-label={`${stage.title} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(stage.progress * 100)} className="mt-auto block h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+                    <span className="flex items-center gap-1.5 text-sm font-semibold"><Icon className="size-4 text-accent-ink" aria-hidden="true" /> {stage.id === 'schedule' && client ? t('overview.stage.shootPlan') : t(STAGE_TITLE_KEYS[stage.id])}</span>
+                    <span className="text-xs text-ink-muted">{overviewStageDetail(t, lang, stage)}</span>
+                    <span role="progressbar" aria-label={t('overview.stageProgress', { title: stage.id === 'schedule' && client ? t('overview.stage.shootPlan') : t(STAGE_TITLE_KEYS[stage.id]) })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(stage.progress * 100)} className="mt-auto block h-1.5 overflow-hidden rounded-full bg-surface-sunken">
                       <span className={`block h-full rounded-full ${done ? 'bg-emerald-500' : 'bg-accent'}`} style={{ width: `${stage.progress * 100}%` }} />
                     </span>
                     <span className="flex items-center gap-1 text-xs font-semibold text-accent-ink">
-                      {stage.action} <ArrowRight className="size-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                      {overviewStageAction(t, lang, stage)} <ArrowRight className="size-3.5 motion-safe:transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </span>
                   </button>
                   {index < overview.stages.length - 1 && <ChevronRight aria-hidden="true" className="absolute -right-4 top-1/2 hidden size-4 -translate-y-1/2 text-ink-muted @5xl:block" />}
@@ -297,17 +309,17 @@ export const OverviewPanel: React.FC = () => {
         </section>
 
         {frames.length > 0 && (
-          <section aria-label="Storyboard frames">
+          <section aria-label={t('overview.storyboardFrames')}>
             <div className="mb-2 flex items-baseline justify-between gap-2">
-              <h3 className="text-base font-semibold">Storyboard</h3>
-              <button type="button" className="text-xs font-semibold text-accent-ink hover:underline" onClick={() => setActiveRightTab('storyboard')}>Open storyboard</button>
+              <h3 className="text-base font-semibold">{t('workspace.storyboard')}</h3>
+              <button type="button" className="text-xs font-semibold text-accent-ink hover:underline" onClick={() => setActiveRightTab('storyboard')}>{t('overview.openStoryboard')}</button>
             </div>
             <ul className="grid grid-cols-3 gap-3 @3xl:grid-cols-6">
               {frames.map((frame, index) => (
                 <li key={frame.id} className={index > 2 ? 'hidden @3xl:block' : ''}>
                   <button type="button" onClick={() => setActiveRightTab('storyboard')} className="group block w-full text-left">
                     <span className="block aspect-video overflow-hidden rounded-xl border border-line bg-surface">
-                      <ProjectImage imageRef={frame.image} alt={`Frame for shot ${frame.label}`} className="size-full object-cover motion-safe:transition-transform group-hover:scale-105" />
+                      <ProjectImage imageRef={frame.image} alt={t('overview.frameForShot', { label: frame.label })} className="size-full object-cover motion-safe:transition-transform group-hover:scale-105" />
                     </span>
                     <span className="mt-1 block truncate text-[11px] text-ink-muted"><span className="font-semibold text-ink">{frame.label}</span> {frame.name}</span>
                   </button>

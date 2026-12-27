@@ -7,20 +7,29 @@ import { writingSurfaceStyle } from './WritingReadView';
 import type { CoverStyle } from '../../domain/productionWriting/coverPresentation';
 import { CoverPaper } from './CoverPaper';
 import type { PhotoCoverPageLayout } from './PhotoCoverEditor';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
-const tools = [
-  { title: 'Paragraph', icon: Pilcrow, command: 'formatBlock', value: 'p' },
-  { title: 'Heading', icon: Heading1, command: 'formatBlock', value: 'h1' },
-  { title: 'Subheading', icon: Heading2, command: 'formatBlock', value: 'h2' },
-  { title: 'Bold', icon: Bold, command: 'bold' },
-  { title: 'Italic', icon: Italic, command: 'italic' },
-  { title: 'Underline', icon: Underline, command: 'underline' },
-  { title: 'Bulleted list', icon: List, command: 'insertUnorderedList' },
-  { title: 'Numbered list', icon: ListOrdered, command: 'insertOrderedList' },
-  { title: 'Align left', icon: AlignLeft, command: 'justifyLeft' },
-  { title: 'Align center', icon: AlignCenter, command: 'justifyCenter' },
-  { title: 'Align right', icon: AlignRight, command: 'justifyRight' },
+const tools: Array<{ titleKey: I18nKey; icon: typeof Pilcrow; command: string; value?: string }> = [
+  { titleKey: 'writing.tool.paragraph', icon: Pilcrow, command: 'formatBlock', value: 'p' },
+  { titleKey: 'writing.tool.heading', icon: Heading1, command: 'formatBlock', value: 'h1' },
+  { titleKey: 'writing.tool.subheading', icon: Heading2, command: 'formatBlock', value: 'h2' },
+  { titleKey: 'writing.tool.bold', icon: Bold, command: 'bold' },
+  { titleKey: 'writing.tool.italic', icon: Italic, command: 'italic' },
+  { titleKey: 'writing.tool.underline', icon: Underline, command: 'underline' },
+  { titleKey: 'writing.tool.bulletedList', icon: List, command: 'insertUnorderedList' },
+  { titleKey: 'writing.tool.numberedList', icon: ListOrdered, command: 'insertOrderedList' },
+  { titleKey: 'writing.tool.alignLeft', icon: AlignLeft, command: 'justifyLeft' },
+  { titleKey: 'writing.tool.alignCenter', icon: AlignCenter, command: 'justifyCenter' },
+  { titleKey: 'writing.tool.alignRight', icon: AlignRight, command: 'justifyRight' },
 ];
+
+/** Display names for domain writing fonts; stored values stay untouched. */
+const FONT_LABEL_KEYS: Record<WritingFont, I18nKey> = {
+  sans: 'writing.font.sans',
+  serif: 'writing.font.serif',
+  mono: 'writing.font.mono',
+};
 
 export function WritingEditor({ kind, productionTitle, blocks, font, coverStyle, logo, photoToolbar, coverPicture, photoLayout, onFontChange, onChange, onFinish }: {
   kind: WritingKind;
@@ -36,6 +45,7 @@ export function WritingEditor({ kind, productionTitle, blocks, font, coverStyle,
   onChange: (blocks: WritingBlock[]) => void;
   onFinish: () => void;
 }) {
+  const { t } = useLanguage();
   const surface = useRef<HTMLDivElement>(null);
   const applied = useRef<WritingBlock[] | null>(null);
   const selection = useRef<Range | null>(null);
@@ -111,42 +121,42 @@ export function WritingEditor({ kind, productionTitle, blocks, font, coverStyle,
   const fitPage = photoLayout?.editingFrame;
   return <>
     {photoToolbar}
-    <div role="group" aria-label="Text formatting" className="writing-format flex flex-wrap gap-1 border-b border-line bg-surface px-4 py-2 print:hidden">
-      <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium">Document font
+    <div role="group" aria-label={t('writing.textFormatting')} className="writing-format flex flex-wrap gap-1 border-b border-line bg-surface px-4 py-2 print:hidden">
+      <label className="mr-2 inline-flex items-center gap-2 text-xs font-medium">{t('writing.documentFont')}
         <select value={font} onChange={(event) => {
           if (isWritingFont(event.target.value)) onFontChange(event.target.value);
         }} className="rounded border border-line bg-field px-2 py-1.5">
-          {Object.entries(WRITING_FONTS).map(([id, choice]) => <option key={id} value={id}>{choice.name}</option>)}
+          {Object.entries(WRITING_FONTS).map(([id]) => <option key={id} value={id}>{t(FONT_LABEL_KEYS[id as WritingFont])}</option>)}
         </select>
       </label>
-      {tools.map(({ title, icon: Icon, command, value }) => (
-        <button key={title} type="button" aria-label={title} title={title}
+      {tools.map(({ titleKey, icon: Icon, command, value }) => (
+        <button key={titleKey} type="button" aria-label={t(titleKey)} title={t(titleKey)}
           disabled={!!embedded.selected && !command.startsWith('justify')}
           onPointerDown={(event) => event.preventDefault()} onClick={() => apply(command, value)}
           className="rounded-md p-2 text-ink hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-accent">
           <Icon size={17} aria-hidden="true" />
         </button>
       ))}
-      <input ref={imageInput} type="file" accept="image/*" aria-label="Choose an image"
+      <input ref={imageInput} type="file" accept="image/*" aria-label={t('writing.chooseImage')}
         className="hidden" onChange={(event) => {
           const file = event.currentTarget.files?.[0];
           event.currentTarget.value = '';
           if (file) void embedded.upload(file);
         }} />
-      <button type="button" aria-label="Insert image" disabled={embedded.busy} onClick={() => imageInput.current?.click()}
+      <button type="button" aria-label={t('writing.insertImage')} disabled={embedded.busy} onClick={() => imageInput.current?.click()}
         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-surface-hover disabled:opacity-45">
-        <ImagePlus size={16} aria-hidden="true" /> {embedded.busy ? 'Adding image…' : 'Image'}
+        <ImagePlus size={16} aria-hidden="true" /> {embedded.busy ? t('writing.addingImage') : t('writing.image')}
       </button>
-      <button type="button" aria-label="Insert table" onClick={embedded.addTable}
+      <button type="button" aria-label={t('writing.insertTable')} onClick={embedded.addTable}
         className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium hover:bg-surface-hover">
-        <Table2 size={16} aria-hidden="true" /> Table
+        <Table2 size={16} aria-hidden="true" /> {t('writing.table')}
       </button>
       {embedded.selected?.kind === 'table' && <>
-        <button type="button" onClick={() => embedded.addTableCells('row')} className="rounded px-2 py-1 text-xs hover:bg-surface-hover">Add row</button>
-        <button type="button" onClick={() => embedded.addTableCells('column')} className="rounded px-2 py-1 text-xs hover:bg-surface-hover">Add column</button>
+        <button type="button" onClick={() => embedded.addTableCells('row')} className="rounded px-2 py-1 text-xs hover:bg-surface-hover">{t('writing.addRow')}</button>
+        <button type="button" onClick={() => embedded.addTableCells('column')} className="rounded px-2 py-1 text-xs hover:bg-surface-hover">{t('writing.addColumn')}</button>
       </>}
       {embedded.selected && <button type="button" onClick={embedded.remove} className="rounded px-2 py-1 text-xs text-rose-700 hover:bg-surface-hover">
-        Remove {embedded.selected.kind}
+        {t('writing.removeBlock', { kind: t(embedded.selected.kind === 'image' ? 'writing.blockKind.image' : 'writing.blockKind.table') })}
       </button>}
     </div>
     {embedded.error && <p role="alert" className="border-b border-line px-4 py-2 text-sm text-rose-700">{embedded.error}</p>}

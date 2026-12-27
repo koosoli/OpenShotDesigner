@@ -11,6 +11,7 @@ import {
   timelineBoundsFor,
   todayIso,
 } from '../../domain/scheduling';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /** Per-line clip palette; index 0 is the default for new lines. */
 export const EVENT_COLOR_SWATCHES = [
@@ -24,8 +25,13 @@ export const EVENT_COLOR_SWATCHES = [
   '#14b8a6',
 ];
 const DEFAULT_EVENT_COLOR = EVENT_COLOR_SWATCHES[0];
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short', timeZone: 'UTC' });
-const monthDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const dateFormatters = (lang: string) => {
+  const locale = lang === 'zh' ? 'zh-CN' : lang === 'de' ? 'de' : undefined;
+  return {
+    weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
+    monthDay: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', timeZone: 'UTC' }),
+  };
+};
 const timelineGrid = 'grid grid-cols-[218px_minmax(0,1fr)]';
 
 type ClipMode = 'move' | 'resize-start' | 'resize-end';
@@ -67,6 +73,8 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
   onDeleteEvent,
   onUpdateDay,
 }) => {
+  const { t, lang } = useLanguage();
+  const { weekday, monthDay } = useMemo(() => dateFormatters(lang), [lang]);
   const laneRef = useRef<HTMLDivElement | null>(null);
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   // Live preview dates for the clip being dragged; committed on release.
@@ -195,7 +203,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
 
   const renderLaneHeader = () => (
     <div className={`${timelineGrid} border-b border-line bg-surface-muted text-ink`}>
-      <div className="sticky left-0 z-10 flex items-center bg-surface-muted px-3 text-xs font-semibold">Production timeline</div>
+      <div className="sticky left-0 z-10 flex items-center bg-surface-muted px-3 text-xs font-semibold">{t('schedule.productionTimeline')}</div>
       <div ref={laneRef} className="flex">
         {dateColumns.map(({ iso, weekend, date }) => (
           <div key={iso} className={`min-w-0 flex-1 border-l border-line-strong px-2 py-1.5 ${weekend ? 'bg-surface-sunken' : ''}`}>
@@ -216,7 +224,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
           <div
             className="absolute inset-y-0 w-px bg-cyan-400/70"
             style={{ left: `${((todayIsoNumber as number) - bounds.start) * pctPerDay}%` }}
-            title="Today"
+            title={t('schedule.today')}
           />
         )}
         {lane}
@@ -231,7 +239,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
 
         {!effectiveEvents.length && !effectiveDays.length && (
           <div className={`py-12 text-center text-[10px] ${mutedText}`}>
-            Add a milestone above or your first shooting day — both appear here as draggable clips.
+            {t('schedule.addAMilestoneAboveOrYourFirst')}
           </div>
         )}
 
@@ -252,13 +260,13 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
               </div>
               <input
                 type="color"
-                aria-label={`Color for ${event.title}`}
-                title="Line color"
+                aria-label={t('schedule.colorForTitle', { title: event.title })}
+                title={t('schedule.lineColor')}
                 value={color}
                 onChange={(e) => onUpdateEvent(event.id, { color: e.target.value })}
                 className="w-4 h-4 p-0 border-0 rounded-full cursor-pointer bg-transparent shrink-0"
               />
-              <button onClick={() => onDeleteEvent(event.id)} className={`${mutedText} hover:text-red-500 shrink-0`} title="Delete line" aria-label="Delete line">
+              <button onClick={() => onDeleteEvent(event.id)} className={`${mutedText} hover:text-red-500 shrink-0`} title={t('script.deleteLine')} aria-label={t('script.deleteLine')}>
                 <Trash2 className="w-3 h-3" />
               </button>
             </>,
@@ -266,7 +274,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={`${event.title}: drag to move, drag edges to resize`}
+                aria-label={t('schedule.titleDragToMoveDragEdgesTo', { title: event.title })}
                 onPointerDown={startDrag('event', event.id, 'move')}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowLeft') onUpdateEvent(event.id, shiftClipSpan(event, e.shiftKey ? -7 : -1, 'move'));
@@ -280,13 +288,13 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
                 <span
                   onPointerDown={startDrag('event', event.id, 'resize-start')}
                   className="absolute inset-y-0 left-0 w-1.5 cursor-ew-resize hover:bg-white/50 rounded-l"
-                  title="Drag start"
+                  title={t('schedule.dragStart')}
                 />
                 <span className="px-2 py-1 rounded bg-black/60 truncate pointer-events-none">{event.title}</span>
                 <span
                   onPointerDown={startDrag('event', event.id, 'resize-end')}
                   className="absolute inset-y-0 right-0 w-1.5 cursor-ew-resize hover:bg-white/50 rounded-r"
-                  title="Drag end"
+                  title={t('schedule.dragEnd')}
                 />
               </div>
             )
@@ -294,7 +302,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
         })}
         {!effectiveEvents.length && effectiveDays.length > 0 && (
           <div className={`px-3 py-2 text-[10px] uppercase tracking-wider border-b ${mutedText} border-line`}>
-            No milestone lines yet — phases you add appear above the shoot days.
+            {t('schedule.noMilestoneLinesYetPhasesYouAdd')}
           </div>
         )}
 
@@ -307,14 +315,14 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
             day.id,
             <>
               <div className="w-6 h-6 rounded bg-cyan-500 text-slate-950 flex flex-col items-center justify-center leading-none shrink-0">
-                <span className="text-[6px] font-black uppercase">Day</span>
+                <span className="text-[6px] font-black uppercase">{t('schedule.day')}</span>
                 <span className="text-[10px] font-black">{index + 1}</span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-[10px] font-black truncate">{day.name}</div>
                 <div className="flex flex-wrap gap-x-2 text-[10px] tabular-nums text-ink-muted">
-                  <span>Start <strong className="text-ink">{start}</strong></span>
-                  <span>Wrap <strong className="text-ink">{wrap}{nextDay ? ' (+1 day)' : ''}</strong></span>
+                  <span>{t('schedule.start')} <strong className="text-ink">{start}</strong></span>
+                  <span>{t('schedule.wrap')} <strong className="text-ink">{wrap}{nextDay ? t('schedule.1Day') : ''}</strong></span>
                 </div>
               </div>
             </>,
@@ -322,7 +330,7 @@ export const TimelineCalendar: React.FC<TimelineCalendarProps> = ({
               <div
                 role="button"
                 tabIndex={0}
-                aria-label={`${day.name}: start ${start}, wrap ${wrap}${nextDay ? ' next day' : ''}. Drag to change its date`}
+                aria-label={t('schedule.nameStartStartWrapWrapNextDrag', { name: day.name, start, wrap, next: nextDay ? t('schedule.nextDay') : '' })}
                 onPointerDown={startDrag('day', day.id, 'move')}
                 onKeyDown={(e) => {
                   if (!day.date) return;

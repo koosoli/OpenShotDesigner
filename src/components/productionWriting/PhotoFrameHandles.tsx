@@ -1,5 +1,14 @@
 import { useRef, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { movePhotoFrame, resizePhotoFrame, type PhotoFrame, type PhotoFrameCorner } from '../../domain/productionWriting/photoFrame';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const CORNER_LABEL_KEYS: Record<string, I18nKey> = {
+  'top left': 'writing.corner.topLeft',
+  'top right': 'writing.corner.topRight',
+  'bottom left': 'writing.corner.bottomLeft',
+  'bottom right': 'writing.corner.bottomRight',
+};
 
 type Handle = 'move' | PhotoFrameCorner;
 const corners = [
@@ -18,6 +27,7 @@ export function PhotoFrameHandles({ page, frame, onPreview, onCommit }: {
   onPreview: (frame: PhotoFrame | undefined) => void;
   onCommit: (frame: PhotoFrame) => void;
 }) {
+  const { t } = useLanguage();
   const gesture = useRef<{ handle: Handle; frame: PhotoFrame; x: number; y: number; width: number; height: number } | undefined>(undefined);
   const pending = useRef<PhotoFrame | undefined>(undefined);
   const start = (handle: Handle, event: PointerEvent<HTMLButtonElement>) => {
@@ -54,11 +64,11 @@ export function PhotoFrameHandles({ page, frame, onPreview, onCommit }: {
     onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => nudge(handle, event),
   });
   return <>
-    <button type="button" aria-label="Move photo frame" title="Drag to move the photo frame"
+    <button type="button" aria-label={t('writing.movePhotoFrame')} title={t('writing.dragMoveFrame')}
       className="absolute inset-0 touch-none cursor-move border-2 border-sky-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
       {...bind('move')} />
-    {corners.map(([corner, position]) => <button key={corner} type="button" aria-label={`Resize photo frame from ${corner}`}
-      title={`Drag to resize from ${corner}`} className={`absolute z-10 size-5 touch-none rounded-sm border-2 border-sky-600 bg-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-800 ${position}`}
+    {corners.map(([corner, position]) => <button key={corner} type="button" aria-label={t('writing.resizeFrameFrom', { corner: t(CORNER_LABEL_KEYS[corner]) })}
+      title={t('writing.dragResizeFrom', { corner: t(CORNER_LABEL_KEYS[corner]) })} className={`absolute z-10 size-5 touch-none rounded-sm border-2 border-sky-600 bg-white shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-800 ${position}`}
       {...bind(corner)} />)}
   </>;
 }

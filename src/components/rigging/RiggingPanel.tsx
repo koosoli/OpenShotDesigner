@@ -24,7 +24,6 @@ import { createId } from '../../domain/ids';
 import { searchFixtureProfiles } from '../../domain/fixtures';
 import type { LightElement } from '../../types';
 import {
-  SAFETY_DISCLAIMER,
   calculateTrussLoad,
   detachLoadFromProfile,
   evaluateTrussCapacity,
@@ -53,16 +52,11 @@ import {
   upsertTrussElementCommand,
   setRiggingAssumptionsCommand,
 } from '../../domain/commands';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey, I18nParams } from '../../i18n/dictionary';
 
 const GEOMETRY_ORDER = ['box', 'triangle', 'ladder', 'other'] as const;
 type TrussGeometry = (typeof GEOMETRY_ORDER)[number];
-const GEOMETRY_LABELS: Record<TrussGeometry, string> = {
-  box: 'Box',
-  triangle: 'Triangle',
-  ladder: 'Ladder',
-  other: 'Other',
-};
-
 const RIGGING_KIND_ORDER: RiggingItemKind[] = [
   'motor',
   'hang_point',
@@ -72,16 +66,6 @@ const RIGGING_KIND_ORDER: RiggingItemKind[] = [
   'bridle',
   'note',
 ];
-const RIGGING_KIND_LABELS: Record<RiggingItemKind, string> = {
-  motor: 'Motor',
-  hang_point: 'Hang point',
-  drop: 'Drop',
-  clamp: 'Clamp',
-  safety: 'Safety',
-  bridle: 'Bridle',
-  note: 'Note',
-};
-
 /**
  * The two sources an operator can claim for a weight they typed. `'profile'`
  * is deliberately absent: it means "read from the fixture catalogue", and the
@@ -110,22 +94,28 @@ const parseOptionalNumber = (raw: string): number | undefined => {
 const formatKg = (kg: number): string => `${Number(kg.toFixed(2))} kg`;
 
 /** Why there is no verdict matters as much as the verdict, so it is spelled out. */
-const capacityText = (capacity: TrussCapacityVerdict): string => {
+const capacityText = (
+  t: (key: I18nKey, params?: I18nParams) => string,
+  capacity: TrussCapacityVerdict,
+): string => {
   const percent =
     capacity.utilization === null ? '—' : `${Math.round(capacity.utilization * 100)}%`;
   const rated = capacity.capacityKg === null ? '—' : formatKg(capacity.capacityKg);
   if (capacity.verdict === 'over') {
-    return `Over capacity — ${percent} of ${rated} rated`;
+    return t('rigging.capacityOver', { percent, rated });
   }
   if (capacity.verdict === 'within') {
-    return `Within capacity — ${percent} of ${rated} rated`;
+    return t('rigging.capacityWithin', { percent, rated });
   }
-  if (capacity.pointCount === 0) return 'No capacity check — no motors or hang points on this run';
+  if (capacity.pointCount === 0) return t('rigging.capacityNoPoints');
   if (capacity.unknownCapacityPointCount > 0) {
-    return `No capacity check — ${capacity.unknownCapacityPointCount} of ${capacity.pointCount} rigging points unrated`;
+    return t('rigging.capacityUnrated', {
+      unrated: capacity.unknownCapacityPointCount,
+      total: capacity.pointCount,
+    });
   }
-  if (capacity.verdict === 'unknown') return 'No capacity check — one or more planned load weights are unknown';
-  return 'No capacity check — planned load unknown';
+  if (capacity.verdict === 'unknown') return t('rigging.capacityUnknownWeights');
+  return t('rigging.capacityUnknownLoad');
 };
 
 /** Two built-in starter profiles, clearly labeled generic (plan §11.3). */
@@ -149,6 +139,7 @@ const makeStarterProfiles = (): TrussProfile[] => [
 ];
 
 export const RiggingPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, activeSetup } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
   // The bundled fixture snapshot arrives asynchronously and an online refresh
@@ -190,9 +181,9 @@ export const RiggingPanel: React.FC = () => {
   useEffect(() => {
     if (project.trussProfiles === undefined) {
       // Seeding is not an edit: kept out of undo history.
-      runCommand(setTrussProfilesCommand, { update: () => makeStarterProfiles(), description: 'Add starter truss profiles' }, { record: false });
+      runCommand(setTrussProfilesCommand, { update: () => makeStarterProfiles(), description: t('opsTech.rigging.cmdAddStarterProfiles') }, { record: false });
     }
-  }, [project.trussProfiles, runCommand]);
+  }, [project.trussProfiles, runCommand, t]);
 
   /**
    * Hardware weight assumptions, stored on the project.
@@ -248,23 +239,23 @@ export const RiggingPanel: React.FC = () => {
   const addProfile = () => {
     mutateProfiles(
       (prev) => [...prev, { id: createId('trussprof'), geometry: 'box' }],
-      'Add truss profile',
+      t('opsTech.rigging.cmdAddProfile'),
     );
   };
 
   const seedStarterProfiles = () => {
-    mutateProfiles(() => makeStarterProfiles(), 'Load starter truss profiles');
+    mutateProfiles(() => makeStarterProfiles(), t('opsTech.rigging.cmdLoadStarterProfiles'));
   };
 
   const updateProfile = (profileId: string, updates: Partial<TrussProfile>) => {
     mutateProfiles(
       (prev) => prev.map((p) => (p.id === profileId ? { ...p, ...updates } : p)),
-      'Edit truss profile',
+      t('opsTech.rigging.cmdEditProfile'),
     );
   };
 
   const removeProfile = (profileId: string) => {
-    mutateProfiles((prev) => prev.filter((p) => p.id !== profileId), 'Remove truss profile');
+    mutateProfiles((prev) => prev.filter((p) => p.id !== profileId), t('opsTech.rigging.cmdRemoveProfile'));
   };
 
   const addElement = () => {
@@ -312,7 +303,7 @@ export const RiggingPanel: React.FC = () => {
         quantity: 1,
         source: 'manual',
       },
-    ], 'Add suspended load');
+    ], t('opsTech.rigging.cmdAddLoad'));
   };
 
   /** Hang a light that is already standing on the plan (see `suspendedLoadFromPlanLight`). */
@@ -320,7 +311,7 @@ export const RiggingPanel: React.FC = () => {
     mutateLoads((prev) => [
       ...prev,
       suspendedLoadFromPlanLight(light, trussElementId, createId('load')),
-    ], 'Hang a plan light on the truss');
+    ], t('opsTech.rigging.cmdHangPlanLight'));
   };
 
   /** Hang a catalogue fixture that nobody has drawn on the plan yet. */
@@ -330,13 +321,13 @@ export const RiggingPanel: React.FC = () => {
     mutateLoads((prev) => [
       ...prev,
       suspendedLoadFromFixtureProfile(profile, trussElementId, createId('load')),
-    ], 'Hang a catalogue fixture on the truss');
+    ], t('opsTech.rigging.cmdHangCatalogueFixture'));
   };
 
   const updateLoad = (loadId: string, updates: Partial<SuspendedLoad>) => {
     mutateLoads((prev) =>
       prev.map((l) => (l.id === loadId ? { ...l, ...updates } : l))
-    , 'Edit suspended load');
+    , t('opsTech.rigging.cmdEditLoad'));
   };
 
   /**
@@ -346,11 +337,11 @@ export const RiggingPanel: React.FC = () => {
   const overrideLoadWeight = (loadId: string) => {
     mutateLoads((prev) =>
       prev.map((l) => (l.id === loadId ? detachLoadFromProfile(l, fixtureLookup) : l))
-    , 'Override load weight');
+    , t('opsTech.rigging.cmdOverrideLoadWeight'));
   };
 
   const removeLoad = (loadId: string) => {
-    mutateLoads((prev) => prev.filter((l) => l.id !== loadId), 'Remove suspended load');
+    mutateLoads((prev) => prev.filter((l) => l.id !== loadId), t('opsTech.rigging.cmdRemoveLoad'));
   };
 
   const addItem = (trussElementId: string) => {
@@ -361,17 +352,17 @@ export const RiggingPanel: React.FC = () => {
         trussElementId,
         kind: 'clamp',
       },
-    ], 'Add rigging hardware');
+    ], t('opsTech.rigging.cmdAddHardware'));
   };
 
   const updateItem = (itemId: string, updates: Partial<RiggingItem>) => {
     mutateItems((prev) =>
       prev.map((i) => (i.id === itemId ? { ...i, ...updates } : i))
-    , 'Edit rigging hardware');
+    , t('opsTech.rigging.cmdEditHardware'));
   };
 
   const removeItem = (itemId: string) => {
-    mutateItems((prev) => prev.filter((i) => i.id !== itemId), 'Remove rigging hardware');
+    mutateItems((prev) => prev.filter((i) => i.id !== itemId), t('opsTech.rigging.cmdRemoveHardware'));
   };
 
   // --- Shared styles (PowerPanel/SchedulePanel conventions) ---
@@ -407,15 +398,27 @@ export const RiggingPanel: React.FC = () => {
     'text-slate-500'
   }`;
 
+  // Stored manufacturer/model stay verbatim in the edit inputs; only the
+  // read-only label maps the built-in generic/sample wording.
+  const displayManufacturer = (manufacturer: string | undefined): string | undefined =>
+    manufacturer === 'Generic' ? t('opsTech.genericManufacturer') : manufacturer;
+  const displayModel = (model: string | undefined): string | undefined =>
+    model === '300 mm box truss, 3 m bay'
+      ? t('opsTech.rigging.modelSampleBoxTruss')
+      : model === 'Generic box 500mm ~1.5kg'
+        ? t('opsTech.rigging.modelGenericBox')
+        : model === 'Generic tri 500mm ~1.2kg'
+          ? t('opsTech.rigging.modelGenericTri')
+          : model;
   const profileLabel = (profile: TrussProfile | undefined): string => {
-    if (!profile) return 'Unknown profile';
-    const bits = [profile.manufacturer, profile.model].filter(Boolean);
-    return bits.length > 0 ? bits.join(' ') : 'Unnamed profile';
+    if (!profile) return t('rigging.unknownProfile');
+    const bits = [displayManufacturer(profile.manufacturer), displayModel(profile.model)].filter(Boolean);
+    return bits.length > 0 ? bits.join(' ') : t('rigging.unnamedProfile');
   };
 
   return (
-    <TechnicalWorkspace title="Rigging" icon={Anchor} subtitle="Set hardware weights, define profiles and review loads on the plan."
-      actions={<PdfExportButton onClick={() => openExportModal('rigging')} title="Download the rigging plot as a PDF" />}>
+    <TechnicalWorkspace title={t('workspace.rigging')} icon={Anchor} subtitle={t('rigging.subtitle')}
+      actions={<PdfExportButton onClick={() => openExportModal('rigging')} title={t('rigging.downloadPdfTitle')} />}>
       {/* Global safety disclaimer (rule 15) — rendered once here and under every load card */}
       <div
         className={`rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed flex items-start gap-2 ${
@@ -423,14 +426,14 @@ export const RiggingPanel: React.FC = () => {
         }`}
       >
         <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-        <p>{SAFETY_DISCLAIMER}</p>
+        <p>{t('opsTech.rigging.disclaimer')}</p>
       </div>
 
       {/* Hardware weight assumptions (rule 13: blank stays unknown, never 0) */}
-      <TechnicalSection title="Weight Assumptions" icon={Info} open>
+      <TechnicalSection title={t('rigging.weightAssumptions')} icon={Info} open>
         <div className="grid @xl/workspace:grid-cols-3 gap-3">
           <label className="flex flex-col gap-0.5">
-            <span className={`text-[10px] ${mutedText}`}>Clamp kg (assumption)</span>
+            <span className={`text-[10px] ${mutedText}`}>{t('rigging.clampKgAssumption')}</span>
             <input
               type="number"
               min={0}
@@ -438,12 +441,12 @@ export const RiggingPanel: React.FC = () => {
               value={loadOptions.clampWeightKg ?? ''}
               onChange={(e) => setAssumption('clampWeightKg', e.target.value)}
               placeholder="—"
-              aria-label="Assumed clamp weight in kg"
+              aria-label={t('rigging.assumedClampWeight')}
               className={inputClass}
             />
           </label>
           <label className="flex flex-col gap-0.5">
-            <span className={`text-[10px] ${mutedText}`}>Safety kg (assumption)</span>
+            <span className={`text-[10px] ${mutedText}`}>{t('rigging.safetyKgAssumption')}</span>
             <input
               type="number"
               min={0}
@@ -451,12 +454,12 @@ export const RiggingPanel: React.FC = () => {
               value={loadOptions.safetyWeightKg ?? ''}
               onChange={(e) => setAssumption('safetyWeightKg', e.target.value)}
               placeholder="—"
-              aria-label="Assumed safety weight in kg"
+              aria-label={t('rigging.assumedSafetyWeight')}
               className={inputClass}
             />
           </label>
           <label className="flex flex-col gap-0.5">
-            <span className={`text-[10px] ${mutedText}`}>Cable allowance kg</span>
+            <span className={`text-[10px] ${mutedText}`}>{t('rigging.cableAllowanceKg')}</span>
             <input
               type="number"
               min={0}
@@ -464,40 +467,37 @@ export const RiggingPanel: React.FC = () => {
               value={loadOptions.cableAllowanceKg ?? ''}
               onChange={(e) => setAssumption('cableAllowanceKg', e.target.value)}
               placeholder="—"
-              aria-label="Cable allowance in kg per truss run"
+              aria-label={t('rigging.cableAllowanceAria')}
               className={inputClass}
             />
           </label>
         </div>
         <p className={`text-[10px] ${mutedText}`}>
-          Per-clamp / per-safety weights are assumptions applied to the clamp and safety
-          item counts below — verify against actual hardware. They are saved with the project
-          and counted in every planned total, here and on the printed plot; a box left blank
-          counts nothing rather than guessing.
+          {t('rigging.assumptionsNote')}
         </p>
       </TechnicalSection>
 
       {/* Truss profiles */}
-      <TechnicalSection title="Truss Profiles" icon={Ruler} count={profiles.length}>
+      <TechnicalSection title={t('rigging.trussProfiles')} icon={Ruler} count={profiles.length}>
           <div className="pt-2 flex items-center justify-end gap-1.5">
             {profiles.length === 0 && (
-              <button onClick={seedStarterProfiles} title="Add the two generic starter profiles" className={secondaryBtnClass}>
+              <button onClick={seedStarterProfiles} title={t('rigging.addStarterTitle')} className={secondaryBtnClass}>
                 <Plus className="w-3.5 h-3.5" />
-                Starter generic profiles
+                {t('rigging.starterProfiles')}
               </button>
             )}
-            <button onClick={addProfile} title="Add truss profile" className={secondaryBtnClass}>
+            <button onClick={addProfile} title={t('rigging.addProfileTitle')} className={secondaryBtnClass}>
               <Plus className="w-3.5 h-3.5" />
-              Profile
+              {t('rigging.profile')}
             </button>
           </div>
         {profiles.length === 0 && (
           <EmptyState
             icon={<Ruler className="w-5 h-5" />}
-            title="No truss profiles yet"
-            action={{ label: 'Add starter profiles', onClick: seedStarterProfiles, icon: <Plus className="w-3.5 h-3.5" /> }}
+            title={t('rigging.noProfilesYet')}
+            action={{ label: t('rigging.addStarterProfiles'), onClick: seedStarterProfiles, icon: <Plus className="w-3.5 h-3.5" /> }}
           >
-            Truss profiles carry the load tables. Add one, then truss runs and hanging loads, to check every span stays within its rating.
+            {t('rigging.noProfilesHint')}
           </EmptyState>
         )}
         <ul className="flex flex-col gap-1.5">
@@ -507,21 +507,21 @@ export const RiggingPanel: React.FC = () => {
                 <input
                   value={profile.model ?? ''}
                   onChange={(e) => updateProfile(profile.id, { model: e.target.value })}
-                  placeholder="Model (e.g. Generic box 500mm ~1.5kg)"
-                  aria-label={`Model for profile ${profile.model || profile.id}`}
+                  placeholder={t('rigging.modelPlaceholder')}
+                  aria-label={t('rigging.modelForProfile', { name: displayModel(profile.model) || profile.id })}
                   className={`${inputClass} font-semibold flex-1 min-w-[100px]`}
                 />
                 <input
                   value={profile.manufacturer ?? ''}
                   onChange={(e) => updateProfile(profile.id, { manufacturer: e.target.value })}
-                  placeholder="Manufacturer"
-                  aria-label={`Manufacturer for profile ${profile.model || profile.id}`}
+                  placeholder={t('rigging.manufacturer')}
+                  aria-label={t('rigging.manufacturerForProfile', { name: displayModel(profile.model) || profile.id })}
                   className={`${inputClass} !w-28 flex-shrink-0`}
                 />
                 <button
                   onClick={() => removeProfile(profile.id)}
-                  title="Remove profile (elements keep working with unknown self-weight)"
-                  aria-label={`Remove profile ${profile.model || profile.id}`}
+                  title={t('rigging.removeProfileTitle')}
+                  aria-label={t('rigging.removeProfileNamed', { name: displayModel(profile.model) || profile.id })}
                   className={`${iconBtnClass} hover:!text-red-500`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -529,24 +529,24 @@ export const RiggingPanel: React.FC = () => {
               </div>
               <div className="grid grid-cols-3 gap-1.5">
                 <label className="flex flex-col gap-0.5">
-                  <span className={`text-[10px] ${mutedText}`}>Geometry</span>
+                  <span className={`text-[10px] ${mutedText}`}>{t('rigging.geometryLabel')}</span>
                   <select
                     value={profile.geometry}
                     onChange={(e) =>
                       updateProfile(profile.id, { geometry: e.target.value as TrussGeometry })
                     }
-                    aria-label={`Geometry for profile ${profile.model || profile.id}`}
+                    aria-label={t('rigging.geometryForProfile', { name: displayModel(profile.model) || profile.id })}
                     className={inputClass}
                   >
                     {GEOMETRY_ORDER.map((g) => (
                       <option key={g} value={g}>
-                        {GEOMETRY_LABELS[g]}
+                        {t(`rigging.geometry.${g}` as I18nKey)}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="flex flex-col gap-0.5">
-                  <span className={`text-[10px] ${mutedText}`}>Length mm</span>
+                  <span className={`text-[10px] ${mutedText}`}>{t('rigging.lengthMm')}</span>
                   <input
                     type="number"
                     min={0}
@@ -555,12 +555,12 @@ export const RiggingPanel: React.FC = () => {
                       updateProfile(profile.id, { lengthMm: parseOptionalNumber(e.target.value) })
                     }
                     placeholder="—"
-                    aria-label={`Length in mm for profile ${profile.model || profile.id}`}
+                    aria-label={t('rigging.lengthForProfile', { name: displayModel(profile.model) || profile.id })}
                     className={inputClass}
                   />
                 </label>
                 <label className="flex flex-col gap-0.5">
-                  <span className={`text-[10px] ${mutedText}`}>Self-weight kg</span>
+                  <span className={`text-[10px] ${mutedText}`}>{t('rigging.selfWeightKg')}</span>
                   <input
                     type="number"
                     min={0}
@@ -569,15 +569,15 @@ export const RiggingPanel: React.FC = () => {
                     onChange={(e) =>
                       updateProfile(profile.id, { selfWeightKg: parseOptionalNumber(e.target.value) })
                     }
-                    placeholder="unknown"
-                    aria-label={`Self-weight in kg for profile ${profile.model || profile.id}`}
+                    placeholder={t('rigging.unknownPlaceholder')}
+                    aria-label={t('rigging.selfWeightForProfile', { name: displayModel(profile.model) || profile.id })}
                     className={inputClass}
                   />
                 </label>
               </div>
               {profile.selfWeightKg === undefined && (
                 <p className={`text-[10px] text-warn`}>
-                  Self-weight unknown — totals for elements on this profile stay unknown.
+                  {t('rigging.selfWeightUnknownNote')}
                 </p>
               )}
             </li>
@@ -586,7 +586,7 @@ export const RiggingPanel: React.FC = () => {
       </TechnicalSection>
 
       {/* Truss elements */}
-      <TechnicalSection title="Truss Elements" icon={Anchor} count={elements.length}>
+      <TechnicalSection title={t('rigging.trussElements')} icon={Anchor} count={elements.length}>
         <div className="pt-2" />
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -595,17 +595,17 @@ export const RiggingPanel: React.FC = () => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') addElement();
             }}
-            placeholder="New element label (e.g. Upstage overhead)"
-            aria-label="New truss element label"
+            placeholder={t('rigging.newElementLabelPlaceholder')}
+            aria-label={t('rigging.newElementLabel')}
             className={`${inputClass} flex-1 min-w-[140px]`}
           />
           <select
             value={newElementProfileId}
             onChange={(e) => setNewElementProfileId(e.target.value)}
-            aria-label="New truss element profile"
+            aria-label={t('rigging.newElementProfile')}
             className={`${inputClass} !w-auto max-w-[180px]`}
           >
-            {profiles.length === 0 && <option value="">No profiles</option>}
+            {profiles.length === 0 && <option value="">{t('rigging.noProfiles')}</option>}
             {profiles.map((p) => (
               <option key={p.id} value={p.id}>
                 {profileLabel(p)}
@@ -617,26 +617,25 @@ export const RiggingPanel: React.FC = () => {
             min={0}
             value={newElementLength}
             onChange={(e) => setNewElementLength(e.target.value)}
-            placeholder="Length mm override"
-            aria-label="New truss element length override in mm"
+            placeholder={t('rigging.lengthOverridePlaceholder')}
+            aria-label={t('rigging.newElementLengthOverride')}
             className={`${inputClass} !w-32`}
           />
           <button
             onClick={addElement}
             disabled={profiles.length === 0}
-            title={profiles.length === 0 ? 'Add a truss profile first' : 'Add truss element'}
+            title={profiles.length === 0 ? t('rigging.addProfileFirst') : t('rigging.addElementTitle')}
             className={primaryBtnClass}
           >
             <Plus className="w-3.5 h-3.5" />
-            Element
+            {t('rigging.element')}
           </button>
         </div>
         <p className={`text-[10px] ${mutedText}`}>
-          Each element is a planned truss section. Canvas placement/drawing for truss is
-          not wired yet — position stays at plan defaults.
+          {t('rigging.elementsNote')}
         </p>
         {elements.length === 0 && (
-          <p className={`text-[11px] ${mutedText}`}>No truss elements yet.</p>
+          <p className={`text-[11px] ${mutedText}`}>{t('rigging.noElementsYet')}</p>
         )}
         <ul className="flex flex-col gap-2">
           {elements.map((element) => {
@@ -653,7 +652,7 @@ export const RiggingPanel: React.FC = () => {
             const capacity = evaluateTrussCapacity(breakdown, items);
             const displayName =
               element.label?.trim() ||
-              (profile ? profileLabel(profile) : 'Truss section');
+              (profile ? profileLabel(profile) : t('rigging.trussSection'));
             const availableLights = sceneLights.filter(
               (light) => !planLightIsOnRun(loads, light.id, element.id),
             );
@@ -670,17 +669,17 @@ export const RiggingPanel: React.FC = () => {
                   <input
                     value={element.label ?? ''}
                     onChange={(e) => updateElement(element.id, { label: e.target.value })}
-                    placeholder="Element label"
-                    aria-label={`Label for truss element ${displayName}`}
+                    placeholder={t('rigging.elementLabel')}
+                    aria-label={t('rigging.labelForElement', { name: displayName })}
                     className={`${inputClass} font-semibold flex-1 min-w-[120px]`}
                   />
                   <select
                     value={element.profileId ?? ''}
                     onChange={(e) => updateElement(element.id, { profileId: e.target.value || undefined })}
-                    aria-label={`Profile for truss element ${displayName}`}
+                    aria-label={t('rigging.profileForElement', { name: displayName })}
                     className={`${inputClass} !w-auto max-w-[170px]`}
                   >
-                    {!profile && <option value="">Unknown profile</option>}
+                    {!profile && <option value="">{t('rigging.unknownProfile')}</option>}
                     {profiles.map((p) => (
                       <option key={p.id} value={p.id}>
                         {profileLabel(p)}
@@ -694,14 +693,14 @@ export const RiggingPanel: React.FC = () => {
                     onChange={(e) =>
                       updateElement(element.id, { lengthOverrideMm: parseOptionalNumber(e.target.value) })
                     }
-                    placeholder="Length mm"
-                    aria-label={`Length override in mm for truss element ${displayName}`}
+                    placeholder={t('rigging.lengthMm')}
+                    aria-label={t('rigging.lengthOverrideForElement', { name: displayName })}
                     className={`${inputClass} !w-28`}
                   />
                   <button
                     onClick={() => removeElement(element.id)}
-                    title="Delete element (its loads and rigging items are removed)"
-                    aria-label={`Delete truss element ${displayName}`}
+                    title={t('rigging.deleteElementTitle')}
+                    aria-label={t('rigging.deleteElementNamed', { name: displayName })}
                     className={`${iconBtnClass} hover:!text-red-500`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -712,17 +711,17 @@ export const RiggingPanel: React.FC = () => {
                 <div className={`rounded-lg border p-2 flex flex-col gap-1.5 ${subCardClass}`}>
                   <div className="flex items-center justify-between gap-2">
                     <h4 className={`text-[11px] font-bold ${headingText}`}>
-                      Suspended loads
+                      {t('rigging.suspendedLoads')}
                       <span className={`${chipClass} ml-1.5`}>{elementLoads.length}</span>
                     </h4>
                     <button
                       onClick={() => addLoad(element.id)}
-                      title="Add suspended load"
-                      aria-label={`Add suspended load to ${displayName}`}
+                      title={t('rigging.addLoadTitle')}
+                      aria-label={t('rigging.addLoadTo', { name: displayName })}
                       className={secondaryBtnClass}
                     >
                       <Plus className="w-3 h-3" />
-                      Load
+                      {t('rigging.load')}
                     </button>
                   </div>
                   {/*
@@ -740,20 +739,20 @@ export const RiggingPanel: React.FC = () => {
                         if (light) addLoadFromPlanLight(element.id, light);
                       }}
                       disabled={availableLights.length === 0}
-                      aria-label={`Add a light from the plan as a load on ${displayName}`}
+                      aria-label={t('rigging.addPlanLightAria', { name: displayName })}
                       className={`${inputClass} !w-auto flex-1 min-w-[150px]`}
                     >
                       <option value="">
                         {sceneLights.length === 0
-                          ? 'No lights on this plan'
+                          ? t('rigging.noLightsOnPlan')
                           : availableLights.length === 0
-                            ? 'Every plan light is already on this run'
-                            : `Add light from plan (${availableLights.length})`}
+                            ? t('rigging.allLightsOnRun')
+                            : t('rigging.addLightFromPlan', { count: availableLights.length })}
                       </option>
                       {availableLights.map((light) => (
                         <option key={light.id} value={light.id}>
                           {planLightLoadLabel(light)}
-                          {light.fixtureProfileId ? '' : ' — no catalogue fixture'}
+                          {light.fixtureProfileId ? '' : t('rigging.noCatalogueFixture')}
                         </option>
                       ))}
                     </select>
@@ -762,8 +761,8 @@ export const RiggingPanel: React.FC = () => {
                       onChange={(e) =>
                         setCatalogueQuery((prev) => ({ ...prev, [element.id]: e.target.value }))
                       }
-                      placeholder="Filter catalogue"
-                      aria-label={`Filter the fixture catalogue for ${displayName}`}
+                      placeholder={t('rigging.filterCatalogue')}
+                      aria-label={t('rigging.filterCatalogueFor', { name: displayName })}
                       className={`${inputClass} !w-32 flex-shrink-0`}
                     />
                     <select
@@ -772,19 +771,19 @@ export const RiggingPanel: React.FC = () => {
                         if (e.target.value) addLoadFromCatalogue(element.id, e.target.value);
                       }}
                       disabled={catalogueMatches.length === 0}
-                      aria-label={`Add a catalogue fixture as a load on ${displayName}`}
+                      aria-label={t('rigging.addCatalogueFixtureAria', { name: displayName })}
                       className={`${inputClass} !w-auto flex-1 min-w-[150px]`}
                     >
                       <option value="">
                         {catalogueMatches.length === 0
-                          ? 'No catalogue match'
-                          : `Add from catalogue (${catalogueTotal})`}
+                          ? t('rigging.noCatalogueMatch')
+                          : t('rigging.addFromCatalogue', { count: catalogueTotal })}
                       </option>
                       {catalogueMatches.map((profile) => (
                         <option key={profile.id} value={profile.id}>
                           {fixtureProfileLabel(profile)}
                           {profile.weightKg === undefined
-                            ? ' — no weight'
+                            ? t('rigging.noWeightSuffix')
                             : ` — ${profile.weightKg} kg`}
                         </option>
                       ))}
@@ -792,13 +791,15 @@ export const RiggingPanel: React.FC = () => {
                   </div>
                   {catalogueTotal > catalogueMatches.length && (
                     <p className={`text-[10px] ${mutedText}`}>
-                      Showing the first {catalogueMatches.length} of {catalogueTotal} catalogue
-                      matches — narrow the filter to reach the rest.
+                      {t('rigging.catalogueTruncated', {
+                        shown: catalogueMatches.length,
+                        total: catalogueTotal,
+                      })}
                     </p>
                   )}
                   {elementLoads.length === 0 && (
                     <p className={`text-[10px] ${mutedText}`}>
-                      No loads attached. Weight left blank counts as unknown.
+                      {t('rigging.noLoadsAttached')}
                     </p>
                   )}
                   <ul className="flex flex-col gap-1.5">
@@ -813,8 +814,8 @@ export const RiggingPanel: React.FC = () => {
                           <input
                             value={load.label}
                             onChange={(e) => updateLoad(load.id, { label: e.target.value })}
-                            placeholder="Fixture / equipment name"
-                            aria-label={`Label for load on ${displayName}`}
+                            placeholder={t('rigging.fixtureNamePlaceholder')}
+                            aria-label={t('rigging.labelForLoad', { name: displayName })}
                             className={`${inputClass} flex-1 min-w-[120px]`}
                           />
                           <input
@@ -826,8 +827,8 @@ export const RiggingPanel: React.FC = () => {
                                 quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
                               })
                             }
-                            placeholder="Qty"
-                            aria-label={`Quantity for load on ${displayName}`}
+                            placeholder={t('rigging.qty')}
+                            aria-label={t('rigging.quantityForLoad', { name: displayName })}
                             className={`${inputClass} !w-16`}
                           />
                           {fromCatalogue ? (
@@ -841,9 +842,9 @@ export const RiggingPanel: React.FC = () => {
                               className={`min-h-[36px] px-2 py-1 !w-36 flex items-center justify-end font-mono text-xs ${
                                 load.weightKg === undefined ? 'text-warn' : ''
                               }`}
-                              aria-label={`Catalogue weight for load on ${displayName}`}
+                              aria-label={t('rigging.catalogueWeightForLoad', { name: displayName })}
                             >
-                              {load.weightKg === undefined ? 'no catalogue kg' : formatKg(load.weightKg)}
+                              {load.weightKg === undefined ? t('rigging.noCatalogueKg') : formatKg(load.weightKg)}
                             </span>
                           ) : (
                             <input
@@ -854,15 +855,15 @@ export const RiggingPanel: React.FC = () => {
                               onChange={(e) =>
                                 updateLoad(load.id, { weightKg: parseOptionalNumber(e.target.value) })
                               }
-                              placeholder="kg (blank = unknown)"
-                              aria-label={`Weight in kg for load on ${displayName}; blank means unknown`}
+                              placeholder={t('rigging.kgBlankUnknown')}
+                              aria-label={t('rigging.weightForLoad', { name: displayName })}
                               className={`${inputClass} !w-36`}
                             />
                           )}
                           <button
                             onClick={() => removeLoad(load.id)}
-                            title="Remove load"
-                            aria-label={`Remove load from ${displayName}`}
+                            title={t('rigging.removeLoad')}
+                            aria-label={t('rigging.removeLoadFrom', { name: displayName })}
                             className={`${iconBtnClass} hover:!text-red-500`}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -871,28 +872,29 @@ export const RiggingPanel: React.FC = () => {
                         {fromCatalogue ? (
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className={chipClass}>
-                              Catalogue ·{' '}
                               {catalogueProfile
-                                ? fixtureProfileLabel(catalogueProfile)
-                                : 'profile no longer in the catalogue'}
+                                ? t('rigging.catalogueChip', {
+                                    name: fixtureProfileLabel(catalogueProfile),
+                                  })
+                                : t('rigging.catalogueGone')}
                             </span>
                             {load.sourceElementId && (
-                              <span className={chipClass}>from the plan</span>
+                              <span className={chipClass}>{t('rigging.fromThePlan')}</span>
                             )}
                             <button
                               onClick={() => overrideLoadWeight(load.id)}
-                              title="Stop reading the weight from the catalogue and enter it by hand"
-                              aria-label={`Enter the weight by hand for load on ${displayName}`}
+                              title={t('rigging.enterByHandTitle')}
+                              aria-label={t('rigging.enterByHandFor', { name: displayName })}
                               className={`${secondaryBtnClass} !min-h-[28px] !text-[10px] !px-2`}
                             >
-                              Enter by hand
+                              {t('rigging.enterByHand')}
                             </button>
                           </div>
                         ) : (
                           <div
                             className="flex items-center gap-1 flex-wrap"
                             role="radiogroup"
-                            aria-label={`Weight source for load on ${displayName}`}
+                            aria-label={t('rigging.weightSourceFor', { name: displayName })}
                           >
                             {LOAD_SOURCE_ORDER.map((source) => (
                               <label
@@ -908,7 +910,7 @@ export const RiggingPanel: React.FC = () => {
                                   onChange={() => updateLoad(load.id, { source })}
                                   className="accent-sky-500"
                                 />
-                                {source}
+                                {t(`rigging.loadSource.${source}` as I18nKey)}
                               </label>
                             ))}
                           </div>
@@ -923,22 +925,22 @@ export const RiggingPanel: React.FC = () => {
                 <div className={`rounded-lg border p-2 flex flex-col gap-1.5 ${subCardClass}`}>
                   <div className="flex items-center justify-between gap-2">
                     <h4 className={`text-[11px] font-bold ${headingText}`}>
-                      Rigging items
+                      {t('rigging.riggingItems')}
                       <span className={`${chipClass} ml-1.5`}>{elementItems.length}</span>
                     </h4>
                     <button
                       onClick={() => addItem(element.id)}
-                      title="Add rigging item"
-                      aria-label={`Add rigging item to ${displayName}`}
+                      title={t('rigging.addItemTitle')}
+                      aria-label={t('rigging.addItemTo', { name: displayName })}
                       className={secondaryBtnClass}
                     >
                       <Plus className="w-3 h-3" />
-                      Item
+                      {t('rigging.item')}
                     </button>
                   </div>
                   {elementItems.length === 0 && (
                     <p className={`text-[10px] ${mutedText}`}>
-                      No rigging items. Clamp/safety counts feed the load card below.
+                      {t('rigging.noItems')}
                     </p>
                   )}
                   <ul className="flex flex-col gap-1.5">
@@ -949,20 +951,20 @@ export const RiggingPanel: React.FC = () => {
                           onChange={(e) =>
                             updateItem(item.id, { kind: e.target.value as RiggingItemKind })
                           }
-                          aria-label={`Kind for rigging item on ${displayName}`}
+                          aria-label={t('rigging.kindForItem', { name: displayName })}
                           className={`${inputClass} !w-auto flex-1 min-w-[110px]`}
                         >
                           {RIGGING_KIND_ORDER.map((kind) => (
                             <option key={kind} value={kind}>
-                              {RIGGING_KIND_LABELS[kind]}
+                              {t(`rigging.kind.${kind}` as I18nKey)}
                             </option>
                           ))}
                         </select>
                         <input
                           value={item.label ?? ''}
                           onChange={(e) => updateItem(item.id, { label: e.target.value })}
-                          placeholder="Label / note (optional)"
-                          aria-label={`Label for rigging item on ${displayName}`}
+                          placeholder={t('rigging.itemLabelPlaceholder')}
+                          aria-label={t('rigging.labelForItem', { name: displayName })}
                           className={`${inputClass} flex-1 min-w-[100px]`}
                         />
                         <input
@@ -972,8 +974,8 @@ export const RiggingPanel: React.FC = () => {
                           onChange={(e) =>
                             updateItem(item.id, { positionMm: parseOptionalNumber(e.target.value) })
                           }
-                          placeholder="Pos mm"
-                          aria-label={`Position along the run in mm for rigging item on ${displayName}; blank means unknown`}
+                          placeholder={t('rigging.posMm')}
+                          aria-label={t('rigging.positionForItem', { name: displayName })}
                           className={`${inputClass} !w-24`}
                         />
                         {CAPACITY_BEARING_KINDS.has(item.kind) && (
@@ -985,15 +987,15 @@ export const RiggingPanel: React.FC = () => {
                             onChange={(e) =>
                               updateItem(item.id, { capacityKg: parseOptionalNumber(e.target.value) })
                             }
-                            placeholder="Rated kg"
-                            aria-label={`Rated capacity in kg for rigging item on ${displayName}; blank means unknown`}
+                            placeholder={t('rigging.ratedKg')}
+                            aria-label={t('rigging.capacityForItem', { name: displayName })}
                             className={`${inputClass} !w-28`}
                           />
                         )}
                         <button
                           onClick={() => removeItem(item.id)}
-                          title="Remove rigging item"
-                          aria-label={`Remove rigging item from ${displayName}`}
+                          title={t('rigging.removeItem')}
+                          aria-label={t('rigging.removeItemFrom', { name: displayName })}
                           className={`${iconBtnClass} hover:!text-red-500`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -1007,43 +1009,46 @@ export const RiggingPanel: React.FC = () => {
                 <div className={`rounded-lg border p-2 flex flex-col gap-1 ${subCardClass}`}>
                   <h4 className={`text-[11px] font-bold flex items-center gap-1.5 ${headingText}`}>
                     <Weight className="w-3.5 h-3.5" />
-                    Planned load
+                    {t('rigging.plannedLoad')}
                   </h4>
                   <dl className="text-[11px] flex flex-col gap-0.5">
                     <div className="flex justify-between gap-2">
-                      <dt className={mutedText}>Truss self-weight</dt>
+                      <dt className={mutedText}>{t('rigging.trussSelfWeight')}</dt>
                       <dd className="font-mono">
                         {breakdown.trussSelfWeightKg !== null
                           ? formatKg(breakdown.trussSelfWeightKg)
-                          : <span className="text-warn italic">unknown</span>}
+                          : <span className="text-warn italic">{t('rigging.unknown')}</span>}
                       </dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className={mutedText}>Known loads</dt>
+                      <dt className={mutedText}>{t('rigging.knownLoads')}</dt>
                       <dd className="font-mono">{formatKg(breakdown.loadsKg)}</dd>
                     </div>
                     {breakdown.unknownLoadCount > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-warn">Unknown loads</dt>
+                        <dt className="text-warn">{t('rigging.unknownLoads')}</dt>
                         <dd className="font-mono text-warn">
-                          {breakdown.unknownLoadCount} — not counted
+                          {t('rigging.notCountedCount', { count: breakdown.unknownLoadCount })}
                         </dd>
                       </div>
                     )}
                     {breakdown.unknownHardwareWeightCount > 0 && (
                       <div className="flex justify-between gap-2">
-                        <dt className="text-warn">Unknown hardware weights</dt>
-                        <dd className="font-mono text-warn">{breakdown.unknownHardwareWeightCount} — not counted</dd>
+                        <dt className="text-warn">{t('rigging.unknownHardwareWeights')}</dt>
+                        <dd className="font-mono text-warn">{t('rigging.notCountedCount', { count: breakdown.unknownHardwareWeightCount })}</dd>
                       </div>
                     )}
                     <div className="flex justify-between gap-2">
                       <dt className={mutedText}>
-                        Clamps ({breakdown.clampCount}) + safeties ({breakdown.safetyCount})
+                        {t('rigging.clampsSafeties', {
+                          clamps: breakdown.clampCount,
+                          safeties: breakdown.safetyCount,
+                        })}
                       </dt>
                       <dd className="font-mono">{formatKg(breakdown.clampsKg)}</dd>
                     </div>
                     <div className="flex justify-between gap-2">
-                      <dt className={mutedText}>Cable allowance</dt>
+                      <dt className={mutedText}>{t('rigging.cableAllowance')}</dt>
                       <dd className="font-mono">
                         {loadOptions.cableAllowanceKg !== undefined
                           ? formatKg(loadOptions.cableAllowanceKg)
@@ -1055,11 +1060,11 @@ export const RiggingPanel: React.FC = () => {
                         'border-line'
                       }`}
                     >
-                      <dt className="font-bold">Total (incl. hardware + cable)</dt>
+                      <dt className="font-bold">{t('rigging.totalInclHardware')}</dt>
                       <dd className="font-mono font-bold">
                         {breakdown.totalKg !== null
                           ? formatKg(breakdown.totalKg)
-                          : <span className="text-warn">unknown (missing load data)</span>}
+                          : <span className="text-warn">{t('rigging.unknownMissingData')}</span>}
                       </dd>
                     </div>
                   </dl>
@@ -1073,9 +1078,9 @@ export const RiggingPanel: React.FC = () => {
                           : 'bg-warn-soft text-warn'
                     }`}
                   >
-                    {capacityText(capacity)}
+                    {capacityText(t, capacity)}
                   </div>
-                  <p className={disclaimerClass}>{SAFETY_DISCLAIMER}</p>
+                  <p className={disclaimerClass}>{t('opsTech.rigging.disclaimer')}</p>
                 </div>
               </li>
             );

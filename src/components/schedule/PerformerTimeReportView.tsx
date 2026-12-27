@@ -20,6 +20,9 @@ import { createId } from '../../domain/ids';
 import { updatePerformerTimeReportCommand } from '../../domain/commands';
 import { bytesToBlob, downloadBlob } from '../../utils/download';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { DOOD_STATUS_TITLE_KEYS, exhibitWarningDisplay } from './displayLabels';
 
 interface PerformerTimeReportViewProps {
   days: ProductionDay[];
@@ -27,31 +30,45 @@ interface PerformerTimeReportViewProps {
 }
 
 /** Editable rule limits, shown in hours. */
-const LIMIT_FIELDS: Array<{ key: keyof ExhibitGLimits; label: string }> = [
-  { key: 'mealDueAfterMinutes', label: 'Meal due after' },
-  { key: 'minMealMinutes', label: 'Shortest meal' },
-  { key: 'restMinutes', label: 'Rest between days' },
-  { key: 'straightTimeMinutes', label: 'Day performer straight time' },
-  { key: 'weeklyStraightTimeMinutes', label: 'Weekly performer straight time' },
-  { key: 'minorMaxWorkMinutes', label: 'Minor maximum day' },
+const LIMIT_FIELDS: Array<{ key: keyof ExhibitGLimits; labelKey: I18nKey; labelEn: string }> = [
+  { key: 'mealDueAfterMinutes', labelKey: 'schedule.mealDueAfter', labelEn: 'Meal due after' },
+  { key: 'minMealMinutes', labelKey: 'schedule.shortestMeal', labelEn: 'Shortest meal' },
+  { key: 'restMinutes', labelKey: 'schedule.restBetweenDays', labelEn: 'Rest between days' },
+  { key: 'straightTimeMinutes', labelKey: 'schedule.dayPerformerStraightTime', labelEn: 'Day performer straight time' },
+  { key: 'weeklyStraightTimeMinutes', labelKey: 'schedule.weeklyPerformerStraightTime', labelEn: 'Weekly performer straight time' },
+  { key: 'minorMaxWorkMinutes', labelKey: 'schedule.minorMaximumDay', labelEn: 'Minor maximum day' },
 ];
 
 const STATUSES: ExhibitGStatus[] = ['W', 'SW', 'WF', 'SWF', 'WD', 'PW', 'H', 'T', 'R', 'F'];
 
+/** Exhibit G status codes to the DOOD status whose title explains them. */
+const STATUS_TITLE_KEYS: Record<ExhibitGStatus, I18nKey> = {
+  W: DOOD_STATUS_TITLE_KEYS.work,
+  SW: DOOD_STATUS_TITLE_KEYS.start,
+  WF: DOOD_STATUS_TITLE_KEYS.finish,
+  SWF: DOOD_STATUS_TITLE_KEYS.start_finish,
+  WD: DOOD_STATUS_TITLE_KEYS.drop,
+  PW: DOOD_STATUS_TITLE_KEYS.pickup,
+  H: DOOD_STATUS_TITLE_KEYS.hold,
+  T: DOOD_STATUS_TITLE_KEYS.travel,
+  R: DOOD_STATUS_TITLE_KEYS.rehearsal,
+  F: DOOD_STATUS_TITLE_KEYS.fitting,
+};
+
 /** The time columns, in the order they are printed on the union form. */
-const TIME_COLUMNS: Array<{ key: keyof PerformerTimeEntry & string; label: string; group: string }> = [
-  { key: 'reportMakeup', label: 'Make-up / ward.', group: 'Report' },
-  { key: 'reportOnSet', label: 'On set', group: 'Report' },
-  { key: 'meal1Out', label: 'Out', group: '1st meal' },
-  { key: 'meal1In', label: 'In', group: '1st meal' },
-  { key: 'meal2Out', label: 'Out', group: '2nd meal' },
-  { key: 'meal2In', label: 'In', group: '2nd meal' },
-  { key: 'dismissOnSet', label: 'On set', group: 'Dismiss' },
-  { key: 'dismissMakeup', label: 'Make-up / ward.', group: 'Dismiss' },
-  { key: 'travelOutLeave', label: 'Leave', group: 'Travel to' },
-  { key: 'travelOutArrive', label: 'Arrive', group: 'Travel to' },
-  { key: 'travelBackLeave', label: 'Leave', group: 'Travel back' },
-  { key: 'travelBackArrive', label: 'Arrive', group: 'Travel back' },
+const TIME_COLUMNS: Array<{ key: keyof PerformerTimeEntry & string; labelKey: I18nKey; groupKey: I18nKey }> = [
+  { key: 'reportMakeup', labelKey: 'schedule.makeUpWard', groupKey: 'schedule.reportGroup' },
+  { key: 'reportOnSet', labelKey: 'schedule.onSet', groupKey: 'schedule.reportGroup' },
+  { key: 'meal1Out', labelKey: 'schedule.out', groupKey: 'schedule.1stMeal' },
+  { key: 'meal1In', labelKey: 'schedule.in', groupKey: 'schedule.1stMeal' },
+  { key: 'meal2Out', labelKey: 'schedule.out', groupKey: 'schedule.2ndMeal' },
+  { key: 'meal2In', labelKey: 'schedule.in', groupKey: 'schedule.2ndMeal' },
+  { key: 'dismissOnSet', labelKey: 'schedule.onSet', groupKey: 'schedule.dismiss' },
+  { key: 'dismissMakeup', labelKey: 'schedule.makeUpWard', groupKey: 'schedule.dismiss' },
+  { key: 'travelOutLeave', labelKey: 'schedule.leave', groupKey: 'schedule.travelTo' },
+  { key: 'travelOutArrive', labelKey: 'schedule.arrive', groupKey: 'schedule.travelTo' },
+  { key: 'travelBackLeave', labelKey: 'schedule.leave', groupKey: 'schedule.travelBack' },
+  { key: 'travelBackArrive', labelKey: 'schedule.arrive', groupKey: 'schedule.travelBack' },
 ];
 
 
@@ -64,6 +81,7 @@ const isoDayNumber = (date?: string): number | undefined =>
  * individual calls; everything after that is what the 2nd AD records on set.
  */
 export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = ({ days, isLight: _isLight }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const [dayId, setDayId] = useState<string | null>(days[0]?.id ?? null);
   const day = days.find((candidate) => candidate.id === dayId) ?? days[0];
@@ -168,13 +186,13 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
   const input = `rounded border px-1 py-0.5 text-[11px] bg-field border-line-strong text-ink`;
   const button = `px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 border-line-strong hover:bg-surface-hover`;
   const warningsByEntry = new Map<string, string[]>();
-  for (const warning of warnings) warningsByEntry.set(warning.entryId, [...(warningsByEntry.get(warning.entryId) ?? []), warning.message]);
+  for (const warning of warnings) warningsByEntry.set(warning.entryId, [...(warningsByEntry.get(warning.entryId) ?? []), exhibitWarningDisplay(t, warning.message)]);
 
   if (days.length === 0) {
     return (
       <div className="p-4">
-        <EmptyState icon={<TimeSheetIcon className="w-5 h-5" />} title="No shooting days yet">
-          The performers production time report (SAG-AFTRA Exhibit G) is kept per shooting day. Add days on the Board first.
+        <EmptyState icon={<TimeSheetIcon className="w-5 h-5" />} title={t('schedule.noShootingDaysYet')}>
+          {t('schedule.thePerformersProductionTimeReportSAGAFTRA')}
         </EmptyState>
       </div>
     );
@@ -184,38 +202,38 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
     <div className="h-full overflow-auto custom-scrollbar p-3 space-y-3">
       <div className="flex items-center gap-2 flex-wrap">
         <div>
-          <h3 className="text-sm font-bold">Performers production time report</h3>
-          <p className={`text-[11px] ${muted}`}>SAG-AFTRA Exhibit G. Times are 24-hour (06:30, 19:45); a time before the first call counts as after midnight.</p>
+          <h3 className="text-sm font-bold">{t('schedule.performersProductionTimeReport')}</h3>
+          <p className={`text-[11px] ${muted}`}>{t('schedule.sagAFTRAExhibitGTimesAre24')}</p>
         </div>
         <select
           value={day?.id ?? ''}
           onChange={(event) => setDayId(event.target.value)}
-          aria-label="Shooting day"
+          aria-label={t('schedule.shootingDay')}
           className={`${input} !text-xs !py-1 ml-auto`}
         >
           {days.map((candidate) => (
             <option key={candidate.id} value={candidate.id}>{candidate.name}{candidate.date ? ` · ${candidate.date}` : ''}</option>
           ))}
         </select>
-        <button type="button" onClick={seed} disabled={working.length === 0} className={button} title="Add every performer the schedule has working today, with their call time">
-          <UserPlus className="w-3.5 h-3.5" /> From schedule ({working.length})
+        <button type="button" onClick={seed} disabled={working.length === 0} className={button} title={t('schedule.addEveryPerformerTheScheduleHasWorking')}>
+          <UserPlus className="w-3.5 h-3.5" /> {t('schedule.fromScheduleCount', { count: working.length })}
         </button>
         <button type="button" onClick={addRow} className={button}>
-          <Plus className="w-3.5 h-3.5" /> Row
+          <Plus className="w-3.5 h-3.5" /> {t('schedule.row')}
         </button>
         <button type="button" onClick={() => { void exportPdf('print'); }} disabled={!report?.entries.length} className={button}>
-          <Printer className="w-3.5 h-3.5" /> Print
+          <Printer className="w-3.5 h-3.5" /> {t('script.print')}
         </button>
-        <PdfExportButton onClick={() => { void exportPdf(); }} disabled={!report?.entries.length} title="Download this time report as a PDF" />
+        <PdfExportButton onClick={() => { void exportPdf(); }} disabled={!report?.entries.length} title={t('schedule.downloadThisTimeReportAsAPDF')} />
       </div>
 
       {!report || report.entries.length === 0 ? (
         <EmptyState
           icon={<TimeSheetIcon className="w-5 h-5" />}
-          title="No performers on this sheet yet"
-          action={working.length ? { label: `Add the ${working.length} performer${working.length === 1 ? '' : 's'} working today`, onClick: seed, icon: <UserPlus className="w-3.5 h-3.5" /> } : undefined}
+          title={t('schedule.noPerformersOnThisSheetYet')}
+          action={working.length ? { label: t('schedule.addTheCountPerformersWorkingToday', { count: working.length }), onClick: seed, icon: <UserPlus className="w-3.5 h-3.5" /> } : undefined}
         >
-          Record make-up and set calls, meals, dismissals and travel for every performer on {day?.name ?? 'this day'}. Meal penalties, overtime and forced calls are worked out as you type.
+          {t('schedule.recordMakeUpAndSetCallsMeals', { day: day?.name ?? t('schedule.thisDay') })}
         </EmptyState>
       ) : (
         <div className={`overflow-x-auto rounded-xl border ${border}`}>
@@ -223,21 +241,21 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
             <thead className="bg-surface-sunken">
               <tr className={`text-[10px] uppercase tracking-wider ${muted}`}>
                 <th className="px-1.5 py-1 text-left" rowSpan={2}>#</th>
-                <th className="px-1.5 py-1 text-left" rowSpan={2}>Performer</th>
-                <th className="px-1.5 py-1" rowSpan={2}>Status</th>
-                {[...new Set(TIME_COLUMNS.map((column) => column.group))].map((group) => (
-                  <th key={group} className={`px-1.5 py-1 border-l ${border}`} colSpan={TIME_COLUMNS.filter((column) => column.group === group).length}>{group}</th>
+                <th className="px-1.5 py-1 text-left" rowSpan={2}>{t('schedule.performer')}</th>
+                <th className="px-1.5 py-1" rowSpan={2}>{t('schedule.status')}</th>
+                {[...new Set(TIME_COLUMNS.map((column) => column.groupKey))].map((group) => (
+                  <th key={group} className={`px-1.5 py-1 border-l ${border}`} colSpan={TIME_COLUMNS.filter((column) => column.groupKey === group).length}>{t(group)}</th>
                 ))}
-                <th className={`px-1.5 py-1 border-l ${border}`} rowSpan={2} title="Worked time: first call to last dismissal, minus meals">Worked</th>
-                <th className="px-1.5 py-1" rowSpan={2} title="Meal penalty periods">MP</th>
-                <th className="px-1.5 py-1" rowSpan={2}>Outfits</th>
-                <th className="px-1.5 py-1" rowSpan={2}>Adj.</th>
-                <th className="px-1.5 py-1" rowSpan={2}>Initials</th>
+                <th className={`px-1.5 py-1 border-l ${border}`} rowSpan={2} title={t('schedule.workedTimeFirstCallToLastDismissal')}>{t('schedule.worked')}</th>
+                <th className="px-1.5 py-1" rowSpan={2} title={t('schedule.mealPenaltyPeriods')}>MP</th>
+                <th className="px-1.5 py-1" rowSpan={2}>{t('schedule.outfits')}</th>
+                <th className="px-1.5 py-1" rowSpan={2}>{t('schedule.adj')}</th>
+                <th className="px-1.5 py-1" rowSpan={2}>{t('schedule.initials')}</th>
                 <th rowSpan={2} />
               </tr>
               <tr className={`text-[10px] ${muted}`}>
                 {TIME_COLUMNS.map((column, index) => (
-                  <th key={column.key} className={`px-1 py-0.5 font-medium ${index === 0 || TIME_COLUMNS[index - 1].group !== column.group ? `border-l ${border}` : ''}`}>{column.label}</th>
+                  <th key={column.key} className={`px-1 py-0.5 font-medium ${index === 0 || TIME_COLUMNS[index - 1].groupKey !== column.groupKey ? `border-l ${border}` : ''}`}>{t(column.labelKey)}</th>
                 ))}
               </tr>
             </thead>
@@ -248,40 +266,40 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
                 return (
                   <tr key={entry.id} className={`border-t ${border}`}>
                     <td className="px-1 py-1">
-                      <input value={entry.castNumber ?? ''} onChange={(e) => patchEntry(entry.id, { castNumber: e.target.value ? Number(e.target.value) || undefined : undefined })} aria-label="Cast number" className={`${input} w-9 text-center font-mono`} />
+                      <input value={entry.castNumber ?? ''} onChange={(e) => patchEntry(entry.id, { castNumber: e.target.value ? Number(e.target.value) || undefined : undefined })} aria-label={t('schedule.castNumber')} className={`${input} w-9 text-center font-mono`} />
                     </td>
                     <td className="px-1 py-1 whitespace-nowrap">
-                      <input value={entry.name} onChange={(e) => patchEntry(entry.id, { name: e.target.value })} placeholder="Name" aria-label="Performer" className={`${input} w-32 font-semibold`} />
+                      <input value={entry.name} onChange={(e) => patchEntry(entry.id, { name: e.target.value })} placeholder={t('schedule.name')} aria-label={t('schedule.performer')} className={`${input} w-32 font-semibold`} />
                       <div className={`flex items-center gap-2 mt-0.5 ${muted}`}>
                         {entry.role && <span className="truncate max-w-[8rem]">{entry.role}</span>}
-                        <label className="flex items-center gap-0.5"><input type="checkbox" checked={!!entry.minor} onChange={(e) => patchEntry(entry.id, { minor: e.target.checked || undefined })} />minor</label>
-                        <label className="flex items-center gap-0.5"><input type="checkbox" checked={!!entry.stunt} onChange={(e) => patchEntry(entry.id, { stunt: e.target.checked || undefined })} />stunt</label>
+                        <label className="flex items-center gap-0.5"><input type="checkbox" checked={!!entry.minor} onChange={(e) => patchEntry(entry.id, { minor: e.target.checked || undefined })} />{t('schedule.minor')}</label>
+                        <label className="flex items-center gap-0.5"><input type="checkbox" checked={!!entry.stunt} onChange={(e) => patchEntry(entry.id, { stunt: e.target.checked || undefined })} />{t('schedule.stunt')}</label>
                         <select
                           value={entry.contract ?? 'day'}
                           onChange={(e) => patchEntry(entry.id, { contract: e.target.value === 'weekly' ? 'weekly' : undefined })}
-                          aria-label="Contract"
-                          title="Day or weekly performer: weekly overtime starts later"
+                          aria-label={t('schedule.contract')}
+                          title={t('schedule.dayOrWeeklyPerformerWeeklyOvertimeStarts')}
                           className="bg-transparent text-[10px]"
                         >
-                          <option value="day">day</option>
-                          <option value="weekly">weekly</option>
+                          <option value="day">{t('schedule.contractDay')}</option>
+                          <option value="weekly">{t('schedule.contractWeekly')}</option>
                         </select>
                       </div>
                     </td>
                     <td className="px-1 py-1">
-                      <select value={entry.status ?? ''} onChange={(e) => patchEntry(entry.id, { status: (e.target.value || undefined) as ExhibitGStatus | undefined })} aria-label="Work status" className={`${input} font-mono`}>
+                      <select value={entry.status ?? ''} onChange={(e) => patchEntry(entry.id, { status: (e.target.value || undefined) as ExhibitGStatus | undefined })} aria-label={t('schedule.workStatus')} className={`${input} font-mono`}>
                         <option value="">—</option>
-                        {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
+                        {STATUSES.map((status) => <option key={status} value={status} title={t(STATUS_TITLE_KEYS[status])}>{status}</option>)}
                       </select>
                     </td>
                     {TIME_COLUMNS.map((column, index) => (
-                      <td key={column.key} className={`px-0.5 py-1 ${index === 0 || TIME_COLUMNS[index - 1].group !== column.group ? `border-l ${border}` : ''}`}>
+                      <td key={column.key} className={`px-0.5 py-1 ${index === 0 || TIME_COLUMNS[index - 1].groupKey !== column.groupKey ? `border-l ${border}` : ''}`}>
                         <input
                           value={(entry[column.key] as string | undefined) ?? ''}
                           onChange={(e) => patchEntry(entry.id, { [column.key]: e.target.value.trim() || undefined })}
                           placeholder="--:--"
                           inputMode="numeric"
-                          aria-label={`${column.group} ${column.label}`}
+                          aria-label={t('schedule.groupLabel', { group: t(column.groupKey), label: t(column.labelKey) })}
                           className={`${input} w-[3.6rem] text-center font-mono`}
                         />
                       </td>
@@ -292,13 +310,13 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
                     </td>
                     <td className={`px-1.5 py-1 font-mono text-center ${totals.mealPenalties ? 'text-rose-500 font-bold' : ''}`}>{totals.mealPenalties || ''}</td>
                     <td className="px-1 py-1">
-                      <input value={entry.outfits ?? ''} onChange={(e) => patchEntry(entry.id, { outfits: e.target.value ? Number(e.target.value) || undefined : undefined })} aria-label="Outfits" className={`${input} w-10 text-center`} />
+                      <input value={entry.outfits ?? ''} onChange={(e) => patchEntry(entry.id, { outfits: e.target.value ? Number(e.target.value) || undefined : undefined })} aria-label={t('schedule.outfits')} className={`${input} w-10 text-center`} />
                     </td>
                     <td className="px-1 py-1">
-                      <input value={entry.adjustment ?? ''} onChange={(e) => patchEntry(entry.id, { adjustment: e.target.value || undefined })} aria-label="Adjustment" className={`${input} w-20`} />
+                      <input value={entry.adjustment ?? ''} onChange={(e) => patchEntry(entry.id, { adjustment: e.target.value || undefined })} aria-label={t('schedule.adjustment')} className={`${input} w-20`} />
                     </td>
                     <td className="px-1 py-1">
-                      <input value={entry.initials ?? ''} onChange={(e) => patchEntry(entry.id, { initials: e.target.value || undefined })} aria-label="Initials" className={`${input} w-12 text-center`} />
+                      <input value={entry.initials ?? ''} onChange={(e) => patchEntry(entry.id, { initials: e.target.value || undefined })} aria-label={t('schedule.initials')} className={`${input} w-12 text-center`} />
                     </td>
                     <td className="px-1 py-1 whitespace-nowrap">
                       {rowWarnings && (
@@ -306,7 +324,7 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
                           <AlertTriangle className="w-3.5 h-3.5" />
                         </span>
                       )}
-                      <button type="button" onClick={() => removeRow(entry.id)} aria-label={`Remove ${entry.name || 'row'}`} title="Remove row" className="text-slate-400 hover:text-rose-500">
+                      <button type="button" onClick={() => removeRow(entry.id)} aria-label={t('schedule.removeName', { name: entry.name || t('schedule.row2') })} title={t('schedule.removeRow')} className="text-slate-400 hover:text-rose-500">
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </td>
@@ -322,7 +340,7 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
         <ul className={`rounded-xl border p-3 space-y-1 text-[11px] border-amber-200 dark:border-amber-800/60 bg-warn-soft text-warn`}>
           {warnings.map((warning, index) => (
             <li key={`${warning.entryId}-${index}`} className="flex items-start gap-1.5">
-              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {warning.message}
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {exhibitWarningDisplay(t, warning.message)}
             </li>
           ))}
         </ul>
@@ -331,23 +349,23 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
       {report && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
-            <span className={`text-[11px] font-medium ${muted}`}>Prepared by</span>
-            <input value={report.preparedBy ?? ''} onChange={(e) => writeReport((current) => ({ ...current, preparedBy: e.target.value || undefined }))} className={`${input} !text-xs !py-1.5`} placeholder="2nd AD" />
+            <span className={`text-[11px] font-medium ${muted}`}>{t('schedule.preparedBy')}</span>
+            <input value={report.preparedBy ?? ''} onChange={(e) => writeReport((current) => ({ ...current, preparedBy: e.target.value || undefined }))} className={`${input} !text-xs !py-1.5`} placeholder={t('scheduleScript.exhibit.preparedByPlaceholder')} />
           </label>
           <label className="flex flex-col gap-1">
-            <span className={`text-[11px] font-medium ${muted}`}>Notes</span>
-            <input value={report.notes ?? ''} onChange={(e) => writeReport((current) => ({ ...current, notes: e.target.value || undefined }))} className={`${input} !text-xs !py-1.5`} placeholder="Waivers, injuries, NDB…" />
+            <span className={`text-[11px] font-medium ${muted}`}>{t('script.notes')}</span>
+            <input value={report.notes ?? ''} onChange={(e) => writeReport((current) => ({ ...current, notes: e.target.value || undefined }))} className={`${input} !text-xs !py-1.5`} placeholder={t('schedule.waiversInjuriesNDB')} />
           </label>
         </div>
       )}
       {report && (
         <details className="rounded-xl border border-line p-3">
-          <summary className="text-[11px] font-semibold cursor-pointer">Rule limits for this sheet</summary>
-          <p className={`text-[10px] mt-1 ${muted}`}>Set these to match your agreement. Hours, e.g. 6 or 5.5.</p>
+          <summary className="text-[11px] font-semibold cursor-pointer">{t('schedule.ruleLimitsForThisSheet')}</summary>
+          <p className={`text-[10px] mt-1 ${muted}`}>{t('schedule.setTheseToMatchYourAgreementHours')}</p>
           <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
             {LIMIT_FIELDS.map((field) => (
               <label key={field.key} className="flex flex-col gap-1">
-                <span className={`text-[10px] ${muted}`}>{field.label}</span>
+                <span className={`text-[10px] ${muted}`}>{t(field.labelKey)}</span>
                 <input
                   type="number"
                   step="0.25"
@@ -356,7 +374,7 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
                   onChange={(e) => {
                     const hours = Number(e.target.value);
                     if (!Number.isFinite(hours) || hours <= 0) return;
-                    writeReport((current) => ({ ...current, limits: { ...(current.limits ?? {}), [field.key]: Math.round(hours * 60) } }), `Set ${field.label.toLowerCase()} to ${hours} h`);
+                    writeReport((current) => ({ ...current, limits: { ...(current.limits ?? {}), [field.key]: Math.round(hours * 60) } }), `Set ${field.labelEn.toLowerCase()} to ${hours} h`);
                   }}
                   className={`${input} !text-xs !py-1.5`}
                 />
@@ -366,7 +384,7 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
         </details>
       )}
       <p className={`text-[10px] ${muted}`}>
-        Meal penalties, overtime, minors' hours and forced calls are checked against the rule limits above and are warnings, not payroll.
+        {t('schedule.mealPenaltiesOvertimeMinorsHoursAndForced')}
       </p>
     </div>
   );

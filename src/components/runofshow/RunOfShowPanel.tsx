@@ -32,6 +32,23 @@ import {
 import { removeRunOfShowCue } from '../../domain';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for domain cue-note fields and issue severities. */
+const NOTE_FIELD_LABEL_KEYS: Record<string, I18nKey> = {
+  cameraNotes: 'runofshow.noteField.cameraNotes',
+  lightingNotes: 'runofshow.noteField.lightingNotes',
+  audioNotes: 'runofshow.noteField.audioNotes',
+  videoNotes: 'runofshow.noteField.videoNotes',
+  stageNotes: 'runofshow.noteField.stageNotes',
+  productionNotes: 'runofshow.noteField.productionNotes',
+};
+const SEVERITY_LABEL_KEYS: Record<string, I18nKey> = {
+  error: 'runofshow.severity.error',
+  warning: 'runofshow.severity.warning',
+  note: 'runofshow.severity.note',
+};
 
 
 const formatClock = (seconds: number): string => {
@@ -57,6 +74,7 @@ const formatDuration = (seconds: number): string => {
 };
 
 export const RunOfShowPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -242,7 +260,7 @@ export const RunOfShowPanel: React.FC = () => {
       >
         <div className="cue-row flex items-start gap-1 p-2">
           <span
-            title="Drag to reorder (or use the arrow buttons)"
+            title={t('runofshow.dragReorderTitle')}
             aria-hidden="true"
             className={`cursor-grab select-none px-1 py-2 text-xs ${mutedText}`}
           >
@@ -252,8 +270,8 @@ export const RunOfShowPanel: React.FC = () => {
             <button
               onClick={() => moveCue(index, index - 1)}
               disabled={index === 0}
-              title="Move up"
-              aria-label={`Move cue ${index + 1} up`}
+              title={t('runofshow.moveUp')}
+              aria-label={t('runofshow.moveCueUp', { number: index + 1 })}
               className={`${iconBtnClass} !min-w-[28px] !min-h-[18px] disabled:opacity-30`}
             >
               <ChevronUp className="w-3 h-3" />
@@ -261,33 +279,33 @@ export const RunOfShowPanel: React.FC = () => {
             <button
               onClick={() => moveCue(index, index + 1)}
               disabled={index === sorted.length - 1}
-              title="Move down"
-              aria-label={`Move cue ${index + 1} down`}
+              title={t('runofshow.moveDown')}
+              aria-label={t('runofshow.moveCueDown', { number: index + 1 })}
               className={`${iconBtnClass} !min-w-[28px] !min-h-[18px] disabled:opacity-30`}
             >
               <ChevronDown className="w-3 h-3" />
             </button>
           </div>
           <div className="cue-fields flex-1 min-w-0 grid gap-2">
-            <label>Cue {index + 1}
+            <label>{t('runofshow.cueNumber', { number: index + 1 })}
             <input
               value={cue.label}
               onChange={(e) => updateCue(cue.id, { label: e.target.value })}
-              placeholder={`Cue ${index + 1} label`}
-              aria-label={`Label for cue ${index + 1}`}
+              placeholder={t('runofshow.cueLabelPlaceholder', { number: index + 1 })}
+              aria-label={t('runofshow.labelForCue', { number: index + 1 })}
               className={`${inputClass} font-medium`}
             />
             </label>
-            <label>Segment
+            <label>{t('runofshow.segment')}
             <select
               value={cue.segmentId ?? ''}
               onChange={(e) =>
                 updateCue(cue.id, { segmentId: e.target.value || undefined })
               }
-              aria-label={`Segment for cue ${index + 1}`}
+              aria-label={t('runofshow.segmentForCue', { number: index + 1 })}
               className={inputClass}
             >
-              <option value="">— none —</option>
+              <option value="">{t('runofshow.none')}</option>
               {segments.map((segment) => (
                 <option key={segment.id} value={segment.id}>
                   {segment.name}
@@ -295,18 +313,18 @@ export const RunOfShowPanel: React.FC = () => {
               ))}
             </select>
             </label>
-            <label>Start
+            <label>{t('runofshow.start')}
             <input
               value={cue.plannedStart ?? ''}
               onChange={(e) =>
                 updateCue(cue.id, { plannedStart: e.target.value.trim() || undefined })
               }
               placeholder="HH:MM"
-              aria-label={`Planned start for cue ${index + 1}`}
+              aria-label={t('runofshow.plannedStartForCue', { number: index + 1 })}
               className={`${inputClass} font-mono`}
             />
             </label>
-            <label>Minutes
+            <label>{t('runofshow.minutes')}
             <input
               type="number"
               min={0}
@@ -328,7 +346,7 @@ export const RunOfShowPanel: React.FC = () => {
                 }
               }}
               placeholder="min"
-              aria-label={`Planned duration in minutes for cue ${index + 1}`}
+              aria-label={t('runofshow.plannedDurationForCue', { number: index + 1 })}
               className={`${inputClass} font-mono`}
             />
             </label>
@@ -336,8 +354,8 @@ export const RunOfShowPanel: React.FC = () => {
           <div className="flex flex-shrink-0">
             <button
               onClick={() => toggleExpanded(cue.id)}
-              title={expanded ? 'Hide department notes' : 'Show department notes'}
-              aria-label={`${expanded ? 'Hide' : 'Show'} department notes for cue ${index + 1}`}
+              title={expanded ? t('runofshow.hideNotes') : t('runofshow.showNotes')}
+              aria-label={expanded ? t('runofshow.hideNotesForCue', { number: index + 1 }) : t('runofshow.showNotesForCue', { number: index + 1 })}
               aria-expanded={expanded}
               className={`${iconBtnClass} ${expanded ? ('text-sky-600 dark:text-sky-400') : ''}`}
             >
@@ -345,16 +363,16 @@ export const RunOfShowPanel: React.FC = () => {
             </button>
             <button
               onClick={() => duplicateCue(cue.id)}
-              title="Duplicate cue"
-              aria-label={`Duplicate cue ${index + 1}`}
+              title={t('runofshow.duplicateCue')}
+              aria-label={t('runofshow.duplicateCueNumber', { number: index + 1 })}
               className={iconBtnClass}
             >
               <Copy className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => deleteCue(cue.id)}
-              title="Delete cue"
-              aria-label={`Delete cue ${index + 1}`}
+              title={t('runofshow.deleteCue')}
+              aria-label={t('runofshow.deleteCueNumber', { number: index + 1 })}
               className={`${iconBtnClass} hover:!text-red-500`}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -370,7 +388,7 @@ export const RunOfShowPanel: React.FC = () => {
             {CUE_NOTE_FIELDS.map(({ key, label }) => (
               <label key={key} className="flex flex-col gap-1">
                 <span className={`text-[10px] font-semibold uppercase tracking-wide ${mutedText}`}>
-                  {label}
+                  {NOTE_FIELD_LABEL_KEYS[key] ? t(NOTE_FIELD_LABEL_KEYS[key]) : label}
                 </span>
                 <textarea
                   value={cue[key] ?? ''}
@@ -378,7 +396,7 @@ export const RunOfShowPanel: React.FC = () => {
                     updateCue(cue.id, { [key]: e.target.value.trim() || undefined })
                   }
                   rows={2}
-                  aria-label={`${label} notes for cue ${index + 1}`}
+                  aria-label={t('runofshow.notesForCue', { field: NOTE_FIELD_LABEL_KEYS[key] ? t(NOTE_FIELD_LABEL_KEYS[key]) : label, number: index + 1 })}
                   className={`${inputClass} resize-y leading-relaxed`}
                 />
               </label>
@@ -393,27 +411,27 @@ export const RunOfShowPanel: React.FC = () => {
     <div className="show-desk h-full overflow-y-auto p-3 space-y-3">
       {/* Header: show start + add */}
       <div className={`rounded-xl border p-2.5 flex flex-wrap items-center gap-2 ${surfaceClass}`}>
-        <PanelTitle title="Run of Show" icon={<ListOrdered />} count={sorted.length} className="mr-auto"
-          subtitle={`Total runtime: ${totalRuntime === null ? 'Unknown · missing durations' : formatDuration(totalRuntime)}`} />
+        <PanelTitle title={t('runofshow.title')} icon={<ListOrdered />} count={sorted.length} className="mr-auto"
+          subtitle={t('runofshow.totalRuntime', { duration: totalRuntime === null ? t('runofshow.unknownRuntime') : formatDuration(totalRuntime) })} />
         <label className="flex items-center gap-1.5">
           <span className={`text-xs flex items-center gap-1 ${mutedText}`}>
             <Clock className="w-3.5 h-3.5" />
-            Show start
+            {t('runofshow.showStart')}
           </span>
           <input
             value={showStartText}
             onChange={(e) => setShowStartText(e.target.value)}
             placeholder="20:00"
-            aria-label="Show start time"
+            aria-label={t('runofshow.showStartTime')}
             className={`${inputClass} !w-24 font-mono`}
           />
         </label>
         {/* The show caller works from paper, and the printed sheet uses the
             same show start typed above. */}
-        <PdfExportButton onClick={() => openExportModal('runofshow')} title="Download the run of show as a PDF" />
+        <PdfExportButton onClick={() => openExportModal('runofshow')} title={t('runofshow.pdfTitle')} />
         <button
           onClick={addCue}
-          title="Add cue"
+          title={t('runofshow.addCue')}
           className={`flex items-center gap-1.5 px-3 min-h-[36px] rounded-lg text-xs font-semibold transition-colors flex-shrink-0 ${
             isLight
               ? 'bg-accent hover:bg-accent-hover text-white'
@@ -421,17 +439,17 @@ export const RunOfShowPanel: React.FC = () => {
           }`}
         >
           <Plus className="w-3.5 h-3.5" />
-          Add cue
+          {t('runofshow.addCue')}
         </button>
       </div>
 
       {/* Timeline strip */}
       <div className={`rounded-xl border p-2.5 flex flex-col gap-2 ${surfaceClass}`}>
         {sorted.length > 0 && <div className="flex items-center flex-wrap gap-2">
-          <h3 className="mr-auto">Cue timeline</h3>
-          <select aria-label="Jump to cue" className={`${inputClass} !w-auto max-w-full`} value="" onChange={e => jumpToCue(e.target.value)}>
-            <option value="" disabled>Jump to cue…</option>
-            {sorted.map((cue, i) => <option key={cue.id} value={cue.id}>{i + 1} · {cue.label || 'Untitled'}</option>)}
+          <h3 className="mr-auto">{t('runofshow.cueTimeline')}</h3>
+          <select aria-label={t('runofshow.jumpToCue')} className={`${inputClass} !w-auto max-w-full`} value="" onChange={e => jumpToCue(e.target.value)}>
+            <option value="" disabled>{t('runofshow.jumpToCueEllipsis')}</option>
+            {sorted.map((cue, i) => <option key={cue.id} value={cue.id}>{t('runofshow.jumpOption', { number: i + 1, label: cue.label || t('runofshow.untitled') })}</option>)}
           </select>
         </div>}
         <div
@@ -439,7 +457,7 @@ export const RunOfShowPanel: React.FC = () => {
             'border-line-strong bg-surface'
           }`}
           role="group"
-          aria-label="Cue timeline"
+          aria-label={t('runofshow.cueTimeline')}
         >
           {timeline.resolved.map(({ cue, start, duration, leftPct, widthPct }) => {
             const wideEnough = widthPct !== null && widthPct >= 10;
@@ -447,10 +465,8 @@ export const RunOfShowPanel: React.FC = () => {
             return (
               <button type="button" onClick={() => jumpToCue(cue.id)}
                 key={cue.id}
-                aria-label={`Go to ${cue.label || 'Untitled cue'} at ${clock}`}
-                title={`${cue.label || 'Untitled cue'} — ${clock}${
-                  duration !== null ? ` · ${formatDuration(duration)}` : ' · no duration'
-                }`}
+                aria-label={t('runofshow.goToCueAt', { label: cue.label || t('runofshow.untitledCue'), clock })}
+                title={duration !== null ? t('runofshow.cueAtDuration', { label: cue.label || t('runofshow.untitledCue'), clock, duration: formatDuration(duration) }) : t('runofshow.cueAtNoDuration', { label: cue.label || t('runofshow.untitledCue'), clock })}
                 className={`absolute top-1 bottom-1 rounded-md overflow-hidden border-x border-surface text-xs font-medium truncate ${
                   duration !== null
                     ? 'bg-accent text-white hover:bg-accent-hover'
@@ -468,26 +484,26 @@ export const RunOfShowPanel: React.FC = () => {
             <div
               className={`absolute inset-0 flex items-center justify-center text-[11px] ${mutedText}`}
             >
-              No cues with resolvable start times
+              {t('runofshow.noResolvableCues')}
             </div>
           )}
         </div>
         {timeline.unresolved.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`text-[10px] font-semibold uppercase tracking-wide ${mutedText}`}>
-              Unscheduled:
+              {t('runofshow.unscheduled')}
             </span>
             {timeline.unresolved.map((cue) => (
               <button type="button" onClick={() => jumpToCue(cue.id)}
                 key={cue.id}
-                title={`${cue.label || 'Untitled cue'} — start cannot be resolved (missing upstream duration or invalid time)`}
+                title={t('runofshow.unresolvedTitle', { label: cue.label || t('runofshow.untitledCue') })}
                 className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono border border-dashed ${
                   isLight
                     ? 'border-amber-400 bg-amber-50 text-amber-800'
                     : 'border-amber-600 bg-amber-950/50 text-amber-300'
                 }`}
               >
-                {cue.label || 'Untitled'}
+                {cue.label || t('runofshow.untitled')}
               </button>
             ))}
           </div>
@@ -501,10 +517,10 @@ export const RunOfShowPanel: React.FC = () => {
         <div>
           <EmptyState
             icon={<ListOrdered className="w-5 h-5" />}
-            title="No cues yet"
-            action={{ label: 'Add the first cue', onClick: addCue, icon: <Plus className="w-3.5 h-3.5" /> }}
+            title={t('runofshow.noCuesYet')}
+            action={{ label: t('runofshow.addFirstCue'), onClick: addCue, icon: <Plus className="w-3.5 h-3.5" /> }}
           >
-            Build the running order of a live show or event: timings, plus camera, audio, lighting and stage notes per cue.
+            {t('runofshow.emptyHint')}
           </EmptyState>
         </div>
       )}
@@ -533,7 +549,7 @@ export const RunOfShowPanel: React.FC = () => {
                 />
                 <span>
                   <span className="font-semibold uppercase text-[10px] mr-1.5">
-                    {issue.severity}
+                    {SEVERITY_LABEL_KEYS[issue.severity] ? t(SEVERITY_LABEL_KEYS[issue.severity]) : issue.severity}
                   </span>
                   {issue.message}
                 </span>
@@ -547,7 +563,7 @@ export const RunOfShowPanel: React.FC = () => {
             }`}
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            No cue-list issues
+            {t('runofshow.noIssues')}
           </p>
         )}
       </div>

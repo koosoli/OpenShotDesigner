@@ -3,6 +3,8 @@ import { Radio } from 'lucide-react';
 import { patchStandingCallSheetCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { StandingCallSheet, StandingCallSheetField } from '../../domain/reports';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 interface StandingCallSheetEditorProps {
   fieldClass: string;
@@ -10,21 +12,21 @@ interface StandingCallSheetEditorProps {
 
 const FIELDS: Array<{
   key: StandingCallSheetField;
-  label: string;
-  placeholder: string;
+  labelKey: I18nKey;
+  placeholderKey: I18nKey;
   rows?: number;
 }> = [
   {
     key: 'walkieChannels',
-    label: 'Walkie channels',
-    placeholder: 'Ch 1 Production · Ch 2 Camera · Ch 3 Grip/Electric',
+    labelKey: 'callsheet.walkieChannels',
+    placeholderKey: 'schedule.ch1ProductionCh2CameraCh',
     rows: 2,
   },
-  { key: 'unitBase', label: 'Unit base', placeholder: 'Where the trucks and catering sit', rows: 2 },
-  { key: 'parking', label: 'Parking & access', placeholder: 'Standing parking and access notes', rows: 2 },
-  { key: 'nearestHospital', label: 'Nearest hospital', placeholder: 'Facility, address, phone', rows: 2 },
-  { key: 'safetyNotes', label: 'Safety bulletin', placeholder: 'Standing policy, PPE, medic', rows: 2 },
-  { key: 'generalNotes', label: 'General notes', placeholder: 'Department notes that apply all shoot', rows: 3 },
+  { key: 'unitBase', labelKey: 'callsheet.unitBase', placeholderKey: 'schedule.whereTheTrucksAndCateringSit', rows: 2 },
+  { key: 'parking', labelKey: 'callsheet.parkingAccess', placeholderKey: 'schedule.standingParkingAndAccessNotes', rows: 2 },
+  { key: 'nearestHospital', labelKey: 'callsheet.nearestHospital', placeholderKey: 'schedule.facilityAddressPhone', rows: 2 },
+  { key: 'safetyNotes', labelKey: 'callsheet.safetyBulletin', placeholderKey: 'schedule.standingPolicyPPEMedic', rows: 2 },
+  { key: 'generalNotes', labelKey: 'callsheet.generalNotes', placeholderKey: 'schedule.departmentNotesThatApplyAllShoot', rows: 3 },
 ];
 
 /**
@@ -37,6 +39,7 @@ const FIELDS: Array<{
  * Here, changing a value changes every sheet that has not overridden it.
  */
 export const StandingCallSheetEditor: React.FC<StandingCallSheetEditorProps> = ({ fieldClass }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const standing = project.standingCallSheet ?? {};
 
@@ -47,21 +50,20 @@ export const StandingCallSheetEditor: React.FC<StandingCallSheetEditorProps> = (
     <div className="space-y-2">
       <div>
         <div className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
-          <Radio className="w-3 h-3" /> Standing content
+          <Radio className="w-3 h-3" /> {t('callsheet.standingContent')}
         </div>
         <p className="text-[10px] text-slate-500 mt-0.5">
-          Every shooting day inherits these. A day that fills the same field in its own setup
-          overrides them for that day only.
+          {t('schedule.everyShootingDayInheritsTheseADay')}
         </p>
       </div>
       {FIELDS.map((field) => (
         <label key={field.key} className="text-[10px] font-bold uppercase text-slate-500 block">
-          {field.label}
+          {t(field.labelKey)}
           <textarea
             rows={field.rows ?? 2}
             value={standing[field.key] ?? ''}
             onChange={(event) => patch({ [field.key]: event.target.value || undefined })}
-            placeholder={field.placeholder}
+            placeholder={t(field.placeholderKey)}
             className={`${fieldClass} mt-1 resize-none`}
           />
         </label>

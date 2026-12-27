@@ -4,6 +4,7 @@ import { WRITING_FONTS, type WritingFont } from '../../domain/productionWriting/
 import { photoCoverFrame, photoImageBox, photoTitleBox, PHOTO_COVER_PAGE, unitPosition, type PhotoCover } from '../../domain/productionWriting/photoCover';
 import type { PhotoFrame } from '../../domain/productionWriting/photoFrame';
 import { PhotoFrameHandles } from './PhotoFrameHandles';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 type Gesture = {
   target: 'crop' | 'title'; startX: number; startY: number;
@@ -22,6 +23,7 @@ export function PhotoCoverStage({ value, title, font, cropping, editingFrame, on
   onChange: (patch: Partial<PhotoCover>) => void;
   onChooseImage: () => void;
 }) {
+  const { t } = useLanguage();
   const frame = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
   const drag = useRef<Gesture | undefined>(undefined);
@@ -96,7 +98,7 @@ export function PhotoCoverStage({ value, title, font, cropping, editingFrame, on
 
   const light = settings.title.tone === 'light';
   return <div ref={page} className="pointer-events-none absolute inset-0">
-    <div ref={frame} role="group" aria-label="Cover photo frame" className="pointer-events-auto absolute isolate overflow-hidden bg-[#353b43]"
+    <div ref={frame} role="group" aria-label={t('writing.coverPhotoFrame')} className="pointer-events-auto absolute isolate overflow-hidden bg-[#353b43]"
       style={{ left: percent(layout.x), top: percent(layout.y), width: percent(layout.width), height: percent(layout.height) }}>
     <ProjectImage imageRef={image?.assetId} alt={image?.name ?? ''} draggable={false}
       className="pointer-events-none absolute max-w-none"
@@ -105,10 +107,10 @@ export function PhotoCoverStage({ value, title, font, cropping, editingFrame, on
       onLoad={(event) => setLoaded({ id: image?.id, width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
     {light && <div className="pointer-events-none absolute inset-0 bg-black/20" />}
     {!editingFrame && (!image?.assetId ? <button type="button" className="absolute left-1/2 top-[40%] -translate-x-1/2 rounded-md border border-white/35 bg-black/40 px-3 py-2 text-sm font-medium text-white hover:bg-black/60"
-      onClick={onChooseImage}>Choose cover photo</button> : cropping && <button type="button" aria-label="Move photo crop"
-      title="Drag to change the crop"
+      onClick={onChooseImage}>{t('writing.chooseCoverPhoto')}</button> : cropping && <button type="button" aria-label={t('writing.movePhotoCrop')}
+      title={t('writing.dragToCrop')}
       className="absolute inset-0 cursor-move touch-none border border-white/35 focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white" {...gestures('crop')} />)}
-    {title && <button type="button" aria-label="Move cover title"
+    {title && <button type="button" aria-label={t('writing.moveCoverTitle')}
       tabIndex={editingFrame ? -1 : undefined} aria-hidden={editingFrame || undefined}
       className={`absolute block cursor-move touch-none select-none whitespace-pre text-left font-bold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-400 ${editingFrame ? 'pointer-events-none' : ''}`}
       style={{

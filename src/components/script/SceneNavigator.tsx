@@ -2,6 +2,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { filterScenes, type SceneIndexEntry } from '../../domain/script/sceneIndex';
 import { STRIP_COLORS } from '../../domain/scheduling/stripboardPrint';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { stripToneDisplay } from './displayLabels';
 
 /** The heading elements of the two script views, in document order. */
 export const sceneSelector = (lineId: string): string =>
@@ -70,6 +72,7 @@ interface SceneNavigatorProps {
 }
 
 export const SceneNavigator: React.FC<SceneNavigatorProps> = ({ scenes, currentId, drawer, focusRequest, onJump, onClose }) => {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [activeId, setActiveId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -127,7 +130,7 @@ export const SceneNavigator: React.FC<SceneNavigatorProps> = ({ scenes, currentI
     <>
       {drawer && <div className="absolute inset-0 z-30 bg-black/40" onClick={onClose} aria-hidden />}
       <nav
-        aria-label="Scenes"
+        aria-label={t('script.scenes')}
         className={`flex flex-col min-h-0 border-r border-line bg-surface ${drawer ? 'absolute inset-y-0 left-0 z-40 w-72 max-w-[85%] shadow-2xl' : 'w-60 flex-shrink-0'}`}
       >
         <div className="flex items-center gap-1 p-1.5 border-b border-line">
@@ -145,16 +148,16 @@ export const SceneNavigator: React.FC<SceneNavigatorProps> = ({ scenes, currentI
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={active ? `${listId}-${active.id}` : undefined}
-              aria-label="Filter scenes"
-              placeholder={`Filter ${scenes.length} scene${scenes.length === 1 ? '' : 's'}…`}
+              aria-label={t('script.filterScenes')}
+              placeholder={t('script.filterCountScenes', { count: scenes.length })}
               className="w-full rounded-lg border border-line-strong bg-field text-ink pl-7 pr-2 py-1 text-[11px]"
             />
           </div>
-          <button type="button" onClick={onClose} aria-label="Close the scene list" title="Close (Ctrl/⌘+G reopens)" className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover">
+          <button type="button" onClick={onClose} aria-label={t('script.closeTheSceneList')} title={t('script.closeCtrlGReopens')} className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-        <ul ref={listRef} id={listId} role="listbox" aria-label="Scenes in script order" className="flex-1 overflow-y-auto custom-scrollbar">
+        <ul ref={listRef} id={listId} role="listbox" aria-label={t('script.scenesInScriptOrder')} className="flex-1 overflow-y-auto custom-scrollbar">
           {shown.map((scene) => {
             const current = scene.id === currentId;
             const tone = STRIP_COLORS[scene.colorKey];
@@ -170,20 +173,20 @@ export const SceneNavigator: React.FC<SceneNavigatorProps> = ({ scenes, currentI
                 className={`flex items-stretch gap-2 pr-2 cursor-pointer border-b border-line/60 ${current ? 'bg-accent/15' : 'hover:bg-surface-hover'} ${scene === active ? 'ring-1 ring-inset ring-accent' : ''}`}
                 style={{ contentVisibility: 'auto', containIntrinsicSize: 'auto 40px' }}
               >
-                <span className="w-1.5 flex-shrink-0" style={{ backgroundColor: tone.border }} title={tone.label} />
+                <span className="w-1.5 flex-shrink-0" style={{ backgroundColor: tone.border }} title={stripToneDisplay(t, scene.colorKey)} />
                 <span className="w-7 flex-shrink-0 py-1 text-[11px] font-mono font-bold text-ink-muted">{scene.number}</span>
                 <span className="flex-1 min-w-0 py-1">
                   <span className={`block truncate text-[11px] font-semibold uppercase ${scene.omitted ? 'line-through opacity-50' : ''}`} title={scene.heading}>
-                    {scene.heading || 'Untitled scene'}
+                    {scene.heading || t('script.untitledScene')}
                   </span>
                   <span className="block text-[10px] text-ink-muted">
-                    p. {scene.page} · {scene.omitted ? 'omitted' : `${scene.shotCount} shot${scene.shotCount === 1 ? '' : 's'}`}
+                    {t('script.pPage', { page: scene.page })} · {scene.omitted ? t('script.omitted') : t('top.shotsCount', { count: scene.shotCount })}
                   </span>
                 </span>
               </li>
             );
           })}
-          {shown.length === 0 && <li className="p-3 text-[11px] text-ink-muted">No scene matches “{query}”.</li>}
+          {shown.length === 0 && <li className="p-3 text-[11px] text-ink-muted">{t('script.noSceneMatchesQuery', { query })}</li>}
         </ul>
       </nav>
     </>

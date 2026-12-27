@@ -1,4 +1,5 @@
 import { assetImageUrl } from '../../utils/assetImages';
+import { detectLanguage, translate } from '../../i18n/dictionary';
 import { fitWritingBlockWidth, writingAlignment, type WritingAlignment, type WritingImageBlock, type WritingKind, type WritingTableBlock } from '../../domain/productionWriting/document';
 
 type EmbeddedBlock = WritingImageBlock | WritingTableBlock;
@@ -57,7 +58,7 @@ export function makeEmbeddedBlock(block: EmbeddedBlock, kind: WritingKind, edita
     });
   } else {
     const table = document.createElement('table');
-    table.setAttribute('aria-label', 'Document table');
+    table.setAttribute('aria-label', translate(detectLanguage(), 'writing.documentTable'));
     const header = table.createTHead();
     const body = table.createTBody();
     block.rows.forEach((row, index) => {
@@ -79,7 +80,7 @@ export function makeEmbeddedBlock(block: EmbeddedBlock, kind: WritingKind, edita
     handle.type = 'button';
     handle.dataset.writingResize = 'true';
     handle.className = 'production-writing-resize';
-    handle.title = `Resize ${block.kind}`;
+    handle.title = translate(detectLanguage(), 'writing.resizeBlock', { kind: translate(detectLanguage(), block.kind === 'image' ? 'writing.blockKind.image' : 'writing.blockKind.table') });
     handle.setAttribute('aria-label', handle.title);
     handle.textContent = '↘';
     figure.append(handle);

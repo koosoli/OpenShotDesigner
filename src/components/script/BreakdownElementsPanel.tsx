@@ -13,6 +13,8 @@ import {
 } from '../../domain/script';
 import type { BreakdownCategory, BreakdownItem, ScriptScene } from '../../domain/script';
 import type { ScriptLine } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { breakdownCategoryDisplay } from './displayLabels';
 
 interface BreakdownElementsPanelProps {
   /** Script lines, so an element can say which scenes it was tagged in. */
@@ -35,6 +37,7 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
   scenes,
   isLight: _isLight,
 }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { confirm } = useDialogs();
   const [newCategory, setNewCategory] = useState<BreakdownCategory>('prop');
@@ -54,9 +57,9 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
   // printing a blank row on the breakdown sheet (see domain/integrity.ts).
   const remove = (item: BreakdownItem) => {
     void confirm({
-      title: 'Remove breakdown element?',
-      message: `Remove “${item.name}” from the breakdown?`,
-      confirmLabel: 'Remove',
+      title: t('script.removeBreakdownElement'),
+      message: t('script.removeNameFromTheBreakdown', { name: item.name }),
+      confirmLabel: t('script.remove'),
       danger: true,
     }).then((confirmed) => {
       if (!confirmed) return;
@@ -88,7 +91,7 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
         >
           {BREAKDOWN_CATEGORIES.map((entry) => (
             <option key={entry.value} value={entry.value}>
-              {entry.label}
+              {breakdownCategoryDisplay(t, entry.value)}
             </option>
           ))}
         </select>
@@ -101,7 +104,7 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
               add();
             }
           }}
-          placeholder="Add an element the script does not mention…"
+          placeholder={t('script.addAnElementTheScriptDoesNot')}
           className={`flex-1 min-w-[12rem] ${field}`}
         />
         <button
@@ -111,10 +114,10 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
             newName.trim() ? 'bg-amber-600 hover:bg-amber-500' : 'bg-slate-500 opacity-40 cursor-not-allowed'
           }`}
         >
-          <Plus className="w-3 h-3" /> Add
+          <Plus className="w-3 h-3" /> {t('script.add')}
         </button>
         <span className={`text-[10px] ${muted}`}>
-          {items.length} element{items.length === 1 ? '' : 's'}
+          {t('script.countElements', { count: items.length })}
         </span>
       </div>
 
@@ -123,12 +126,11 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
           'border-line-strong text-ink-muted'
         }`}>
           <p className="flex items-center gap-1.5 font-semibold mb-1">
-            <Tag className="w-3.5 h-3.5 text-warn" /> Nothing tagged yet
+            <Tag className="w-3.5 h-3.5 text-warn" /> {t('script.nothingTaggedYet')}
           </p>
           <p>
-            Highlight a prop, vehicle or effect in the script and press <strong>Tag element</strong>
-            {' '}in the selection bar. Tagging the same thing again in another scene adds that scene
-            to the element rather than making a second copy of it.
+            {t('script.highlightAPropVehicleOrEffectIn')} <strong>{t('script.tagElement')}</strong>
+            {' '}{t('script.inTheSelectionBarTaggingTheSame')}
           </p>
         </div>
       ) : (
@@ -140,7 +142,7 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
               }`}
               style={{ borderLeft: `4px solid ${group.tint}` }}
             >
-              <span>{group.label}</span>
+              <span>{breakdownCategoryDisplay(t, group.category)}</span>
               <span className={muted}>{group.items.length}</span>
             </header>
             <ul>
@@ -156,26 +158,26 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
                     <input
                       value={item.name}
                       onChange={(event) => patch(item.id, { name: event.target.value })}
-                      aria-label="Element name" title="Element name"
+                      aria-label={t('script.elementName')} title={t('script.elementName')}
                       className={`flex-1 min-w-[8rem] font-semibold ${field}`}
                     />
                     <select
                       value={item.category}
                       onChange={(event) => patch(item.id, { category: event.target.value as BreakdownCategory })}
-                      aria-label="Move this element to another department" title="Move this element to another department"
+                      aria-label={t('script.moveThisElementToAnotherDepartment')} title={t('script.moveThisElementToAnotherDepartment')}
                       className={field}
                     >
                       {BREAKDOWN_CATEGORIES.map((entry) => (
                         <option key={entry.value} value={entry.value}>
-                          {entry.label}
+                          {breakdownCategoryDisplay(t, entry.value)}
                         </option>
                       ))}
                     </select>
                     <input
                       value={item.notes ?? ''}
                       onChange={(event) => patch(item.id, { notes: event.target.value })}
-                      placeholder="Notes"
-                      aria-label="Notes for the department" title="Notes for the department"
+                      placeholder={t('script.notes')}
+                      aria-label={t('script.notesForTheDepartment')} title={t('script.notesForTheDepartment')}
                       className={`flex-1 min-w-[8rem] ${field}`}
                     />
                     <span
@@ -186,15 +188,15 @@ export const BreakdownElementsPanel: React.FC<BreakdownElementsPanelProps> = ({
                       }`}
                       title={
                         sceneNumbers.length > 0
-                          ? `Tagged in scene${sceneNumbers.length === 1 ? '' : 's'} ${sceneNumbers.join(', ')}`
-                          : 'Not tagged in the script — added by hand, or its scene was cut'
+                          ? t('script.taggedInScenesScenes', { scenes: sceneNumbers.join(', ') })
+                          : t('script.notTaggedInTheScriptAddedBy')
                       }
                     >
-                      {sceneNumbers.length > 0 ? `Sc ${sceneNumbers.join(', ')}` : 'no scene'}
+                      {sceneNumbers.length > 0 ? t('script.scScenes', { scenes: sceneNumbers.join(', ') }) : t('script.noScene')}
                     </span>
                     <button
                       onClick={() => remove(item)}
-                      title="Remove this element from the breakdown"
+                      title={t('script.removeThisElementFromTheBreakdown')}
                       className="p-1 rounded opacity-60 hover:opacity-100 hover:text-rose-500"
                     >
                       <Trash2 className="w-3.5 h-3.5" />

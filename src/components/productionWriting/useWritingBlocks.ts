@@ -4,11 +4,13 @@ import type { WritingAlignment, WritingBlock, WritingKind, WritingTableBlock } f
 import { storeImageAsset } from '../../utils/assetImages';
 import { makeEmbeddedBlock, readEmbeddedBlock, setEmbeddedBlockAlignment, setEmbeddedBlockWidth } from './writingBlocks';
 import { makeTextBlock } from './writingSurface';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const figureOf = (node: EventTarget | Node | null) =>
   (node instanceof Element ? node : node instanceof Node ? node.parentElement : null)?.closest<HTMLElement>('[data-document-block-id]') ?? null;
 
 export function useWritingBlocks(surface: RefObject<HTMLDivElement | null>, selection: RefObject<Range | null>, kind: WritingKind, changed: () => void) {
+  const { t } = useLanguage();
   const [selected, setSelected] = useState<{ id: string; kind: 'image' | 'table' } | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export function useWritingBlocks(surface: RefObject<HTMLDivElement | null>, sele
       const { assetId } = await storeImageAsset(file, { maxSize: 1600, keepAlpha: file.type === 'image/png', source: 'production document' });
       insertion({ kind: 'image', id: createId('document-image'), assetId, alt: file.name, width: .65 }, preceding);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'The image could not be opened.');
+      setError(reason instanceof Error ? reason.message : t('writing.imageError'));
     } finally {
       setBusy(false);
     }

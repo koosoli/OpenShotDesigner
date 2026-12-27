@@ -12,6 +12,7 @@ import {
   withoutTypedTime,
 } from '../../domain/script/sceneHeadingParts';
 import { SuggestionList, suggestionKeyAction } from './SuggestionList';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const select =
   'shrink-0 bg-transparent font-bold uppercase text-amber-800 dark:text-amber-300 outline-none rounded px-0.5 hover:bg-amber-100 dark:hover:bg-amber-950/30 focus:bg-amber-100 dark:focus:bg-amber-950/40 focus:ring-1 focus:ring-amber-500/60 cursor-pointer';
@@ -61,6 +62,7 @@ export const SceneHeadingInput: React.FC<{
   locations?: readonly string[];
   children?: React.ReactNode;
 }> = ({ lineId, text, onChange, onKeyDown, onBlur, onTyped, autoFocus, extraTimes = [], locations = [], children }) => {
+  const { t } = useLanguage();
   const [draft, setDraft] = useState<SceneHeadingParts | null>(null);
   const parts = draft ?? splitSceneHeading(text);
   const [timeHighlight, setTimeHighlight] = useState(0);
@@ -176,8 +178,8 @@ export const SceneHeadingInput: React.FC<{
     <div className="relative flex-1 flex items-center gap-1 min-w-[16rem]">
       <select
         ref={prefixRef}
-        aria-label="Interior or exterior"
-        title="Interior / exterior — ↑ ↓ to change, → back to the set"
+        aria-label={t('script.interiorOrExterior')}
+        title={t('script.interiorExteriorToChangeBackToThe')}
         value={parts.prefix}
         onChange={(event) => write({ prefix: event.target.value })}
         onKeyDown={onSelectKeyDown('prefix')}
@@ -195,7 +197,7 @@ export const SceneHeadingInput: React.FC<{
           data-line-input={lineId}
           data-line-offset={Math.max(0, text.toUpperCase().indexOf(body.toUpperCase()))}
           autoFocus={autoFocus}
-          aria-label="Set / location"
+          aria-label={t('script.setLocation')}
           value={body}
           onChange={(event) => typeBody(event.target.value)}
           onPaste={() => {
@@ -213,7 +215,7 @@ export const SceneHeadingInput: React.FC<{
         />
         {timeOptions.length > 0 ? (
           <SuggestionList
-            label="Time of day"
+            label={t('script.timeOfDay')}
             tone="amber"
             uppercase
             items={timeOptions.map((time) => ({ key: time, label: time }))}
@@ -224,8 +226,8 @@ export const SceneHeadingInput: React.FC<{
       </div>
       {locations.length > 0 && (
         <select
-          aria-label="Pick a location"
-          title="Pick an existing location — or type a new one; it is added to Locations"
+          aria-label={t('script.pickALocation')}
+          title={t('script.pickAnExistingLocationOrTypeA')}
           value=""
           onChange={(event) => {
             if (!event.target.value) return;
@@ -243,8 +245,8 @@ export const SceneHeadingInput: React.FC<{
       <span aria-hidden className="shrink-0 font-bold text-amber-800/70 dark:text-amber-300/70">-</span>
       <select
         ref={timeRef}
-        aria-label="Time of day"
-        title="Time of day — ↑ ↓ to change, ← back to the set"
+        aria-label={t('script.timeOfDay')}
+        title={t('script.timeOfDayToChangeBackTo')}
         value={parts.time}
         onChange={(event) => write({ time: event.target.value })}
         onKeyDown={onSelectKeyDown('time')}

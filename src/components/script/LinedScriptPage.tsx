@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScriptElementType, ScriptLine, ScriptMark, Shot } from '../../types';
-import { breakdownCategoryLabel, breakdownCategoryTint, breakdownTagsForLine, omittedSceneLabel } from '../../domain/script';
+import { breakdownCategoryTint, breakdownTagsForLine, omittedSceneLabel } from '../../domain/script';
 import type { BreakdownItem, LineHighlight, NameMention, ScriptSelectionRange } from '../../domain/script';
 import { formatPageEighths } from '../../domain/reports';
 import { StyledScriptText } from './StyledScriptText';
 import { CoverageText } from './CoverageText';
 import { coverageSegments, nextCoveringMark, showsHighlights, showsLines, type CoverageView } from '../../domain/script/coverage';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { breakdownCategoryDisplay, shotSizeDisplay } from './displayLabels';
 
 /** Stable identity so the default prop does not re-run the tag lookup each render. */
 const EMPTY_BREAKDOWN_ITEMS: BreakdownItem[] = [];
@@ -211,6 +213,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
   onDeleteMark,
   registerLineRefs,
 }) => {
+  const { t } = useLanguage();
   const pageRef = useRef<HTMLDivElement>(null);
   const lineRefs = useRef<Map<string, HTMLElement>>(new Map());
   const [positions, setPositions] = useState<Record<string, { top: number; height: number }>>({});
@@ -489,7 +492,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
               )}
               {pageStarts?.has(line.id) && index > 0 && (
                 <span
-                  aria-label={`Page ${pageStarts.get(line.id)}`}
+                  aria-label={t('scheduleScript.script.page', { page: pageStarts.get(line.id) ?? '' })}
                   className={`absolute right-0 select-none font-sans font-bold pointer-events-none ${isLight || print ? 'text-slate-400' : 'text-slate-500'}`}
                   style={{ top: '-1.2em', fontSize: '0.7em', borderTop: '1px dashed currentColor', left: `${-layout.left}ch`, textAlign: 'right' }}
                 >
@@ -498,8 +501,8 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
               )}
               {revisionIndex !== undefined && revisionIndex > 0 && line.revisedIn === revisionIndex && (
                 <span
-                  aria-label="Changed in this revision"
-                  title="Changed in this revision"
+                  aria-label={t('script.changedInThisRevision')}
+                  title={t('script.changedInThisRevision')}
                   className="absolute font-bold select-none"
                   style={{ right: line.isSceneHeading && line.sceneNumber ? '-5ch' : '-2.6ch', top: 0 }}
                 >
@@ -509,11 +512,11 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
               {pageEighths !== undefined && !print && (
                 <span
                   aria-hidden
-                  title="Scene length in eighths of a page"
+                  title={t('script.sceneLengthInEighthsOfAPage')}
                   className={`absolute right-0 select-none font-sans font-semibold tracking-wide pointer-events-none text-ink-subtle`}
                   style={{ top: '-1.35em', fontSize: '0.7em' }}
                 >
-                  {formatPageEighths(pageEighths)} pg
+                  {t('schedule.pagesPg', { pages: formatPageEighths(pageEighths) })}
                 </span>
               )}
               {/* A numbered production draft carries the scene number in BOTH
@@ -534,18 +537,18 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                 data-line-text
                 className={`whitespace-pre-wrap break-words ${layout.className} ${type === 'character' && boldCharacters ? 'font-bold' : ''} ${line.omitted ? 'opacity-60 tracking-widest' : ''}`}
               >
-                {line.omitted ? omittedSceneLabel(line.sceneNumber) : <StyledScriptText text={line.text} styles={line.styles} />}
+                {line.omitted ? (print ? omittedSceneLabel(line.sceneNumber) : line.sceneNumber ? t('scheduleScript.script.omittedScene', { scene: line.sceneNumber }) : t('scheduleScript.script.omitted')) : <StyledScriptText text={line.text} styles={line.styles} />}
               </span>
               {type === 'character' && contdLineIds?.has(line.id) && (
                 <span aria-hidden className={`${layout.className} ${boldCharacters ? 'font-bold' : ''}`}> (CONT'D)</span>
               )}
               {type === 'character' && line.dual && !print && (
                 <span
-                  title="Dual dialogue: prints beside the speech above"
+                  title={t('script.dualDialoguePrintsBesideTheSpeechAbove')}
                   className="ml-2 select-none font-sans font-semibold opacity-60"
                   style={{ fontSize: '0.65em' }}
                 >
-                  ⇉ dual
+                  {t('scheduleScript.script.dual')}
                 </span>
               )}
 
@@ -581,7 +584,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                   >
                     <span className="invisible">{line.text.slice(0, start)}</span>
                     <span
-                      title={`${breakdownCategoryLabel(item.category)}: ${item.name}`}
+                      title={`${breakdownCategoryDisplay(t, item.category)}: ${item.name}`}
                       onClick={() => onSelectBreakdownItem?.(item.id)}
                       className={`rounded-[2px] ${onSelectBreakdownItem ? 'pointer-events-auto cursor-pointer' : ''}`}
                       style={{
@@ -712,7 +715,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                 <button
                   onClick={() => onSelectMark?.(mark)}
                   disabled={!onSelectMark}
-                  title={`${label}${shotSize ? ` (${shotSize})` : ''}${description ? ` — ${description}` : ''}`}
+                  title={`${label}${shotSize ? ` (${print ? shotSize : shotSizeDisplay(t, shotSize)})` : ''}${description ? ` — ${description}` : ''}`}
                   className="absolute -top-3 left-1/2 -translate-x-1/2 px-1.5 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap flex items-center gap-1"
                   style={{
                     borderColor: mark.color,
@@ -724,7 +727,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                   <span>{label}</span>
                   {showShotSize && shotSize ? (
                     <span className="opacity-90 font-mono text-[10px] font-black bg-slate-500/20 px-1 py-0.2 rounded border border-current/20">
-                      {shotSize}
+                      {print ? shotSize : shotSizeDisplay(t, shotSize)}
                     </span>
                   ) : null}
                 </button>
@@ -782,7 +785,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                         event.stopPropagation();
                         setDragEdge({ markId: mark.id, edge: 'start', lineId: mark.startLineId });
                       }}
-                      title="Drag to extend the top of this lining"
+                      title={t('script.dragToExtendTheTopOfThis')}
                       className="absolute left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 bg-white cursor-ns-resize"
                       style={{ top: -1, borderColor: mark.color }}
                     />
@@ -792,7 +795,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                         event.stopPropagation();
                         setDragEdge({ markId: mark.id, edge: 'end', lineId: mark.endLineId });
                       }}
-                      title="Drag to extend the bottom of this lining"
+                      title={t('script.dragToExtendTheBottomOfThis')}
                       className="absolute left-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 bg-white cursor-ns-resize"
                       style={{ top: lineBottom - 5, borderColor: mark.color }}
                     />
@@ -802,7 +805,7 @@ export const LinedScriptPage: React.FC<LinedScriptPageProps> = ({
                 {!print && lined && onDeleteMark && (
                   <button
                     onClick={() => onDeleteMark(mark.id)}
-                    title="Remove this lining and its shot"
+                    title={t('script.removeThisLiningAndItsShot')}
                     className="absolute left-1/2 -translate-x-1/2 -bottom-5 p-0.5 rounded bg-rose-600 text-white opacity-0 group-hover:opacity-100 transition-opacity"
                   >
                     <svg viewBox="0 0 24 24" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2">

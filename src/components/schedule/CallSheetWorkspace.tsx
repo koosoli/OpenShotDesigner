@@ -20,6 +20,9 @@ import { DayShotProgress } from './DayShotProgress';
 import { SetLocationLink } from '../locations/SetLocationLink';
 import { ProjectImage } from '../common/ProjectImage';
 import { bytesToBlob, downloadBlob, safeFileName } from '../../utils/download';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { callSheetChangeFieldDisplay, callSheetChangeValueDisplay, daylightNoteDisplay } from './displayLabels';
+import type { I18nKey } from '../../i18n/dictionary';
 
 interface CallSheetWorkspaceProps {
   days: ProductionDay[];
@@ -40,16 +43,16 @@ interface CallSheetWorkspaceProps {
  */
 const STANDING_DAY_FIELDS: Array<{
   key: StandingCallSheetField;
-  label: string;
-  placeholder: string;
+  labelKey: I18nKey;
+  placeholderKey: I18nKey;
   rows: number;
 }> = [
-  { key: 'walkieChannels', label: 'Walkie channels', placeholder: 'Ch 1 Production · Ch 2 Camera', rows: 2 },
-  { key: 'unitBase', label: 'Unit base', placeholder: 'Trucks, catering', rows: 2 },
-  { key: 'parking', label: 'Parking & access', placeholder: 'Parking and access notes', rows: 2 },
-  { key: 'nearestHospital', label: 'Nearest hospital', placeholder: 'Facility, address, phone', rows: 2 },
-  { key: 'safetyNotes', label: 'Safety bulletin', placeholder: 'Hazards, PPE, medic, emergency plan', rows: 2 },
-  { key: 'generalNotes', label: 'General notes', placeholder: 'Department notes, special instructions', rows: 3 },
+  { key: 'walkieChannels', labelKey: 'callsheet.walkieChannels', placeholderKey: 'callsheet.ch1ProductionCh2Camera', rows: 2 },
+  { key: 'unitBase', labelKey: 'callsheet.unitBase', placeholderKey: 'callsheet.trucksCatering', rows: 2 },
+  { key: 'parking', labelKey: 'callsheet.parkingAccess', placeholderKey: 'callsheet.parkingAndAccessNotes', rows: 2 },
+  { key: 'nearestHospital', labelKey: 'callsheet.nearestHospital', placeholderKey: 'schedule.facilityAddressPhone', rows: 2 },
+  { key: 'safetyNotes', labelKey: 'callsheet.safetyBulletin', placeholderKey: 'callsheet.hazardsPPEMedicEmergencyPlan', rows: 2 },
+  { key: 'generalNotes', labelKey: 'callsheet.generalNotes', placeholderKey: 'callsheet.departmentNotesSpecialInstructions', rows: 3 },
 ];
 
 export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
@@ -62,6 +65,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
   onOpenReport,
   isLight,
 }) => {
+  const { t, lang } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { notice } = useDialogs();
   const logoInputRef = useRef<HTMLInputElement>(null);
@@ -135,8 +139,8 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
       <div className="h-full flex items-center justify-center p-8 text-center">
         <div>
           <div className="mx-auto mb-3 w-12 h-12 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center"><Printer className="w-5 h-5" /></div>
-          <h3 className="font-bold">No shooting day selected</h3>
-          <p className="mt-1 text-xs text-slate-500">Create a production day in the stripboard first.</p>
+          <h3 className="font-bold">{t('callsheet.noShootingDaySelected')}</h3>
+          <p className="mt-1 text-xs text-slate-500">{t('callsheet.createAProductionDayInTheStripboard')}</p>
         </div>
       </div>
     );
@@ -219,8 +223,8 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
     });
     setEmailNote(
       email.recipients.length === 0
-        ? 'Nobody on this sheet has an email address yet — add them on the Crew tab.'
-        : `Email draft for ${email.recipients.length} people. The PDF has been downloaded — attach it before sending.${email.missing.length ? ` No address for: ${email.missing.join(', ')}.` : ''}`,
+        ? t('callsheet.nobodyOnThisSheetHasAnEmail')
+        : t('callsheet.emailDraftForCountPeopleThePDF', { count: email.recipients.length }) + (email.missing.length ? t('callsheet.noAddressForNames', { names: email.missing.join(', ') }) : ''),
     );
     if (email.recipients.length > 0) window.location.href = email.href;
   };
@@ -239,7 +243,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
       people,
     });
     if (entries.length === 0) {
-      setEmailNote('Nobody has dialogue in the scenes scheduled today, so there are no sides to make.');
+      setEmailNote(t('callsheet.nobodyHasDialogueInTheScenesScheduled'));
       return;
     }
     const [{ createSidesPdf, sidesPdfScenesFromLines, buildSidesPdfFilename }, { zipPdfs }, { buildPdfFilename }] = await Promise.all([
@@ -260,7 +264,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
       });
     }
     downloadBlob(bytesToBlob(zipPdfs(files), 'application/zip'), buildPdfFilename({ production: project.title, document: 'sides', qualifier: selectedDay.name, ...(selectedDay.date ? { date: selectedDay.date } : {}) }).replace(/\.pdf$/, '.zip'));
-    setEmailNote(`Sides for ${entries.length} performer${entries.length === 1 ? '' : 's'} downloaded as one zip (${entries.map((entry) => entry.character).join(', ')}).`);
+    setEmailNote(t('callsheet.sidesForCountPerformersDownloadedAsOne', { count: entries.length, names: entries.map((entry) => entry.character).join(', ') }));
   };
 
   const toggleAcknowledgement = (personId: string) => {
@@ -300,8 +304,8 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
     <div className="h-full min-h-0 flex overflow-hidden">
       <aside className={`w-44 shrink-0 border-r overflow-y-auto bg-surface-sunken border-line`}>
         <div className="px-3 py-3 border-b border-inherit">
-          <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Call sheets</div>
-          <div className="mt-0.5 text-sm font-black">Shoot days</div>
+          <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{t('callsheet.callSheets')}</div>
+          <div className="mt-0.5 text-sm font-black">{t('script.shootDays2')}</div>
         </div>
         <div className="p-2 space-y-1">
           {days.map((day, index) => {
@@ -309,9 +313,9 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
             const ready = Boolean(day.date && day.crewCall && day.callSheet?.nearestHospital && day.scheduleBlockIds.length);
             return (
               <button key={day.id} onClick={() => onSelectDay(day.id)} aria-pressed={active} className={`w-full rounded-lg px-2.5 py-2.5 text-left border transition-colors ${active ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-950' : 'bg-surface border-line hover:border-slate-400 dark:hover:border-slate-600'}`}>
-                <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase tracking-wider">Day {index + 1}</span>{ready ? <CheckCircle2 className="w-3.5 h-3.5 text-ok" /> : <AlertTriangle className="w-3.5 h-3.5 text-warn" />}</div>
+                <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-black uppercase tracking-wider">{t('schedule.day')} {index + 1}</span>{ready ? <CheckCircle2 className="w-3.5 h-3.5 text-ok" /> : <AlertTriangle className="w-3.5 h-3.5 text-warn" />}</div>
                 <div className="mt-1 text-[11px] font-bold truncate">{day.name}</div>
-                <div className={`mt-0.5 text-[10px] font-mono ${active ? 'opacity-70' : 'text-slate-500'}`}>{day.date || 'Date not set'}</div>
+                <div className={`mt-0.5 text-[10px] font-mono ${active ? 'opacity-70' : 'text-slate-500'}`}>{day.date || t('callsheet.dateNotSet')}</div>
               </button>
             );
           })}
@@ -324,19 +328,19 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
             {/* Company identity — canonical project fields, edited where they are used. */}
             <div className="space-y-2">
               <div className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5" /> Production company
+                <Building2 className="w-3.5 h-3.5" /> {t('callsheet.productionCompany')}
               </div>
               <input
                 value={project.productionCompany ?? ''}
                 onChange={(event) => runCommand(updateProductionDetailsCommand, { updates: { productionCompany: event.target.value } })}
-                placeholder="Company name"
-                aria-label="Production company name"
+                placeholder={t('callsheet.companyName')}
+                aria-label={t('callsheet.productionCompanyName')}
                 className={fieldClass}
               />
               <div className="flex items-center gap-2">
                 <div className={`w-14 h-10 rounded-md border flex items-center justify-center overflow-hidden flex-shrink-0 bg-field border-line-strong`}>
                   {project.logo ? (
-                    <ProjectImage imageRef={project.logo} alt="Production logo" className="max-w-full max-h-full object-contain" />
+                    <ProjectImage imageRef={project.logo} alt={t('callsheet.productionLogo')} className="max-w-full max-h-full object-contain" />
                   ) : (
                     <ImagePlus className="w-4 h-4 opacity-40" />
                   )}
@@ -352,7 +356,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                       if (file) {
                         loadLogoFile(file)
                           .then(({ ref, name }) => runCommand(updateProductionDetailsCommand, { updates: { logo: ref, logoName: name } }))
-                          .catch(() => { void notice({ title: 'Logo unreadable', message: 'Could not load that image as a logo.' }); });
+                          .catch(() => { void notice({ title: t('callsheet.logoUnreadable'), message: t('callsheet.couldNotLoadThatImageAsA') }); });
                       }
                       event.target.value = '';
                     }}
@@ -362,14 +366,14 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                       onClick={() => logoInputRef.current?.click()}
                       className={`px-2 py-1 rounded-lg border text-[10px] font-bold border-line-strong hover:bg-surface-hover`}
                     >
-                      {project.logo ? 'Replace logo' : 'Upload logo'}
+                      {project.logo ? t('callsheet.replaceLogo') : t('callsheet.uploadLogo')}
                     </button>
                     {project.logo && (
                       <button
                         onClick={() => runCommand(updateProductionDetailsCommand, { updates: { logo: undefined, logoName: undefined } })}
                         className="px-2 py-1 rounded-lg border border-rose-500/50 text-rose-500 text-[10px] font-bold"
                       >
-                        Remove
+                        {t('script.remove')}
                       </button>
                     )}
                   </div>
@@ -378,45 +382,45 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
               <input
                 value={companyInfo.address ?? ''}
                 onChange={(event) => patchCompanyInfo({ address: event.target.value || undefined })}
-                placeholder="Company address"
-                aria-label="Company address"
+                placeholder={t('callsheet.companyAddress')}
+                aria-label={t('callsheet.companyAddress')}
                 className={fieldClass}
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   value={companyInfo.phone ?? ''}
                   onChange={(event) => patchCompanyInfo({ phone: event.target.value || undefined })}
-                  placeholder="Phone"
-                  aria-label="Company phone"
+                  placeholder={t('callsheet.phone')}
+                  aria-label={t('callsheet.companyPhone')}
                   className={fieldClass}
                 />
                 <input
                   value={companyInfo.email ?? ''}
                   onChange={(event) => patchCompanyInfo({ email: event.target.value || undefined })}
-                  placeholder="Email"
-                  aria-label="Company email"
+                  placeholder={t('callsheet.email')}
+                  aria-label={t('callsheet.companyEmail')}
                   className={fieldClass}
                 />
               </div>
               <input
                 value={companyInfo.website ?? ''}
                 onChange={(event) => patchCompanyInfo({ website: event.target.value || undefined })}
-                placeholder="Website"
-                aria-label="Company website"
+                placeholder={t('callsheet.website')}
+                aria-label={t('callsheet.companyWebsite')}
                 className={fieldClass}
               />
             </div>
 
             <div className={`border-t border-line`} />
             <div>
-              <div className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">Day setup</div>
+              <div className="text-[10px] font-black uppercase tracking-[0.16em] text-cyan-700 dark:text-cyan-400">{t('callsheet.daySetup')}</div>
               <h3 className="text-sm font-black mt-0.5">{selectedDay.name}</h3>
             </div>
             <div className="grid grid-cols-2 gap-2">
-              <label className="text-[10px] font-bold uppercase text-slate-500">Date<input type="date" value={selectedDay.date ?? ''} onChange={(event) => updateDay(selectedDay.id, { date: event.target.value || undefined })} className={`${fieldClass} mt-1`} /></label>
-              <label className="text-[10px] font-bold uppercase text-slate-500">Type<select value={selectedDay.callSheet?.type ?? 'shoot'} onChange={(event) => patchCallSheet({ type: event.target.value as NonNullable<ProductionDay['callSheet']>['type'] })} className={`${fieldClass} mt-1`}><option value="shoot">Shoot</option><option value="rehearsal">Rehearsal</option><option value="scout">Scout</option><option value="event">Event</option></select></label>
-              <label className="text-[10px] font-bold uppercase text-slate-500">Crew call<input value={selectedDay.crewCall ?? ''} onChange={(event) => updateDay(selectedDay.id, { crewCall: event.target.value || undefined })} placeholder="07:00" className={`${fieldClass} mt-1 font-mono`} /></label>
-              <label className="text-[10px] font-bold uppercase text-slate-500">Wrap<input value={selectedDay.plannedWrap ?? ''} onChange={(event) => updateDay(selectedDay.id, { plannedWrap: event.target.value || undefined })} placeholder="18:30" className={`${fieldClass} mt-1 font-mono`} /></label>
+              <label className="text-[10px] font-bold uppercase text-slate-500">{t('script.date')}<input type="date" value={selectedDay.date ?? ''} onChange={(event) => updateDay(selectedDay.id, { date: event.target.value || undefined })} className={`${fieldClass} mt-1`} /></label>
+              <label className="text-[10px] font-bold uppercase text-slate-500">{t('callsheet.type')}<select value={selectedDay.callSheet?.type ?? 'shoot'} onChange={(event) => patchCallSheet({ type: event.target.value as NonNullable<ProductionDay['callSheet']>['type'] })} className={`${fieldClass} mt-1`}><option value="shoot">{t('schedule.shoot')}</option><option value="rehearsal">{t('callsheet.rehearsal')}</option><option value="scout">{t('callsheet.scout')}</option><option value="event">{t('callsheet.event')}</option></select></label>
+              <label className="text-[10px] font-bold uppercase text-slate-500">{t('callsheet.crewCall')}<input value={selectedDay.crewCall ?? ''} onChange={(event) => updateDay(selectedDay.id, { crewCall: event.target.value || undefined })} placeholder="07:00" className={`${fieldClass} mt-1 font-mono`} /></label>
+              <label className="text-[10px] font-bold uppercase text-slate-500">{t('schedule.wrap')}<input value={selectedDay.plannedWrap ?? ''} onChange={(event) => updateDay(selectedDay.id, { plannedWrap: event.target.value || undefined })} placeholder="18:30" className={`${fieldClass} mt-1 font-mono`} /></label>
             </div>
             {/* Sunrise / sunset are calculated from the day's location pin.
                 These two fields exist for the times a production works to
@@ -425,43 +429,43 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 placeholder shows what that is (rule 37). */}
             <div className="grid grid-cols-2 gap-2">
               <label className="text-[10px] font-bold uppercase text-slate-500">
-                Sunrise
+                {t('callsheet.sunrise')}
                 <input
                   value={selectedDay.callSheet?.sunriseOverride ?? ''}
                   onChange={(event) => patchCallSheet({ sunriseOverride: event.target.value || undefined })}
-                  placeholder={sheet.daylight.sunriseOrigin === 'derived' ? sheet.daylight.sunrise : 'No location pin'}
+                  placeholder={sheet.daylight.sunriseOrigin === 'derived' ? sheet.daylight.sunrise : t('callsheet.noLocationPin')}
                   className={`${fieldClass} mt-1 font-mono`}
                 />
               </label>
               <label className="text-[10px] font-bold uppercase text-slate-500">
-                Sunset
+                {t('callsheet.sunset')}
                 <input
                   value={selectedDay.callSheet?.sunsetOverride ?? ''}
                   onChange={(event) => patchCallSheet({ sunsetOverride: event.target.value || undefined })}
-                  placeholder={sheet.daylight.sunsetOrigin === 'derived' ? sheet.daylight.sunset : 'No location pin'}
+                  placeholder={sheet.daylight.sunsetOrigin === 'derived' ? sheet.daylight.sunset : t('callsheet.noLocationPin')}
                   className={`${fieldClass} mt-1 font-mono`}
                 />
               </label>
             </div>
             {sheet.daylight.note && (
-              <p className="text-[10px] text-amber-600">{sheet.daylight.note}</p>
+              <p className="text-[10px] text-amber-600">{daylightNoteDisplay(t, sheet.daylight.note)}</p>
             )}
-            <label className="text-[10px] font-bold uppercase text-slate-500 block">Weather<textarea rows={2} value={selectedDay.callSheet?.weatherSummary ?? ''} onChange={(event) => patchCallSheet({ weatherSummary: event.target.value || undefined })} placeholder="Forecast, temperature, wind" className={`${fieldClass} mt-1 resize-none`} /></label>
+            <label className="text-[10px] font-bold uppercase text-slate-500 block">{t('callsheet.weather')}<textarea rows={2} value={selectedDay.callSheet?.weatherSummary ?? ''} onChange={(event) => patchCallSheet({ weatherSummary: event.target.value || undefined })} placeholder={t('callsheet.forecastTemperatureWind')} className={`${fieldClass} mt-1 resize-none`} /></label>
             {/* These fields inherit from the production's standing content.
                 Blank means "inherit", and the placeholder shows what that is,
                 so overriding is a visible decision rather than an accident. */}
             {STANDING_DAY_FIELDS.map((field) => (
               <label key={field.key} className="text-[10px] font-bold uppercase text-slate-500 block">
                 <span className="flex items-center gap-1.5">
-                  {field.label}
+                  {t(field.labelKey)}
                   {standing[field.key].origin === 'production' && (
                     <span className="text-[10px] font-semibold normal-case text-cyan-700 dark:text-cyan-400">
-                      from production
+                      {t('callsheet.fromProduction')}
                     </span>
                   )}
                   {standing[field.key].origin === 'day' && (
                     <span className="text-[10px] font-semibold normal-case text-amber-600">
-                      overridden here
+                      {t('callsheet.overriddenHere')}
                     </span>
                   )}
                 </span>
@@ -472,7 +476,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                   placeholder={
                     standing[field.key].origin === 'production'
                       ? standing[field.key].value
-                      : field.placeholder
+                      : t(field.placeholderKey)
                   }
                   className={`${fieldClass} mt-1 resize-none`}
                 />
@@ -488,7 +492,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 onChange={(event) => patchCallSheet({ status: event.target.checked ? 'draft' : 'final' })}
                 className="accent-rose-600"
               />
-              Draft — watermark the sheet
+              {t('callsheet.draftWatermarkTheSheet')}
             </label>
 
             <label className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-slate-500">
@@ -498,7 +502,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 onChange={(event) => patchCallSheet({ hideCastContacts: !event.target.checked })}
                 className="accent-cyan-600"
               />
-              Include cast contact numbers
+              {t('callsheet.includeCastContactNumbers')}
             </label>
 
             {/* Where the day shoots, and whether the sheet can print an
@@ -506,8 +510,8 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 has none until it is linked to a project location — which is
                 offered here, on the sheet that needs it, not on a report page. */}
             <div className={`rounded-lg border p-2 space-y-1.5 border-line bg-surface-sunken`}>
-              <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1"><MapPin className="w-3 h-3" /> Locations on this sheet</div>
-              {sheet.locations.length === 0 && <p className="text-[10px] text-amber-600">Nothing scheduled names a location yet. Scenes take theirs from the heading; setups from their location field.</p>}
+              <div className="text-[10px] font-bold uppercase text-slate-500 flex items-center gap-1"><MapPin className="w-3 h-3" /> {t('callsheet.locationsOnThisSheet')}</div>
+              {sheet.locations.length === 0 && <p className="text-[10px] text-amber-600">{t('callsheet.nothingScheduledNamesALocationYetScenes')}</p>}
               {sheet.locations.map((location, index) => (
                 <div key={index} className="text-[10px] flex items-center gap-1.5 flex-wrap">
                   <b className="truncate">{location.name}</b>
@@ -531,7 +535,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 settings page nobody connects to the fields it feeds. */}
             <details className={`rounded-lg border p-2 border-line bg-surface-sunken`}>
               <summary className="text-[10px] font-bold uppercase text-slate-500 cursor-pointer">
-                Production standing content
+                {t('callsheet.productionStandingContent')}
               </summary>
               <div className="mt-2">
                 <StandingCallSheetEditor fieldClass={fieldClass} />
@@ -542,7 +546,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 works to the general crew call at the top of the sheet. */}
             <div className="space-y-1.5">
               <span className="text-[10px] font-bold uppercase text-slate-500 block">
-                Individual call times
+                {t('callsheet.individualCallTimes')}
               </span>
               {personCalls.map((call) => (
                 <div key={call.id} className="flex items-center gap-1.5">
@@ -550,17 +554,17 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                     value={call.time ?? ''}
                     onChange={(event) => patchPersonCall(call.id, { time: event.target.value || undefined })}
                     placeholder="07:30"
-                    aria-label="Call time"
+                    aria-label={t('callsheet.callTime')}
                     className={`${fieldClass} !w-16 font-mono`}
                   />
                   <select
                     value={call.personId}
                     onChange={(event) => patchPersonCall(call.id, { personId: event.target.value })}
-                    aria-label="Person called"
+                    aria-label={t('callsheet.personCalled')}
                     className={`${fieldClass} !w-auto flex-1 min-w-0`}
                   >
                     {people.some((person) => person.id === call.personId) ? null : (
-                      <option value={call.personId}>Contact removed</option>
+                      <option value={call.personId}>{t('callsheet.contactRemoved')}</option>
                     )}
                     {people.map((person) => (
                       <option key={person.id} value={person.id}>{person.displayName}</option>
@@ -569,14 +573,14 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                   <input
                     value={call.note ?? ''}
                     onChange={(event) => patchPersonCall(call.id, { note: event.target.value || undefined })}
-                    placeholder="Make-up"
-                    aria-label="What the call is for"
+                    placeholder={t('schedule.makeUp')}
+                    aria-label={t('callsheet.whatTheCallIsFor')}
                     className={`${fieldClass} !w-auto flex-1 min-w-0`}
                   />
                   <button
                     onClick={() => removePersonCall(call.id)}
-                    title="Remove individual call"
-                    aria-label="Remove individual call"
+                    title={t('callsheet.removeIndividualCall')}
+                    aria-label={t('callsheet.removeIndividualCall')}
                     className="h-9 w-9 shrink-0 rounded-md text-slate-400 hover:text-rose-500"
                   >
                     x
@@ -585,27 +589,27 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
               ))}
               {people.length === 0 ? (
                 <p className="text-[10px] text-warn">
-                  Add crew and cast on the Crew tab first — a call has to name who it is for.
+                  {t('callsheet.addCrewAndCastOnTheCrew')}
                 </p>
               ) : (
                 <p className="text-[10px] text-slate-500">
-                  Anyone not listed works to the general crew call.
+                  {t('callsheet.anyoneNotListedWorksToTheGeneral')}
                 </p>
               )}
               <button
                 onClick={addPersonCall}
                 disabled={people.length === 0}
-                title={people.length === 0 ? 'Add people on the Crew tab first' : 'Add an individual call'}
+                title={people.length === 0 ? t('callsheet.addPeopleOnTheCrewTabFirst') : t('callsheet.addAnIndividualCall')}
                 className={`h-9 px-3 rounded-md border text-[11px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed border-line-strong hover:bg-surface-hover`}
               >
-                {people.length === 0 ? 'Add crew first to set calls' : '+ Add individual call'}
+                {people.length === 0 ? t('callsheet.addCrewFirstToSetCalls') : t('callsheet.addIndividualCall')}
               </button>
             </div>
 
             {/* Transport: general arrangements plus a per-person pick-up list.
                 Rows reference contacts, so the printed sheet can show their
                 phone number without a second copy of it. */}
-            <label className="text-[10px] font-bold uppercase text-slate-500 block">Transport &amp; pick-ups<textarea rows={2} value={selectedDay.callSheet?.pickupNotes ?? ''} onChange={(event) => patchCallSheet({ pickupNotes: event.target.value || undefined })} placeholder="Shuttle from the hotel 06:15, driver contact, crew van route" className={`${fieldClass} mt-1 resize-none`} /></label>
+            <label className="text-[10px] font-bold uppercase text-slate-500 block">{t('callsheet.transportPickUps')}<textarea rows={2} value={selectedDay.callSheet?.pickupNotes ?? ''} onChange={(event) => patchCallSheet({ pickupNotes: event.target.value || undefined })} placeholder={t('callsheet.shuttleFromTheHotel0615Driver')} className={`${fieldClass} mt-1 resize-none`} /></label>
             <div className="space-y-1.5">
               {pickups.map((pickup) => (
                 <div key={pickup.id} className="flex items-center gap-1.5">
@@ -613,17 +617,17 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                     value={pickup.time ?? ''}
                     onChange={(event) => patchPickup(pickup.id, { time: event.target.value || undefined })}
                     placeholder="06:15"
-                    aria-label="Pick-up time"
+                    aria-label={t('callsheet.pickUpTime')}
                     className={`${fieldClass} !w-16 font-mono`}
                   />
                   <select
                     value={pickup.personId}
                     onChange={(event) => patchPickup(pickup.id, { personId: event.target.value })}
-                    aria-label="Person picked up"
+                    aria-label={t('callsheet.personPickedUp')}
                     className={`${fieldClass} !w-auto flex-1 min-w-0`}
                   >
                     {people.some((person) => person.id === pickup.personId) ? null : (
-                      <option value={pickup.personId}>Contact removed</option>
+                      <option value={pickup.personId}>{t('callsheet.contactRemoved')}</option>
                     )}
                     {people.map((person) => (
                       <option key={person.id} value={person.id}>{person.displayName}</option>
@@ -632,14 +636,14 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                   <input
                     value={pickup.location ?? ''}
                     onChange={(event) => patchPickup(pickup.id, { location: event.target.value || undefined })}
-                    placeholder="Hotel lobby"
-                    aria-label="Pick-up location"
+                    placeholder={t('callsheet.hotelLobby')}
+                    aria-label={t('callsheet.pickUpLocation')}
                     className={`${fieldClass} !w-auto flex-1 min-w-0`}
                   />
                   <button
                     onClick={() => removePickup(pickup.id)}
-                    title="Remove pick-up"
-                    aria-label={`Remove pick-up for ${pickup.personId}`}
+                    title={t('callsheet.removePickUp')}
+                    aria-label={t('callsheet.removePickUpForPerson', { person: pickup.personId })}
                     className="h-9 w-9 shrink-0 rounded-md text-slate-400 hover:text-rose-500"
                   >
                     ×
@@ -651,27 +655,27 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                   control that silently ignores the click explains nothing. */}
               {people.length === 0 && (
                 <p className="text-[10px] text-warn">
-                  Add crew and cast on the Crew tab first — a pick-up has to name who is collected.
+                  {t('callsheet.addCrewAndCastOnTheCrew2')}
                 </p>
               )}
               <button
                 onClick={addPickup}
                 disabled={people.length === 0}
-                title={people.length === 0 ? 'Add people on the Crew tab first' : 'Add a pick-up row'}
+                title={people.length === 0 ? t('callsheet.addPeopleOnTheCrewTabFirst') : t('callsheet.addAPickUpRow')}
                 className={`h-9 px-3 rounded-md border text-[11px] font-semibold disabled:opacity-40 disabled:cursor-not-allowed border-line-strong hover:bg-surface-hover`}
               >
-                {people.length === 0 ? 'Add crew first to add pick-ups' : '+ Add pick-up'}
+                {people.length === 0 ? t('callsheet.addCrewFirstToAddPickUps') : t('callsheet.addPickUp')}
               </button>
             </div>
           </section>
 
           <section className={`p-4 bg-slate-200/60 dark:bg-slate-950`}>
             <div className="flex items-center justify-between mb-3 gap-3">
-              <div><div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">Live document preview</div><div className="text-xs font-bold">{sheet.warnings.length ? `${sheet.warnings.length} readiness warning${sheet.warnings.length === 1 ? '' : 's'}` : changesSinceIssue.length ? `Draft · changed since Rev ${latestIssue?.revision}` : latestIssue ? `Issued revision ${latestIssue.revision}` : 'Ready to issue'}</div></div>
+              <div><div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{t('callsheet.liveDocumentPreview')}</div><div className="text-xs font-bold">{sheet.warnings.length ? t('callsheet.countReadinessWarnings', { count: sheet.warnings.length }) : changesSinceIssue.length ? t('callsheet.draftChangedSinceRevRevision', { revision: latestIssue?.revision ?? '' }) : latestIssue ? t('callsheet.issuedRevisionRevision', { revision: latestIssue.revision }) : t('callsheet.readyToIssue')}</div></div>
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => downloadCalendar(shootingDaysToIcs(days, project.title), 'shooting-days')}
-                  title="Download all dated shooting days as an iCalendar file"
+                  title={t('callsheet.downloadAllDatedShootingDaysAsAn')}
                   className={`h-9 px-2.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 bg-surface border-line-strong hover:bg-surface-hover`}
                 >
                   <CalendarDays className="w-3.5 h-3.5" /> .ics
@@ -679,15 +683,15 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 <button
                   onClick={issueCurrentSheet}
                   disabled={sheet.warnings.length > 0}
-                  title={sheet.warnings.length ? 'Resolve readiness warnings before issuing' : 'Freeze and issue a new revision'}
+                  title={sheet.warnings.length ? t('callsheet.resolveReadinessWarningsBeforeIssuing') : t('callsheet.freezeAndIssueANewRevision')}
                   className="h-9 px-3 rounded-lg bg-emerald-700 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-[11px] font-black flex items-center gap-1.5"
                 >
-                  <Send className="w-3.5 h-3.5" /> Issue {latestIssue ? `Rev ${latestIssue.revision + 1}` : 'Rev 1'}
+                  <Send className="w-3.5 h-3.5" /> {t('callsheet.issue')} {t('callsheet.revRevision', { revision: latestIssue ? latestIssue.revision + 1 : 1 })}
                 </button>
-                <PdfExportButton onClick={() => onPrint(selectedDay, liveSheet)} title="Download this call sheet as a PDF" className="!h-9 !w-9 !border-sky-600 !bg-sky-700 !text-white hover:!bg-sky-500" />
+                <PdfExportButton onClick={() => onPrint(selectedDay, liveSheet)} title={t('callsheet.downloadThisCallSheetAsAPDF')} className="!h-9 !w-9 !border-sky-600 !bg-sky-700 !text-white hover:!bg-sky-500" />
                 <button
                   onClick={() => downloadSheetPdf(liveSheet)}
-                  title="Download the live sheet as PDF (no print dialog)"
+                  title={t('callsheet.downloadTheLiveSheetAsPDFNo')}
                   className="h-9 px-3 rounded-lg bg-cyan-700 hover:bg-cyan-600 text-white text-[11px] font-black flex items-center gap-1.5"
                 >
                   <FileText className="w-3.5 h-3.5" /> PDF
@@ -699,9 +703,9 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
 
             {people.length > 0 && (
               <div className={`mb-3 rounded-lg border p-2 flex items-center gap-2 bg-surface border-line-strong`}>
-                <span className="text-[10px] font-bold uppercase text-slate-500">Personal call calendar</span>
-                <select aria-label="Personal call calendar for" value={calendarPersonId} onChange={(event) => setCalendarPersonId(event.target.value)} className={`${fieldClass} py-1.5 flex-1`}>
-                  <option value="">Choose crew or cast…</option>
+                <span className="text-[10px] font-bold uppercase text-slate-500">{t('callsheet.personalCallCalendar')}</span>
+                <select aria-label={t('callsheet.personalCallCalendarFor')} value={calendarPersonId} onChange={(event) => setCalendarPersonId(event.target.value)} className={`${fieldClass} py-1.5 flex-1`}>
+                  <option value="">{t('callsheet.chooseCrewOrCast')}</option>
                   {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
                 </select>
                 <button
@@ -717,7 +721,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                   }}
                   className="h-8 px-2.5 rounded-lg bg-accent text-white text-[10px] font-bold disabled:opacity-40"
                 >
-                  Download .ics
+                  {t('callsheet.downloadIcs')}
                 </button>
               </div>
             )}
@@ -725,40 +729,40 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
             {latestIssue && (
               <div className={`mb-3 rounded-xl border p-3 text-[10px] bg-surface border-line-strong`}>
                 <div className="flex items-center justify-between gap-2">
-                  <strong className="uppercase tracking-wide">Rev {latestIssue.revision} · {new Date(latestIssue.issuedAt).toLocaleString()}</strong>
+                  <strong className="uppercase tracking-wide">{t('callsheet.revRevision', { revision: latestIssue.revision })} · {new Date(latestIssue.issuedAt).toLocaleString(lang === 'zh' ? 'zh-CN' : lang === 'de' ? 'de' : undefined)}</strong>
                   <div className="flex items-center gap-2">
                     <span className={changesSinceIssue.length ? 'text-warn' : 'text-ok'}>
-                      {changesSinceIssue.length ? `${changesSinceIssue.length} change(s) since issue` : 'Current document matches issue'}
+                      {changesSinceIssue.length ? t('callsheet.countChangeSSinceIssue', { count: changesSinceIssue.length }) : t('callsheet.currentDocumentMatchesIssue')}
                     </span>
                     {latestSnapshot && (
                       <>
                         <button
                           onClick={() => onPrint(selectedDay, latestSnapshot)}
-                          title={`Print the immutable issued Rev ${latestIssue.revision}`}
+                          title={t('callsheet.printTheImmutableIssuedRevRevision', { revision: latestIssue.revision })}
                           className={`h-7 px-2 rounded-md border font-bold flex items-center gap-1 border-line-strong hover:bg-surface-hover`}
                         >
-                          <Printer className="w-3 h-3" /> Print issued Rev {latestIssue.revision}
+                          <Printer className="w-3 h-3" /> {t('callsheet.printIssuedRev')} {latestIssue.revision}
                         </button>
                         <button
                           onClick={() => downloadSheetPdf(latestSnapshot)}
-                          title={`Download the immutable issued Rev ${latestIssue.revision} as PDF`}
+                          title={t('callsheet.downloadTheImmutableIssuedRevRevisionAs', { revision: latestIssue.revision })}
                           className={`h-7 px-2 rounded-md border font-bold flex items-center gap-1 border-line-strong hover:bg-surface-hover`}
                         >
-                          <FileText className="w-3 h-3" /> PDF Rev {latestIssue.revision}
+                          <FileText className="w-3 h-3" /> {t('callsheet.pdfRev')} {latestIssue.revision}
                         </button>
                         <button
                           onClick={() => emailIssuedSheet(latestSnapshot)}
-                          title="Download the issued PDF and open an email draft to everyone on the sheet (BCC). Attach the PDF and send."
+                          title={t('callsheet.downloadTheIssuedPDFAndOpenAn')}
                           className={`h-7 px-2 rounded-md font-bold flex items-center gap-1 bg-accent hover:bg-accent-hover text-white`}
                         >
-                          <Mail className="w-3 h-3" /> Email crew &amp; cast
+                          <Mail className="w-3 h-3" /> {t('callsheet.emailCrewCast')}
                         </button>
                         <button
                           onClick={() => { void downloadCastSides(); }}
-                          title="One sides PDF per performer with dialogue today, their lines highlighted — zipped, to attach to the email"
+                          title={t('callsheet.oneSidesPDFPerPerformerWithDialogue')}
                           className={`h-7 px-2 rounded-md font-bold flex items-center gap-1 border border-line-strong hover:bg-surface-hover`}
                         >
-                          <FileArchive className="w-3 h-3" /> Cast sides
+                          <FileArchive className="w-3 h-3" /> {t('callsheet.castSides')}
                         </button>
                       </>
                     )}
@@ -768,14 +772,14 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                 {changesSinceIssue.length > 0 && (
                   <ul className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
                     {changesSinceIssue.map((change) => (
-                      <li key={change.field}><b>{change.field}:</b> {change.before} → {change.after}</li>
+                      <li key={change.field}><b>{callSheetChangeFieldDisplay(t, change.field)}:</b> {callSheetChangeValueDisplay(t, change.field, change.before)} → {callSheetChangeValueDisplay(t, change.field, change.after)}</li>
                     ))}
                   </ul>
                 )}
                 {latestIssue.acknowledgements.length > 0 && (
                   <div className="mt-3 pt-2 border-t border-inherit">
                     <div className="font-bold uppercase tracking-wide mb-1.5">
-                      Confirmations · {latestIssue.acknowledgements.filter((entry) => entry.confirmedAt).length} of {latestIssue.acknowledgements.length}
+                      {t('callsheet.confirmationsConfirmedOfTotal', { confirmed: latestIssue.acknowledgements.filter((entry) => entry.confirmedAt).length, total: latestIssue.acknowledgements.length })}
                     </div>
                     <div className="flex flex-wrap gap-1.5">
                       {latestIssue.acknowledgements.map((acknowledgement) => {
@@ -786,7 +790,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
                             onClick={() => toggleAcknowledgement(acknowledgement.personId)}
                             className={`px-2 py-1 rounded-full border flex items-center gap-1 ${acknowledgement.confirmedAt ? 'border-emerald-500 text-emerald-600' : 'border-line-strong'}`}
                           >
-                            <CheckCircle2 className="w-3 h-3" /> {person?.displayName ?? 'Removed person'}
+                            <CheckCircle2 className="w-3 h-3" /> {person?.displayName ?? t('callsheet.removedPerson')}
                           </button>
                         );
                       })}

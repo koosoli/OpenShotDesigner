@@ -5,6 +5,8 @@ import type { CallSheetLocation } from '../../domain/reports';
 import { createId } from '../../domain/ids';
 import { forgetAssetUrl, useAssetImageSrc } from '../../utils/assetImages';
 import { captureLocationMap } from '../../utils/staticMapImage';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { mapReasonDisplay } from './displayLabels';
 
 type LocationMap = NonNullable<NonNullable<ProductionDay['callSheet']>['locationMaps']>[number];
 
@@ -38,6 +40,7 @@ export const LocationMapCapture: React.FC<LocationMapCaptureProps> = ({
   patchCallSheet,
   isLight: _isLight,
 }) => {
+  const { t } = useLanguage();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const enabled = day.callSheet?.showLocationMap ?? false;
@@ -70,7 +73,7 @@ export const LocationMapCapture: React.FC<LocationMapCaptureProps> = ({
       };
       setMaps([...maps.filter((map) => map !== previous), next]);
     } else {
-      setError(result.reason);
+      setError(mapReasonDisplay(t, result.reason));
     }
     setBusy(null);
   };
@@ -97,7 +100,7 @@ export const LocationMapCapture: React.FC<LocationMapCaptureProps> = ({
           onChange={(event) => patchCallSheet({ showLocationMap: event.target.checked })}
           className="accent-cyan-600"
         />
-        <MapIcon className="w-3 h-3" /> Location maps on this sheet
+        <MapIcon className="w-3 h-3" /> {t('callsheet.locationMapsOnThisSheet')}
       </label>
 
       {enabled && (
@@ -119,14 +122,14 @@ export const LocationMapCapture: React.FC<LocationMapCaptureProps> = ({
           })}
           {unpinned.map((location) => (
             <p key={location.name} className="text-[10px] text-amber-600">
-              <b>{location.name}</b> has no pin yet — {location.address ? 'on the Locations page, geocode its address or drop a pin' : 'link it to a project location, then pin it on the Locations page'}.
+              {t('schedule.nameHasNoPinYetHint', { name: location.name, hint: location.address ? t('schedule.onTheLocationsPageGeocodeItsAddress') : t('schedule.linkItToAProjectLocationThen') })}
             </p>
           ))}
           {orphans.map((map) => (
             <MapRow
               key={map.id}
               name={map.locationName}
-              address="No longer on this day"
+              address={t('schedule.noLongerOnThisDay')}
               assetId={map.assetId}
               busy={false}
               onRemove={() => remove(map)}
@@ -136,7 +139,7 @@ export const LocationMapCapture: React.FC<LocationMapCaptureProps> = ({
 
           {error && <p className="text-[10px] text-rose-500">{error}</p>}
           <p className="text-[10px] text-slate-500">
-            {maps.length ? 'Stored with the project — prints and travels offline.' : 'Fetched once from OpenStreetMap; the place name and attribution are part of the picture.'}
+            {maps.length ? t('schedule.storedWithTheProjectPrintsAndTravels') : t('schedule.fetchedOnceFromOpenStreetMapThePlaceName')}
           </p>
         </>
       )}
@@ -155,6 +158,7 @@ interface MapRowProps {
 }
 
 const MapRow: React.FC<MapRowProps> = ({ name, address, assetId, busy, onCapture, onRemove, button }) => {
+  const { t } = useLanguage();
   const src = useAssetImageSrc(assetId);
   return (
     <div className="space-y-1">
@@ -167,17 +171,17 @@ const MapRow: React.FC<MapRowProps> = ({ name, address, assetId, busy, onCapture
           <button type="button" onClick={onCapture} disabled={busy} className={button}>
             <span className="flex items-center gap-1">
               <RefreshCw className={`w-3 h-3 ${busy ? 'animate-spin' : ''}`} />
-              {busy ? 'Fetching…' : assetId ? 'Refresh' : 'Fetch map'}
+              {busy ? t('schedule.fetching') : assetId ? t('schedule.refresh') : t('schedule.fetchMap')}
             </span>
           </button>
         )}
         {onRemove && (
-          <button type="button" onClick={onRemove} className={button} title={`Remove the map of ${name}`} aria-label={`Remove the map of ${name}`}>
+          <button type="button" onClick={onRemove} className={button} title={t('schedule.removeTheMapOfName', { name })} aria-label={t('schedule.removeTheMapOfName', { name })}>
             <Trash2 className="w-3 h-3" />
           </button>
         )}
       </div>
-      {src && <img src={src} alt={`Captured map of ${name}`} className="w-full rounded-lg" />}
+      {src && <img src={src} alt={t('schedule.capturedMapOfName', { name })} className="w-full rounded-lg" />}
     </div>
   );
 };

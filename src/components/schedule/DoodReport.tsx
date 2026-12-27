@@ -24,6 +24,9 @@ import type { ScriptLocationBreakdown } from '../../domain/script/logic';
 import type { ScriptLine } from '../../types';
 import { bytesToBlob, downloadBlob, downloadCsv, safeFileName } from '../../utils/download';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { DOOD_STATUS_TITLE_KEYS } from './displayLabels';
+import { breakdownCategoryDisplay } from '../script/displayLabels';
 
 /** Cell colours, shared by screen and legend. */
 const CELL_CLASS: Record<DoodWorkStatus, string> = {
@@ -61,6 +64,7 @@ interface DoodReportProps {
  * the things a schedule cannot know.
  */
 export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, characters, locations, isLight: _isLight, onOpenBoard }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { setActiveRightTab } = useWorkspaceUI();
   const [mode, setMode] = useState<DoodMode>('cast');
@@ -201,29 +205,29 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
     <div className={`rounded-2xl border p-4 border-line bg-surface shadow-sm`}>
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div>
-          <h3 className="text-sm font-bold">Day out of days</h3>
+          <h3 className="text-sm font-bold">{t('scheduleDest.dood')}</h3>
           <p className={`text-[11px] ${muted}`}>
-            Derived from the scene strips on each shooting day. Click a cell to mark travel, a fitting, a rehearsal or a holiday.
+            {t('schedule.derivedFromTheSceneStripsOnEach')}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <label className={`text-[11px] flex items-center gap-1.5 ${muted}`}>
-            Show
+            {t('schedule.show')}
             <select
               value={mode}
               onChange={(event) => setMode(event.target.value as DoodMode)}
               className={`rounded-md border px-1.5 py-1 text-xs border-line-strong bg-field text-ink`}
             >
-              <option value="cast">Cast</option>
-              <option value="locations">Locations</option>
+              <option value="cast">{t('script.cast')}</option>
+              <option value="locations">{t('workspace.short.locations')}</option>
               {BREAKDOWN_CATEGORIES.filter((category) => usedCategories.has(category.value)).map((category) => (
-                <option key={category.value} value={category.value}>{category.label}</option>
+                <option key={category.value} value={category.value}>{breakdownCategoryDisplay(t, category.value)}</option>
               ))}
             </select>
           </label>
           {mode === 'cast' && (
-            <label className={`text-[11px] flex items-center gap-1.5 ${muted}`} title="A gap between work days at least this many calendar days long is dropped and picked up (WD / PW) instead of held. SAG-AFTRA allows one drop per performer. 0 turns drops off.">
-              Drop after
+            <label className={`text-[11px] flex items-center gap-1.5 ${muted}`} title={t('schedule.aGapBetweenWorkDaysAtLeast')}>
+              {t('schedule.dropAfter')}
               <input
                 type="number"
                 min={0}
@@ -235,7 +239,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                 }}
                 className={`w-14 rounded-md border px-1.5 py-1 text-xs border-line-strong bg-field text-ink`}
               />
-              days
+              {t('schedule.days')}
             </label>
           )}
           <button
@@ -243,24 +247,24 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
             onClick={exportCsv}
             disabled={dood.rows.length === 0}
             className={`px-2.5 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1.5 disabled:opacity-40 border-line-strong`}
-            title="Download this matrix as a spreadsheet"
+            title={t('schedule.downloadThisMatrixAsASpreadsheet')}
           >
             <Download className="w-3.5 h-3.5" /> CSV
           </button>
-          <PdfExportButton onClick={() => { void exportPdf(); }} disabled={dood.rows.length === 0} title="Download this day out of days as a PDF" />
+          <PdfExportButton onClick={() => { void exportPdf(); }} disabled={dood.rows.length === 0} title={t('schedule.downloadThisDayOutOfDaysAs')} />
         </div>
       </div>
 
       {dood.columns.length === 0 ? (
         <EmptyState
           icon={<DoodIcon className="w-5 h-5" />}
-          title="No shooting days yet"
-          action={{ label: onOpenBoard ? 'Open the board' : 'Open the schedule', onClick: onOpenBoard ?? (() => setActiveRightTab('schedule')) }}
+          title={t('schedule.noShootingDaysYet')}
+          action={{ label: onOpenBoard ? t('schedule.openTheBoard') : t('schedule.openTheSchedule'), onClick: onOpenBoard ?? (() => setActiveRightTab('schedule')) }}
         >
-          The day out of days is worked out from the strips on each shooting day. Add days and strips on the schedule board.
+          {t('schedule.theDayOutOfDaysIsWorked')}
         </EmptyState>
       ) : dood.rows.length === 0 ? (
-        <p className={`text-xs ${muted}`}>Nothing in this category is scheduled yet.</p>
+        <p className={`text-xs ${muted}`}>{t('schedule.nothingInThisCategoryIsScheduledYet')}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="text-[11px] border-collapse">
@@ -268,20 +272,20 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
               <tr>
                 {mode === 'cast' && <th className={`px-1.5 py-1 text-center sticky left-0 ${stickyBg}`}>#</th>}
                 <th className={`text-left px-2 py-1 sticky ${mode === 'cast' ? 'left-7' : 'left-0'} ${stickyBg}`}>
-                  {mode === 'cast' ? 'Performer / role' : 'Element'}
+                  {mode === 'cast' ? t('schedule.performerRole') : t('schedule.element')}
                 </th>
                 {dood.columns.map((column) => (
-                  <th key={column.dayId} className="px-1 py-1 text-center font-mono font-bold whitespace-nowrap" title={`${column.dayName} · ${column.date ?? 'undated'}`}>
+                  <th key={column.dayId} className="px-1 py-1 text-center font-mono font-bold whitespace-nowrap" title={`${column.dayName} · ${column.date ?? t('schedule.undated')}`}>
                     <div className="w-24 mx-auto whitespace-normal leading-tight line-clamp-2">{column.dayName}</div>
                     <div className={`font-normal ${muted}`}>{column.date ? column.date.slice(5) : '—'}</div>
                   </th>
                 ))}
-                <th className="px-1.5 py-1 text-right" title="Work days">W</th>
-                <th className="px-1.5 py-1 text-right" title="Hold days">H</th>
-                <th className="px-1.5 py-1 text-right" title="Travel days">T</th>
-                <th className="px-1.5 py-1 text-right" title="Holiday">HO</th>
-                <th className="px-1.5 py-1 text-right" title="Paid days: work + hold + travel + holiday">Total</th>
-                <th className="px-2 py-1 text-left whitespace-nowrap">Start → finish</th>
+                <th className="px-1.5 py-1 text-right" title={t('schedule.workDays')}>W</th>
+                <th className="px-1.5 py-1 text-right" title={t('schedule.holdDays')}>H</th>
+                <th className="px-1.5 py-1 text-right" title={t('schedule.travelDays')}>T</th>
+                <th className="px-1.5 py-1 text-right" title={t('schedule.holiday')}>HO</th>
+                <th className="px-1.5 py-1 text-right" title={t('schedule.paidDaysWorkHoldTravelHoliday')}>{t('schedule.total')}</th>
+                <th className="px-2 py-1 text-left whitespace-nowrap">{t('schedule.startFinish')}</th>
               </tr>
             </thead>
             <tbody>
@@ -290,7 +294,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                   ? [(
                       <tr key={`section-${group.label}`} className="bg-surface-sunken">
                         <td colSpan={dood.columns.length + 8} className={`px-2 py-1 text-[10px] font-bold uppercase tracking-wider sticky left-0 ${muted}`}>
-                          {group.label}
+                          {group.label === 'Cast' ? t('script.cast') : group.label === 'Stunts' ? t('schedule.stunts') : group.label === 'Background' ? t('schedule.background') : group.label}
                         </td>
                       </tr>
                     )]
@@ -312,8 +316,8 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                         <button
                           type="button"
                           onClick={() => setEditing(isEditing ? null : { rowId: row.characterId, dayId: cell.dayId })}
-                          title={`${meta.title}${cell.manual ? ' (set by hand)' : ''} — click to change`}
-                          aria-label={`${row.displayName}, ${meta.title}`}
+                          title={cell.manual ? t('schedule.titleSetByHandClickToChange', { title: t(DOOD_STATUS_TITLE_KEYS[cell.status]) }) : t('schedule.titleClickToChange', { title: t(DOOD_STATUS_TITLE_KEYS[cell.status]) })}
+                          aria-label={`${row.displayName}, ${t(DOOD_STATUS_TITLE_KEYS[cell.status])}`}
                           className={`inline-flex items-center justify-center min-w-[30px] h-6 px-1 rounded font-mono font-bold ${CELL_CLASS[cell.status] || ('hover:bg-surface-hover')} ${cell.manual ? 'ring-1 ring-offset-1 ring-violet-400' : ''}`}
                         >
                           {meta.code}
@@ -321,7 +325,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                         {isEditing && (
                           <div
                             role="menu"
-                            aria-label={`Mark ${row.displayName}`}
+                            aria-label={t('schedule.markName', { name: row.displayName })}
                             className={`absolute z-30 top-full left-1/2 -translate-x-1/2 mt-1 w-36 rounded-lg border shadow-xl p-1 text-left bg-surface border-line`}
                           >
                             {DOOD_MANUAL_STATUSES.map((status) => (
@@ -335,7 +339,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                                 <span className={`inline-block w-7 text-center rounded font-mono font-bold ${CELL_CLASS[status] || 'border border-current'}`}>
                                   {DOOD_STATUS_META[status].code || '–'}
                                 </span>
-                                {DOOD_STATUS_META[status].title}
+                                {t(DOOD_STATUS_TITLE_KEYS[status])}
                               </button>
                             ))}
                             <button
@@ -345,7 +349,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
                               onClick={() => setCell(row.characterId, cell.dayId, null, row.displayName)}
                               className={`w-full flex items-center gap-2 px-2 py-1 rounded text-xs disabled:opacity-40 hover:bg-surface-hover`}
                             >
-                              <X className="w-3.5 h-3.5" /> Back to schedule
+                              <X className="w-3.5 h-3.5" /> {t('schedule.backToSchedule')}
                             </button>
                           </div>
                         )}
@@ -374,7 +378,7 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
           .map((status) => (
             <span key={status} className="flex items-center gap-1">
               <span className={`inline-block min-w-[26px] text-center rounded font-mono font-bold ${CELL_CLASS[status]}`}>{DOOD_STATUS_META[status].code}</span>
-              {DOOD_STATUS_META[status].title}
+              {t(DOOD_STATUS_TITLE_KEYS[status])}
             </span>
           ))}
       </div>

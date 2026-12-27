@@ -9,10 +9,12 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { linkSetupToSceneCommand, syncSetupsWithScriptCommand } from '../../domain/commands';
 import { sceneOfSetup } from '../../domain/script/setupLink';
 import { setupForScriptScene } from '../../utils/setupFromScene';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const NEW_PLAN = '__new';
 
 export const ScenePlanLink: React.FC<{ sceneId: string }> = ({ sceneId }) => {
+  const { t } = useLanguage();
   const { project, runCommand, setActiveSetupId } = useFloorPlan();
   const scenes = project.scriptScenes ?? [];
   const scene = scenes.find((candidate) => candidate.id === sceneId);
@@ -27,12 +29,12 @@ export const ScenePlanLink: React.FC<{ sceneId: string }> = ({ sceneId }) => {
           event.stopPropagation();
           setActiveSetupId(plans[0].id);
         }}
-        title={`Floor plan${plans.length > 1 ? 's' : ''}: ${plans.map((plan) => plan.name).join(', ')} — open on the canvas`}
-        aria-label={`Open the floor plan of scene ${scene.sceneNumber}`}
+        title={t('script.floorPlanNamesOpenOnTheCanvas', { names: plans.map((plan) => plan.name).join(', ') })}
+        aria-label={t('script.openTheFloorPlanOfSceneScene', { scene: scene.sceneNumber })}
         className="ml-2 inline-flex shrink-0 items-center gap-1 rounded border border-line px-1 text-[10px] font-normal normal-case tracking-normal text-ink-muted hover:text-accent-ink hover:border-accent"
       >
         <LayoutGrid className="h-3 w-3" />
-        {plans.length > 1 ? `${plans.length} plans` : 'Plan'}
+        {plans.length > 1 ? t('script.countPlans', { count: plans.length }) : t('script.plan')}
       </button>
     );
   }
@@ -50,14 +52,14 @@ export const ScenePlanLink: React.FC<{ sceneId: string }> = ({ sceneId }) => {
           runCommand(linkSetupToSceneCommand, { setupId: value, sceneId }, { domain: 'script' });
         }
       }}
-      aria-label={`Floor plan for scene ${scene.sceneNumber}`}
-      title="This scene has no floor plan yet: make one, or link a plan already on the canvas"
+      aria-label={t('script.floorPlanForSceneScene', { scene: scene.sceneNumber })}
+      title={t('script.thisSceneHasNoFloorPlanYet')}
       className="ml-2 shrink-0 cursor-pointer rounded border border-dashed border-line bg-transparent px-0.5 text-[10px] font-normal normal-case tracking-normal text-ink-muted outline-none hover:border-accent"
     >
-      <option value="">+ Plan</option>
-      <option value={NEW_PLAN}>New empty plan</option>
+      <option value="">{t('script.plan2')}</option>
+      <option value={NEW_PLAN}>{t('script.newEmptyPlan')}</option>
       {unlinked.length > 0 && (
-        <optgroup label="Link a plan on the canvas">
+        <optgroup label={t('script.linkAPlanOnTheCanvas')}>
           {unlinked.map((setup) => (
             <option key={setup.id} value={setup.id}>
               {setup.sceneNumber ? `${setup.sceneNumber} · ` : ''}

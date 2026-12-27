@@ -6,6 +6,7 @@ import { SCREENPLAY_ROWS, estimateScenePageEighths, parsePageEighths, screenplay
 import type { Character, ScriptScene } from '../../domain/script';
 import { formatPageEighths } from '../../domain/reports';
 import type { ScriptLine } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface SceneListReportProps {
   lines: ScriptLine[];
@@ -27,6 +28,7 @@ const INT_EXT_LABEL: Record<string, string> = { INT: 'INT', EXT: 'EXT', INT_EXT:
  * the one-liner, the stripboard and the breakdown sheets.
  */
 export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes, characters, isLight: _isLight }) => {
+  const { t } = useLanguage();
   const { setScriptLines, project } = useFloorPlan();
   const layout = useMemo(() => screenplayLayoutOptions(project.screenplayLayout), [project.screenplayLayout]);
   const pageOf = useMemo(() => pageLabels(lines, project.scriptPageLock, layout).byLine, [lines, project.scriptPageLock, layout]);
@@ -101,29 +103,29 @@ export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes,
     <div className={`rounded-2xl border p-4 border-line bg-surface shadow-sm`}>
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div>
-          <h3 className="text-sm font-bold">Scene list · page count</h3>
+          <h3 className="text-sm font-bold">{t('script.sceneListPageCount')}</h3>
           <p className={`text-[11px] ${muted}`}>
-            Lengths are measured in eighths of a page on the printed screenplay ({layout.paper === 'a4' ? 'A4' : 'US Letter'}, {SCREENPLAY_ROWS[layout.paper]} Courier lines a page). Type a length (2 3/8, 3/8, 1.5) to override one.
+{t('script.lengthsAreMeasuredInEighthsOfA', { paper: layout.paper === 'a4' ? 'A4' : 'US Letter', rows: SCREENPLAY_ROWS[layout.paper] })}
           </p>
         </div>
         <div className="text-right">
           <div className="text-lg font-bold font-mono">{formatPageEighths(total)}</div>
-          <div className={`text-[10px] uppercase tracking-wider ${muted}`}>pages · {live.length} scenes</div>
+          <div className={`text-[10px] uppercase tracking-wider ${muted}`}>{t('script.pagesCountScenes', { count: live.length })}</div>
         </div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className={`text-left text-[10px] uppercase tracking-wider ${muted}`}>
-              <th className="px-2 py-1.5">Sc</th>
+              <th className="px-2 py-1.5">{t('script.sc2')}</th>
               <th className="px-2 py-1.5">I/E</th>
-              <th className="px-2 py-1.5">Heading</th>
-              <th className="px-2 py-1.5">Summary</th>
+              <th className="px-2 py-1.5">{t('script.heading')}</th>
+              <th className="px-2 py-1.5">{t('script.summary')}</th>
               <th className="px-2 py-1.5">D/N</th>
-              <th className="px-2 py-1.5">Story day</th>
-              <th className="px-2 py-1.5">Page</th>
-              <th className="px-2 py-1.5 text-right">Pages</th>
-              <th className="px-2 py-1.5">Cast</th>
+              <th className="px-2 py-1.5">{t('script.storyDay')}</th>
+              <th className="px-2 py-1.5">{t('script.page')}</th>
+              <th className="px-2 py-1.5 text-right">{t('script.pages')}</th>
+              <th className="px-2 py-1.5">{t('script.cast')}</th>
             </tr>
           </thead>
           <tbody>
@@ -138,7 +140,7 @@ export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes,
                       {scene.color && (
                         <span
                           aria-hidden
-                          title="Index card colour"
+                          title={t('script.indexCardColour')}
                           className="inline-block w-2 h-2 rounded-full border border-line-strong"
                           style={{ background: scene.color }}
                         />
@@ -163,8 +165,8 @@ export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes,
                           });
                         }
                       }}
-                      placeholder="What happens…"
-                      aria-label={`Summary of scene ${scene.sceneNumber}`}
+                      placeholder={t('script.whatHappens')}
+                      aria-label={t('script.summaryOfSceneScene', { scene: scene.sceneNumber })}
                       className="w-full rounded border border-transparent hover:border-line-strong focus:border-line-strong bg-transparent focus:bg-field px-1.5 py-0.5"
                     />
                   </td>
@@ -180,8 +182,8 @@ export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes,
                           <button
                             type="button"
                             onClick={() => setOverride(scene.id, undefined)}
-                            title={`Back to the measured ${formatPageEighths(measured.get(scene.id))}`}
-                            aria-label="Use measured page count"
+                            title={t('script.backToTheMeasuredPages', { pages: formatPageEighths(measured.get(scene.id)) })}
+                            aria-label={t('script.useMeasuredPageCount')}
                             className="text-violet-400 hover:text-violet-300"
                           >
                             <RotateCcw className="w-3 h-3" />
@@ -201,8 +203,8 @@ export const SceneListReport: React.FC<SceneListReportProps> = ({ lines, scenes,
                               });
                             }
                           }}
-                          aria-label={`Page length of scene ${scene.sceneNumber}`}
-                          title={isOverridden ? 'Set by hand' : 'Measured from the script'}
+                          aria-label={t('script.pageLengthOfSceneScene', { scene: scene.sceneNumber })}
+                          title={isOverridden ? t('script.setByHand') : t('script.measuredFromTheScript')}
                           className={`w-16 text-right font-mono rounded border px-1.5 py-0.5 ${isOverridden ? 'border-violet-400 text-violet-400' : 'border-line-strong bg-field'}`}
                         />
                       </span>

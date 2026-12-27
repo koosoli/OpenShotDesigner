@@ -18,7 +18,6 @@ import { createId } from '../../domain/ids';
 import { removePowerCircuit, removePowerSource } from '../../domain';
 import type { LightElement } from '../../types';
 import {
-  POWER_DISCLAIMER,
   calculatePowerLoad,
   circuitHeadroom,
   derivePlanConsumers,
@@ -43,6 +42,8 @@ import {
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { formatQuantity } from '../../domain/documentFormat';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /**
  * "12,500 VA" — apparent power. A supply is rated in volt-amps and a load that
@@ -59,6 +60,7 @@ const parseOptionalNumber = (raw: string): number | undefined => {
 };
 
 export const PowerPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, activeSetup } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
   // Re-render when the fixture catalog changes: the bundled snapshot arrives
@@ -176,8 +178,8 @@ export const PowerPanel: React.FC = () => {
   const trussElements = project.trussElements ?? [];
   const trussLabel = (trussId: string): string => {
     const truss = trussElements.find((element) => element.id === trussId);
-    if (!truss) return 'Truss no longer on the rig';
-    return truss.label?.trim() || `Truss ${trussElements.indexOf(truss) + 1}`;
+    if (!truss) return t('power.trussGone');
+    return truss.label?.trim() || t('power.trussNumber', { number: trussElements.indexOf(truss) + 1 });
   };
 
   // --- Source mutations ---
@@ -185,7 +187,7 @@ export const PowerPanel: React.FC = () => {
   const addSource = () => {
     const source: PowerSource = {
       id: createId('psrc'),
-      name: `Source ${sources.length + 1}`,
+      name: t('opsTech.power.defaultSource', { count: sources.length + 1 }),
       kind: 'custom',
     };
     commit({ ...plan, sources: [...sources, source] });
@@ -225,7 +227,7 @@ export const PowerPanel: React.FC = () => {
     if (!sourceId) return;
     const circuit: PowerCircuit = {
       id: createId('pcirc'),
-      name: newCircuitName.trim() || `Circuit ${circuits.length + 1}`,
+      name: newCircuitName.trim() || t('opsTech.power.defaultCircuit', { count: circuits.length + 1 }),
       sourceId,
       maxAmperesA: parseOptionalNumber(newCircuitMaxA),
       consumerIds: [],
@@ -251,7 +253,7 @@ export const PowerPanel: React.FC = () => {
   const addManualConsumer = () => {
     const consumer: ScenePowerConsumer = {
       id: createId('pcons'),
-      name: newConsumerName.trim() || 'Consumer',
+      name: newConsumerName.trim() || t('opsTech.power.defaultConsumer'),
       quantity: Math.max(1, Math.round(Number(newConsumerQty) || 1)),
     };
     commitConsumers([...consumers, consumer]);
@@ -320,8 +322,8 @@ export const PowerPanel: React.FC = () => {
   const { load, circuitRows, sourceRows, trussLoads, zoneLoads, phaseRows } = report;
 
   return (
-    <TechnicalWorkspace title="Power" icon={Zap} subtitle="Review load estimates and trace equipment back to its supply."
-      actions={<PdfExportButton onClick={() => openExportModal('power')} title="Download the power plan as a PDF" />}>
+    <TechnicalWorkspace title={t('workspace.power')} icon={Zap} subtitle={t('power.subtitle')}
+      actions={<PdfExportButton onClick={() => openExportModal('power')} title={t('power.downloadPdfTitle')} />}>
       {/* Assumptions box (plan rules 13–15) */}
       <div
         className={`rounded-xl border px-3 py-2.5 text-[11px] leading-relaxed flex items-start gap-2 ${
@@ -330,21 +332,20 @@ export const PowerPanel: React.FC = () => {
       >
         <Info className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
         <p>
-          {POWER_DISCLAIMER} Unknown wattages are excluded from totals — never counted as 0;
-          confirm fixture draw against manufacturer data.
+          {t('opsTech.power.disclaimer')}{t('power.disclaimerSuffix')}
         </p>
       </div>
 
       {/* Derived report strip */}
-      <TechnicalSection title="Estimated Load" icon={Gauge} open>
+      <TechnicalSection title={t('power.estimatedLoad')} icon={Gauge} open>
         <div className="load-total flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           <span className="font-semibold">
-            Total known:{' '}
+            {t('power.totalKnown')}{' '}
             <span className="font-mono">{formatWatts(load.knownWatts)}</span>
           </span>
           {load.unknownConsumerCount > 0 && (
             <span className="text-warn font-medium" role="status">
-              ⚠ {load.unknownConsumerCount} unknown — not counted
+              {t('power.unknownNotCounted', { count: load.unknownConsumerCount })}
             </span>
           )}
         </div>
@@ -365,8 +366,8 @@ export const PowerPanel: React.FC = () => {
                   >
                     {formatAmps(headroom.usedA)} / {circuit.maxAmperesA} A ·{' '}
                     {headroom.overloaded
-                      ? 'OVERLOAD'
-                      : `${formatAmps(headroom.headroomA)} free`}
+                      ? t('power.overload')
+                      : t('power.ampsFree', { amps: formatAmps(headroom.headroomA) })}
                     {/* Shown only when it is not 1, so the number is never a
                         mystery: these amps are higher than watts/volts. */}
                     {headroom.powerFactor !== 1 && ` · pf ${headroom.powerFactor}`}
@@ -374,8 +375,8 @@ export const PowerPanel: React.FC = () => {
                 ) : (
                   <span className={`${mutedText} italic`}>
                     {circuit.maxAmperesA === undefined
-                      ? 'circuit rating unknown'
-                      : 'source voltage unknown'}
+                      ? t('power.circuitRatingUnknown')
+                      : t('power.sourceVoltageUnknown')}
                   </span>
                 )}
                 {headroom.overloaded && (
@@ -396,16 +397,16 @@ export const PowerPanel: React.FC = () => {
           >
             {trussLoads.groups.length > 0 && (
               <>
-                <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>Load per truss</p>
+                <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>{t('power.loadPerTruss')}</p>
                 <ul className="flex flex-col gap-1">
                   {trussLoads.groups.map((group) => (
                     <li key={group.key} className="flex items-center gap-2 text-[11px] flex-wrap">
                       <span className="font-medium truncate max-w-[45%]">{trussLabel(group.key)}</span>
                       <span className={`font-mono ${mutedText}`}>{formatWatts(group.knownWatts)}</span>
-                      <span className={chipClass}>{group.consumerIds.length} fixtures</span>
+                      <span className={chipClass}>{t('power.fixturesCount', { count: group.consumerIds.length })}</span>
                       {group.unknownConsumerCount > 0 && (
                         <span className="text-warn font-medium">
-                          ⚠ {group.unknownConsumerCount} unknown
+                          {t('power.unknownCount', { count: group.unknownConsumerCount })}
                         </span>
                       )}
                     </li>
@@ -416,17 +417,17 @@ export const PowerPanel: React.FC = () => {
             {zoneLoads.groups.length > 0 && (
               <>
                 <p className={`text-[10px] font-bold uppercase tracking-wider mt-1 ${mutedText}`}>
-                  Load per distro zone
+                  {t('power.loadPerDistroZone')}
                 </p>
                 <ul className="flex flex-col gap-1">
                   {zoneLoads.groups.map((group) => (
                     <li key={group.key} className="flex items-center gap-2 text-[11px] flex-wrap">
                       <span className="font-medium truncate max-w-[45%]">{group.key}</span>
                       <span className={`font-mono ${mutedText}`}>{formatWatts(group.knownWatts)}</span>
-                      <span className={chipClass}>{group.consumerIds.length} items</span>
+                      <span className={chipClass}>{t('power.itemsCount', { count: group.consumerIds.length })}</span>
                       {group.unknownConsumerCount > 0 && (
                         <span className="text-warn font-medium">
-                          ⚠ {group.unknownConsumerCount} unknown
+                          {t('power.unknownCount', { count: group.unknownConsumerCount })}
                         </span>
                       )}
                     </li>
@@ -436,9 +437,10 @@ export const PowerPanel: React.FC = () => {
             )}
             {trussLoads.ungrouped.consumerIds.length > 0 && (
               <p className={`text-[10px] ${mutedText}`}>
-                {trussLoads.ungrouped.consumerIds.length} consumer
-                {trussLoads.ungrouped.consumerIds.length === 1 ? '' : 's'} not assigned to a truss
-                ({formatWatts(trussLoads.ungrouped.knownWatts)}).
+                {t(trussLoads.ungrouped.consumerIds.length === 1 ? 'power.consumersNotOnTrussOne' : 'power.consumersNotOnTrussMany', {
+                  count: trussLoads.ungrouped.consumerIds.length,
+                  watts: formatWatts(trussLoads.ungrouped.knownWatts),
+                })}
               </p>
             )}
           </div>
@@ -451,7 +453,7 @@ export const PowerPanel: React.FC = () => {
               'border-line'
             }`}
           >
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>Phase balance</p>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${mutedText}`}>{t('power.phaseBalance')}</p>
             {phaseRows.map(({ source, balance }) => (
               <div key={source.id} className="flex flex-wrap items-center gap-2 text-[11px]">
                 <span className="font-medium truncate max-w-[35%]">{source.name}</span>
@@ -469,15 +471,15 @@ export const PowerPanel: React.FC = () => {
                   </span>
                 ))}
                 {balance.imbalanceRatio === null ? (
-                  <span className={`${mutedText} italic`}>no legs assigned yet</span>
+                  <span className={`${mutedText} italic`}>{t('power.noLegsAssigned')}</span>
                 ) : (
                   <span className={balance.imbalanceRatio > 0.2 ? 'text-warn font-medium' : mutedText}>
-                    {Math.round(balance.imbalanceRatio * 100)}% spread
+                    {t('power.spreadPercent', { percent: Math.round(balance.imbalanceRatio * 100) })}
                   </span>
                 )}
                 {balance.unassignedWatts > 0 && (
                   <span className={`${mutedText} italic`}>
-                    {formatWatts(balance.unassignedWatts)} on circuits with no leg set
+                    {t('power.unassignedLegWatts', { watts: formatWatts(balance.unassignedWatts) })}
                   </span>
                 )}
               </div>
@@ -500,17 +502,17 @@ export const PowerPanel: React.FC = () => {
                     differ from the watts, so a rig of tungsten and PFC LED
                     still reads as one number. */}
                 {Math.round(load.apparentVA) !== Math.round(load.knownWatts) && (
-                  <span className={`font-mono ${mutedText}`}>= {formatVA(load.apparentVA)} drawn</span>
+                  <span className={`font-mono ${mutedText}`}>{t('power.drawnVA', { va: formatVA(load.apparentVA) })}</span>
                 )}
                 {load.capacityVA !== null ? (
                   <span
                     className={`font-mono ${load.overCapacity ? 'text-red-500 font-bold' : mutedText}`}
                   >
-                    of ~{formatVA(load.capacityVA)} supply
-                    {load.overCapacity ? ' · OVER CAPACITY' : ''}
+                    {t('power.ofSupply', { va: formatVA(load.capacityVA) })}
+                    {load.overCapacity ? t('power.overCapacity') : ''}
                   </span>
                 ) : (
-                  <span className={`${mutedText} italic`}>supply capacity unknown</span>
+                  <span className={`${mutedText} italic`}>{t('power.supplyCapacityUnknown')}</span>
                 )}
                 {load.overCapacity && (
                   <AlertTriangle className="w-3 h-3 text-red-500 flex-shrink-0" />
@@ -523,24 +525,24 @@ export const PowerPanel: React.FC = () => {
         {sources.length === 0 && circuits.length === 0 && consumers.length === 0 && (
           <EmptyState
             icon={<Plug className="w-5 h-5" />}
-            title="No power plan yet"
-            action={{ label: 'Add a power source', onClick: addSource, icon: <Plus className="w-3.5 h-3.5" /> }}
+            title={t('power.noPlanYet')}
+            action={{ label: t('power.addPowerSource'), onClick: addSource, icon: <Plus className="w-3.5 h-3.5" /> }}
           >
-            Add a generator or house supply, then circuits and the lights on the plan, to see the load per phase before anything trips.
+            {t('power.noPlanHint')}
           </EmptyState>
         )}
       </TechnicalSection>
 
       {/* Sources */}
-      <TechnicalSection title="Power Sources" icon={Plug} count={sources.length}>
+      <TechnicalSection title={t('power.sources')} icon={Plug} count={sources.length}>
         <div className="pt-2 flex justify-end">
-          <button onClick={addSource} title="Add power source" className={secondaryBtnClass}>
+          <button onClick={addSource} title={t('power.addSourceTitle')} className={secondaryBtnClass}>
             <Plus className="w-3.5 h-3.5" />
-            Source
+            {t('power.source')}
           </button>
         </div>
         {sources.length === 0 && (
-          <p className={`text-[11px] ${mutedText}`}>No sources yet.</p>
+          <p className={`text-[11px] ${mutedText}`}>{t('power.noSourcesYet')}</p>
         )}
         <ul className="flex flex-col gap-1.5">
           {sources.map((source) => {
@@ -556,26 +558,26 @@ export const PowerPanel: React.FC = () => {
                   <input
                     value={source.name}
                     onChange={(e) => updateSource(source.id, { name: e.target.value })}
-                    placeholder="Source name"
-                    aria-label={`Name for ${source.name}`}
+                    placeholder={t('power.sourceName')}
+                    aria-label={t('power.nameFor', { name: source.name })}
                     className={`${inputClass} font-semibold`}
                   />
                   <select
                     value={source.kind}
                     onChange={(e) => changeSourceKind(source.id, e.target.value as PowerSourceKind)}
-                    aria-label={`Kind for ${source.name}`}
+                    aria-label={t('power.kindFor', { name: source.name })}
                     className={`${inputClass} !w-auto flex-shrink-0`}
                   >
                     {SOURCE_KIND_ORDER.map((kind) => (
                       <option key={kind} value={kind}>
-                        {SOURCE_KIND_PRESETS[kind].label}
+                        {t(`power.sourceKind.${kind}` as I18nKey)}
                       </option>
                     ))}
                   </select>
                   <button
                     onClick={() => removeSource(source.id)}
-                    title="Remove source (its circuits are deleted)"
-                    aria-label={`Remove ${source.name}`}
+                    title={t('power.removeSourceTitle')}
+                    aria-label={t('power.removeNamed', { name: source.name })}
                     className={`${iconBtnClass} hover:!text-red-500`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -583,7 +585,7 @@ export const PowerPanel: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
                   <label className="flex flex-col gap-0.5">
-                    <span className={`text-[10px] ${mutedText}`}>Volts</span>
+                    <span className={`text-[10px] ${mutedText}`}>{t('power.volts')}</span>
                     <input
                       type="number"
                       min={0}
@@ -592,12 +594,12 @@ export const PowerPanel: React.FC = () => {
                         updateSource(source.id, { voltageV: parseOptionalNumber(e.target.value) })
                       }
                       placeholder="—"
-                      aria-label={`Voltage for ${source.name}`}
+                      aria-label={t('power.voltageFor', { name: source.name })}
                       className={inputClass}
                     />
                   </label>
                   <label className="flex flex-col gap-0.5">
-                    <span className={`text-[10px] ${mutedText}`}>A / phase</span>
+                    <span className={`text-[10px] ${mutedText}`}>{t('power.ampsPerPhase')}</span>
                     <input
                       type="number"
                       min={0}
@@ -606,12 +608,12 @@ export const PowerPanel: React.FC = () => {
                         updateSource(source.id, { ampsPerPhaseA: parseOptionalNumber(e.target.value) })
                       }
                       placeholder="—"
-                      aria-label={`Amps per phase for ${source.name}`}
+                      aria-label={t('power.ampsPerPhaseFor', { name: source.name })}
                       className={inputClass}
                     />
                   </label>
                   <label className="flex flex-col gap-0.5">
-                    <span className={`text-[10px] ${mutedText}`}>Phases</span>
+                    <span className={`text-[10px] ${mutedText}`}>{t('power.phases')}</span>
                     <select
                       value={source.phases ?? ''}
                       onChange={(e) =>
@@ -619,7 +621,7 @@ export const PowerPanel: React.FC = () => {
                           phases: e.target.value === '' ? undefined : ((Number(e.target.value) === 3 ? 3 : 1) as 1 | 3),
                         })
                       }
-                      aria-label={`Phases for ${source.name}`}
+                      aria-label={t('power.phasesFor', { name: source.name })}
                       className={inputClass}
                     >
                       <option value="">—</option>
@@ -630,7 +632,7 @@ export const PowerPanel: React.FC = () => {
                 </div>
                 {!fieldsEditable && (
                   <p className={`text-[10px] ${mutedText}`}>
-                    Typical values auto-filled from the preset — adjust if your service differs.
+                    {t('power.presetNote')}
                   </p>
                 )}
               </li>
@@ -640,7 +642,7 @@ export const PowerPanel: React.FC = () => {
       </TechnicalSection>
 
       {/* Circuits */}
-      <TechnicalSection title="Circuits" icon={Zap} count={circuits.length}>
+      <TechnicalSection title={t('power.circuits')} icon={Zap} count={circuits.length}>
         <div className="pt-2" />
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -649,17 +651,17 @@ export const PowerPanel: React.FC = () => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') addCircuit();
             }}
-            placeholder="New circuit name"
-            aria-label="New circuit name"
+            placeholder={t('power.newCircuitName')}
+            aria-label={t('power.newCircuitName')}
             className={`${inputClass} flex-1 min-w-[120px]`}
           />
           <select
             value={newCircuitSourceId}
             onChange={(e) => setNewCircuitSourceId(e.target.value)}
-            aria-label="New circuit source"
+            aria-label={t('power.newCircuitSource')}
             className={`${inputClass} !w-auto`}
           >
-            {sources.length === 0 && <option value="">No sources</option>}
+            {sources.length === 0 && <option value="">{t('power.noSources')}</option>}
             {sources.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -671,18 +673,18 @@ export const PowerPanel: React.FC = () => {
             min={0}
             value={newCircuitMaxA}
             onChange={(e) => setNewCircuitMaxA(e.target.value)}
-            placeholder="Max A"
-            aria-label="New circuit maximum amperes"
+            placeholder={t('power.maxAmps')}
+            aria-label={t('power.newCircuitMaxAmps')}
             className={`${inputClass} !w-20`}
           />
           <button
             onClick={addCircuit}
             disabled={sources.length === 0}
-            title={sources.length === 0 ? 'Add a power source first' : 'Add circuit'}
+            title={sources.length === 0 ? t('power.addSourceFirst') : t('power.addCircuit')}
             className={primaryBtnClass}
           >
             <Plus className="w-3.5 h-3.5" />
-            Circuit
+            {t('power.circuit')}
           </button>
         </div>
         <ul className="flex flex-col gap-1.5">
@@ -691,14 +693,14 @@ export const PowerPanel: React.FC = () => {
               <input
                 value={circuit.name}
                 onChange={(e) => updateCircuit(circuit.id, { name: e.target.value })}
-                placeholder="Circuit name"
-                aria-label={`Name for ${circuit.name}`}
+                placeholder={t('power.circuitName')}
+                aria-label={t('power.nameFor', { name: circuit.name })}
                 className={`${inputClass} font-semibold flex-1 min-w-[90px]`}
               />
               <select
                 value={circuit.sourceId}
                 onChange={(e) => updateCircuit(circuit.id, { sourceId: e.target.value })}
-                aria-label={`Source for ${circuit.name}`}
+                aria-label={t('power.sourceFor', { name: circuit.name })}
                 className={`${inputClass} !w-auto max-w-[130px]`}
               >
                 {sources.some((s) => s.id === circuit.sourceId) ? (
@@ -708,7 +710,7 @@ export const PowerPanel: React.FC = () => {
                     </option>
                   ))
                 ) : (
-                  <option value={circuit.sourceId}>Missing source</option>
+                  <option value={circuit.sourceId}>{t('power.missingSource')}</option>
                 )}
               </select>
               <input
@@ -718,8 +720,8 @@ export const PowerPanel: React.FC = () => {
                 onChange={(e) =>
                   updateCircuit(circuit.id, { maxAmperesA: parseOptionalNumber(e.target.value) })
                 }
-                placeholder="Max A"
-                aria-label={`Maximum amperes for ${circuit.name}`}
+                placeholder={t('power.maxAmps')}
+                aria-label={t('power.maxAmpsFor', { name: circuit.name })}
                 className={`${inputClass} !w-20`}
               />
               {/* Power factor. A breaker trips on current, and current is
@@ -734,8 +736,8 @@ export const PowerPanel: React.FC = () => {
                     powerFactor: e.target.value === '' ? undefined : Number(e.target.value),
                   })
                 }
-                aria-label={`Power factor for ${circuit.name}`}
-                title="Power factor of the load: 1 for tungsten and PFC LED, lower for magnetic ballasts"
+                aria-label={t('power.powerFactorFor', { name: circuit.name })}
+                title={t('power.powerFactorTitle')}
                 className={`${inputClass} !w-24`}
               >
                 <option value="">pf 1.0</option>
@@ -758,8 +760,8 @@ export const PowerPanel: React.FC = () => {
                       phaseLeg: e.target.value === '' ? undefined : (Number(e.target.value) as 1 | 2 | 3),
                     })
                   }
-                  aria-label={`Phase leg for ${circuit.name}`}
-                  title="Which leg of the 3-phase supply feeds this circuit"
+                  aria-label={t('power.phaseLegFor', { name: circuit.name })}
+                  title={t('power.phaseLegTitle')}
                   className={`${inputClass} !w-20`}
                 >
                   <option value="">L?</option>
@@ -770,8 +772,8 @@ export const PowerPanel: React.FC = () => {
               )}
               <button
                 onClick={() => removeCircuit(circuit.id)}
-                title="Delete circuit (consumers become unassigned)"
-                aria-label={`Delete ${circuit.name}`}
+                title={t('power.deleteCircuitTitle')}
+                aria-label={t('power.deleteNamed', { name: circuit.name })}
                 className={`${iconBtnClass} hover:!text-red-500`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -780,24 +782,24 @@ export const PowerPanel: React.FC = () => {
           ))}
           {circuits.length === 0 && (
             <li className={`text-[11px] ${mutedText}`}>
-              No circuits yet{sources.length === 0 ? ' — add a source first.' : '.'}
+              {sources.length === 0 ? t('power.noCircuitsYetSource') : t('power.noCircuitsYet')}
             </li>
           )}
         </ul>
       </TechnicalSection>
 
       {/* Consumers */}
-      <TechnicalSection title="Consumers" icon={Lightbulb} count={consumers.length}>
+      <TechnicalSection title={t('power.consumers')} icon={Lightbulb} count={consumers.length}>
         <div className="pt-2 flex items-center justify-end">
           {/* No "add all lights" button any more: every light on the plan is
               already listed. What the gaffer needs to know instead is where
               the list came from, so the count is stated rather than implied. */}
           <span className={`text-[11px] ${mutedText}`}>
             {sceneLights.length === 0
-              ? 'No lights on the plan for this scene — add fixtures on the floor plan, or a consumer by hand below.'
-              : `${sceneLights.length} from the floor plan${
+              ? t('power.noLightsOnPlan')
+              : `${t('power.fromFloorPlan', { count: sceneLights.length })}${
                   consumers.length > sceneLights.length
-                    ? ` · ${consumers.length - sceneLights.length} added here`
+                    ? t('power.addedHere', { count: consumers.length - sceneLights.length })
                     : ''
                 }`}
           </span>
@@ -809,8 +811,8 @@ export const PowerPanel: React.FC = () => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') addManualConsumer();
             }}
-            placeholder="New consumer name (e.g. Fog machine)"
-            aria-label="New consumer name"
+            placeholder={t('power.newConsumerNamePlaceholder')}
+            aria-label={t('power.newConsumerName')}
             className={`${inputClass} flex-1 min-w-[140px]`}
           />
           <input
@@ -818,12 +820,12 @@ export const PowerPanel: React.FC = () => {
             min={1}
             value={newConsumerQty}
             onChange={(e) => setNewConsumerQty(e.target.value)}
-            aria-label="New consumer quantity"
+            aria-label={t('power.newConsumerQuantity')}
             className={`${inputClass} !w-16`}
           />
-          <button onClick={addManualConsumer} title="Add consumer" className={primaryBtnClass}>
+          <button onClick={addManualConsumer} title={t('power.addConsumer')} className={primaryBtnClass}>
             <Plus className="w-3.5 h-3.5" />
-            Consumer
+            {t('power.consumer')}
           </button>
         </div>
         <ul className="flex flex-col gap-1.5">
@@ -838,7 +840,7 @@ export const PowerPanel: React.FC = () => {
                     // be overwritten on the next render, so it reads instead of
                     // pretending to be a field — and says where it comes from.
                     <span
-                      title="This fixture is on the floor plan; rename it there"
+                      title={t('power.renameOnPlanTitle')}
                       className={`font-semibold flex-1 min-w-[100px] text-xs flex items-center gap-1.5 min-h-[36px] px-2`}
                     >
                       <Lightbulb className={`w-3 h-3 flex-shrink-0 ${mutedText}`} />
@@ -848,8 +850,8 @@ export const PowerPanel: React.FC = () => {
                     <input
                       value={consumer.name}
                       onChange={(e) => updateConsumer(consumer.id, { name: e.target.value })}
-                      placeholder="Consumer name"
-                      aria-label={`Name for ${consumer.name}`}
+                      placeholder={t('power.consumerName')}
+                      aria-label={t('power.nameFor', { name: consumer.name })}
                       className={`${inputClass} font-semibold flex-1 min-w-[100px]`}
                     />
                   )}
@@ -862,8 +864,8 @@ export const PowerPanel: React.FC = () => {
                         quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
                       })
                     }
-                    aria-label={`Quantity for ${consumer.name}`}
-                    title="Quantity"
+                    aria-label={t('power.quantityFor', { name: consumer.name })}
+                    title={t('power.quantity')}
                     className={`${inputClass} !w-16`}
                   />
                   <label className="flex items-center gap-1 flex-shrink-0">
@@ -878,8 +880,8 @@ export const PowerPanel: React.FC = () => {
                         })
                       }
                       placeholder="?"
-                      aria-label={`Wattage override for ${consumer.name}`}
-                      title="Wattage override — leave empty if unknown"
+                      aria-label={t('power.wattageOverrideFor', { name: consumer.name })}
+                      title={t('power.wattageOverrideTitle')}
                       className={`${inputClass} !w-20`}
                     />
                   </label>
@@ -890,10 +892,10 @@ export const PowerPanel: React.FC = () => {
                         circuitId: e.target.value === '' ? undefined : e.target.value,
                       })
                     }
-                    aria-label={`Circuit for ${consumer.name}`}
+                    aria-label={t('power.circuitFor', { name: consumer.name })}
                     className={`${inputClass} !w-auto max-w-[130px]`}
                   >
-                    <option value="">Unassigned</option>
+                    <option value="">{t('power.unassigned')}</option>
                     {circuits.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
@@ -902,8 +904,8 @@ export const PowerPanel: React.FC = () => {
                   </select>
                   <button
                     onClick={() => removeConsumer(consumer.id)}
-                    title="Delete consumer"
-                    aria-label={`Delete ${consumer.name}`}
+                    title={t('power.deleteConsumer')}
+                    aria-label={t('power.deleteNamed', { name: consumer.name })}
                     className={`${iconBtnClass} hover:!text-red-500`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -915,14 +917,14 @@ export const PowerPanel: React.FC = () => {
                 <div className={`text-[10px] flex items-center gap-2 flex-wrap ${mutedText}`}>
                   <span>
                     {perConsumer?.source === 'override'
-                      ? 'Wattage entered here'
+                      ? t('power.wattageEnteredHere')
                       : perConsumer?.source === 'profile'
-                      ? 'Wattage from the fixture catalogue'
-                      : 'Wattage unknown — pick a fixture in the inspector, or enter W'}
+                      ? t('power.wattageFromCatalogue')
+                      : t('power.wattageUnknownHint')}
                   </span>
                   {consumer.orphanedFromPlan && (
                     <span className="text-warn font-semibold">
-                      No longer on the floor plan
+                      {t('power.noLongerOnPlan')}
                     </span>
                   )}
                 </div>
@@ -936,14 +938,14 @@ export const PowerPanel: React.FC = () => {
                         trussElementId: e.target.value === '' ? undefined : e.target.value,
                       })
                     }
-                    aria-label={`Truss for ${consumer.name}`}
-                    title="Truss run this fixture hangs on"
+                    aria-label={t('power.trussFor', { name: consumer.name })}
+                    title={t('power.trussTitle')}
                     className={`${inputClass} !w-auto max-w-[150px]`}
                   >
-                    <option value="">No truss</option>
+                    <option value="">{t('power.noTruss')}</option>
                     {trussElements.map((truss, index) => (
                       <option key={truss.id} value={truss.id}>
-                        {truss.label?.trim() || `Truss ${index + 1}`}
+                        {truss.label?.trim() || t('power.trussNumber', { number: index + 1 })}
                       </option>
                     ))}
                   </select>
@@ -954,23 +956,23 @@ export const PowerPanel: React.FC = () => {
                         distroZone: e.target.value.trim() === '' ? undefined : e.target.value,
                       })
                     }
-                    placeholder="Distro zone"
-                    aria-label={`Distro zone for ${consumer.name}`}
-                    title="Free-form distribution zone, e.g. 'Stage-left distro'"
+                    placeholder={t('power.distroZone')}
+                    aria-label={t('power.distroZoneFor', { name: consumer.name })}
+                    title={t('power.distroZoneTitle')}
                     className={`${inputClass} !w-auto max-w-[150px]`}
                   />
                 </div>
                 <p className={`text-[10px] font-mono ${mutedText}`}>
                   {watts !== null
-                    ? `${formatWatts(watts)} counted`
-                    : 'wattage unknown — excluded from totals'}
+                    ? t('power.wattsCounted', { watts: formatWatts(watts) })
+                    : t('power.wattageUnknownExcluded')}
                 </p>
               </li>
             );
           })}
           {consumers.length === 0 && (
             <li className={`text-[11px] ${mutedText}`}>
-              No consumers yet — pull in the scene's lights or add one manually.
+              {t('power.noConsumersYet')}
             </li>
           )}
         </ul>
