@@ -3,13 +3,16 @@ import { DeliverablesTab } from './DeliverablesTab';
 import { OnCameraTab } from './OnCameraTab';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
-const TABS = [
-  { id: 'deliverables', label: 'Deliverables', Content: DeliverablesTab },
-  { id: 'onCamera', label: 'On camera', Content: OnCameraTab },
-] as const;
+const TABS: Array<{ id: string; labelKey: I18nKey; Content: React.FC }> = [
+  { id: 'deliverables', labelKey: 'delivery.tab.deliverables', Content: DeliverablesTab },
+  { id: 'onCamera', labelKey: 'delivery.tab.onCamera', Content: OnCameraTab },
+];
 
 export const DeliveryPanel: React.FC = () => {
+  const { t } = useLanguage();
   const [active, setActive] = useState(0);
   const { id, Content } = TABS[active];
 
@@ -28,7 +31,7 @@ export const DeliveryPanel: React.FC = () => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
       <div className="flex items-center gap-2 border-b border-line px-3 pt-2">
-      <div role="tablist" aria-label="Delivery" tabIndex={-1} onKeyDown={onKeyDown} className="flex min-w-0 flex-1 gap-1">
+      <div role="tablist" aria-label={t('delivery.ariaLabel')} tabIndex={-1} onKeyDown={onKeyDown} className="flex min-w-0 flex-1 gap-1">
         {TABS.map((tab, index) => (
           <button
             key={tab.id}
@@ -41,11 +44,11 @@ export const DeliveryPanel: React.FC = () => {
             onClick={() => setActive(index)}
             className={`border-b-2 px-3 py-2 text-xs font-semibold ${index === active ? 'border-accent text-accent-ink' : 'border-transparent text-ink-muted hover:text-ink'}`}
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </button>
         ))}
       </div>
-      <PdfExportButton onClick={() => openExportModal('delivery')} title="Print deliverables and release status" className="mb-1" />
+      <PdfExportButton onClick={() => openExportModal('delivery')} title={t('delivery.pdfTitle')} className="mb-1" />
       </div>
       <div id="delivery-tabpanel" role="tabpanel" aria-labelledby={`delivery-tab-${id}`} className="min-h-0 flex-1 overflow-auto p-3">
         <Content />

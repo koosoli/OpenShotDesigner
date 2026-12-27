@@ -85,6 +85,8 @@ import {
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { downloadBlob, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { LanguageMenu } from '../common/LanguageMenu';
 import { saveNativeProjectFile } from '../../utils/nativeProjectFile';
 import {
   deleteOrphanedAssets,
@@ -113,17 +115,17 @@ const formatBytes = (bytes: number): string => {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 };
 
-const formatUpdated = (iso: string): string => {
+const formatUpdated = (iso: string, t: ReturnType<typeof useLanguage>['t']): string => {
   if (!iso) return '—';
   const then = new Date(iso).getTime();
   if (Number.isNaN(then)) return '—';
   const minutes = Math.round((Date.now() - then) / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t('dash.justNow');
+  if (minutes < 60) return t('dash.minAgo', { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t('dash.hAgo', { count: hours });
   const days = Math.round(hours / 24);
-  if (days < 30) return `${days} d ago`;
+  if (days < 30) return t('dash.dAgo', { count: days });
   return new Date(iso).toLocaleDateString();
 };
 
@@ -135,6 +137,7 @@ export const ProjectDashboard: React.FC = () => {
   const { project, projects, activeProjectId, createNewProject, openProjectById, duplicateProject, renameProject, deleteProjectById, loadProjectFromJson, restoreRevision, applyMergedProject } = useFloorPlan();
   const { isDashboardOpen, closeDashboard, theme, setActiveRightTab } = useWorkspaceUI();
   const { choose, notice } = useDialogs();
+  const { t } = useLanguage();
 
   const isLight = theme === 'light';
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -234,7 +237,7 @@ export const ProjectDashboard: React.FC = () => {
 
   const handleCreate = () => {
     createNewProject({
-      title: newTitle.trim() || 'Untitled production',
+      title: newTitle.trim() || t('overview.untitledProduction'),
       withSampleScenes: startWithSamples,
       projectType: newType || undefined,
       logline: newLogline,
@@ -254,7 +257,7 @@ export const ProjectDashboard: React.FC = () => {
     const finalProject = applyAssetRemap(parsed.project, remapped);
     const result = loadProjectFromJson(finalProject);
     if (!result.ok) {
-      await notice({ title: 'Import failed', message: result.message });
+      await notice({ title: t('top.importFailed'), message: result.message });
       return null;
     }
     if (bind) bindNativeProjectHandle(result.project.id, bind.fileName, bind.handle);
@@ -271,8 +274,8 @@ export const ProjectDashboard: React.FC = () => {
         await commitParsedFile(await parseProjectFileBytes(await file.arrayBuffer()));
       } catch (err) {
         await notice({
-          title: 'Import failed',
-          message: err instanceof Error ? err.message : 'unknown error',
+          title: t('top.importFailed'),
+          message: err instanceof Error ? err.message : t('common.unknownError'),
         });
       }
     })();
@@ -293,15 +296,15 @@ export const ProjectDashboard: React.FC = () => {
         const finalProject = applyAssetRemap(opened.project, remapped);
         const result = loadProjectFromJson(finalProject);
         if (!result.ok) {
-          await notice({ title: 'Import failed', message: result.message });
+          await notice({ title: t('top.importFailed'), message: result.message });
           return;
         }
         bindNativeProjectHandle(result.project.id, opened.fileName, opened.handle);
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
         await notice({
-          title: 'Import failed',
-          message: err instanceof Error ? err.message : 'unknown error',
+          title: t('top.importFailed'),
+          message: err instanceof Error ? err.message : t('common.unknownError'),
         });
       }
     })();
@@ -327,8 +330,8 @@ export const ProjectDashboard: React.FC = () => {
       .catch((error) => {
       if ((error as Error)?.name !== 'AbortError') {
         void notice({
-          title: 'Project save failed',
-          message: error instanceof Error ? error.message : 'unknown error',
+          title: t('app.projectSaveFailed'),
+          message: error instanceof Error ? error.message : t('common.unknownError'),
         });
       }
     });
@@ -341,7 +344,7 @@ export const ProjectDashboard: React.FC = () => {
     } catch (error) {
       await notice({
         title: 'Google Drive',
-        message: error instanceof Error ? error.message : 'Sign-in failed.',
+        message: error instanceof Error ? error.message : t('dash.signInFailed'),
       });
     } finally {
       setDriveConnecting(false);
@@ -356,7 +359,7 @@ export const ProjectDashboard: React.FC = () => {
 
   /** A Drive call with one silent token refresh: the hour-long token may have expired between visits. */
   const withDriveToken = async <T,>(call: (token: string) => Promise<T>): Promise<T> => {
-    if (!driveToken) throw new Error('Not connected to Google Drive.');
+    if (!driveToken) throw new Error(t('shell.dash.notConnectedDrive'));
     try {
       return await call(driveToken);
     } catch (error) {
@@ -373,7 +376,7 @@ export const ProjectDashboard: React.FC = () => {
       setDriveFiles(await withDriveToken((token) => listDrivePackages(token)));
     } catch (error) {
       if (isDriveUnauthorized(error)) setDriveToken(null);
-      await notice({ title: 'Google Drive', message: error instanceof Error ? error.message : 'The file list could not be loaded.' });
+      await notice({ title: 'Google Drive', message: error instanceof Error ? error.message : t('dash.fileListFailed') });
     } finally {
       setDriveListBusy(false);
     }
@@ -389,10 +392,10 @@ export const ProjectDashboard: React.FC = () => {
         writeCloudLink(projectId, 'drive', { fileName: file.name, fileId: file.id, ...(file.modifiedTime ? { version: file.modifiedTime } : {}) });
         const opened = readProject(projectId);
         if (opened) await saveCloudBase(projectId, 'drive', opened);
-        await notice({ title: 'Opened from Google Drive', message: `${file.name} is now a project in this browser. Saving it to Drive again updates that file, and asks first if someone else saved it in the meantime.` });
+        await notice({ title: t('dash.openedDrive'), message: t('dash.openedMessage', { name: file.name, provider: 'Google Drive' }) });
       }
     } catch (error) {
-      await notice({ title: 'Open failed', message: error instanceof Error ? error.message : 'unknown error' });
+      await notice({ title: t('dash.openFailed'), message: error instanceof Error ? error.message : t('common.unknownError') });
     } finally {
       setDriveBusyFile(null);
     }
@@ -408,7 +411,7 @@ export const ProjectDashboard: React.FC = () => {
     const label = provider === 'drive' ? 'Google Drive' : 'Nextcloud';
     const server = nextcloud;
     if (provider === 'drive' ? !driveToken : !server) {
-      await notice({ title: label, message: 'Open the Cloud button above and connect first.' });
+      await notice({ title: label, message: t('dash.connectCloudFirst') });
       return;
     }
     // The open project is read live: the library copy can trail it by a debounce.
@@ -428,10 +431,10 @@ export const ProjectDashboard: React.FC = () => {
       let mode: 'checked' | 'replace' = 'checked';
       if (plan.kind === 'ask') {
         const choice = await choose({
-          title: 'A file with this name is already there',
-          message: `${fileName} is already in the OpenShotDesigner folder${plan.remoteModified ? ` (saved ${new Date(plan.remoteModified).toLocaleString()})` : ''}.\n\nIt may be an older backup of this project, or someone else's work.`,
-          confirmLabel: 'Replace it',
-          alternativeLabel: 'Save as a copy',
+          title: t('dash.fileAlreadyThere'),
+          message: t('dash.fileAlreadyMessage', { name: fileName, saved: plan.remoteModified ? t('dash.savedSuffix', { time: new Date(plan.remoteModified).toLocaleString() }) : '' }),
+          confirmLabel: t('dash.replaceIt'),
+          alternativeLabel: t('dash.saveAsCopy'),
           danger: true,
         });
         if (choice === 'cancel') return;
@@ -488,7 +491,7 @@ export const ProjectDashboard: React.FC = () => {
               final = resolveMergeConflicts(merged, conflicts, choice);
             }
             final = { ...final, id };
-            applyMergedProject(id, final, `Merge ${theirChanges} change${theirChanges === 1 ? '' : 's'} from ${label}`);
+            applyMergedProject(id, final, t(theirChanges === 1 ? 'shell.dash.mergeNoteOne' : 'shell.dash.mergeNoteMany', { count: theirChanges, provider: label }));
             result = await upload(fileName, 'checked', await exportProjectPackageV2(final), theirVersion);
             savedProject = final;
             writeCloudLink(id, provider, { fileName, ...result });
@@ -498,17 +501,17 @@ export const ProjectDashboard: React.FC = () => {
             if (provider === 'drive') void refreshDriveFileList();
             else await refreshNcFileList(server as WebdavConfig);
             await notice({
-              title: `Merged and saved to ${label}`,
-              message: `${theirChanges} change${theirChanges === 1 ? '' : 's'} from the newer copy merged in${conflicts.length ? `, ${conflicts.length} decided by you` : ''}. Undo (Ctrl+Z) takes the merge back out of this project.`,
+              title: t('dash.mergedSaved', { provider: label }),
+              message: t('dash.mergedMessage', { count: theirChanges, decided: conflicts.length ? t('dash.decidedSuffix', { count: conflicts.length }) : '' }),
             });
             return;
           }
         }
         const choice = await choose({
-          title: 'Someone saved a newer copy',
-          message: `${fileName} on ${label} was saved again since you opened it here. Saving now would replace that work.\n\nSave yours as a copy to keep both, then compare them.`,
-          confirmLabel: 'Replace theirs',
-          alternativeLabel: 'Save mine as a copy',
+          title: t('dash.newerCopy'),
+          message: t('dash.newerCopyMessage', { name: fileName, provider: label }),
+          confirmLabel: t('dash.replaceTheirs'),
+          alternativeLabel: t('dash.saveMineAsCopy'),
           danger: true,
         });
         if (choice === 'cancel') return;
@@ -526,13 +529,13 @@ export const ProjectDashboard: React.FC = () => {
       refreshBackupAge();
       if (provider === 'drive') void refreshDriveFileList();
       else await refreshNcFileList(server as WebdavConfig);
-      await notice({ title: `Saved to ${label}`, message: `${fileName} is saved in the OpenShotDesigner folder.` });
+      await notice({ title: t('dash.savedTo', { provider: label }), message: t('dash.savedToMessage', { name: fileName }) });
     } catch (error) {
       if (provider === 'drive' && isDriveUnauthorized(error)) setDriveToken(null);
       if (provider === 'webdav' && isWebdavUnauthorized(error)) setNextcloud(null);
       await notice({
-        title: `${label} upload failed`,
-        message: error instanceof Error ? error.message : 'The upload could not be completed.',
+        title: t('dash.uploadFailed', { provider: label }),
+        message: error instanceof Error ? error.message : t('dash.uploadIncomplete'),
       });
     } finally {
       setDriveBusyId(null);
@@ -552,7 +555,7 @@ export const ProjectDashboard: React.FC = () => {
     } catch (error) {
       await notice({
         title: 'Nextcloud',
-        message: error instanceof Error ? error.message : 'The file list could not be loaded.',
+        message: error instanceof Error ? error.message : t('dash.fileListFailed'),
       });
     } finally {
       setNcBusy(false);
@@ -575,7 +578,7 @@ export const ProjectDashboard: React.FC = () => {
     } catch (error) {
       await notice({
         title: 'Nextcloud',
-        message: error instanceof Error ? error.message : 'Sign-in failed.',
+        message: error instanceof Error ? error.message : t('dash.signInFailed'),
       });
     } finally {
       setNcBusy(false);
@@ -601,12 +604,12 @@ export const ProjectDashboard: React.FC = () => {
         writeCloudLink(projectId, 'webdav', { fileName: file.name, ...(file.etag ? { version: file.etag } : {}) });
         const opened = readProject(projectId);
         if (opened) await saveCloudBase(projectId, 'webdav', opened);
-        await notice({ title: 'Opened from Nextcloud', message: `${file.name} is now a project in this browser. Saving it to Nextcloud again updates that file, and asks first if someone else saved it in the meantime.` });
+        await notice({ title: t('dash.openedNextcloud'), message: t('dash.openedMessage', { name: file.name, provider: 'Nextcloud' }) });
       }
     } catch (error) {
       await notice({
-        title: 'Import failed',
-        message: error instanceof Error ? error.message : 'unknown error',
+        title: t('top.importFailed'),
+        message: error instanceof Error ? error.message : t('common.unknownError'),
       });
     } finally {
       setNcBusyFile(null);
@@ -674,7 +677,7 @@ export const ProjectDashboard: React.FC = () => {
       id="project-dashboard"
       className={`fixed inset-0 z-[70] overflow-y-auto bg-surface-sunken`}
     >
-      <div role="group" aria-label="Project library actions" className="bg-surface border-b border-line">
+      <div role="group" aria-label={t('dash.libraryActions')} className="bg-surface border-b border-line">
         <div className="library-width flex items-center justify-between gap-2 py-4">
           <div className="flex items-center gap-3 font-semibold tracking-tight sm:text-lg">
             <img src={`${import.meta.env.BASE_URL}open-shot.svg`} alt="" className="size-9" />
@@ -682,27 +685,28 @@ export const ProjectDashboard: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageMenu />
             <button
               onClick={() => setDriveOpen(true)}
-              title={(driveToken || nextcloud) ? 'Cloud backup: connected — manage backups' : 'Cloud backup: sign in and save .osd packages'}
-              aria-label="Cloud backup"
+              title={(driveToken || nextcloud) ? t('dash.cloudConnected') : t('dash.cloudSignIn')}
+              aria-label={t('dash.cloudBackup')}
               className={`px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 border-line-strong hover:bg-slate-200 dark:hover:bg-slate-800`}
             >
-              <Cloud className={`w-4 h-4 ${driveToken || nextcloud ? 'text-emerald-500' : 'text-accent-ink'}`} /> <span className="hidden sm:inline">Cloud</span>
+              <Cloud className={`w-4 h-4 ${driveToken || nextcloud ? 'text-emerald-500' : 'text-accent-ink'}`} /> <span className="hidden sm:inline">{t('dash.cloud')}</span>
               {(driveToken || nextcloud) && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden />}
             </button>
             <button
               onClick={openStorage}
-              title="Inspect browser media storage"
+              title={t('dash.inspectStorage')}
               className={`px-2.5 py-2 rounded-lg border text-xs font-semibold flex items-center gap-1.5 border-line-strong hover:bg-surface-muted`}
             >
-              <HardDrive className="w-4 h-4" /> <span className="max-sm:sr-only">Storage</span>
+              <HardDrive className="w-4 h-4" /> <span className="max-sm:sr-only">{t('dash.storage')}</span>
             </button>
             {projects.length > 0 && (
               <button
                 onClick={closeDashboard}
-                title="Back to the workspace"
-                aria-label="Back to the workspace"
+                title={t('dash.backWorkspace')}
+                aria-label={t('dash.backWorkspace')}
                 className={`p-2 rounded-lg border border-line-strong hover:bg-surface-muted`}
               >
                 <X className="w-4 h-4" />
@@ -721,17 +725,17 @@ export const ProjectDashboard: React.FC = () => {
               onExample={(kind) => {
                 const result = loadProjectFromJson(buildExampleProject(kind));
                 if (result.ok) setActiveRightTab('overview');
-                else void notice({ title: 'Example could not be opened', message: result.message });
+                else void notice({ title: t('dash.exampleFailed'), message: result.message });
               }} />
             <input ref={fileInputRef} type="file" accept=".osd,.json,application/json" onChange={handleImport} className="hidden" />
           {listRecentProjectFiles().length > 0 && (
             <div className="mt-3 text-[11px] opacity-80">
-              <span className="font-bold uppercase tracking-wide text-[10px]">Recent files: </span>
+              <span className="font-bold uppercase tracking-wide text-[10px]">{t('dash.recentFiles')}</span>
               {listRecentProjectFiles().map((entry) => (
                 <button
                   key={`${entry.fileName}-${entry.savedAt}`}
                   onClick={handleNativeOpen}
-                  title={`Locate ${entry.fileName} (${formatUpdated(entry.savedAt)})`}
+                  title={t('dash.locateFile', { name: entry.fileName, time: formatUpdated(entry.savedAt, t) })}
                   className="underline underline-offset-2 hover:opacity-100 mr-3"
                 >
                   {entry.fileName}
@@ -754,13 +758,13 @@ export const ProjectDashboard: React.FC = () => {
           >
             <h2 className="text-xs font-bold uppercase tracking-wide flex items-center gap-2">
               <Clapperboard className="w-4 h-4" />
-              {unreadable.length} project{unreadable.length === 1 ? '' : 's'} could not be opened
+              {t('dash.unreadableTitle', { count: unreadable.length })}
             </h2>
             <ul className="mt-2 space-y-1.5 text-xs">
               {unreadable.map((entry) => (
                 <li key={entry.id}>
                   <strong>{entry.title}</strong>
-                  {entry.schemaVersion !== null && ` — saved with schema v${entry.schemaVersion}`}
+                  {entry.schemaVersion !== null && t('dash.savedSchema', { version: entry.schemaVersion })}
                   <div className="opacity-80">{entry.message}</div>
                   {entry.issues.length > 0 && (
                     <ul className="mt-0.5 ml-4 list-disc opacity-70">
@@ -773,8 +777,7 @@ export const ProjectDashboard: React.FC = () => {
               ))}
             </ul>
             <p className="mt-2 text-[11px] opacity-80">
-              Nothing has been deleted or rewritten — the saved data is exactly as it was. This usually
-              means the file came from a newer build.
+              {t('dash.unreadableNote')}
             </p>
           </div>
         )}
@@ -782,23 +785,23 @@ export const ProjectDashboard: React.FC = () => {
         {/* Saved projects */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight">Your productions</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{t('dash.yourProductions')}</h1>
             <span className="rounded-md bg-surface-muted text-ink-muted px-2 py-0.5 text-xs font-semibold">{projects.length}</span>
           </div>
           {(archivedCount > 0 || showArchived) && (
             <button type="button" aria-pressed={showArchived} onClick={() => setShowArchived((current) => !current)} className={`${ghostButton} ml-auto`}>
-              <Archive className="w-3.5 h-3.5" /> {showArchived ? 'Back to current' : `Archived (${archivedCount})`}
+              <Archive className="w-3.5 h-3.5" /> {showArchived ? t('dash.backCurrent') : t('dash.archived', { count: archivedCount })}
             </button>
           )}
           <label className="flex items-center gap-2 border border-line-strong rounded-lg bg-surface text-ink-muted px-3 focus-within:border-accent max-sm:w-full">
             <Search size={16} />
             <input type="search" value={filter} onChange={event => setFilter(event.target.value)}
               className="w-full sm:w-56 py-2 text-sm text-ink outline-none placeholder:text-ink-muted"
-              placeholder="Search title, director or workspace" aria-label="Search productions" />
+              placeholder={t('dash.searchPlaceholder')} aria-label={t('dash.searchProductions')} />
           </label>
         </div>
         {query && !visibleCount && <p role="status" className="py-6 text-sm text-ink-muted">
-          No matching productions. <button className="text-accent-ink underline" onClick={() => setFilter('')}>Clear search</button>
+          {t('dash.noMatching')} <button className="text-accent-ink underline" onClick={() => setFilter('')}>{t('dash.clearSearch')}</button>
         </p>}
 
         {projects.length === 0 ? (
@@ -808,15 +811,15 @@ export const ProjectDashboard: React.FC = () => {
             }`}
           >
             <Clapperboard className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm font-semibold">No projects yet</p>
-            <p className="text-xs mt-1">Name your production above and press Create to get started.</p>
+            <p className="text-sm font-semibold">{t('dash.noProjects')}</p>
+            <p className="text-xs mt-1">{t('dash.noProjectsHint')}</p>
           </div>
         ) : (
           <div className="grid gap-3">
             {groups.map((group) => (
               <React.Fragment key={group.workspace || 'unfiled'}>
                 {(groups.length > 1 || group.workspace) && (
-                  <h2 className="mt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">{group.workspace || 'No workspace'}</h2>
+                  <h2 className="mt-2 text-xs font-bold uppercase tracking-wide text-ink-muted">{group.workspace || t('dash.noWorkspace')}</h2>
                 )}
                 {group.projects.map((entry) => {
               const isActive = entry.id === activeProjectId;
@@ -858,26 +861,26 @@ export const ProjectDashboard: React.FC = () => {
                     )}
                     {isActive && (
                       <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-accent-ink text-[10px] font-bold uppercase flex-shrink-0">
-                        Open
+                        {t('dashboard.open')}
                       </span>
                     )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
                     <span className="flex items-center gap-1">
-                      <Layers className="w-3 h-3" /> {entry.setupCount} scene{entry.setupCount === 1 ? '' : 's'}
+                      <Layers className="w-3 h-3" /> {t('dash.scenesCount', { count: entry.setupCount })}
                     </span>
                     <span className="flex items-center gap-1">
-                      <Camera className="w-3 h-3" /> {entry.shotCount} shot{entry.shotCount === 1 ? '' : 's'}
+                      <Camera className="w-3 h-3" /> {t('dash.shotsCount', { count: entry.shotCount })}
                     </span>
                     {entry.hasScript && (
                       <span className="flex items-center gap-1">
-                        <FileText className="w-3 h-3" /> Script
+                        <FileText className="w-3 h-3" /> {t('dash.script')}
                       </span>
                     )}
                   </div>
                   <p className="text-xs text-ink-muted break-words">
-                    {entry.director ? `${entry.director} · ` : ''}saved {formatUpdated(entry.updatedAt)}
+                    {entry.director ? `${entry.director} · ` : ''}{t('dash.savedAt', { time: formatUpdated(entry.updatedAt, t) })}
                   </p>
                   <LibraryCardProgress entry={entry} project={isActive ? project : null} />
 
@@ -887,7 +890,7 @@ export const ProjectDashboard: React.FC = () => {
                       onClick={() => openProjectById(entry.id)}
                       className="library-open rounded-lg bg-accent hover:bg-accent-hover text-white text-sm font-semibold"
                     >
-                      {isActive ? 'Continue' : 'Open'}
+                      {isActive ? t('dash.continue') : t('dashboard.open')}
                       <ArrowRight size={16} />
                     </button>
                     <button
@@ -895,13 +898,13 @@ export const ProjectDashboard: React.FC = () => {
                         setRenamingId(entry.id);
                         setRenameValue(entry.title);
                       }}
-                      title="Rename"
-                      aria-label="Rename"
+                      title={t('common.rename')}
+                      aria-label={t('common.rename')}
                       className={ghostButton}
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
-                    <button onClick={() => duplicateProject(entry.id)} title="Duplicate" aria-label="Duplicate" className={ghostButton}>
+                    <button onClick={() => duplicateProject(entry.id)} title={t('common.duplicate')} aria-label={t('common.duplicate')} className={ghostButton}>
                       <Copy className="w-3 h-3" />
                     </button>
                     <div className="relative">
@@ -910,8 +913,8 @@ export const ProjectDashboard: React.FC = () => {
                           setSaveFormat('osd');
                           setSaveMenuId(saveMenuId === entry.id ? null : entry.id);
                         }}
-                        title="Save project file (.osd recommended)"
-                        aria-label="Save project file"
+                        title={t('top.saveFileRecommended')}
+                        aria-label={t('top.saveFile')}
                         aria-expanded={saveMenuId === entry.id}
                         className={ghostButton}
                       >
@@ -922,7 +925,7 @@ export const ProjectDashboard: React.FC = () => {
                           <div className="fixed inset-0 z-40" onClick={() => setSaveMenuId(null)} />
                           <div
                             role="dialog"
-                            aria-label="Save project file format"
+                            aria-label={t('top.saveFormat')}
                             className={`absolute -left-16 top-full mt-1.5 w-60 border rounded-xl shadow-2xl p-2.5 z-50 space-y-1 ${
                               'bg-surface border-line text-slate-800 dark:text-slate-100'
                             }`}
@@ -936,9 +939,9 @@ export const ProjectDashboard: React.FC = () => {
                                 className="accent-sky-600 mt-0.5"
                               />
                               <span>
-                                <strong>.osd package</strong>
+                                <strong>{t('top.osdPackage')}</strong>
                                 <span className={`block text-[10px] text-ink-muted`}>
-                                  Project + all images. The backup to take.
+                                  {t('top.osdDesc')}
                                 </span>
                               </span>
                             </label>
@@ -953,7 +956,7 @@ export const ProjectDashboard: React.FC = () => {
                               <span>
                                 <strong>JSON</strong>
                                 <span className={`block text-[10px] text-ink-muted`}>
-                                  Project only, no media. For experts and version control.
+                                  {t('top.jsonDescDashboard')}
                                 </span>
                               </span>
                             </label>
@@ -962,10 +965,10 @@ export const ProjectDashboard: React.FC = () => {
                                 onClick={() => runSaveMenu(entry.id)}
                                 className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold"
                               >
-                                Save
+                                {t('common.save')}
                               </button>
                               <button onClick={() => setSaveMenuId(null)} className={ghostButton}>
-                                Cancel
+                                {t('common.cancel')}
                               </button>
                             </div>
                           </div>
@@ -975,8 +978,8 @@ export const ProjectDashboard: React.FC = () => {
                     <button
                       onClick={() => void uploadProjectToDriveHandler(entry.id)}
                       disabled={!driveToken || driveBusyId !== null}
-                      title={driveToken ? 'Save .osd project to Google Drive' : 'Connect Google Drive in the cloud dialog first'}
-                      aria-label="Save .osd project to Google Drive"
+                      title={driveToken ? t('dash.saveDrive') : t('dash.connectDriveFirst')}
+                      aria-label={t('dash.saveDrive')}
                       className={`${ghostButton} disabled:opacity-40`}
                     >
                       <Upload className="w-3 h-3" />{driveBusyId === entry.id ? '…' : ''}
@@ -984,8 +987,8 @@ export const ProjectDashboard: React.FC = () => {
                     <button
                       onClick={() => void uploadProjectToNextcloud(entry.id)}
                       disabled={!nextcloud || driveBusyId !== null}
-                      title={nextcloud ? 'Save .osd project to Nextcloud' : 'Connect Nextcloud in the cloud dialog first'}
-                      aria-label="Save .osd project to Nextcloud"
+                      title={nextcloud ? t('dash.saveNextcloud') : t('dash.connectNextcloudFirst')}
+                      aria-label={t('dash.saveNextcloud')}
                       className={`${ghostButton} disabled:opacity-40`}
                     >
                       <Server className="w-3 h-3" />{driveBusyId === entry.id ? '…' : ''}
@@ -995,8 +998,8 @@ export const ProjectDashboard: React.FC = () => {
                         setRevisionsProjectId(entry.id);
                         setConfirmRestoreId(null);
                       }}
-                      title="Named revisions"
-                      aria-label="Named revisions"
+                      title={t('dash.namedRevisions')}
+                      aria-label={t('dash.namedRevisions')}
                       className={ghostButton}
                     >
                       <History className="w-3 h-3" />
@@ -1024,17 +1027,17 @@ export const ProjectDashboard: React.FC = () => {
                           }}
                           className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold"
                         >
-                          Delete
+                          {t('common.delete')}
                         </button>
                         <button onClick={() => setConfirmDeleteId(null)} className={ghostButton}>
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </span>
                     ) : (
                       <button
                         onClick={() => setConfirmDeleteId(entry.id)}
-                        title="Delete project"
-                        aria-label="Delete project"
+                        title={t('dash.deleteProject')}
+                        aria-label={t('dash.deleteProject')}
                         className={`${ghostButton} ml-auto text-rose-500`}
                       >
                         <Trash2 className="w-3 h-3" />
@@ -1054,8 +1057,8 @@ export const ProjectDashboard: React.FC = () => {
         {projects.length > 0 && backupIsStale(backupAt) && (
           <div className="mt-5 flex items-center gap-3 text-xs text-ink-muted">
             <History className="size-4 shrink-0 text-warn" />
-            <p><strong className="text-warn">Last backup: {backupAgeText(backupAt)}.</strong> Projects are saved in this browser only.
-              {' '}Save a project file or <button onClick={() => setDriveOpen(true)} className="text-accent-ink underline underline-offset-2">set up cloud backup</button>.
+            <p><strong className="text-warn">{t('dash.lastBackup', { age: (() => { const age = backupAgeText(backupAt); const days = /^(\d+) days ago$/.exec(age); return age === 'never' ? t('dash.backupAgeNever') : age === 'today' ? t('dash.today') : age === 'yesterday' ? t('dash.yesterday') : days ? t('dash.daysAgo', { count: days[1] }) : age; })() })}</strong> {t('dash.browserOnly')}
+              {' '}{t('dash.saveOrCloud')} <button onClick={() => setDriveOpen(true)} className="text-accent-ink underline underline-offset-2">{t('dash.setupCloud')}</button>.
             </p>
           </div>
         )}
@@ -1067,7 +1070,7 @@ export const ProjectDashboard: React.FC = () => {
         >
           <span className="font-mono">Open Shot Designer v{APP_VERSION}</span>
           <span aria-hidden="true">·</span>
-          <span>Free &amp; open source (GPL-3.0)</span>
+          <span>{t('dash.freeOpenSource')}</span>
           <span aria-hidden="true">·</span>
           <a
             href={SPONSOR_LINKS.github}
@@ -1075,7 +1078,7 @@ export const ProjectDashboard: React.FC = () => {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 hover:underline"
           >
-            <Heart className="w-3 h-3" /> Sponsor
+            <Heart className="w-3 h-3" /> {t('dash.sponsor')}
           </a>
           <span aria-hidden="true">·</span>
           <a
@@ -1084,7 +1087,7 @@ export const ProjectDashboard: React.FC = () => {
             rel="noreferrer noopener"
             className="inline-flex items-center gap-1 hover:underline"
           >
-            <Coffee className="w-3 h-3" /> Buy me a coffee
+            <Coffee className="w-3 h-3" /> {t('top.buyCoffee')}
           </a>
         </footer>
 
@@ -1117,13 +1120,12 @@ export const ProjectDashboard: React.FC = () => {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 id="dashboard-drive-title" className="text-sm font-bold flex items-center gap-1.5">
-                    <Cloud className="w-4 h-4 text-sky-500" /> Cloud backup
+                    <Cloud className="w-4 h-4 text-sky-500" /> {t('dash.cloudBackup')}
                   </h3>
                   <p className={`text-[11px] mt-1 text-ink-muted`}>
-                    Manual one-way .osd backups — Google Drive or your own Nextcloud/WebDAV server.
-                    Re-saving refreshes its file. Needs internet; everything else keeps working offline.
+                    {t('dash.cloudDesc')}
                   </p>
-                  <div className="flex gap-1.5 mt-2.5" role="tablist" aria-label="Cloud provider">
+                  <div className="flex gap-1.5 mt-2.5" role="tablist" aria-label={t('dash.cloudProvider')}>
                     <button
                       role="tab"
                       aria-selected={cloudTab === 'drive'}
@@ -1150,7 +1152,7 @@ export const ProjectDashboard: React.FC = () => {
                     </button>
                   </div>
                 </div>
-                <button onClick={() => setDriveOpen(false)} aria-label="Close cloud backup" className={ghostButton}>
+                <button onClick={() => setDriveOpen(false)} aria-label={t('dash.closeCloud')} className={ghostButton}>
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -1158,61 +1160,60 @@ export const ProjectDashboard: React.FC = () => {
               {cloudTab === 'drive' && (
               <div className="mt-4">
                 {driveToken ? (
-                  <button onClick={disconnectDrive} className={`${ghostButton} justify-center py-2 w-fit`} title="Sign out of Google Drive on this browser">
-                    <Cloud className="w-3.5 h-3.5" /> Connected — disconnect
+                  <button onClick={disconnectDrive} className={`${ghostButton} justify-center py-2 w-fit`} title={t('dash.signOutDrive')}>
+                    <Cloud className="w-3.5 h-3.5" /> {t('dash.connectedDisconnect')}
                   </button>
                 ) : hasBuiltInClientId ? (
                   <button
                     onClick={() => void connectDrive()}
                     disabled={driveConnecting}
                     className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold flex items-center justify-center gap-1.5 w-fit"
-                    title="Sign in with Google"
+                    title={t('dash.signInGoogle')}
                   >
-                    <Cloud className="w-4 h-4" /> {driveConnecting ? 'Connecting…' : 'Connect with Google'}
+                    <Cloud className="w-4 h-4" /> {driveConnecting ? t('dash.connecting') : t('dash.connectGoogle')}
                   </button>
                 ) : (
                   <div className="flex flex-col sm:flex-row gap-2 sm:items-center">
                     <input
                       value={driveClientId}
                       onChange={(event) => setDriveClientId(event.target.value.trim())}
-                      placeholder="Google OAuth Client ID (see setup steps)"
-                      aria-label="Google OAuth Client ID"
+                      placeholder={t('dash.clientIdPlaceholder')}
+                      aria-label={t('shell.dash.googleClientId')}
                       className={`${field} sm:flex-1 font-mono text-xs`}
                     />
                     <button
                       onClick={() => void connectDrive()}
                       disabled={driveConnecting || effectiveDriveClientId === ''}
                       className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold flex items-center justify-center gap-1.5"
-                      title={effectiveDriveClientId === '' ? 'Enter your OAuth Client ID first' : 'Sign in with Google'}
+                      title={effectiveDriveClientId === '' ? t('dash.enterClientId') : t('dash.signInGoogle')}
                     >
-                      <Cloud className="w-4 h-4" /> {driveConnecting ? 'Connecting…' : 'Connect'}
+                      <Cloud className="w-4 h-4" /> {driveConnecting ? t('dash.connecting') : t('dash.connect')}
                     </button>
                   </div>
                 )}
 
               <details className={`mt-3 text-[11px] text-ink-muted`}>
                 <summary className="cursor-pointer font-semibold hover:underline w-fit">
-                  {hasBuiltInClientId ? 'Self-hosting? Use your own Client ID' : 'One-time setup: get your own Client ID'}
+                  {hasBuiltInClientId ? t('dash.selfHosting') : t('dash.oneTimeSetup')}
                 </summary>
                 {hasBuiltInClientId ? (
                   <div className="mt-1.5 space-y-2">
-                    <p>This copy comes with sign-in ready. Only if you host the app yourself (own domain),
-                      register your own OAuth Client ID — origins are bound to it — and paste it here:</p>
+                    <p>{t('dash.selfHostingDesc')}</p>
                     <input
                       value={driveClientId}
                       onChange={(event) => setDriveClientId(event.target.value.trim())}
-                      placeholder="Your own Google OAuth Client ID (overrides the built-in one)"
-                      aria-label="Own Google OAuth Client ID"
+                      placeholder={t('dash.ownClientIdPlaceholder')}
+                      aria-label={t('dash.ownClientId')}
                       className={`${field} font-mono text-xs`}
                     />
                   </div>
                 ) : (
                   <ol className="mt-1.5 ml-4 list-decimal space-y-1">
-                    <li>Open the Google Cloud Console → APIs &amp; Services → Credentials.</li>
-                    <li>Create Credentials → OAuth client ID → application type “Web application”.</li>
-                    <li>Under Authorized JavaScript origins add this site's address (and http://localhost:3000 for local use).</li>
-                    <li>Enable the Google Drive API under APIs &amp; Services → Library.</li>
-                    <li>Paste the Client ID above and press Connect. The app only ever asks for access to files it created itself.</li>
+                    <li>{t('dash.setupStep1')}</li>
+                    <li>{t('dash.setupStep2')}</li>
+                    <li>{t('dash.setupStep3')}</li>
+                    <li>{t('dash.setupStep4')}</li>
+                    <li>{t('dash.setupStep5')}</li>
                   </ol>
                 )}
               </details>
@@ -1221,10 +1222,10 @@ export const ProjectDashboard: React.FC = () => {
                 <div className="mt-3">
                   <div className="flex items-center gap-2 mb-1.5">
                     <span className="text-[10px] font-bold uppercase tracking-wide opacity-60">
-                      Projects on your Drive {driveFiles.length > 0 && `(${driveFiles.length})`}
+                      {t('dash.projectsOnDrive')} {driveFiles.length > 0 && `(${driveFiles.length})`}
                     </span>
                     <button onClick={() => void refreshDriveFileList()} disabled={driveListBusy} className={ghostButton}>
-                      {driveListBusy ? 'Loading…' : driveFiles.length ? 'Refresh' : 'Show'}
+                      {driveListBusy ? t('common.loading') : driveFiles.length ? t('dash.refresh') : t('dash.show')}
                     </button>
                   </div>
                   {driveFiles.length > 0 && (
@@ -1234,16 +1235,16 @@ export const ProjectDashboard: React.FC = () => {
                           <div className="min-w-0">
                             <div className="text-xs font-semibold truncate">{file.name}</div>
                             <div className="text-[10px] text-ink-muted">
-                              {[file.modifiedTime ? `saved ${new Date(file.modifiedTime).toLocaleString()}` : undefined, file.size !== undefined ? formatBytes(file.size) : undefined].filter(Boolean).join(' · ')}
+                              {[file.modifiedTime ? t('dash.savedAt', { time: new Date(file.modifiedTime).toLocaleString() }) : undefined, file.size !== undefined ? formatBytes(file.size) : undefined].filter(Boolean).join(' · ')}
                             </div>
                           </div>
                           <button
                             onClick={() => void importDriveFile(file)}
                             disabled={driveBusyFile !== null}
-                            title={`Open ${file.name} as a project in this browser`}
+                            title={t('dash.openFileProject', { name: file.name })}
                             className={`${ghostButton} flex-shrink-0 disabled:opacity-40`}
                           >
-                            <Download className="w-3 h-3" /> {driveBusyFile === file.id ? 'Opening…' : 'Open'}
+                            <Download className="w-3 h-3" /> {driveBusyFile === file.id ? t('dash.opening') : t('dashboard.open')}
                           </button>
                         </li>
                       ))}
@@ -1253,7 +1254,7 @@ export const ProjectDashboard: React.FC = () => {
               )}
 
               <p className={`mt-3 text-[11px] text-ink-muted`}>
-                To save: press the Drive button on any production below. A project opened from Drive saves back to the same file, and you are asked first if someone else saved it since.
+                {t('dash.driveSaveHint')}
               </p>
               </div>
               )}
@@ -1263,13 +1264,13 @@ export const ProjectDashboard: React.FC = () => {
                 {nextcloud ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`text-[11px] font-semibold flex items-center gap-1.5 text-ink-soft`}>
-                      <Server className="w-3.5 h-3.5 text-emerald-500" /> Connected to {hostOf(nextcloud.baseUrl)}
+                      <Server className="w-3.5 h-3.5 text-emerald-500" /> {t('dash.connectedTo', { host: hostOf(nextcloud.baseUrl) })}
                     </span>
                     <button onClick={() => void refreshNcFileList()} disabled={ncBusy} className={ghostButton}>
-                      {ncBusy ? 'Refreshing…' : 'Refresh'}
+                      {ncBusy ? t('dash.refreshing') : t('dash.refresh')}
                     </button>
-                    <button onClick={disconnectNextcloud} className={ghostButton} title="Forget this server on this browser">
-                      Disconnect
+                    <button onClick={disconnectNextcloud} className={ghostButton} title={t('dash.forgetServer')}>
+                      {t('dash.disconnect')}
                     </button>
                   </div>
                 ) : (
@@ -1277,16 +1278,16 @@ export const ProjectDashboard: React.FC = () => {
                     <input
                       value={ncUrl}
                       onChange={(event) => setNcUrl(event.target.value.trim())}
-                      placeholder="Server address, e.g. https://cloud.example.com/remote.php/dav/files/alex"
-                      aria-label="Nextcloud server address"
+                      placeholder={t('dash.serverPlaceholder')}
+                      aria-label={t('dash.ncServerAddress')}
                       className={`${field} font-mono text-xs`}
                     />
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         value={ncUser}
                         onChange={(event) => setNcUser(event.target.value)}
-                        placeholder="User name"
-                        aria-label="Nextcloud user name"
+                        placeholder={t('dash.userName')}
+                        aria-label={t('dash.ncUserName')}
                         autoComplete="username"
                         className={`${field} sm:flex-1 text-xs`}
                       />
@@ -1294,8 +1295,8 @@ export const ProjectDashboard: React.FC = () => {
                         type="password"
                         value={ncPassword}
                         onChange={(event) => setNcPassword(event.target.value)}
-                        placeholder="Password or app password"
-                        aria-label="Nextcloud password or app password"
+                        placeholder={t('dash.password')}
+                        aria-label={t('dash.ncPassword')}
                         autoComplete="current-password"
                         className={`${field} sm:flex-1 font-mono text-xs`}
                       />
@@ -1305,18 +1306,18 @@ export const ProjectDashboard: React.FC = () => {
                         onClick={() => void connectNextcloud()}
                         disabled={ncBusy || ncUrl.trim() === '' || ncUser === '' || ncPassword === ''}
                         className="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white text-sm font-semibold flex items-center justify-center gap-1.5"
-                        title="Connect to Nextcloud"
+                        title={t('dash.connectNextcloud')}
                       >
-                        <Server className="w-4 h-4" /> {ncBusy ? 'Connecting…' : 'Connect'}
+                        <Server className="w-4 h-4" /> {ncBusy ? t('dash.connecting') : t('dash.connect')}
                       </button>
-                      <label className={`flex items-center gap-1.5 text-[11px] cursor-pointer text-ink-muted`} title="Keep the password in this browser for next time">
+                      <label className={`flex items-center gap-1.5 text-[11px] cursor-pointer text-ink-muted`} title={t('dash.keepPassword')}>
                         <input
                           type="checkbox"
                           checked={ncRemember}
                           onChange={(event) => setNcRemember(event.target.checked)}
                           className="accent-sky-600"
                         />
-                        Remember password
+                        {t('dash.rememberPassword')}
                       </label>
                     </div>
                   </div>
@@ -1325,11 +1326,11 @@ export const ProjectDashboard: React.FC = () => {
                 {nextcloud && (
                   <div className="mt-3">
                     <div className="text-[10px] font-bold uppercase tracking-wide opacity-60 mb-1.5">
-                      Backups on this server {ncFiles.length > 0 && `(${ncFiles.length})`}
+                      {t('dash.backupsOnServer')} {ncFiles.length > 0 && `(${ncFiles.length})`}
                     </div>
                     {ncFiles.length === 0 ? (
                       <p className={`text-[11px] text-ink-muted`}>
-                        Nothing here yet — press the server button on a production below to save its first backup.
+                        {t('dash.nothingHere')}
                       </p>
                     ) : (
                       <ul className="space-y-1.5 max-h-56 overflow-y-auto">
@@ -1351,10 +1352,10 @@ export const ProjectDashboard: React.FC = () => {
                             <button
                               onClick={() => void importWebdavFile(file)}
                               disabled={ncBusyFile !== null}
-                              title={`Import ${file.name} as a project in this browser`}
+                              title={t('dash.importFileProject', { name: file.name })}
                               className={`${ghostButton} flex-shrink-0 disabled:opacity-40`}
                             >
-                              <Download className="w-3 h-3" /> {ncBusyFile === file.name ? 'Opening…' : 'Open'}
+                              <Download className="w-3 h-3" /> {ncBusyFile === file.name ? t('dash.opening') : t('dashboard.open')}
                             </button>
                           </li>
                         ))}
@@ -1365,16 +1366,16 @@ export const ProjectDashboard: React.FC = () => {
 
                 <details className={`mt-3 text-[11px] text-ink-muted`}>
                   <summary className="cursor-pointer font-semibold hover:underline w-fit">
-                    Where is the address? Use an app password
+                    {t('dash.whereAddress')}
                   </summary>
                   <div className="mt-1.5 space-y-1">
-                    <p>Nextcloud: Files app → Settings → “Copy WebDAV address” (ends in <span className="font-mono">/dav/files/&lt;you&gt;</span>). Then Personal settings → Security → Devices &amp; sessions → Create an app password — your main password stays out of this browser.</p>
-                    <p>Plain WebDAV shares work too: anything answering PROPFIND/PUT/GET with Basic auth.</p>
+                    <p>{t('dash.ncAddressHelp')}</p>
+                    <p>{t('dash.webdavHelp')}</p>
                   </div>
                 </details>
 
                 <p className={`mt-3 text-[11px] text-ink-muted`}>
-                  To save: press the server button on any production below. To open: press Open beside a file. Saving it again updates that file, and you are asked first if someone else saved it since.
+                  {t('dash.ncSaveHint')}
                 </p>
               </div>
               )}
@@ -1399,26 +1400,26 @@ export const ProjectDashboard: React.FC = () => {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 id="dashboard-storage-title" className="text-sm font-bold flex items-center gap-1.5">
-                    <HardDrive className="w-4 h-4 text-accent-ink" /> Browser media storage
+                    <HardDrive className="w-4 h-4 text-accent-ink" /> {t('dash.browserStorage')}
                   </h3>
                   <p className={`text-[11px] mt-1 text-ink-muted`}>
-                    Checks attached media against every saved project. Cleanup never removes a file still referenced by a project.
+                    {t('dash.storageDesc')}
                   </p>
                 </div>
-                <button onClick={() => setStorageOpen(false)} aria-label="Close storage inspector" className={ghostButton}>
+                <button onClick={() => setStorageOpen(false)} aria-label={t('dash.closeStorage')} className={ghostButton}>
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
 
               {storageBusy && !storageInspection ? (
-                <p className="py-8 text-center text-xs opacity-60">Scanning media…</p>
+                <p className="py-8 text-center text-xs opacity-60">{t('dash.scanningMedia')}</p>
               ) : storageInspection ? (
                 <>
                   <div className="grid grid-cols-3 gap-2 my-4">
                     {[
-                      ['Stored', formatBytes(storageInspection.storedBytes)],
-                      ['In projects', formatBytes(storageInspection.referencedBytes)],
-                      ['Orphaned', formatBytes(storageInspection.orphanedBytes)],
+                      [t('dash.stored'), formatBytes(storageInspection.storedBytes)],
+                      [t('dash.inProjects'), formatBytes(storageInspection.referencedBytes)],
+                      [t('dash.orphaned'), formatBytes(storageInspection.orphanedBytes)],
                     ].map(([label, value]) => (
                       <div key={label} className={`rounded-xl border p-2.5 border-line bg-surface-sunken`}>
                         <div className="text-[10px] font-bold uppercase opacity-50">{label}</div>
@@ -1427,38 +1428,38 @@ export const ProjectDashboard: React.FC = () => {
                     ))}
                   </div>
                   <div className={`rounded-xl border p-3 text-xs border-line`}>
-                    <div className="flex justify-between gap-3"><span>Stored files</span><strong>{storageInspection.assets.length}</strong></div>
-                    <div className="flex justify-between gap-3 mt-1"><span>Unreferenced files</span><strong>{storageInspection.orphanedIds.length}</strong></div>
+                    <div className="flex justify-between gap-3"><span>{t('dash.storedFiles')}</span><strong>{storageInspection.assets.length}</strong></div>
+                    <div className="flex justify-between gap-3 mt-1"><span>{t('dash.unreferencedFiles')}</span><strong>{storageInspection.orphanedIds.length}</strong></div>
                     <div className={`flex justify-between gap-3 mt-1 ${storageInspection.missingIds.length ? 'text-rose-500' : ''}`}>
-                      <span>Missing referenced files</span><strong>{storageInspection.missingIds.length}</strong>
+                      <span>{t('dash.missingFiles')}</span><strong>{storageInspection.missingIds.length}</strong>
                     </div>
                   </div>
                   {storageInspection.missingIds.length > 0 && (
                     <p className="mt-3 text-[11px] text-rose-500">
-                      Some project media is missing. Export a package from a device that still has the files, then import it here.
+                      {t('dash.missingMedia')}
                     </p>
                   )}
                   <div className="mt-4 flex items-center justify-between gap-2">
                     <button onClick={() => void scanStorage()} disabled={storageBusy} className={ghostButton}>
-                      {storageBusy ? 'Scanning…' : 'Scan again'}
+                      {storageBusy ? t('dash.scanning') : t('dash.scanAgain')}
                     </button>
                     {storageInspection.orphanedIds.length > 0 && (
                       confirmStorageCleanup ? (
                         <span className="flex items-center gap-1.5">
-                          <span className="text-[10px] opacity-60">Delete {storageInspection.orphanedIds.length} file(s)?</span>
-                          <button onClick={() => void cleanStorage()} disabled={storageBusy} className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">Delete</button>
-                          <button onClick={() => setConfirmStorageCleanup(false)} className={ghostButton}>Cancel</button>
+                          <span className="text-[10px] opacity-60">{t('dash.deleteFiles', { count: storageInspection.orphanedIds.length })}</span>
+                          <button onClick={() => void cleanStorage()} disabled={storageBusy} className="px-2 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-semibold">{t('common.delete')}</button>
+                          <button onClick={() => setConfirmStorageCleanup(false)} className={ghostButton}>{t('common.cancel')}</button>
                         </span>
                       ) : (
                         <button onClick={() => setConfirmStorageCleanup(true)} className={`${ghostButton} text-rose-500`}>
-                          <Trash2 className="w-3 h-3" /> Clean orphaned media
+                          <Trash2 className="w-3 h-3" /> {t('dash.cleanOrphaned')}
                         </button>
                       )
                     )}
                   </div>
                 </>
               ) : (
-                <p className="py-8 text-center text-xs text-rose-500">Storage could not be inspected.</p>
+                <p className="py-8 text-center text-xs text-rose-500">{t('dash.storageInspectFailed')}</p>
               )}
             </div>
           </div>
@@ -1485,10 +1486,10 @@ export const ProjectDashboard: React.FC = () => {
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div>
                   <h3 id="dashboard-revisions-title" className="text-sm font-bold flex items-center gap-1.5">
-                    <History className="w-4 h-4 text-accent-ink" /> Revisions — {revisionsProject.title}
+                    <History className="w-4 h-4 text-accent-ink" /> {t('dash.revisionsTitle', { title: revisionsProject.title })}
                   </h3>
                   <p className={`text-[11px] mt-0.5 text-ink-muted`}>
-                    Named milestones of this production. Restoring keeps the revision history — a safety revision is saved first.
+                    {t('dash.revisionsDesc')}
                   </p>
                 </div>
                 <button
@@ -1496,8 +1497,8 @@ export const ProjectDashboard: React.FC = () => {
                     setRevisionsProjectId(null);
                     setConfirmRestoreId(null);
                   }}
-                  title="Close"
-                  aria-label="Close"
+                  title={t('common.close')}
+                  aria-label={t('common.close')}
                   className={`p-1.5 rounded-lg border border-line-strong hover:bg-surface-hover`}
                 >
                   <X className="w-3.5 h-3.5" />
@@ -1506,7 +1507,7 @@ export const ProjectDashboard: React.FC = () => {
 
               {revisionsList.length === 0 ? (
                 <p className={`text-xs py-6 text-center text-ink-subtle`}>
-                  No revisions saved yet. Use “Save revision…” in the top bar to mark one.
+                  {t('dash.noRevisions')}
                 </p>
               ) : (
                 <ul className="max-h-72 overflow-y-auto space-y-1.5">
@@ -1530,19 +1531,19 @@ export const ProjectDashboard: React.FC = () => {
                             onClick={() => handleRestore(revision.id)}
                             className="px-2 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold"
                           >
-                            Confirm
+                            {t('common.confirm')}
                           </button>
                           <button onClick={() => setConfirmRestoreId(null)} className={ghostButton}>
-                            Cancel
+                            {t('common.cancel')}
                           </button>
                         </span>
                       ) : (
                         <button
                           onClick={() => setConfirmRestoreId(revision.id)}
-                          title="Restore this revision"
+                          title={t('dash.restoreRevision')}
                           className={`${ghostButton} flex-shrink-0`}
                         >
-                          Restore
+                          {t('common.restore')}
                         </button>
                       )}
                     </li>

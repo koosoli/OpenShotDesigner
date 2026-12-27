@@ -77,6 +77,33 @@ import {
 } from '../../domain/fixtures';
 import type { FixtureProfile, GearBrandOption, GearModelOption } from '../../domain/fixtures';
 import { formatQuantity } from '../../domain/documentFormat';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
+/** Display labels for equipment categories; stored category values stay English. */
+const CATEGORY_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
+  camera: 'equipment.category.camera',
+  lighting: 'equipment.category.lighting',
+  grip: 'equipment.category.grip',
+  audio: 'equipment.category.audio',
+  power_media: 'equipment.category.power_media',
+  cables: 'equipment.category.cables',
+  props: 'equipment.category.props',
+  expendables: 'equipment.category.expendables',
+  other: 'equipment.category.other',
+};
+const CATEGORY_SHORT_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
+  camera: 'equipment.categoryShort.camera',
+  lighting: 'equipment.categoryShort.lighting',
+  grip: 'equipment.categoryShort.grip',
+  audio: 'equipment.categoryShort.audio',
+  power_media: 'equipment.categoryShort.power_media',
+  cables: 'equipment.categoryShort.cables',
+  props: 'equipment.categoryShort.props',
+  expendables: 'equipment.categoryShort.expendables',
+  other: 'equipment.categoryShort.other',
+};
+
 
 
 export const EquipmentPanel: React.FC = () => {
@@ -87,6 +114,7 @@ export const EquipmentPanel: React.FC = () => {
   const fieldId = useId();
   const { activeSetup, project, addCustomEquipmentItem, updateEquipmentItem, deleteEquipmentItem, resetSceneEquipment, addPackageItem, updatePackageItem, deletePackageItem, updateElement, quickAddElement, selectElement, selectedElementIds, setHighlightedElement } = useFloorPlan();
   const { openExportModal, theme } = useWorkspaceUI();
+  const { t, lang } = useLanguage();
   const { confirm } = useDialogs();
   // Re-render when the fixture catalog changes: the bundled snapshot arrives
   // asynchronously and an online refresh can replace it, and both change the
@@ -654,60 +682,60 @@ export const EquipmentPanel: React.FC = () => {
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <PanelTitle
             icon={<Boxes />}
-            title="Equipment manifest"
-            subtitle={`${totalItemCount} units · ${totalUniqueCount} items · ${scope === 'current'
-              ? `Scene ${activeSetup.sceneNumber || '1'} (${activeSetup.name})`
-              : `whole production, ${project.setups?.length || 1} scenes`}`}
+            title={t('equipment.manifestTitle')}
+            subtitle={scope === 'current'
+              ? t('equipment.subtitleScene', { units: totalItemCount, items: totalUniqueCount, scene: activeSetup.sceneNumber || '1', name: activeSetup.name })
+              : t('equipment.subtitleWhole', { units: totalItemCount, items: totalUniqueCount, scenes: project.setups?.length || 1 })}
           />
 
           <div className="flex items-center gap-1.5 flex-wrap justify-end">
             <ViewSwitcher
-              label="Equipment layout"
+              label={t('equipment.layoutLabel')}
               value={viewStyle}
               onChange={setViewStyle}
               className="flex-none"
               widthPerLabel={60}
               items={[
-                { id: 'manifest', icon: FileText, label: 'List' },
-                { id: 'spreadsheet', icon: Table, label: 'Details' },
-                { id: 'cards', icon: LayoutGrid, label: 'Cards' },
+                { id: 'manifest', icon: FileText, label: t('equipment.viewList') },
+                { id: 'spreadsheet', icon: Table, label: t('equipment.viewDetails') },
+                { id: 'cards', icon: LayoutGrid, label: t('equipment.viewCards') },
               ]}
             />
             <ViewSwitcher
-              label="Equipment scope"
+              label={t('equipment.scopeLabel')}
               value={scope}
               onChange={setScope}
               className="flex-none"
               widthPerLabel={60}
               items={[
-                { id: 'current', icon: Clapperboard, label: `Scene ${activeSetup.sceneNumber || '1'}` },
-                { id: 'all', icon: Layers, label: 'All scenes', count: project.setups?.length || 1 },
+                { id: 'current', icon: Clapperboard, label: t('equipment.sceneNamed', { scene: activeSetup.sceneNumber || '1' }) },
+                { id: 'all', icon: Layers, label: t('equipment.allScenes'), count: project.setups?.length || 1 },
               ]}
             />
             {scope === 'current' && (
               <button
                 onClick={() => setIsUniverseViewOpen((v) => !v)}
-                title="Visual 512-channel DMX universe map"
+                title={t('equipment.dmxMapTitle')}
                 aria-pressed={isUniverseViewOpen}
                 className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors ${
                   isUniverseViewOpen ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
                 }`}
               >
                 <Zap className="w-3.5 h-3.5" />
-                <span>DMX map</span>
+                <span>{t('equipment.dmxMap')}</span>
               </button>
             )}
             {scope === 'current' && (
               <button
                 onClick={() => setIsSignalFlowOpen((v) => !v)}
-                title="Layered signal path from sources to sinks"
+                title={t('equipment.signalFlowTitle')}
                 aria-pressed={isSignalFlowOpen}
                 className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap flex items-center gap-1.5 transition-colors ${
                   isSignalFlowOpen ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
                 }`}
               >
                 <Workflow className="w-3.5 h-3.5" />
-                <span>Signal flow</span>
+                <span>{t('equipment.signalFlow')}</span>
               </button>
             )}
           </div>
@@ -720,7 +748,7 @@ export const EquipmentPanel: React.FC = () => {
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 opacity-70 pointer-events-none text-slate-700 dark:text-slate-300" />
             <input
               type="text"
-              placeholder="Search gear, brand, model, package, batteries, cards..."
+              placeholder={t('equipment.searchPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className={`w-full pl-8 pr-7 py-1 text-xs rounded-lg border font-semibold focus:outline-hidden focus:ring-2 focus:ring-sky-500 ${
@@ -730,8 +758,8 @@ export const EquipmentPanel: React.FC = () => {
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                title="Clear the equipment search"
-                aria-label="Clear the equipment search"
+                title={t('equipment.clearSearch')}
+                aria-label={t('equipment.clearSearch')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
               >
                 <X className="w-3.5 h-3.5" />
@@ -742,7 +770,7 @@ export const EquipmentPanel: React.FC = () => {
           {/* Quick Presets Toggle */}
           <button
             onClick={() => setIsPresetDrawerOpen((prev) => !prev)}
-            title="Fast-add common production gear (Batteries, SD cards, Cables, Tape, Clamps)"
+            title={t('equipment.fastAddTitle')}
             aria-pressed={isPresetDrawerOpen}
             className={`h-8 w-8 rounded-lg border flex items-center justify-center transition-colors ${
               isPresetDrawerOpen
@@ -759,24 +787,24 @@ export const EquipmentPanel: React.FC = () => {
           {scope === 'current' && (
             <button
               onClick={() => openAddModal()}
-              title="Add custom production item"
+              title={t('equipment.addCustomTitle')}
               className="px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-black flex items-center gap-1 shadow-xs"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Add Gear</span>
+              <span>{t('equipment.addGear')}</span>
             </button>
           )}
 
           <div className="relative" ref={gearActionsRef}>
-            <button type="button" onClick={() => setIsGearActionsOpen((open) => !open)} aria-expanded={isGearActionsOpen} title="More gear actions" aria-label="More gear actions" className={`h-8 w-8 rounded-lg border flex items-center justify-center border-line-strong bg-surface-muted hover:bg-surface-hover`}>
+            <button type="button" onClick={() => setIsGearActionsOpen((open) => !open)} aria-expanded={isGearActionsOpen} title={t('equipment.moreActions')} aria-label={t('equipment.moreActions')} className={`h-8 w-8 rounded-lg border flex items-center justify-center border-line-strong bg-surface-muted hover:bg-surface-hover`}>
               <MoreHorizontal className="w-4 h-4" />
             </button>
             {isGearActionsOpen && (
               <PanelMenu className="absolute right-0 top-9 z-30 w-48 rounded-lg border p-1 shadow-xl border-line-strong bg-surface">
-                <button onClick={() => { handleExportCsv(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />CSV export</button>
-                <button onClick={() => { void handleDownloadPdf(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileText className="w-3.5 h-3.5 text-sky-600" />PDF export</button>
-                <button onClick={() => { openExportModal('equipment'); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><Printer className="w-3.5 h-3.5 text-sky-600" />Print preview</button>
-                {scope === 'current' && (activeSetup.customEquipment || []).length > 0 && <button onClick={() => { void confirm({ title: 'Reset scene equipment?', message: 'Clear overrides and restore equipment excluded from this scene’s manifest? Hand-added items are kept.', confirmLabel: 'Reset', danger: true }).then((confirmed) => { if (confirmed) resetSceneEquipment(); }); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30`}><RotateCcw className="w-3.5 h-3.5" />Reset overrides</button>}
+                <button onClick={() => { handleExportCsv(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />{t('equipment.csvExport')}</button>
+                <button onClick={() => { void handleDownloadPdf(); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><FileText className="w-3.5 h-3.5 text-sky-600" />{t('equipment.pdfExport')}</button>
+                <button onClick={() => { openExportModal('equipment'); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 hover:bg-surface-hover`}><Printer className="w-3.5 h-3.5 text-sky-600" />{t('equipment.printPreview')}</button>
+                {scope === 'current' && (activeSetup.customEquipment || []).length > 0 && <button onClick={() => { void confirm({ title: t('equipment.resetSceneTitle'), message: t('equipment.resetSceneMessage'), confirmLabel: t('equipment.reset'), danger: true }).then((confirmed) => { if (confirmed) resetSceneEquipment(); }); setIsGearActionsOpen(false); }} className={`w-full h-8 px-2 rounded-md text-left text-[11px] font-semibold flex items-center gap-2 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30`}><RotateCcw className="w-3.5 h-3.5" />{t('equipment.resetOverrides')}</button>}
               </PanelMenu>
             )}
           </div>
@@ -793,15 +821,14 @@ export const EquipmentPanel: React.FC = () => {
               <div className="flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 <span className="text-xs font-black uppercase tracking-wider text-amber-950 dark:text-amber-200">
-                  Fast-Add Production Presets
+                  {t('equipment.fastAddPresets')}
                 </span>
               </div>
-              <span className="text-[11px] font-semibold opacity-80">Click any preset to add it to Scene {activeSetup.sceneNumber || '1'}</span>
+              <span className="text-[11px] font-semibold opacity-80">{t('equipment.fastAddHint', { scene: activeSetup.sceneNumber || '1' })}</span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto custom-scrollbar pr-0.5">
               {QUICK_EQUIPMENT_PRESETS.map((preset, idx) => {
-                const meta = getCategoryMeta(preset.category);
                 return (
                   <button
                     key={idx}
@@ -814,14 +841,14 @@ export const EquipmentPanel: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-1">
                       <span className="text-xs font-black truncate group-hover:text-amber-700 dark:group-hover:text-amber-400 text-slate-950 dark:text-slate-100">
-                        {preset.name}
+                        {catalogNameByEnglish(t, lang, preset.name)}
                       </span>
                       <span className="font-mono text-[10px] font-black text-amber-800 dark:text-amber-400 flex-shrink-0">
                         ×{preset.quantity}
                       </span>
                     </div>
                     <div className="flex items-center gap-1 text-[10px] font-semibold text-slate-700 dark:text-slate-400">
-                      <span>{meta.shortLabel}</span>
+                      <span>{t(CATEGORY_SHORT_LABEL_KEYS[preset.category])}</span>
                       {preset.brand && <span>· {preset.brand}</span>}
                     </div>
                   </button>
@@ -833,12 +860,12 @@ export const EquipmentPanel: React.FC = () => {
 
         {viewStyle === 'manifest' ? (
           <label className="flex items-center gap-2 text-xs font-medium">
-            Department
+            {t('equipment.department')}
             <select value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value as EquipmentCategory | 'all')}
               className="rounded border border-line-strong bg-field px-2 py-1.5">
-              <option value="all">All departments</option>
-              {EQUIPMENT_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{category.label}</option>)}
+              <option value="all">{t('continuity.allDepartments')}</option>
+              {EQUIPMENT_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{t(CATEGORY_LABEL_KEYS[category.key])}</option>)}
             </select>
           </label>
         ) : <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 pt-0.5">
@@ -855,7 +882,7 @@ export const EquipmentPanel: React.FC = () => {
                   : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
             }`}
           >
-            <span>All Departments</span>
+            <span>{t('equipment.allDepartmentsCap')}</span>
             <span className="font-mono text-[10px] opacity-80">({totalItemCount})</span>
           </button>
 
@@ -888,7 +915,7 @@ export const EquipmentPanel: React.FC = () => {
                   style={{ backgroundColor: cat.accentColor }}
                 />
                 {getCategoryIcon(cat.key, 'w-3.5 h-3.5')}
-                <span>{cat.shortLabel}</span>
+                <span>{t(CATEGORY_SHORT_LABEL_KEYS[cat.key])}</span>
                 <span
                   className={`font-mono text-[10px] px-1.5 py-0.2 rounded-full font-black ${
                     selectedCategory === cat.key
@@ -923,22 +950,22 @@ export const EquipmentPanel: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <Info className="w-4 h-4 flex-shrink-0 text-sky-600 dark:text-sky-400" />
             <span>
-              {scope === 'all' ? 'Peak quantity is the most needed in a single scene.'
-                : viewStyle === 'manifest' ? 'Open Details to edit kit contents or fixture settings.'
-                : 'Use “Kit” or “Add to kit” to attach batteries, media, monitors and accessories.'}
+              {scope === 'all' ? t('equipment.hintPeak')
+                : viewStyle === 'manifest' ? t('equipment.hintManifest')
+                : t('equipment.hintKit')}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {scope === 'current' && viewStyle !== 'manifest' && (
               <span className="text-[10px] font-bold opacity-80 hidden sm:inline text-slate-700 dark:text-slate-300">
-                Double-click row to open full editor
+                {t('equipment.doubleClickHint')}
               </span>
             )}
             <button
               type="button"
               onClick={() => setEditingHintDismissed(true)}
-              title="Dismiss this hint"
-              aria-label="Dismiss this hint"
+              title={t('equipment.dismissHint')}
+              aria-label={t('equipment.dismissHint')}
               className="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -967,7 +994,7 @@ export const EquipmentPanel: React.FC = () => {
             >
               <span className="flex items-center gap-1.5 uppercase tracking-wider">
                 <Zap className="w-3.5 h-3.5 text-warn" />
-                Load &amp; patch
+                {t('equipment.loadAndPatch')}
               </span>
               {powerSummary.totalWatts > 0 && (
                 <span className="font-mono text-rose-600 dark:text-rose-400">
@@ -975,12 +1002,12 @@ export const EquipmentPanel: React.FC = () => {
                 </span>
               )}
               {powerSummary.poweredCablesCount > 0 && (
-                <span className="font-mono opacity-70">{powerSummary.poweredCablesCount} run{powerSummary.poweredCablesCount === 1 ? '' : 's'}</span>
+                <span className="font-mono opacity-70">{t(powerSummary.poweredCablesCount === 1 ? 'equipment.runsOne' : 'equipment.runsMany', { count: powerSummary.poweredCablesCount })}</span>
               )}
               {dmxableCount > 0 && (
                 <span className={`font-mono ${dmxConflictCount > 0 ? 'text-rose-600 dark:text-rose-400' : 'opacity-70'}`}>
                   DMX {dmxPatchedCount}/{dmxableCount}
-                  {dmxConflictCount > 0 ? ` · ${dmxConflictCount} conflict${dmxConflictCount === 1 ? '' : 's'}` : ''}
+                  {dmxConflictCount > 0 ? ` · ${t(dmxConflictCount === 1 ? 'equipment.conflictsOne' : 'equipment.conflictsMany', { count: dmxConflictCount })}` : ''}
                 </span>
               )}
               <span className="ml-auto opacity-60">{isTechnicalBandOpen ? '▾' : '▸'}</span>
@@ -996,18 +1023,18 @@ export const EquipmentPanel: React.FC = () => {
           >
             <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px]">
               <Zap className="w-4 h-4 text-rose-500 dark:text-rose-400" />
-              Power Load
+              {t('equipment.powerLoad')}
             </div>
             <span className="font-mono font-bold">
-              {formatQuantity(powerSummary.totalWatts)} W total
+              {t('equipment.wattsTotal', { watts: formatQuantity(powerSummary.totalWatts) })}
             </span>
             <span className="opacity-80">
-              🕹 {formatQuantity(powerSummary.lightingWatts)} W lights · 🎥 {formatQuantity(powerSummary.cameraWatts)} W cameras · 🎭 {formatQuantity(powerSummary.propWatts)} W set
+              {t('equipment.powerBreakdown', { lights: formatQuantity(powerSummary.lightingWatts), cameras: formatQuantity(powerSummary.cameraWatts), set: formatQuantity(powerSummary.propWatts) })}
             </span>
             <span className="flex items-center gap-1.5 ml-auto">
               <Cable className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400" />
-              <span className="font-mono font-bold">{powerSummary.poweredCablesCount} power run{powerSummary.poweredCablesCount === 1 ? '' : 's'}</span>
-              <span className="opacity-80">· ~{powerSummary.estimatedCircuits20A} × 20A ckt · ~{powerSummary.recommendedSupplyKw} kW supply</span>
+              <span className="font-mono font-bold">{t(powerSummary.poweredCablesCount === 1 ? 'equipment.powerRunsOne' : 'equipment.powerRunsMany', { count: powerSummary.poweredCablesCount })}</span>
+              <span className="opacity-80">{t('equipment.circuitsSupply', { circuits: powerSummary.estimatedCircuits20A, kw: powerSummary.recommendedSupplyKw })}</span>
             </span>
           </div>
         )}
@@ -1027,41 +1054,41 @@ export const EquipmentPanel: React.FC = () => {
               >
               <div className="flex items-center gap-1.5 font-black uppercase tracking-wider text-[11px]">
                 <Zap className="w-4 h-4 text-warn dark:text-amber-400" />
-                DMX Patch
+                {t('equipment.dmxPatch')}
               </div>
               <span className="font-mono font-bold">
-                {dmxPatchedCount}/{dmxableCount} patched
+                {t('equipment.patchedCount', { patched: dmxPatchedCount, total: dmxableCount })}
               </span>
               {dmxConflictCount > 0 ? (
-                <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{dmxConflictCount} conflict{dmxConflictCount === 1 ? '' : 's'}</span>
+                <span className="font-mono font-bold text-rose-600 dark:text-rose-400">{t(dmxConflictCount === 1 ? 'equipment.conflictsOne' : 'equipment.conflictsMany', { count: dmxConflictCount })}</span>
               ) : (
-                dmxPatchedCount > 0 && <span className="opacity-70">✓ no conflicts</span>
+                dmxPatchedCount > 0 && <span className="opacity-70">{t('equipment.noConflicts')}</span>
               )}
-                <span className="ml-auto opacity-80">{dmxPatchOpen ? '▾' : '▸'} Patch</span>
+                <span className="ml-auto opacity-80">{dmxPatchOpen ? '▾' : '▸'} {t('equipment.patchToggle')}</span>
               </button>
               <button
                 onClick={() => setIsUniverseViewOpen(true)}
-                title="Open the visual 512-channel DMX universe map"
+                title={t('equipment.universeViewTitle')}
                 className={`shrink-0 mr-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 transition-colors ${
                   isLight
                     ? 'border-amber-300 bg-white/80 text-amber-800 hover:bg-amber-100'
                     : 'border-amber-700/70 bg-amber-950/30 text-amber-200 hover:bg-amber-900/50'
                 }`}
               >
-                <Zap className="w-3.5 h-3.5" /> Universe View
+                <Zap className="w-3.5 h-3.5" /> {t('equipment.universeView')}
               </button>
               <button
                 onClick={() => setDmxPrintOpen(true)}
                 disabled={dmxSheetRows.length === 0}
-                title="Print the DMX patch sheet"
-                aria-label="Print DMX patch sheet"
+                title={t('equipment.printPatchSheetTitle')}
+                aria-label={t('equipment.printPatchSheet')}
                 className={`shrink-0 mr-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-black flex items-center gap-1.5 transition-colors disabled:opacity-40 ${
                   isLight
                     ? 'border-slate-300 bg-white/80 text-slate-700 hover:bg-slate-100'
                     : 'border-slate-700 bg-slate-950/40 text-slate-200 hover:bg-slate-800'
                 }`}
               >
-                <Printer className="w-3.5 h-3.5" /> Print
+                <Printer className="w-3.5 h-3.5" /> {t('equipment.print')}
               </button>
             </div>
 
@@ -1069,7 +1096,7 @@ export const EquipmentPanel: React.FC = () => {
               <div className="p-3 space-y-3">
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
-                    <label htmlFor={`${fieldId}-start-universe`} className="opacity-60 block mb-1 text-[10px]">Start universe</label>
+                    <label htmlFor={`${fieldId}-start-universe`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startUniverse')}</label>
                     <input id={`${fieldId}-start-universe`}
                       type="number"
                       min={1}
@@ -1079,7 +1106,7 @@ export const EquipmentPanel: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label htmlFor={`${fieldId}-start-address`} className="opacity-60 block mb-1 text-[10px]">Start address</label>
+                    <label htmlFor={`${fieldId}-start-address`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startAddress')}</label>
                     <input id={`${fieldId}-start-address`}
                       type="number"
                       min={1}
@@ -1093,16 +1120,16 @@ export const EquipmentPanel: React.FC = () => {
                     onClick={handleAutoPatch}
                     className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-black flex items-center gap-1 shadow-xs"
                   >
-                    <Zap className="w-3.5 h-3.5" /> Auto-Patch
+                    <Zap className="w-3.5 h-3.5" /> {t('equipment.autoPatch')}
                   </button>
                   <button
                     onClick={handleClearDmx}
                     className={`px-3 py-1.5 rounded-lg border text-xs font-black border-line-strong text-ink-soft hover:bg-surface-hover`}
                   >
-                    Clear
+                    {t('equipment.clear')}
                   </button>
                   <span className="text-[10px] opacity-60 ml-auto max-w-[180px] leading-snug">
-                    Sequentially assigns every fixture based on its channel count.
+                    {t('equipment.autoPatchHint')}
                   </span>
                 </div>
 
@@ -1144,11 +1171,11 @@ export const EquipmentPanel: React.FC = () => {
         {filteredItems.length === 0 ? (
           <div className={`m-4 p-8 text-center border-2 border-dashed rounded-2xl border-line-strong bg-surface`}>
             <Boxes className="w-12 h-12 mx-auto mb-2 opacity-40 text-sky-600 dark:text-sky-400" />
-            <p className="text-sm font-black text-slate-950 dark:text-slate-100">No equipment found</p>
+            <p className="text-sm font-black text-slate-950 dark:text-slate-100">{t('equipment.noEquipmentFound')}</p>
             <p className="text-xs opacity-80 mt-1 max-w-sm mx-auto text-slate-700 dark:text-slate-300">
               {searchQuery
-                ? `No gear matching "${searchQuery}". Clear your search or add a custom item.`
-                : 'Add cameras, lights, or props on the floor plan, or click “Add Gear” / “Fast Add” to attach batteries, cables, and production supplies.'}
+                ? t('equipment.noGearMatching', { query: searchQuery })
+                : t('equipment.noGearHint')}
             </p>
             {scope === 'current' && (
               <div className="flex items-center justify-center gap-2 mt-4">
@@ -1156,7 +1183,7 @@ export const EquipmentPanel: React.FC = () => {
                   onClick={() => openAddModal()}
                   className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-black flex items-center gap-1 shadow-xs"
                 >
-                  <Plus className="w-4 h-4" /> Add First Item
+                  <Plus className="w-4 h-4" /> {t('equipment.addFirstItem')}
                 </button>
                 <button
                   onClick={() => setIsPresetDrawerOpen(true)}
@@ -1166,13 +1193,13 @@ export const EquipmentPanel: React.FC = () => {
                       : 'border-amber-500/40 text-amber-300 hover:bg-amber-500/10'
                   }`}
                 >
-                  <Sparkles className="w-4 h-4" /> Fast Presets
+                  <Sparkles className="w-4 h-4" /> {t('equipment.fastPresets')}
                 </button>
               </div>
             )}
           </div>
         ) : viewStyle === 'manifest' ? (
-          <CompactManifest items={filteredItems} editable={scope === 'current'} department={(item) => getCategoryMeta(item.category).label}
+          <CompactManifest items={filteredItems} editable={scope === 'current'} department={(item) => t(CATEGORY_LABEL_KEYS[item.category])}
             onEdit={openEditModal} onRemove={deleteEquipmentItem} onLocate={locateGearOnPlan}
             wrapRef={tableWrapRef} highlighted={highlightedItemIds} groupByDepartment={selectedCategory === 'all'} />
         ) : viewStyle === 'spreadsheet' ? (
@@ -1188,17 +1215,17 @@ export const EquipmentPanel: React.FC = () => {
                       'bg-slate-200 dark:bg-slate-950 text-ink border-line-strong'
                     }`}
                   >
-                    <th className="p-2.5 w-28 whitespace-nowrap">DEPARTMENT</th>
-                    <th className="p-2.5 min-w-[230px]">ITEM & PACKAGE NAME</th>
-                    <th className="p-2.5 min-w-[140px]">BRAND</th>
-                    <th className="p-2.5 min-w-[160px]">MODEL / VARIANT</th>
-                    <th className="p-2.5 w-28 text-center">QTY</th>
-                    <th className="p-2.5 min-w-[150px]">ROLE / FUNCTION</th>
-                    <th className="p-2.5 min-w-[220px]">TECHNICAL SPECS & NOTES</th>
+                    <th className="p-2.5 w-28 whitespace-nowrap">{t('equipment.col.department')}</th>
+                    <th className="p-2.5 min-w-[230px]">{t('equipment.col.itemPackage')}</th>
+                    <th className="p-2.5 min-w-[140px]">{t('equipment.col.brand')}</th>
+                    <th className="p-2.5 min-w-[160px]">{t('equipment.col.modelVariant')}</th>
+                    <th className="p-2.5 w-28 text-center">{t('equipment.col.qty')}</th>
+                    <th className="p-2.5 min-w-[150px]">{t('equipment.col.roleFunction')}</th>
+                    <th className="p-2.5 min-w-[220px]">{t('equipment.col.specsNotes')}</th>
                     {scope === 'all' && (
-                      <th className="p-2.5 min-w-[160px] font-mono text-[10px]">SCENE USAGE & PEAK</th>
+                      <th className="p-2.5 min-w-[160px] font-mono text-[10px]">{t('equipment.col.sceneUsagePeak')}</th>
                     )}
-                    {scope === 'current' && <th className="p-2.5 w-28 text-right pr-3">ACTIONS</th>}
+                    {scope === 'current' && <th className="p-2.5 w-28 text-right pr-3">{t('equipment.col.actions')}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1232,7 +1259,7 @@ export const EquipmentPanel: React.FC = () => {
                       <React.Fragment key={item.id}>
                         {selectedCategory === 'all' && filteredItems[index - 1]?.category !== item.category && (
                           <tr><th scope="row" colSpan={8} className="border-y border-line bg-surface-sunken px-3 py-2 text-sm font-semibold text-ink">
-                            {meta.label}
+                            {t(CATEGORY_LABEL_KEYS[item.category])}
                           </th></tr>
                         )}
                         {/* MAIN ITEM ROW */}
@@ -1264,7 +1291,7 @@ export const EquipmentPanel: React.FC = () => {
                           <td className="p-2.5 align-middle">
                             {isEditable ? (
                               <select
-                                aria-label="Category"
+                                aria-label={t('equipment.categoryAria')}
                                 value={item.category}
                                 onChange={(e) => {
                                   const newCat = e.target.value as EquipmentCategory;
@@ -1285,7 +1312,7 @@ export const EquipmentPanel: React.FC = () => {
                               >
                                 {EQUIPMENT_CATEGORIES.map((c) => (
                                   <option key={c.key} value={c.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                                    {c.shortLabel}
+                                    {t(CATEGORY_SHORT_LABEL_KEYS[c.key])}
                                   </option>
                                 ))}
                               </select>
@@ -1299,7 +1326,7 @@ export const EquipmentPanel: React.FC = () => {
                                 }}
                               >
                                 {getCategoryIcon(item.category, 'w-3 h-3')}
-                                <span>{meta.shortLabel}</span>
+                                <span>{t(CATEGORY_SHORT_LABEL_KEYS[item.category])}</span>
                               </span>
                             )}
                           </td>
@@ -1311,7 +1338,7 @@ export const EquipmentPanel: React.FC = () => {
                               {isPackage && (
                                 <button
                                   onClick={() => togglePackageExpand(item.id)}
-                                  title={isExpanded ? 'Collapse package kit components' : 'Open package to view & add batteries, media cards, monitors, etc.'}
+                                  title={isExpanded ? t('equipment.collapseKitTitle') : t('equipment.openKitTitle')}
                                   aria-expanded={isExpanded}
                                   className={`order-last px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors flex items-center gap-1 ${
                                     isExpanded
@@ -1320,7 +1347,7 @@ export const EquipmentPanel: React.FC = () => {
                                   }`}
                                 >
                                   <Package className="w-3.5 h-3.5" />
-                                  <span>{isExpanded ? 'Close kit' : 'Kit'}</span>
+                                  <span>{isExpanded ? t('equipment.closeKit') : t('equipment.kit')}</span>
                                   <span className="font-mono text-[10px] opacity-90">({packageItems.length})</span>
                                   {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                                 </button>
@@ -1330,12 +1357,12 @@ export const EquipmentPanel: React.FC = () => {
                               {isPackage && isEditable && (
                                 <button
                                   onClick={() => openAddPackageItemModal(item.id)}
-                                  title={`Add batteries, media cards, monitor, or custom gear directly to ${item.name}`}
-                                  aria-label={`Add gear to ${item.name}`}
+                                  title={t('equipment.addToKitTitle', { name: item.name })}
+                                  aria-label={t('equipment.addGearToNamed', { name: item.name })}
                                   className="order-last px-2 py-0.5 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors text-ink-muted hover:text-ok hover:bg-ok-soft"
                                 >
                                   <Plus className="w-3.5 h-3.5" />
-                                  <span>Add to kit</span>
+                                  <span>{t('equipment.addToKit')}</span>
                                 </button>
                               )}
 
@@ -1346,21 +1373,21 @@ export const EquipmentPanel: React.FC = () => {
                                   onChange={(e) =>
                                     updateEquipmentItem(item.id, { name: e.target.value })
                                   }
-                                  placeholder="Item name..."
-                                  aria-label="Click to edit item name" title="Click to edit item name"
+                                  placeholder={t('equipment.itemNamePlaceholderShort')}
+                                  aria-label={t('equipment.editItemNameTitle')} title={t('equipment.editItemNameTitle')}
                                   className={`${inputClass} font-black text-xs`}
                                 />
                               ) : (
-                                <span className="font-black text-xs text-slate-950 dark:text-slate-100">{item.name}</span>
+                                <span className="font-black text-xs text-slate-950 dark:text-slate-100">{catalogNameByEnglish(t, lang, item.name)}</span>
                               )}
 
                               {item.isCustom ? (
                                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black border flex-shrink-0 bg-violet-100 dark:bg-violet-500/15 text-violet-950 dark:text-violet-400 border-violet-300 dark:border-violet-500/30`}>
-                                  Custom
+                                  {t('equipment.customBadge')}
                                 </span>
                               ) : (
                                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black border flex-shrink-0 bg-accent-soft text-sky-950 dark:text-sky-400 border-sky-300 dark:border-sky-500/30`}>
-                                  Canvas
+                                  {t('equipment.canvasBadge')}
                                 </span>
                               )}
                             </div>
@@ -1390,10 +1417,10 @@ export const EquipmentPanel: React.FC = () => {
                                   });
                                   syncFixtureLinkToElement(item, next?.profile, linked?.fixtureModeId);
                                 }}
-                                aria-label="Select brand from the department catalog or fixture database" title="Select brand from the department catalog or fixture database"
+                                aria-label={t('equipment.selectBrandTitle')} title={t('equipment.selectBrandTitle')}
                                 className={`${inputClass} cursor-pointer`}
                               >
-                                {!item.brand && <option value="" disabled>Select brand…</option>}
+                                {!item.brand && <option value="" disabled>{t('equipment.selectBrand')}</option>}
                                 <BrandOptions options={brandSelectOptions} />
                               </select>
                             ) : (
@@ -1427,21 +1454,21 @@ export const EquipmentPanel: React.FC = () => {
                                   updateEquipmentItem(item.id, updates);
                                   syncFixtureLinkToElement(item, chosen?.profile, linked?.fixtureModeId);
                                 }}
-                                aria-label="Select model for this brand — ◆ entries carry DMX modes and specs" title="Select model for this brand — ◆ entries carry DMX modes and specs"
+                                aria-label={t('equipment.selectModelTitle')} title={t('equipment.selectModelTitle')}
                                 className={`${inputClass} font-mono text-[11px] cursor-pointer`}
                               >
-                                {!item.model && <option value="" disabled>Select model…</option>}
+                                {!item.model && <option value="" disabled>{t('equipment.selectModel')}</option>}
                                 <ModelOptions options={modelSelectOptions} />
                               </select>
                             ) : (
                               <span className="font-mono text-[11px] font-bold text-slate-950 dark:text-slate-300">
-                                {item.model || <span className="opacity-40 font-normal">—</span>}
+                                {item.model ? catalogNameByEnglish(t, lang, item.model) : <span className="opacity-40 font-normal">—</span>}
                               </span>
                             )}
                             {rowProfile && (
                               <div className="mt-0.5 flex flex-wrap items-center gap-1">
                                 <span
-                                  title={`Linked to fixture database: ${rowProfile.manufacturer} ${rowProfile.model} · ${fixtureSpecsLine(rowProfile, item.fixtureModeId) || 'no measured data'}`}
+                                  title={t('equipment.linkedFixtureTitle', { manufacturer: rowProfile.manufacturer === 'Generic' ? t('opsTech.genericManufacturer') : rowProfile.manufacturer, model: rowProfile.model, specs: fixtureSpecsLine(rowProfile, item.fixtureModeId).replace('No DMX modes listed', t('opsTech.equipment.noDmxModesListed')) || t('equipment.noMeasuredDataLower') })}
                                   className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-black border ${
                                     'bg-violet-100 dark:bg-violet-500/15 text-violet-950 dark:text-violet-300 border-violet-300 dark:border-violet-500/30'
                                   }`}
@@ -1462,12 +1489,12 @@ export const EquipmentPanel: React.FC = () => {
                                       event.stopPropagation();
                                       placeFixtureOnPlan(item, rowProfile);
                                     }}
-                                    title="Not on the floor plan, so the DMX patch cannot address it. Place it to make it patchable."
+                                    title={t('equipment.placeOnPlanTitle')}
                                     className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-black border ${
                                       'bg-amber-100 dark:bg-amber-500/15 text-amber-950 dark:text-amber-300 border-amber-300 dark:border-amber-500/30 hover:bg-amber-200 dark:hover:bg-amber-500/25'
                                     }`}
                                   >
-                                    Place on plan to patch
+                                    {t('equipment.placeOnPlanToPatch')}
                                   </button>
                                 )}
                               </div>
@@ -1484,8 +1511,8 @@ export const EquipmentPanel: React.FC = () => {
                                       quantity: Math.max(1, item.quantity - 1),
                                     })
                                   }
-                                  title="Decrease quantity"
-                                  aria-label={`Decrease quantity for ${item.name}`}
+                                  title={t('equipment.decreaseQty')}
+                                  aria-label={t('equipment.decreaseQtyNamed', { name: item.name })}
                                   className="px-2 py-0.5 hover:bg-slate-300 dark:hover:bg-slate-500/20 transition-colors font-mono font-black text-slate-950 dark:text-slate-300"
                                 >
                                   -
@@ -1496,7 +1523,7 @@ export const EquipmentPanel: React.FC = () => {
                                   type="number"
                                   min={1}
                                   value={item.quantity}
-                                  aria-label={`Quantity for ${item.name}`}
+                                  aria-label={t('equipment.qtyNamed', { name: item.name })}
                                   onChange={(e) =>
                                     updateEquipmentItem(item.id, {
                                       quantity: Math.max(1, Number(e.target.value) || 1),
@@ -1516,8 +1543,8 @@ export const EquipmentPanel: React.FC = () => {
                                       quantity: item.quantity + 1,
                                     })
                                   }
-                                  title="Increase quantity"
-                                  aria-label={`Increase quantity for ${item.name}`}
+                                  title={t('equipment.increaseQty')}
+                                  aria-label={t('equipment.increaseQtyNamed', { name: item.name })}
                                   className="px-2 py-0.5 hover:bg-slate-300 dark:hover:bg-slate-500/20 transition-colors font-mono font-black text-slate-950 dark:text-slate-300"
                                 >
                                   +
@@ -1535,7 +1562,7 @@ export const EquipmentPanel: React.FC = () => {
                                 onChange={(e) =>
                                   updateEquipmentItem(item.id, { roleOrFunction: e.target.value })
                                 }
-                                placeholder="Role / function..."
+                                placeholder={t('equipment.rolePlaceholderShort')}
                                 className={`${inputClass} text-xs font-semibold`}
                               />
                             ) : (
@@ -1554,12 +1581,12 @@ export const EquipmentPanel: React.FC = () => {
                                 onChange={(e) =>
                                   updateEquipmentItem(item.id, { specs: e.target.value })
                                 }
-                                placeholder="Technical specs & notes..."
+                                placeholder={t('equipment.specsPlaceholderShort')}
                                 className={`${inputClass} text-[11px] font-medium`}
                               />
                             ) : (
                               <span className="text-[11px] text-slate-800 dark:text-slate-300 font-medium">
-                                {item.specs || item.notes || <span className="opacity-40 font-normal">—</span>}
+                                {(item.specs || item.notes)?.replace('No DMX modes listed', t('opsTech.equipment.noDmxModesListed')) || <span className="opacity-40 font-normal">—</span>}
                               </span>
                             )}
                           </td>
@@ -1573,12 +1600,12 @@ export const EquipmentPanel: React.FC = () => {
                                     key={sIdx}
                                     className={`px-1.5 py-0.5 rounded text-[10px] font-bold border bg-violet-100 dark:bg-violet-500/15 text-violet-950 dark:text-violet-300 border-violet-300 dark:border-violet-500/20`}
                                   >
-                                    {s.sceneNumber ? `Sc ${s.sceneNumber}` : s.name} (×{s.quantity})
+                                    {s.sceneNumber ? t('equipment.sceneShortNamed', { scene: s.sceneNumber }) : s.name} (×{s.quantity})
                                   </span>
                                 ))}
                               </div>
                               <div className="text-[10px] font-bold opacity-80 mt-0.5">
-                                Peak: {masterItem.maxConcurrentQuantity} concurrent
+                                {t('equipment.peakConcurrent', { count: masterItem.maxConcurrentQuantity })}
                               </div>
                             </td>
                           )}
@@ -1590,8 +1617,8 @@ export const EquipmentPanel: React.FC = () => {
                                 {resolveItemElementId(item) && (
                                   <button
                                     onClick={() => locateGearOnPlan(item)}
-                                    title="Show this item on the floor plan"
-                                    aria-label="Show this item on the floor plan"
+                                    title={t('equipment.showOnPlan')}
+                                    aria-label={t('equipment.showOnPlan')}
                                     className="p-1.5 rounded hover:bg-cyan-100 hover:text-cyan-700 dark:hover:bg-cyan-500/15 dark:hover:text-cyan-400 text-slate-700 dark:text-slate-400 transition-colors"
                                   >
                                     <Crosshair className="w-4 h-4" />
@@ -1599,8 +1626,8 @@ export const EquipmentPanel: React.FC = () => {
                                 )}
                                 <button
                                   onClick={() => openEditModal(item)}
-                                  title="Open full edit modal"
-                                  aria-label="Open full edit modal"
+                                  title={t('equipment.openFullEditor')}
+                                  aria-label={t('equipment.openFullEditor')}
                                   className="p-1.5 rounded hover:bg-sky-100 hover:text-sky-700 dark:hover:bg-sky-500/15 dark:hover:text-sky-400 text-slate-700 dark:text-slate-400 transition-colors"
                                 >
                                   <Edit2 className="w-4 h-4" />
@@ -1609,7 +1636,7 @@ export const EquipmentPanel: React.FC = () => {
                                   onClick={() =>
                                     addCustomEquipmentItem({
                                       category: item.category,
-                                      name: `${item.name} (Copy)`,
+                                      name: t('opsTech.equipment.copyName', { name: item.name }),
                                       brand: item.brand,
                                       model: item.model,
                                       quantity: item.quantity,
@@ -1620,16 +1647,16 @@ export const EquipmentPanel: React.FC = () => {
                                       packageItems: item.packageItems ? JSON.parse(JSON.stringify(item.packageItems)) : undefined,
                                     })
                                   }
-                                  title="Duplicate item"
-                                  aria-label="Duplicate item"
+                                  title={t('equipment.duplicateItem')}
+                                  aria-label={t('equipment.duplicateItem')}
                                   className="p-1.5 rounded hover:bg-emerald-100 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400 text-slate-700 dark:text-slate-400 transition-colors"
                                 >
                                   <Copy className="w-4 h-4" />
                                 </button>
                                 <button
                                   onClick={() => deleteEquipmentItem(item.id)}
-                                  title="Remove from manifest"
-                                  aria-label="Remove from manifest"
+                                  title={t('equipment.removeFromManifest')}
+                                  aria-label={t('equipment.removeFromManifest')}
                                   className="p-1.5 rounded hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 text-slate-700 dark:text-slate-400 transition-colors"
                                 >
                                   <Trash2 className="w-4 h-4" />
@@ -1654,13 +1681,13 @@ export const EquipmentPanel: React.FC = () => {
                                     </div>
                                     <div>
                                       <span className="text-xs font-black uppercase tracking-wider text-sky-950 dark:text-sky-300 font-mono flex items-center gap-1.5">
-                                        <span>{item.name} — Kit Accessories Manifest</span>
+                                        <span>{t('equipment.kitManifestTitle', { name: item.name })}</span>
                                         <span className={`px-2 py-0.5 rounded-full font-black text-[10px] ${isLight ? 'bg-sky-200 text-sky-950 border border-sky-300' : 'bg-sky-500/20 text-sky-300'}`}>
-                                          {packageItems.length} components · {packageItems.reduce((s, p) => s + p.quantity, 0)} units
+                                          {t('equipment.kitComponentsUnits', { components: packageItems.length, units: packageItems.reduce((s, p) => s + p.quantity, 0) })}
                                         </span>
                                       </span>
                                       <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
-                                        Batteries, memory cards, on-camera monitors, wireless transmitters, follow focus systems & gear
+                                        {t('equipment.kitContentsHint')}
                                       </p>
                                     </div>
                                   </div>
@@ -1672,7 +1699,7 @@ export const EquipmentPanel: React.FC = () => {
                                         className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1 shadow-md transition-all"
                                       >
                                         <Plus className="w-3.5 h-3.5" />
-                                        <span>+ Add Custom Item to {item.name.split(' ')[0]}</span>
+                                        <span>{t('equipment.addCustomItemToNamed', { name: item.name.split(' ')[0] })}</span>
                                       </button>
                                     </div>
                                   )}
@@ -1684,7 +1711,7 @@ export const EquipmentPanel: React.FC = () => {
                                     <div className="flex items-center justify-between">
                                       <span className="text-[11px] font-black font-mono uppercase text-sky-950 dark:text-sky-400 flex items-center gap-1">
                                         <Sparkles className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                                        <span>1-Click Fast Presets (Click any button to immediately attach to {item.name}):</span>
+                                        <span>{t('equipment.fastPresetsForNamed', { name: item.name })}</span>
                                       </span>
                                     </div>
 
@@ -1693,7 +1720,7 @@ export const EquipmentPanel: React.FC = () => {
                                         <button
                                           key={pIdx}
                                           onClick={() => handleAddPackagePreset(item.id, pkgPreset)}
-                                          title={`Add ${pkgPreset.name} to ${item.name} (${pkgPreset.specs})`}
+                                          title={t('equipment.addPresetTitle', { preset: catalogNameByEnglish(t, lang, pkgPreset.name), name: item.name, specs: pkgPreset.specs })}
                                           className={`px-2.5 py-1 rounded-lg text-left border text-[11px] font-black transition-all flex items-center gap-1 group shadow-2xs ${
                                             isLight
                                               ? 'bg-slate-50 border-slate-300 hover:bg-sky-600 hover:text-white hover:border-sky-600 text-slate-950'
@@ -1701,7 +1728,7 @@ export const EquipmentPanel: React.FC = () => {
                                           }`}
                                         >
                                           <Plus className="w-3 h-3 text-sky-600 dark:text-sky-400 group-hover:text-white flex-shrink-0" />
-                                          <span>{pkgPreset.name}</span>
+                                          <span>{catalogNameByEnglish(t, lang, pkgPreset.name)}</span>
                                           <span className="font-mono text-[10px] opacity-80 ml-0.5">x{pkgPreset.quantity}</span>
                                         </button>
                                       ))}
@@ -1714,14 +1741,14 @@ export const EquipmentPanel: React.FC = () => {
                                   <table className="w-full text-left text-xs border-collapse font-sans">
                                     <thead>
                                       <tr className={`border-b text-[10px] font-mono uppercase font-black bg-sky-100 dark:bg-slate-950 text-sky-950 dark:text-slate-200 border-sky-300 dark:border-slate-800`}>
-                                        <th className="p-2 w-28">DEPARTMENT</th>
-                                        <th className="p-2 min-w-[200px]">PACKAGE ACCESSORY / ITEM</th>
-                                        <th className="p-2 min-w-[130px]">BRAND</th>
-                                        <th className="p-2 min-w-[140px]">MODEL</th>
-                                        <th className="p-2 w-28 text-center">QTY</th>
-                                        <th className="p-2 min-w-[140px]">ROLE / FUNCTION</th>
-                                        <th className="p-2 min-w-[200px]">TECHNICAL SPECS</th>
-                                        {isEditable && <th className="p-2 w-20 text-right pr-3">ACTION</th>}
+                                        <th className="p-2 w-28">{t('equipment.col.department')}</th>
+                                        <th className="p-2 min-w-[200px]">{t('equipment.col.packageAccessory')}</th>
+                                        <th className="p-2 min-w-[130px]">{t('equipment.col.brand')}</th>
+                                        <th className="p-2 min-w-[140px]">{t('equipment.col.model')}</th>
+                                        <th className="p-2 w-28 text-center">{t('equipment.col.qty')}</th>
+                                        <th className="p-2 min-w-[140px]">{t('equipment.col.roleFunction')}</th>
+                                        <th className="p-2 min-w-[200px]">{t('equipment.col.technicalSpecs')}</th>
+                                        {isEditable && <th className="p-2 w-20 text-right pr-3">{t('equipment.col.action')}</th>}
                                       </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1731,10 +1758,10 @@ export const EquipmentPanel: React.FC = () => {
                                             <div className="max-w-md mx-auto flex flex-col items-center gap-2">
                                               <Package className="w-8 h-8 opacity-40 text-sky-600 dark:text-sky-400" />
                                               <p className="text-xs font-black text-slate-950 dark:text-slate-200">
-                                                This camera package has no items yet.
+                                                {t('equipment.noPackageItems')}
                                               </p>
                                               <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-400">
-                                                Click the preset buttons above (like <strong>V-Mount Batteries</strong> or <strong>CFexpress Cards</strong>) or click <strong>"+ Add Custom Item"</strong> below to load accessories.
+                                                {t('equipment.noPackageItemsHint')}
                                               </p>
                                               {isEditable && (
                                                 <div className="flex items-center gap-2 mt-2">
@@ -1742,19 +1769,19 @@ export const EquipmentPanel: React.FC = () => {
                                                     onClick={() => handleAddPackagePreset(item.id, CAMERA_PACKAGE_PRESETS[0])}
                                                     className="px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-black flex items-center gap-1 shadow-xs"
                                                   >
-                                                    <Plus className="w-3.5 h-3.5" /> + Add Batteries
+                                                    <Plus className="w-3.5 h-3.5" /> {t('equipment.addBatteries')}
                                                   </button>
                                                   <button
                                                     onClick={() => handleAddPackagePreset(item.id, CAMERA_PACKAGE_PRESETS[2])}
                                                     className="px-3 py-1 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-black flex items-center gap-1 shadow-xs"
                                                   >
-                                                    <Plus className="w-3.5 h-3.5" /> + Add Media Cards
+                                                    <Plus className="w-3.5 h-3.5" /> {t('equipment.addMediaCards')}
                                                   </button>
                                                   <button
                                                     onClick={() => openAddPackageItemModal(item.id)}
                                                     className={`px-3 py-1 rounded-lg border text-xs font-black flex items-center gap-1 ${isLight ? 'border-sky-500 text-sky-900 bg-sky-50 hover:bg-sky-100' : 'border-sky-500 text-sky-400 hover:bg-sky-500/10'}`}
                                                   >
-                                                    <Plus className="w-3.5 h-3.5" /> + Custom Item
+                                                    <Plus className="w-3.5 h-3.5" /> {t('equipment.customItemButton')}
                                                   </button>
                                                 </div>
                                               )}
@@ -1800,7 +1827,7 @@ export const EquipmentPanel: React.FC = () => {
                                                   >
                                                     {EQUIPMENT_CATEGORIES.map((c) => (
                                                       <option key={c.key} value={c.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                                                        {c.shortLabel}
+                                                        {t(CATEGORY_SHORT_LABEL_KEYS[c.key])}
                                                       </option>
                                                     ))}
                                                   </select>
@@ -1813,7 +1840,7 @@ export const EquipmentPanel: React.FC = () => {
                                                       borderColor: isLight ? subMeta.accentColor : undefined,
                                                     }}
                                                   >
-                                                    {subMeta.shortLabel}
+                                                    {t(CATEGORY_SHORT_LABEL_KEYS[subItem.category])}
                                                   </span>
                                                 )}
                                               </td>
@@ -1830,7 +1857,7 @@ export const EquipmentPanel: React.FC = () => {
                                                     className={`${inputClass} text-xs font-black`}
                                                   />
                                                 ) : (
-                                                  <span className="text-xs font-black text-slate-950 dark:text-slate-100">{subItem.name}</span>
+                                                  <span className="text-xs font-black text-slate-950 dark:text-slate-100">{catalogNameByEnglish(t, lang, subItem.name)}</span>
                                                 )}
                                               </td>
 
@@ -1847,13 +1874,13 @@ export const EquipmentPanel: React.FC = () => {
                                                         model: models.length > 0 && !models.includes(subItem.model || '') ? models[0] : subItem.model,
                                                       });
                                                     }}
-                                                    aria-label="Select brand from department catalog" title="Select brand from department catalog"
+                                                    aria-label={t('equipment.selectBrandCatalogTitle')} title={t('equipment.selectBrandCatalogTitle')}
                                                     className={`${inputClass} text-xs cursor-pointer`}
                                                   >
-                                                    {!subItem.brand && <option value="" disabled>Select brand…</option>}
+                                                    {!subItem.brand && <option value="" disabled>{t('equipment.selectBrand')}</option>}
                                                     {subBrandOptions.map((b) => (
                                                       <option key={b} value={b} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                                                        {b}
+                                                        {catalogNameByEnglish(t, lang, b)}
                                                       </option>
                                                     ))}
                                                   </select>
@@ -1870,18 +1897,18 @@ export const EquipmentPanel: React.FC = () => {
                                                     onChange={(e) =>
                                                       updatePackageItem(item.id, subItem.id, { model: e.target.value })
                                                     }
-                                                    aria-label="Select model for this brand" title="Select model for this brand"
+                                                    aria-label={t('equipment.selectModelBrandTitle')} title={t('equipment.selectModelBrandTitle')}
                                                     className={`${inputClass} text-[11px] font-mono cursor-pointer`}
                                                   >
-                                                    {!subItem.model && <option value="" disabled>Select model…</option>}
+                                                    {!subItem.model && <option value="" disabled>{t('equipment.selectModel')}</option>}
                                                     {subModelOptions.map((m) => (
                                                       <option key={m} value={m} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-mono font-bold">
-                                                        {m}
+                                                        {catalogNameByEnglish(t, lang, m)}
                                                       </option>
                                                     ))}
                                                   </select>
                                                 ) : (
-                                                  <span className="text-[11px] font-mono font-bold text-slate-950 dark:text-slate-300">{subItem.model || '—'}</span>
+                                                  <span className="text-[11px] font-mono font-bold text-slate-950 dark:text-slate-300">{subItem.model ? catalogNameByEnglish(t, lang, subItem.model) : '—'}</span>
                                                 )}
                                               </td>
 
@@ -1895,8 +1922,8 @@ export const EquipmentPanel: React.FC = () => {
                                                           quantity: Math.max(1, subItem.quantity - 1),
                                                         })
                                                       }
-                                                      title="Decrease quantity"
-                                                      aria-label={`Decrease quantity for ${subItem.name}`}
+                                                      title={t('equipment.decreaseQty')}
+                                                      aria-label={t('equipment.decreaseQtyNamed', { name: subItem.name })}
                                                       className="px-1.5 py-0.5 hover:bg-slate-300 font-mono font-black text-slate-950 dark:text-slate-300"
                                                     >
                                                       -
@@ -1907,7 +1934,7 @@ export const EquipmentPanel: React.FC = () => {
                                                       type="number"
                                                       min={1}
                                                       value={subItem.quantity}
-                                                      aria-label={`Quantity for ${subItem.name}`}
+                                                      aria-label={t('equipment.qtyNamed', { name: subItem.name })}
                                                       onChange={(e) =>
                                                         updatePackageItem(item.id, subItem.id, {
                                                           quantity: Math.max(1, Number(e.target.value) || 1),
@@ -1927,8 +1954,8 @@ export const EquipmentPanel: React.FC = () => {
                                                           quantity: subItem.quantity + 1,
                                                         })
                                                       }
-                                                      title="Increase quantity"
-                                                      aria-label={`Increase quantity for ${subItem.name}`}
+                                                      title={t('equipment.increaseQty')}
+                                                      aria-label={t('equipment.increaseQtyNamed', { name: subItem.name })}
                                                       className="px-1.5 py-0.5 hover:bg-slate-300 font-mono font-black text-slate-950 dark:text-slate-300"
                                                     >
                                                       +
@@ -1946,7 +1973,7 @@ export const EquipmentPanel: React.FC = () => {
                                                     onChange={(e) =>
                                                       updatePackageItem(item.id, subItem.id, { roleOrFunction: e.target.value })
                                                     }
-                                                    placeholder="Role..."
+                                                    placeholder={t('equipment.rolePlaceholderTiny')}
                                                     className={`${inputClass} text-xs font-semibold`}
                                                   />
                                                 ) : (
@@ -1963,11 +1990,11 @@ export const EquipmentPanel: React.FC = () => {
                                                     onChange={(e) =>
                                                       updatePackageItem(item.id, subItem.id, { specs: e.target.value })
                                                     }
-                                                    placeholder="Specs..."
+                                                    placeholder={t('equipment.specsPlaceholderTiny')}
                                                     className={`${inputClass} text-[11px] font-medium`}
                                                   />
                                                 ) : (
-                                                  <span className="text-[11px] font-medium text-slate-800 dark:text-slate-300">{subItem.specs || '—'}</span>
+                                                  <span className="text-[11px] font-medium text-slate-800 dark:text-slate-300">{subItem.specs ? subItem.specs.replace('No DMX modes listed', t('opsTech.equipment.noDmxModesListed')) : '—'}</span>
                                                 )}
                                               </td>
 
@@ -1979,19 +2006,19 @@ export const EquipmentPanel: React.FC = () => {
                                                       onClick={() =>
                                                         addPackageItem(item.id, {
                                                           ...subItem,
-                                                          name: `${subItem.name} (Copy)`,
+                                                          name: t('opsTech.equipment.copyName', { name: subItem.name }),
                                                         })
                                                       }
-                                                      title="Duplicate accessory"
-                                                      aria-label="Duplicate accessory"
+                                                      title={t('equipment.duplicateAccessory')}
+                                                      aria-label={t('equipment.duplicateAccessory')}
                                                       className="p-1 rounded hover:bg-emerald-100 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400 text-slate-700 dark:text-slate-400 transition-colors"
                                                     >
                                                       <Copy className="w-3.5 h-3.5" />
                                                     </button>
                                                     <button
                                                       onClick={() => deletePackageItem(item.id, subItem.id)}
-                                                      title="Remove from package"
-                                                      aria-label="Remove from package"
+                                                      title={t('equipment.removeFromPackage')}
+                                                      aria-label={t('equipment.removeFromPackage')}
                                                       className="p-1 rounded hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 text-slate-700 dark:text-slate-400 transition-colors"
                                                     >
                                                       <Trash2 className="w-3.5 h-3.5" />
@@ -2024,16 +2051,16 @@ export const EquipmentPanel: React.FC = () => {
               }`}
             >
               <div className="flex items-center gap-3">
-                <span>TOTAL ROWS: {filteredItems.length}</span>
+                <span>{t('equipment.totalRows', { count: filteredItems.length })}</span>
                 <span>•</span>
-                <span>TOTAL GEAR & ACCESSORIES: {totalItemCount} UNITS</span>
+                <span>{t('equipment.totalGearUnits', { count: totalItemCount })}</span>
               </div>
               {scope === 'current' && (
                 <button
                   onClick={() => openAddModal()}
                   className="px-2.5 py-1 rounded bg-accent hover:bg-accent-hover text-white text-[11px] font-black flex items-center gap-1 shadow-xs"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Row
+                  <Plus className="w-3.5 h-3.5" /> {t('equipment.addRow')}
                 </button>
               )}
             </div>
@@ -2064,9 +2091,9 @@ export const EquipmentPanel: React.FC = () => {
                       <span className={`p-1.5 rounded-md border ${cat.badgeBg} ${cat.badgeText} ${cat.borderColor}`}>
                         {getCategoryIcon(cat.key, 'w-4 h-4')}
                       </span>
-                      <span className="text-xs font-black uppercase tracking-wider text-slate-950 dark:text-slate-100">{cat.label}</span>
+                      <span className="text-xs font-black uppercase tracking-wider text-slate-950 dark:text-slate-100">{t(CATEGORY_LABEL_KEYS[cat.key])}</span>
                       <span className="text-[11px] font-mono font-bold opacity-80">
-                        ({items.length} items · {rubricTotalQty} units)
+                        {t('equipment.itemsUnits', { items: items.length, units: rubricTotalQty })}
                       </span>
                       <span className="transition-transform group-open:rotate-90">›</span>
                     </div>
@@ -2074,8 +2101,8 @@ export const EquipmentPanel: React.FC = () => {
                     {scope === 'current' && (
                       <button
                         onClick={(event) => { event.preventDefault(); event.stopPropagation(); openAddModal(cat.key); }}
-                        title={`Add item to ${cat.label}`}
-                        aria-label={`Add item to ${cat.label}`}
+                        title={t('equipment.addItemToNamed', { name: t(CATEGORY_LABEL_KEYS[cat.key]) })}
+                        aria-label={t('equipment.addItemToNamed', { name: t(CATEGORY_LABEL_KEYS[cat.key]) })}
                         className="p-1.5 rounded text-slate-800 hover:text-sky-700 hover:bg-sky-100 dark:text-slate-400 dark:hover:text-sky-400 dark:hover:bg-sky-500/10 transition-colors"
                       >
                         <Plus className="w-4 h-4" />
@@ -2117,7 +2144,7 @@ export const EquipmentPanel: React.FC = () => {
                                     }`}
                                   >
                                     <Package className="w-3.5 h-3.5" />
-                                    <span>{isExpanded ? 'Close Kit' : 'Open Kit'}</span>
+                                    <span>{isExpanded ? t('equipment.closeKitCap') : t('equipment.openKitCap')}</span>
                                     <span className="font-mono text-[10px] opacity-90">({packageItems.length})</span>
                                     {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
                                   </button>
@@ -2133,18 +2160,18 @@ export const EquipmentPanel: React.FC = () => {
                                     }`}
                                   >
                                     <Plus className="w-3.5 h-3.5" />
-                                    <span>Add Gear to Kit</span>
+                                    <span>{t('equipment.addGearToKit')}</span>
                                   </button>
                                 )}
 
-                                <span className="text-xs font-black leading-tight text-slate-950 dark:text-slate-100">{item.name}</span>
+                                <span className="text-xs font-black leading-tight text-slate-950 dark:text-slate-100">{catalogNameByEnglish(t, lang, item.name)}</span>
                                 {item.isCustom ? (
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black border bg-violet-100 dark:bg-violet-500/15 text-violet-950 dark:text-violet-400 border-violet-300 dark:border-violet-500/30`}>
-                                    Custom
+                                    {t('equipment.customBadge')}
                                   </span>
                                 ) : (
                                   <span className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black border bg-accent-soft text-sky-950 dark:text-sky-400 border-sky-300 dark:border-sky-500/30`}>
-                                    Canvas
+                                    {t('equipment.canvasBadge')}
                                   </span>
                                 )}
                                 {item.roleOrFunction && (
@@ -2157,33 +2184,33 @@ export const EquipmentPanel: React.FC = () => {
                               {/* Brand & Model */}
                               {(item.brand || item.model) && (
                                 <div className="text-xs font-mono text-slate-950 dark:text-slate-300 mt-1 flex items-center gap-1.5">
-                                  {item.brand && <span className="font-black">{item.brand}</span>}
+                                  {item.brand && <span className="font-black">{item.brand === 'Generic' ? t('opsTech.genericManufacturer') : catalogNameByEnglish(t, lang, item.brand)}</span>}
                                   {item.brand && item.model && <span>·</span>}
-                                  {item.model && <span className="font-bold">{item.model}</span>}
+                                  {item.model && <span className="font-bold">{catalogNameByEnglish(t, lang, item.model)}</span>}
                                 </div>
                               )}
 
                               {/* Technical Specs */}
                               {item.specs && (
                                 <div className="text-[11px] text-slate-800 dark:text-slate-400 mt-0.5 line-clamp-2 font-medium">
-                                  {item.specs}
+                                  {item.specs.replace('No DMX modes listed', t('opsTech.equipment.noDmxModesListed'))}
                                 </div>
                               )}
 
                               {/* Master Scene Usage Tags */}
                               {masterItem && (
                                 <div className="mt-1.5 flex items-center gap-1 flex-wrap">
-                                  <span className="text-[10px] font-mono uppercase font-black opacity-80">Used In:</span>
+                                  <span className="text-[10px] font-mono uppercase font-black opacity-80">{t('equipment.usedIn')}</span>
                                   {masterItem.usedInSetups.map((s, sIdx) => (
                                     <span
                                       key={sIdx}
                                       className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold border bg-violet-100 dark:bg-violet-500/15 text-violet-950 dark:text-violet-300 border-violet-300 dark:border-violet-500/20`}
                                     >
-                                      {s.sceneNumber ? `Sc ${s.sceneNumber}` : s.name} (×{s.quantity})
+                                      {s.sceneNumber ? t('equipment.sceneShortNamed', { scene: s.sceneNumber }) : s.name} (×{s.quantity})
                                     </span>
                                   ))}
                                   <span className="text-[10px] font-mono font-bold opacity-80 ml-1">
-                                    · Peak Concurrent: {masterItem.maxConcurrentQuantity}
+                                    {t('equipment.peakConcurrentInline', { count: masterItem.maxConcurrentQuantity })}
                                   </span>
                                 </div>
                               )}
@@ -2200,8 +2227,8 @@ export const EquipmentPanel: React.FC = () => {
                                         quantity: Math.max(1, item.quantity - 1),
                                       })
                                     }
-                                    title="Decrease quantity"
-                                    aria-label={`Decrease quantity for ${item.name}`}
+                                    title={t('equipment.decreaseQty')}
+                                    aria-label={t('equipment.decreaseQtyNamed', { name: item.name })}
                                     className="px-2 py-0.5 hover:bg-slate-300 dark:hover:bg-slate-500/20 transition-colors font-mono font-black text-slate-950 dark:text-slate-300"
                                   >
                                     -
@@ -2217,8 +2244,8 @@ export const EquipmentPanel: React.FC = () => {
                                         quantity: item.quantity + 1,
                                       })
                                     }
-                                    title="Increase quantity"
-                                    aria-label={`Increase quantity for ${item.name}`}
+                                    title={t('equipment.increaseQty')}
+                                    aria-label={t('equipment.increaseQtyNamed', { name: item.name })}
                                     className="px-2 py-0.5 hover:bg-slate-300 dark:hover:bg-slate-500/20 transition-colors font-mono font-black text-slate-950 dark:text-slate-300"
                                   >
                                     +
@@ -2231,8 +2258,8 @@ export const EquipmentPanel: React.FC = () => {
                                 <div className="flex items-center gap-1">
                                   <button
                                     onClick={() => openEditModal(item)}
-                                    title="Edit brand, model, name, or specs"
-                                    aria-label="Edit brand, model, name, or specs"
+                                    title={t('equipment.editItemTitle')}
+                                    aria-label={t('equipment.editItemTitle')}
                                     className="p-1.5 rounded hover:bg-sky-100 hover:text-sky-700 dark:hover:bg-sky-500/15 dark:hover:text-sky-400 text-slate-700 dark:text-slate-400 transition-colors"
                                   >
                                     <Edit2 className="w-4 h-4" />
@@ -2241,7 +2268,7 @@ export const EquipmentPanel: React.FC = () => {
                                     onClick={() =>
                                       addCustomEquipmentItem({
                                         category: item.category,
-                                        name: `${item.name} (Copy)`,
+                                        name: t('opsTech.equipment.copyName', { name: item.name }),
                                         brand: item.brand,
                                         model: item.model,
                                         quantity: item.quantity,
@@ -2252,16 +2279,16 @@ export const EquipmentPanel: React.FC = () => {
                                         packageItems: item.packageItems ? JSON.parse(JSON.stringify(item.packageItems)) : undefined,
                                       })
                                     }
-                                    title="Duplicate item"
-                                    aria-label="Duplicate item"
+                                    title={t('equipment.duplicateItem')}
+                                    aria-label={t('equipment.duplicateItem')}
                                     className="p-1.5 rounded hover:bg-emerald-100 hover:text-emerald-700 dark:hover:bg-emerald-500/15 dark:hover:text-emerald-400 text-slate-700 dark:text-slate-400 transition-colors"
                                   >
                                     <Copy className="w-4 h-4" />
                                   </button>
                                   <button
                                     onClick={() => deleteEquipmentItem(item.id)}
-                                    title="Remove from manifest"
-                                    aria-label="Remove from manifest"
+                                    title={t('equipment.removeFromManifest')}
+                                    aria-label={t('equipment.removeFromManifest')}
                                     className="p-1.5 rounded hover:bg-rose-100 hover:text-rose-700 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 text-slate-700 dark:text-slate-400 transition-colors"
                                   >
                                     <Trash2 className="w-4 h-4" />
@@ -2276,14 +2303,14 @@ export const EquipmentPanel: React.FC = () => {
                             <div className={`mt-1 pl-3 border-l-4 border-sky-600 flex flex-col gap-2 p-2.5 rounded-r-xl ${isLight ? 'bg-sky-50 border-sky-300' : 'bg-black/30'}`}>
                               <div className="flex items-center justify-between">
                                 <span className="text-[11px] font-black uppercase tracking-wider text-sky-950 dark:text-sky-300 font-mono">
-                                  Package Kit Components ({packageItems.length})
+                                  {t('equipment.packageKitComponents', { count: packageItems.length })}
                                 </span>
                                 {scope === 'current' && (
                                   <button
                                     onClick={() => openAddPackageItemModal(item.id)}
                                     className="px-2.5 py-1 rounded bg-emerald-700 hover:bg-emerald-700 text-white text-[10px] font-black flex items-center gap-0.5 shadow-xs"
                                   >
-                                    <Plus className="w-3 h-3" /> + Add Gear
+                                    <Plus className="w-3 h-3" /> {t('equipment.addGearPlus')}
                                   </button>
                                 )}
                               </div>
@@ -2306,8 +2333,8 @@ export const EquipmentPanel: React.FC = () => {
                                     {scope === 'current' && (
                                       <button
                                         onClick={() => deletePackageItem(item.id, sub.id)}
-                                        title={`Remove ${sub.name} from this package`}
-                                        aria-label={`Remove ${sub.name} from this package`}
+                                        title={t('equipment.removeNamedFromPackage', { name: sub.name })}
+                                        aria-label={t('equipment.removeNamedFromPackage', { name: sub.name })}
                                         className="text-slate-600 hover:text-rose-600 p-0.5 dark:text-slate-400 dark:hover:text-rose-400"
                                       >
                                         <Trash2 className="w-3.5 h-3.5" />
@@ -2334,7 +2361,7 @@ export const EquipmentPanel: React.FC = () => {
         <EquipmentItemModal
           fieldId={fieldId}
           isLight={isLight}
-          sceneLabel={`Scene ${activeSetup.sceneNumber || '1'}: ${activeSetup.name}`}
+          sceneLabel={t('equipment.sceneLabel', { scene: activeSetup.sceneNumber || '1', name: activeSetup.name })}
           form={formData}
           setForm={setFormData}
           editingItem={editingItem}

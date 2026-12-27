@@ -3,8 +3,10 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { isBuiltInPrintSection } from '../../domain/printing/productionFolder';
 import { requestScheduleView } from '../../utils/uiPrefs';
 import { printSectionDestination } from './printSectionDestinations';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export function PrintSectionSourceButton({ section }: { section: string }) {
+  const { t } = useLanguage();
   const { closeExportModal, setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const destination = isBuiltInPrintSection(section) ? printSectionDestination[section] : undefined;
   if (!destination) return null;
@@ -14,5 +16,5 @@ export function PrintSectionSourceButton({ section }: { section: string }) {
       setActiveRightTab(destination.workspace);
       setRightPanelOpen(true);
       closeExportModal();
-    }}><Pencil size={14} /> Edit source</button>;
+    }}><Pencil size={14} /> {t('export.editSource')}</button>;
 }

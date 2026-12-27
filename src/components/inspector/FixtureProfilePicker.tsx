@@ -17,6 +17,8 @@ import {
   upsertCustomFixtureProfile,
 } from '../../domain/fixtures/customProfiles';
 import { useFixtureCatalog } from './useFixtureCatalog';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 interface FixtureProfilePickerProps {
   light: LightElement;
@@ -24,11 +26,11 @@ interface FixtureProfilePickerProps {
   isLight: boolean;
 }
 
-const CONNECTOR_LABELS: Record<string, string> = {
-  XLR5: '5-pin DMX',
-  XLR3: '3-pin DMX',
-  RJ45: 'RJ45 (Art-Net/sACN ready)',
-  OTHER: 'Proprietary',
+const CONNECTOR_LABEL_KEYS: Record<string, I18nKey> = {
+  XLR5: 'inspector.5PinDMX',
+  XLR3: 'inspector.3PinDMX',
+  RJ45: 'inspector.rj45ArtNetSACNReady',
+  OTHER: 'inspector.proprietary',
 };
 
 /**
@@ -39,6 +41,33 @@ const CONNECTOR_LABELS: Record<string, string> = {
  * model name) and surfaces weight/dimensions for rigging & logistics.
  */
 export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ light, onChange, isLight }) => {
+  const { t, lang } = useLanguage();
+  // Refresh results carry English message templates from the domain; rebuild
+  // them for display only, falling back to the original text.
+  const refreshMessage = (message: string): string => {
+    if (lang !== 'zh') return message;
+    const exact: Record<string, I18nKey> = {
+      'Offline — using the stored fixture snapshot.': 'canvasShot.refreshOffline',
+      'No fixture files could be downloaded; keeping the current snapshot.': 'canvasShot.refreshNoneDownloaded',
+      'The sync produced no usable fixtures; keeping the current snapshot.': 'canvasShot.refreshNoUsable',
+      'The fixture library did not respond in time; keeping the current snapshot.': 'canvasShot.refreshTimeout',
+      'Could not reach the fixture library (network or browser policy); keeping the current snapshot.': 'canvasShot.refreshUnreachable',
+    };
+    if (exact[message]) return t(exact[message]);
+    let m = /^Fixture data is current \((\d+) fixtures\)\.$/.exec(message);
+    if (m) return t('canvasShot.refreshCurrent', { count: m[1] });
+    m = /^Already up to date with the Open Fixture Library \((\d+) fixtures\)\.$/.exec(message);
+    if (m) return t('canvasShot.refreshUpToDate', { count: m[1] });
+    m = /^Synced (\d+) fixtures from the Open Fixture Library — (\d+) new or changed(?: \((\d+) files? could not be read\))?\.$/.exec(message);
+    if (m) return t('canvasShot.refreshSynced', {
+      count: m[1],
+      changed: m[2],
+      failed: m[3] ? t(m[3] === '1' ? 'canvasShot.refreshFailedFilesOne' : 'canvasShot.refreshFailedFilesMany', { count: m[3] }) : '',
+    });
+    m = /^Fixture sync failed: (.+)\. Keeping the current snapshot\.$/.exec(message);
+    if (m) return t('canvasShot.refreshFailed', { detail: m[1] });
+    return message;
+  };
   const catalog = useFixtureCatalog();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshProgress, setRefreshProgress] = useState<{ done: number; total: number } | null>(null);
@@ -140,12 +169,12 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
     <div className={cardCls}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
-          <Database className="w-3.5 h-3.5 text-violet-500" /> Real fixture data
+          <Database className="w-3.5 h-3.5 text-violet-500" /> {t('inspector.realFixtureData')}
         </span>
         <button
           onClick={() => setShowCustomForm((v) => !v)}
-          title={showCustomForm ? 'Close custom fixture editor' : 'Author a fixture that is not in OFL'}
-          aria-label={showCustomForm ? 'Close custom fixture editor' : 'Author a fixture that is not in OFL'}
+          title={showCustomForm ? t('inspector.closeCustomFixtureEditor') : t('inspector.authorAFixtureThatIsNotIn')}
+          aria-label={showCustomForm ? t('inspector.closeCustomFixtureEditor') : t('inspector.authorAFixtureThatIsNotIn')}
           aria-expanded={showCustomForm}
           className={`p-1 rounded hover:bg-surface-muted ${mutedCls}`}
         >
@@ -155,7 +184,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
 
       {profile && (
         <p className="text-[10px]" style={{ color: isLight ? '#0369a1' : '#7dd3fc' }}>
-          Linked: <b>{profile.manufacturer} {profile.model}</b>
+          {t('inspector.linkedManufacturerModel', { manufacturer: profile.manufacturer, model: profile.model })}
         </p>
       )}
 
@@ -165,9 +194,9 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search manufacturer / model…"
+          placeholder={t('inspector.searchManufacturerModel')}
           className={`${inputCls} !pl-7`}
-          aria-label="Search fixture database"
+          aria-label={t('inspector.searchFixtureDatabase')}
         />
         {results.length > 0 && (
           <ul className={`absolute z-20 mt-1 w-full max-h-52 overflow-y-auto custom-scrollbar rounded-lg border shadow-lg ${
@@ -192,7 +221,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
 
       {brandSuggestions.length > 0 && (
         <div className="space-y-1">
-          <span className={`text-[10px] font-semibold ${mutedCls}`}>{light.brand} in the database</span>
+          <span className={`text-[10px] font-semibold ${mutedCls}`}>{t('inspector.brandInTheDatabase', { brand: light.brand ?? '' })}</span>
           <ul className="space-y-0.5">
             {brandSuggestions.map((candidate) => (
               <li key={candidate.id}>
@@ -213,15 +242,15 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
       {!profile && brandSuggestions.length === 0 && !query.trim() && (
         <p className={`text-[10px] ${mutedCls}`}>
           {light.brand
-            ? `No ${light.brand} entries in the snapshot — search another spelling or author a custom profile.`
-            : 'Pick a brand above or search the database to attach real watts, weight, size and DMX modes.'}
+            ? t('inspector.noBrandEntriesInTheSnapshotSearch', { brand: light.brand ?? '' })
+            : t('inspector.pickABrandAboveOrSearchThe')}
         </p>
       )}
 
       {/* Mode selector for a linked profile */}
       {profile && profile.modes.length > 0 && (
         <label className="block space-y-1">
-          <span className={`text-[10px] font-semibold ${mutedCls}`}>DMX personality</span>
+          <span className={`text-[10px] font-semibold ${mutedCls}`}>{t('inspector.dmxPersonality')}</span>
           <select
             value={mode?.id ?? ''}
             onChange={(e) => applyProfile(profile, e.target.value)}
@@ -229,7 +258,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
           >
             {profile.modes.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.name} — {m.channelCount} ch
+                {t('inspector.nameCountCh', { name: m.name, count: m.channelCount })}
               </option>
             ))}
           </select>
@@ -241,7 +270,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px]">
           {profile.dimensions && (profile.dimensions.widthMm || profile.dimensions.heightMm || profile.dimensions.depthMm) ? (
             <>
-              <dt className={mutedCls}>Size</dt>
+              <dt className={mutedCls}>{t('inspector.size')}</dt>
               <dd className="font-mono">
                 {[profile.dimensions.widthMm, profile.dimensions.heightMm, profile.dimensions.depthMm]
                   .filter((v): v is number => typeof v === 'number')
@@ -252,31 +281,31 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
           ) : null}
           {profile.weightKg !== undefined && (
             <>
-              <dt className={mutedCls}>Weight</dt>
+              <dt className={mutedCls}>{t('inspector.weight')}</dt>
               <dd className="font-mono">{profile.weightKg} kg</dd>
             </>
           )}
           {profile.powerWatts !== undefined && (
             <>
-              <dt className={mutedCls}>Power</dt>
+              <dt className={mutedCls}>{t('inspector.power')}</dt>
               <dd className="font-mono">{profile.powerWatts} W</dd>
             </>
           )}
           {volumeLitres !== undefined && (
             <>
-              <dt className={mutedCls}>Volume ≈</dt>
-              <dd className="font-mono">{volumeLitres.toFixed(1)} L (bounding)</dd>
+              <dt className={mutedCls}>{t('inspector.volume')}</dt>
+              <dd className="font-mono">{t('inspector.volumeLBounding', { volume: volumeLitres.toFixed(1) })}</dd>
             </>
           )}
           {connector && (
             <>
-              <dt className={mutedCls}>Control</dt>
-              <dd>{CONNECTOR_LABELS[connector] ?? connector}</dd>
+              <dt className={mutedCls}>{t('inspector.control')}</dt>
+              <dd>{CONNECTOR_LABEL_KEYS[connector] ? t(CONNECTOR_LABEL_KEYS[connector]) : connector}</dd>
             </>
           )}
-          <dt className={mutedCls}>Source</dt>
-          <dd className="truncate" title={`${profile.source?.provider ?? 'unknown'} · ${profile.source?.license ?? ''}`}>
-            {isManualSource ? 'Manual entry' : `${profile.source?.provider ?? '?'} snapshot`}
+          <dt className={mutedCls}>{t('inspector.source')}</dt>
+          <dd className="truncate" title={`${profile.source?.provider ?? t('rigging.unknown')} · ${profile.source?.license ?? ''}`}>
+            {isManualSource ? t('inspector.manualEntry') : t('inspector.providerSnapshot', { provider: profile.source?.provider ?? '?' })}
             {!isManualSource && profile.source?.license ? ` · ${profile.source.license}` : ''}
           </dd>
         </dl>
@@ -290,7 +319,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
               'border-line-strong hover:bg-surface-hover'
             }`}
           >
-            Detach profile
+            {t('inspector.detachProfile')}
           </button>
           {isManualSource && (
             <button
@@ -300,7 +329,7 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
               }}
               className="px-2 py-1 rounded-lg border border-rose-500/40 text-rose-500 text-[10px] font-bold flex items-center gap-1"
             >
-              <Trash2 className="w-3 h-3" /> Delete custom
+              <Trash2 className="w-3 h-3" /> {t('inspector.deleteCustom')}
             </button>
           )}
         </div>
@@ -310,22 +339,22 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
       {showCustomForm && (
         <div className="space-y-1.5 border-t border-inherit pt-2">
           <p className={`text-[10px] ${mutedCls}`}>
-            Author gear that is not in OFL yet. Saved locally with your workspace templates.
+            {t('inspector.authorGearThatIsNotInOFL')}
           </p>
           <div className="grid grid-cols-2 gap-1.5">
-            <input value={draft.manufacturer} onChange={(e) => setDraft({ ...draft, manufacturer: e.target.value })} placeholder="Manufacturer *" className={inputCls} />
-            <input value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder="Model *" className={inputCls} />
-            <input value={draft.weightKg} onChange={(e) => setDraft({ ...draft, weightKg: e.target.value })} placeholder="Weight kg" type="number" min="0" step="0.1" className={inputCls} />
-            <input value={draft.powerWatts} onChange={(e) => setDraft({ ...draft, powerWatts: e.target.value })} placeholder="Power W" type="number" min="0" step="1" className={inputCls} />
-            <input value={draft.widthMm} onChange={(e) => setDraft({ ...draft, widthMm: e.target.value })} placeholder="Width mm" type="number" min="0" className={inputCls} />
-            <input value={draft.heightMm} onChange={(e) => setDraft({ ...draft, heightMm: e.target.value })} placeholder="Height mm" type="number" min="0" className={inputCls} />
-            <input value={draft.depthMm} onChange={(e) => setDraft({ ...draft, depthMm: e.target.value })} placeholder="Depth mm" type="number" min="0" className={inputCls} />
-            <input value={draft.categories} onChange={(e) => setDraft({ ...draft, categories: e.target.value })} placeholder="Categories (comma)" className={inputCls} />
+            <input value={draft.manufacturer} onChange={(e) => setDraft({ ...draft, manufacturer: e.target.value })} placeholder={t('inspector.manufacturer2')} className={inputCls} />
+            <input value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder={t('inspector.model')} className={inputCls} />
+            <input value={draft.weightKg} onChange={(e) => setDraft({ ...draft, weightKg: e.target.value })} placeholder={t('inspector.weightKg')} type="number" min="0" step="0.1" className={inputCls} />
+            <input value={draft.powerWatts} onChange={(e) => setDraft({ ...draft, powerWatts: e.target.value })} placeholder={t('inspector.powerW')} type="number" min="0" step="1" className={inputCls} />
+            <input value={draft.widthMm} onChange={(e) => setDraft({ ...draft, widthMm: e.target.value })} placeholder={t('inspector.widthMm')} type="number" min="0" className={inputCls} />
+            <input value={draft.heightMm} onChange={(e) => setDraft({ ...draft, heightMm: e.target.value })} placeholder={t('inspector.heightMm')} type="number" min="0" className={inputCls} />
+            <input value={draft.depthMm} onChange={(e) => setDraft({ ...draft, depthMm: e.target.value })} placeholder={t('inspector.depthMm')} type="number" min="0" className={inputCls} />
+            <input value={draft.categories} onChange={(e) => setDraft({ ...draft, categories: e.target.value })} placeholder={t('inspector.categoriesComma')} className={inputCls} />
           </div>
           <textarea
             value={draft.modesText}
             onChange={(e) => setDraft({ ...draft, modesText: e.target.value })}
-            placeholder="DMX modes, one per line:\nBasic = 8\nExtended 16-bit = 22"
+            placeholder={t('inspector.dmxModesOnePerLineNBasic8')}
             rows={3}
             className={`${inputCls} resize-y font-mono`}
           />
@@ -334,20 +363,24 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
             disabled={!draft.manufacturer.trim() || !draft.model.trim()}
             className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-bold disabled:opacity-40"
           >
-            Save & apply to this light
+            {t('inspector.saveApplyToThisLight')}
           </button>
         </div>
       )}
 
       <div className={`text-[10px] leading-snug space-y-1 ${mutedCls}`}>
         <p>
-          Open Fixture Library {catalog.oflSource === 'online' ? 'live snapshot' : 'bundled snapshot'} {catalog.manifest.snapshotId} ·{' '}
-          {catalog.counts.ofl} fixtures + {catalog.counts.curated} supplementary film profiles
-          {catalog.counts.custom > 0 ? ` + ${catalog.counts.custom} custom` : ''} · works offline.
+          {t('inspector.openFixtureLibraryKindSnapshotOflFixtures', {
+            kind: catalog.oflSource === 'online' ? t('inspector.liveSnapshot') : t('inspector.bundledSnapshot'),
+            snapshot: catalog.manifest.snapshotId,
+            ofl: catalog.counts.ofl,
+            curated: catalog.counts.curated,
+            custom: catalog.counts.custom > 0 ? t('inspector.countCustom', { count: catalog.counts.custom }) : '',
+          })}
         </p>
         {isManualSource === false && profile?.source?.provider === 'curated' && (
           <p className="text-warn">
-            Supplementary profile — figures are unverified planning values. Check the unit's label before power or rigging calculations.
+            {t('inspector.supplementaryProfileFiguresAreUnverifiedPlanningValues')}
           </p>
         )}
         <div className="flex items-center gap-2 flex-wrap">
@@ -355,17 +388,17 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
             onClick={refreshOnline}
             disabled={refreshing}
             className={`px-2 py-0.5 rounded border text-[10px] font-bold disabled:opacity-50 border-line-strong hover:bg-surface-hover`}
-            title="Sync the newest profiles from the Open Fixture Library repository (requires internet; only changed files are downloaded)"
+            title={t('inspector.syncTheNewestProfilesFromTheOpen')}
           >
             {refreshing
               ? refreshProgress && refreshProgress.total > 0
-                ? `Syncing ${refreshProgress.done}/${refreshProgress.total}…`
-                : 'Checking…'
-              : 'Refresh from OFL'}
+                ? t('inspector.syncingDoneTotal', { done: refreshProgress.done, total: refreshProgress.total })
+                 : t('inspector.checking')
+              : t('inspector.refreshFromOFL')}
           </button>
           {refreshResult && (
             <span className={refreshResult.status === 'updated' || refreshResult.status === 'unchanged' ? 'text-ok' : 'text-warn'}>
-              {refreshResult.message}
+              {refreshMessage(refreshResult.message)}
             </span>
           )}
         </div>

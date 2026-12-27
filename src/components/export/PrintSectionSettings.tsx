@@ -7,16 +7,18 @@ import { BlueprintFormatFields } from './PrintFormatFields';
 import { SHOT_LIST_BOARD_SIZES, type ShotListBoardSize } from '../../domain/printing/shotListPresentation';
 import type { SceneRenderView } from '../../domain/printing/sceneRenderView';
 import type { SceneViewSettings } from '../../utils/sceneViewSession';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export type PrintSettings = Required<FolderPrintOptions>;
 
-const viewLabels = { list: 'List', timeline: 'Timeline', month: 'Month' };
+const viewLabelKeys = { list: 'export.viewList', timeline: 'export.viewTimeline', month: 'export.viewMonth' } as const;
 const floorViews = ['blueprint', 'scene3d'] as const;
 function SceneMoveButtons({ name, first, last, onMove }: { name: string; first: boolean; last: boolean; onMove: (delta: -1 | 1) => void }) {
+  const { t } = useLanguage();
   return <span className="flex shrink-0 gap-0.5">
-    <button type="button" disabled={first} aria-label={`Move scene ${name || 'Untitled scene'} up`} title="Print earlier"
+    <button type="button" disabled={first} aria-label={t('export.moveSceneUp', { name: name || t('export.untitledScene') })} title={t('export.printEarlier')}
       className="rounded border border-line px-1.5 leading-5 disabled:opacity-30" onClick={() => onMove(-1)}>↑</button>
-    <button type="button" disabled={last} aria-label={`Move scene ${name || 'Untitled scene'} down`} title="Print later"
+    <button type="button" disabled={last} aria-label={t('export.moveSceneDown', { name: name || t('export.untitledScene') })} title={t('export.printLater')}
       className="rounded border border-line px-1.5 leading-5 disabled:opacity-30" onClick={() => onMove(1)}>↓</button>
   </span>;
 }
@@ -43,6 +45,7 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
   shotScript?: boolean;
   onShotScript?: (include: boolean) => void;
 }) {
+  const { t } = useLanguage();
   const coverage = useCoverageView();
   let content;
   switch (section) {
@@ -50,15 +53,15 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
       const { calendar } = options;
       content = <>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-          <legend className="mb-1 font-medium">Calendar views</legend>
+          <legend className="mb-1 font-medium">{t('export.calendarViews')}</legend>
           {CALENDAR_PRINT_VIEWS.map((view) => <label key={view} className="flex items-center gap-1.5">
             <input type="checkbox" checked={calendar.views.includes(view)}
               disabled={calendar.views.length === 1 && calendar.views.includes(view)}
               onChange={() => onChange({ calendar: { ...calendar, views: togglePrintView(calendar.views, view, CALENDAR_PRINT_VIEWS) } })} />
-            {viewLabels[view]}
+            {t(viewLabelKeys[view])}
           </label>)}
         </fieldset>
-        {calendar.views.includes('month') && <label className="flex flex-wrap items-center gap-2">Calendar month
+        {calendar.views.includes('month') && <label className="flex flex-wrap items-center gap-2">{t('export.calendarMonth')}
           <input type="month" className={fieldClass} value={calendarMonth}
             onChange={(event) => onChange({ calendar: { ...calendar, month: event.target.value || undefined } })} />
         </label>}
@@ -73,25 +76,25 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
         onChange({ floorplan: { ...floorplan, sceneView: { ...framing, ...patch } } });
       content = <>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-          <legend className="mb-1 font-medium">Plan pages</legend>
+          <legend className="mb-1 font-medium">{t('export.planPages')}</legend>
           {floorViews.map((view) => <label key={view} className="flex items-center gap-1.5">
             <input type="checkbox" checked={floorplan[view]}
               disabled={floorplan[view] && !(floorplan.blueprint && floorplan.scene3d)}
               onChange={() => onChange({ floorplan: { ...floorplan, [view]: !floorplan[view],
                 ...(view === 'scene3d' && !floorplan.scene3d ? { sceneView: framing } : {}) } })} />
-            {view === 'blueprint' ? '2D blueprint' : '3D view'}
+            {view === 'blueprint' ? t('export.blueprint2d') : t('export.view3d')}
           </label>)}
         </fieldset>
         {scenes && scenes.length > 1 && (() => {
           const ticked = floorplan.sceneIds ?? (activeSceneId ? [activeSceneId] : []);
           const setScenes = (ids: string[]) => onChange({ floorplan: { ...floorplan, sceneIds: ids } });
           return <fieldset className="grid gap-1 rounded-md border border-line p-2">
-            <legend className="px-1 font-medium">Scenes to print ({ticked.length} of {scenes.length})</legend>
+            <legend className="px-1 font-medium">{t('export.scenesToPrint', { count: ticked.length, total: scenes.length })}</legend>
             <div className="flex gap-2">
               <button type="button" className="rounded border border-line px-2 py-0.5"
-                onClick={() => setScenes(scenes.map((scene) => scene.id))}>All scenes</button>
+                onClick={() => setScenes(scenes.map((scene) => scene.id))}>{t('export.allScenes')}</button>
               <button type="button" className="rounded border border-line px-2 py-0.5"
-                onClick={() => setScenes(activeSceneId ? [activeSceneId] : [])}>Only this scene</button>
+                onClick={() => setScenes(activeSceneId ? [activeSceneId] : [])}>{t('export.onlyThisScene')}</button>
             </div>
             <ul className="grid max-h-40 gap-0.5 overflow-auto">
               {orderPrintScenes(scenes, options.sceneOrder).map((scene, position, all) => <li key={scene.id} className="flex items-center gap-1">
@@ -99,7 +102,7 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
                   <input type="checkbox" checked={ticked.includes(scene.id)}
                     disabled={ticked.length === 1 && ticked.includes(scene.id)}
                     onChange={() => setScenes(ticked.includes(scene.id) ? ticked.filter((id) => id !== scene.id) : [...ticked, scene.id])} />
-                  <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
+                  <span className="truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || t('export.untitledScene')}</span>
                 </label>
                 <SceneMoveButtons name={scene.name} first={position === 0} last={position === all.length - 1}
                   onMove={(delta) => onSceneOrder?.(moveScenePrintOrder(scenes, options.sceneOrder, scene.id, delta))} />
@@ -111,26 +114,26 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
           const views = floorplan.views ?? [];
           const setViews = (next: BlueprintPortion[]) => onChange({ floorplan: { ...floorplan, views: next.length ? next : undefined } });
           return <fieldset className="grid gap-1 rounded-md border border-line p-2">
-            <legend className="px-1 font-medium">Blueprint pages ({views.length || 1})</legend>
-            <p className="text-ink-muted">Zoom and pan the blueprint to the part you want, then save it as a page. Each saved portion prints on its own page.</p>
+            <legend className="px-1 font-medium">{t('export.blueprintPages', { count: views.length || 1 })}</legend>
+            <p className="text-ink-muted">{t('export.blueprintPortionHint')}</p>
             <button type="button" className="justify-self-start rounded border border-line px-2 py-0.5"
-              onClick={() => setViews([...views, { id: `view-${Date.now().toString(36)}-${views.length}`, name: `Portion ${views.length + 1}`,
+              onClick={() => setViews([...views, { id: `view-${Date.now().toString(36)}-${views.length}`, name: t('shell.export.portionNumbered', { number: views.length + 1 }),
                 z: liveBlueprintView.z, panX: liveBlueprintView.panX, panY: liveBlueprintView.panY }])}>
-              Save current view as a page
+              {t('export.saveViewPage')}
             </button>
             <ul className="grid gap-1">
               {views.map((view, index) => <li key={view.id} className="flex items-center gap-1">
-                <input aria-label={`Name of blueprint page ${index + 1}`} className={`${fieldClass} min-w-0 flex-1`} maxLength={120}
+                <input aria-label={t('export.blueprintPageName', { index: index + 1 })} className={`${fieldClass} min-w-0 flex-1`} maxLength={120}
                   defaultValue={view.name ?? ''} onBlur={(event) => {
                     const name = event.target.value.trim() || undefined;
                     if (name !== view.name) setViews(views.map((item) => item.id === view.id ? { ...item, name } : item));
                   }} />
-                <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Show this portion in the studio"
-                  onClick={() => onShowBlueprintView?.({ z: view.z, panX: view.panX, panY: view.panY })}>Show</button>
-                <button type="button" className="rounded border border-line px-1.5 py-0.5" title="Replace with the current view"
-                  onClick={() => setViews(views.map((item) => item.id === view.id ? { ...item, z: liveBlueprintView.z, panX: liveBlueprintView.panX, panY: liveBlueprintView.panY } : item))}>Update</button>
-                <button type="button" aria-label={`Remove blueprint page ${index + 1}`} className="rounded border border-line px-1.5 py-0.5"
-                  onClick={() => setViews(views.filter((item) => item.id !== view.id))}>Remove</button>
+                <button type="button" className="rounded border border-line px-1.5 py-0.5" title={t('export.showPortion')}
+                  onClick={() => onShowBlueprintView?.({ z: view.z, panX: view.panX, panY: view.panY })}>{t('export.show')}</button>
+                <button type="button" className="rounded border border-line px-1.5 py-0.5" title={t('export.replaceCurrentView')}
+                  onClick={() => setViews(views.map((item) => item.id === view.id ? { ...item, z: liveBlueprintView.z, panX: liveBlueprintView.panX, panY: liveBlueprintView.panY } : item))}>{t('export.update')}</button>
+                <button type="button" aria-label={t('export.removeBlueprintPage', { index: index + 1 })} className="rounded border border-line px-1.5 py-0.5"
+                  onClick={() => setViews(views.filter((item) => item.id !== view.id))}>{t('export.remove')}</button>
               </li>)}
             </ul>
           </fieldset>;
@@ -144,32 +147,32 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
     case 'linedscript': {
       const { linedscript } = options;
       content = <>
-        <label className="flex flex-wrap items-center gap-2">Screenplay scope
+        <label className="flex flex-wrap items-center gap-2">{t('export.screenplayScope')}
           <select className={fieldClass} value={linedscript.scope}
             onChange={(event) => onChange({ linedscript: { ...linedscript, scope: event.target.value === 'full' ? 'full' : 'lined' } })}>
-            <option value="lined">Lined portions</option><option value="full">Full screenplay</option>
+            <option value="lined">{t('export.linedPortions')}</option><option value="full">{t('export.fullScreenplay')}</option>
           </select>
         </label>
-        <label className="flex flex-wrap items-center gap-2">Shot linings
-          <select className={fieldClass} value={linedscript.linings ?? 'lined'} aria-label="Shot linings"
+        <label className="flex flex-wrap items-center gap-2">{t('export.shotLinings')}
+          <select className={fieldClass} value={linedscript.linings ?? 'lined'} aria-label={t('export.shotLinings')}
             onChange={(event) => onChange({ linedscript: { ...linedscript, linings: event.target.value === 'plain' ? 'plain' : event.target.value === 'both' ? 'both' : 'lined' } })}>
-            <option value="lined">Lined (with shot lines)</option><option value="plain">Unlined (clean screenplay)</option>
-            <option value="both">Both: lined, then unlined</option>
+            <option value="lined">{t('export.linedWithLines')}</option><option value="plain">{t('export.unlinedClean')}</option>
+            <option value="both">{t('export.bothLinedUnlined')}</option>
           </select>
         </label>
-        {linedscript.linings !== 'plain' && <label className="flex flex-wrap items-center gap-2">Coverage
-          <select className={fieldClass} value={coverage} aria-label="Shot coverage"
-            title="The same choice as in the Script panel, remembered on this device"
+        {linedscript.linings !== 'plain' && <label className="flex flex-wrap items-center gap-2">{t('export.coverage')}
+          <select className={fieldClass} value={coverage} aria-label={t('export.shotCoverage')}
+            title={t('export.coverageTitle')}
             onChange={(event) => setCoverageView(COVERAGE_VIEWS.find((view) => view === event.target.value) ?? 'both')}>
-            <option value="both">Highlights and lines</option><option value="highlights">Highlights only</option>
-            <option value="lines">Lines only</option><option value="none">Neither</option>
+            <option value="both">{t('export.highlightsLines')}</option><option value="highlights">{t('export.highlightsOnly')}</option>
+            <option value="lines">{t('export.linesOnly')}</option><option value="none">{t('export.neither')}</option>
           </select>
         </label>}
-        {([['titlePage', 'Screenplay title page'], ['bold', 'Bold characters'], ['sceneNumbers', 'Scene numbers']] as const).map(([field, label]) =>
+        {([['titlePage', 'export.titlePage'], ['bold', 'export.boldCharacters'], ['sceneNumbers', 'export.sceneNumbers']] as const).map(([field, labelKey]) =>
           <label key={field} className="flex items-center gap-1.5">
             <input type="checkbox" checked={linedscript[field]}
               onChange={(event) => onChange({ linedscript: { ...linedscript, [field]: event.target.checked } })} />
-            {label}
+            {t(labelKey)}
           </label>)}
       </>;
       break;
@@ -177,16 +180,16 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
     case 'equipment': {
       const { equipment } = options;
       content = <>
-        <label className="flex flex-wrap items-center gap-2">Scope
+        <label className="flex flex-wrap items-center gap-2">{t('export.scope')}
           <select className={fieldClass} value={equipment.scope}
             onChange={(event) => onChange({ equipment: { ...equipment, scope: event.target.value === 'all' ? 'all' : 'current' } })}>
-            <option value="current">Current scene</option><option value="all">All scenes</option>
+            <option value="current">{t('export.currentScene')}</option><option value="all">{t('export.allScenes')}</option>
           </select>
         </label>
-        <label className="flex flex-wrap items-center gap-2">Manifest contents
+        <label className="flex flex-wrap items-center gap-2">{t('export.manifestContents')}
           <select className={fieldClass} value={equipment.contents}
             onChange={(event) => onChange({ equipment: { ...equipment, contents: event.target.value as typeof equipment.contents } })}>
-            <option value="all">Gear and props</option><option value="gear">Gear only</option><option value="props">Props only</option>
+            <option value="all">{t('export.gearProps')}</option><option value="gear">{t('export.gearOnly')}</option><option value="props">{t('export.propsOnly')}</option>
           </select>
         </label>
       </>;
@@ -204,23 +207,23 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
       };
       content = <>
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-          <legend className="mb-1 font-medium">Pages</legend>
-          {([['diagrams', 'Signal-flow diagram'], ['patchLists', 'Patch list']] as const).map(([field, label]) =>
+          <legend className="mb-1 font-medium">{t('export.pages')}</legend>
+          {([['diagrams', 'export.signalFlowDiagram'], ['patchLists', 'conn.patchList']] as const).map(([field, labelKey]) =>
             <label key={field} className="flex items-center gap-1.5">
               <input type="checkbox" checked={connections[field]}
                 disabled={connections[field] && !(connections.diagrams && connections.patchLists)}
                 onChange={(event) => onChange({ connections: { ...connections, [field]: event.target.checked } })} />
-              {label}
+              {t(labelKey)}
             </label>)}
         </fieldset>
         {diagrams.length > 1 && <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-          <legend className="mb-1 font-medium">Diagrams to print</legend>
+          <legend className="mb-1 font-medium">{t('export.diagramsToPrint')}</legend>
           {diagrams.map((diagram) => <label key={diagram.id} className="flex items-center gap-1.5">
             <input type="checkbox" checked={!picked.length || picked.includes(diagram.id)} onChange={() => toggleDiagram(diagram.id)} />
             {diagram.name}
           </label>)}
         </fieldset>}
-        {diagrams.length === 0 && <p className="text-ink-muted">No diagrams yet. Add one in Technical connections.</p>}
+        {diagrams.length === 0 && <p className="text-ink-muted">{t('export.noDiagramsHint')}</p>}
       </>;
       break;
     }
@@ -228,7 +231,7 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
       content = <label className="flex items-center gap-1.5">
         <input type="checkbox" checked={options.storyboard.omitBlank}
           onChange={(event) => onChange({ storyboard: { omitBlank: event.target.checked } })} />
-        Hide empty waypoints
+        {t('export.hideEmptyWaypoints')}
       </label>;
       break;
     case 'shotlist':
@@ -236,29 +239,29 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={options.shotlist.thumbnails}
             onChange={(event) => onChange({ shotlist: { ...options.shotlist, thumbnails: event.target.checked } })} />
-          Include storyboard thumbnails
+          {t('export.includeThumbnails')}
         </label>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={options.shotlist.allScenes === true}
             onChange={(event) => onChange({ shotlist: { ...options.shotlist, allScenes: event.target.checked } })} />
-          Include shots from all scenes
+          {t('export.includeAllScenesShots')}
         </label>
         {onShotScript && <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={shotScript === true} onChange={(event) => onShotScript(event.target.checked)} />
-          Include script excerpt column
+          {t('export.includeScriptColumn')}
         </label>}
         {options.shotlist.allScenes && scenes && scenes.length > 1 && <fieldset className="grid gap-1 rounded-md border border-line p-2">
-          <legend className="px-1 font-medium">Scene order</legend>
+          <legend className="px-1 font-medium">{t('export.sceneOrder')}</legend>
           <ol className="grid max-h-40 gap-0.5 overflow-auto">
             {orderPrintScenes(scenes, options.sceneOrder).map((scene, position, all) => <li key={scene.id} className="flex items-center gap-1">
-              <span className="min-w-0 flex-1 truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || 'Untitled scene'}</span>
+              <span className="min-w-0 flex-1 truncate">{scene.sceneNumber ? `${scene.sceneNumber} · ` : ''}{scene.name || t('export.untitledScene')}</span>
               <SceneMoveButtons name={scene.name} first={position === 0} last={position === all.length - 1}
                 onMove={(delta) => onSceneOrder?.(moveScenePrintOrder(scenes, options.sceneOrder, scene.id, delta))} />
             </li>)}
           </ol>
         </fieldset>}
-        {options.shotlist.thumbnails && <label className="flex items-center gap-2">Thumbnail size
-          <select aria-label="Thumbnail size" className={fieldClass} value={options.shotlist.thumbnailSize}
+        {options.shotlist.thumbnails && <label className="flex items-center gap-2">{t('export.thumbnailSize')}
+          <select aria-label={t('export.thumbnailSize')} className={fieldClass} value={options.shotlist.thumbnailSize}
             onChange={(event) => onThumbnailSize(event.target.value as ShotListBoardSize)}>
             {SHOT_LIST_BOARD_SIZES.map((size) => <option key={size}>{size}</option>)}
           </select>
@@ -268,8 +271,8 @@ export function PrintSectionSettings({ section, options, onChange, calendarMonth
     default:
       return null;
   }
-  return <section aria-label="Section settings" className="grid gap-2 rounded-lg border border-line bg-surface-muted p-3 text-xs">
-    <h4 className="text-sm font-semibold">Section settings</h4>
+  return <section aria-label={t('export.sectionSettings')} className="grid gap-2 rounded-lg border border-line bg-surface-muted p-3 text-xs">
+    <h4 className="text-sm font-semibold">{t('export.sectionSettings')}</h4>
     {content}
   </section>;
 }

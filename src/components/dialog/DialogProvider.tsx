@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * A blocking yes/no question that used to be a `window.confirm`.
@@ -136,6 +137,7 @@ type ActiveDialog =
  * layer (including the storage banner) and traps focus until dismissed.
  */
 export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { t } = useLanguage();
   const [active, setActive] = useState<ActiveDialog | null>(null);
   // One settlement channel for all three kinds: `false` is the cancelled /
   // dismissed direction, `true` the affirmative one, and a prompt maps the
@@ -173,12 +175,12 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           kind: 'confirm',
           title: options.title,
           message: options.message,
-          confirmLabel: options.confirmLabel ?? 'Confirm',
-          cancelLabel: options.cancelLabel ?? 'Cancel',
+          confirmLabel: options.confirmLabel ?? t('common.confirm'),
+          cancelLabel: options.cancelLabel ?? t('common.cancel'),
           danger: options.danger ?? false,
         });
       }),
-    [],
+    [t],
   );
 
   const notice = useCallback(
@@ -190,10 +192,10 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           kind: 'notice',
           title: options.title,
           message: options.message,
-          buttonLabel: options.buttonLabel ?? 'OK',
+          buttonLabel: options.buttonLabel ?? t('common.ok'),
         });
       }),
-    [],
+    [t],
   );
 
   const prompt = useCallback(
@@ -210,12 +212,12 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           message: options.message ?? '',
           label: options.label ?? options.title,
           placeholder: options.placeholder ?? '',
-          confirmLabel: options.confirmLabel ?? 'OK',
-          cancelLabel: options.cancelLabel ?? 'Cancel',
+          confirmLabel: options.confirmLabel ?? t('common.ok'),
+          cancelLabel: options.cancelLabel ?? t('common.cancel'),
           requireValue: options.requireValue ?? false,
         });
       }),
-    [writeDraft],
+    [writeDraft, t],
   );
 
   const choose = useCallback(
@@ -227,13 +229,13 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           kind: 'confirm',
           title: options.title,
           message: options.message,
-          confirmLabel: options.confirmLabel ?? 'Confirm',
-          cancelLabel: options.cancelLabel ?? 'Cancel',
+          confirmLabel: options.confirmLabel ?? t('common.confirm'),
+          cancelLabel: options.cancelLabel ?? t('common.cancel'),
           danger: options.danger ?? false,
           alternativeLabel: options.alternativeLabel,
         });
       }),
-    [],
+    [t],
   );
 
   // Escape settles on the safe side: a question cancels, a notice acknowledges,

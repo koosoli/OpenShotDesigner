@@ -14,6 +14,17 @@ import { useDialogs } from '../dialog/DialogProvider';
 import { EmptyState } from '../common/EmptyState';
 import { downloadReleaseFile, storeReleaseFile, viewReleaseFile } from './releaseFiles';
 import { buttonClass, Field, inputClass, primaryButtonClass, TextField } from './shared';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for domain release statuses; stored values stay untouched. */
+const RELEASE_STATUS_LABEL_KEYS: Record<ReleaseStatus, I18nKey> = {
+  missing: 'delivery.releaseStatus.missing',
+  requested: 'delivery.releaseStatus.requested',
+  signed: 'delivery.releaseStatus.signed',
+  notice: 'delivery.releaseStatus.notice',
+  not_needed: 'delivery.releaseStatus.not_needed',
+};
 
 /** A button that opens a file picker; keyboard reachable, unlike a styled label. */
 const FileButton: React.FC<{ label: string; ariaLabel?: string; onFile: (file: File) => void }> = ({ label, ariaLabel, onFile }) => {
@@ -39,6 +50,7 @@ const FileButton: React.FC<{ label: string; ariaLabel?: string; onFile: (file: F
 };
 
 export const OnCameraTab: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { confirm, notice } = useDialogs();
   const entries = resolveOnCamera(project);
@@ -73,7 +85,7 @@ export const OnCameraTab: React.FC = () => {
     try {
       await action();
     } catch (error) {
-      await notice({ title: 'Release file', message: error instanceof Error ? error.message : 'The file could not be processed.' });
+      await notice({ title: t('delivery.releaseFileTitle'), message: error instanceof Error ? error.message : t('delivery.fileProcessFailed') });
     }
   };
 
@@ -93,16 +105,16 @@ export const OnCameraTab: React.FC = () => {
   const erase = async (entry: OnCameraPerson) => {
     const interviews = linkedInterviewIds(project, entry.id).size;
     const ok = await confirm({
-      title: 'Erase personal data?',
+      title: t('delivery.eraseTitle'),
       message: [
-        `This removes ${entry.name || 'this entry'} from On camera, ${interviews} linked interview${interviews === 1 ? '' : 's'} and the link to the signed release, here and in this project's saved revisions.`,
-        'It does not erase everything:\n'
-          + '• Undo can bring it back while this project stays open.\n'
-          + '• The attached file itself stays in this device\'s storage.\n'
-          + '• Files already exported, backups, synced or shared copies may still hold it.\n'
-          + `• ${entry.personId ? 'Their entry in Contacts stays; delete it there. ' : ''}Their name typed elsewhere (notes, script, call sheets, interviews not linked to this entry) is not touched.`,
+        t(interviews === 1 ? 'delivery.eraseIntroOne' : 'delivery.eraseIntroMany', { name: entry.name || t('delivery.eraseThisEntry'), count: interviews }),
+        t('delivery.eraseLimitsIntro') + '\n'
+          + t('delivery.eraseLimitUndo') + '\n'
+          + t('delivery.eraseLimitFile') + '\n'
+          + t('delivery.eraseLimitCopies') + '\n'
+          + (entry.personId ? t('delivery.eraseLimitContacts') : '• ') + t('delivery.eraseLimitElsewhere'),
       ].join('\n\n'),
-      confirmLabel: 'Erase',
+      confirmLabel: t('delivery.erase'),
       danger: true,
     });
     if (ok) runCommand(eraseOnCameraCommand, { id: entry.id }, { domain: 'project' });
@@ -110,30 +122,30 @@ export const OnCameraTab: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3">
-      <section aria-label="Your release form" className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken p-3">
+      <section aria-label={t('delivery.yourReleaseForm')} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken p-3">
         <div className="mr-auto min-w-0">
-          <h3 className="text-xs font-semibold text-ink">Your release form</h3>
-          <p className="truncate text-xs text-ink-muted">{form ? form.name : "Upload your organisation's own form (PDF or image) to keep it with the project."}</p>
+          <h3 className="text-xs font-semibold text-ink">{t('delivery.yourReleaseForm')}</h3>
+          <p className="truncate text-xs text-ink-muted">{form ? form.name : t('delivery.releaseFormHint')}</p>
         </div>
         {form && (
           <>
             <button type="button" className={buttonClass} onClick={() => void attempt(() => downloadReleaseFile(form.assetId, form.name))}>
-              <Download className="size-3.5" /> Download form
+              <Download className="size-3.5" /> {t('delivery.downloadForm')}
             </button>
-            <button type="button" className={buttonClass} aria-label="Remove release form" onClick={() => runCommand(setProjectSectionCommand, { sections: { releaseForm: undefined }, description: 'Remove release form' }, { domain: 'project' })}>
-              <X className="size-3.5" /> Remove
+            <button type="button" className={buttonClass} aria-label={t('delivery.removeReleaseForm')} onClick={() => runCommand(setProjectSectionCommand, { sections: { releaseForm: undefined }, description: 'Remove release form' }, { domain: 'project' })}>
+              <X className="size-3.5" /> {t('delivery.remove')}
             </button>
           </>
         )}
-        <FileButton label={form ? 'Replace form' : 'Upload form'} onFile={(file) => void uploadForm(file)} />
+        <FileButton label={form ? t('delivery.replaceForm') : t('delivery.uploadForm')} onFile={(file) => void uploadForm(file)} />
       </section>
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className={primaryButtonClass} onClick={() => add(newOnCamera())}><Plus className="size-3.5" /> Add person</button>
-        <button type="button" className={buttonClass} onClick={() => add(newOnCamera({ isGroup: true }))}><Users className="size-3.5" /> Add group</button>
+        <button type="button" className={primaryButtonClass} onClick={() => add(newOnCamera())}><Plus className="size-3.5" /> {t('delivery.addPerson')}</button>
+        <button type="button" className={buttonClass} onClick={() => add(newOnCamera({ isGroup: true }))}><Users className="size-3.5" /> {t('delivery.addGroup')}</button>
         {available.length > 0 && (
           <select
-            aria-label="Add from contacts"
+            aria-label={t('delivery.addFromContacts')}
             className={`${inputClass} !w-auto max-w-full`}
             value=""
             onChange={(event) => {
@@ -141,68 +153,68 @@ export const OnCameraTab: React.FC = () => {
               if (person) add(onCameraFromPerson(person));
             }}
           >
-            <option value="">Add from contacts…</option>
+            <option value="">{t('delivery.addFromContactsEllipsis')}</option>
             {available.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
           </select>
         )}
         {entries.length > 0 && (
           <span role="status" className="ml-auto text-xs text-ink-muted">
-            {outstanding === 0 ? 'No releases outstanding' : `${outstanding} release${outstanding === 1 ? '' : 's'} outstanding`}
+            {outstanding === 0 ? t('delivery.noReleasesOutstanding') : t(outstanding === 1 ? 'delivery.releasesOutstandingOne' : 'delivery.releasesOutstandingMany', { count: outstanding })}
           </span>
         )}
       </div>
 
       {entries.length === 0 && (
-        <EmptyState icon={<Users className="size-6" />} title="Who appears on camera?" offerExamples={false}>
-          List people and groups, track where each release stands and attach the signed copy.
+        <EmptyState icon={<Users className="size-6" />} title={t('delivery.emptyOnCameraTitle')} offerExamples={false}>
+          {t('delivery.emptyOnCameraHint')}
         </EmptyState>
       )}
       <ul className="flex flex-col gap-3">
         {entries.map((entry) => {
-          const name = entry.name || (entry.isGroup ? 'unnamed group' : 'unnamed person');
+          const name = entry.name || (entry.isGroup ? t('delivery.unnamedGroup') : t('delivery.unnamedPerson'));
           const fileName = `release-${entry.name || entry.id}`;
           const isContact = people.some((person) => person.id === entry.personId);
           return (
             <li key={entry.id} aria-label={name} className={`rounded-xl border bg-surface p-3 ${isReleaseOutstanding(entry) ? 'border-amber-500' : 'border-line'}`}>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                <TextField label={entry.isGroup ? 'Group' : 'Name'} value={entry.name} onCommit={(value) => rename(entry, 'name', value)} />
-                <TextField label="Role" value={entry.role ?? ''} onCommit={(role) => rename(entry, 'role', role)} />
-                <TextField label="Organisation" value={entry.organisation ?? ''} onCommit={(organisation) => rename(entry, 'organisation', organisation)} />
-                <Field label="Release">
+                <TextField label={entry.isGroup ? t('delivery.group') : t('delivery.name')} value={entry.name} onCommit={(value) => rename(entry, 'name', value)} />
+                <TextField label={t('delivery.role')} value={entry.role ?? ''} onCommit={(role) => rename(entry, 'role', role)} />
+                <TextField label={t('delivery.organisation')} value={entry.organisation ?? ''} onCommit={(organisation) => rename(entry, 'organisation', organisation)} />
+                <Field label={t('delivery.release')}>
                   <select className={inputClass} value={entry.release} onChange={(event) => update(entry.id, { release: event.target.value as ReleaseStatus })}>
-                    {RELEASE_STATUSES.map((status) => <option key={status.id} value={status.id}>{status.label}</option>)}
+                    {RELEASE_STATUSES.map((status) => <option key={status.id} value={status.id}>{t(RELEASE_STATUS_LABEL_KEYS[status.id])}</option>)}
                   </select>
                 </Field>
-                <Field label="Signed on">
+                <Field label={t('delivery.signedOn')}>
                   <input type="date" className={inputClass} value={entry.signedOn ?? ''} onChange={(event) => update(entry.id, { signedOn: event.target.value || undefined })} />
                 </Field>
-                <TextField label="Note" value={entry.note ?? ''} onCommit={(note) => update(entry.id, { note })} />
+                <TextField label={t('delivery.note')} value={entry.note ?? ''} onCommit={(note) => update(entry.id, { note })} />
               </div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {entry.releaseAssetId && (
                   <>
-                    <button type="button" className={buttonClass} aria-label={`View release of ${name}`} onClick={() => void attempt(() => viewReleaseFile(entry.releaseAssetId!, fileName))}>
-                      <Eye className="size-3.5" /> View
+                    <button type="button" className={buttonClass} aria-label={t('delivery.viewReleaseOf', { name })} onClick={() => void attempt(() => viewReleaseFile(entry.releaseAssetId!, fileName))}>
+                      <Eye className="size-3.5" /> {t('delivery.view')}
                     </button>
-                    <button type="button" className={buttonClass} aria-label={`Download release of ${name}`} onClick={() => void attempt(() => downloadReleaseFile(entry.releaseAssetId!, fileName))}>
-                      <Download className="size-3.5" /> Download
+                    <button type="button" className={buttonClass} aria-label={t('delivery.downloadReleaseOf', { name })} onClick={() => void attempt(() => downloadReleaseFile(entry.releaseAssetId!, fileName))}>
+                      <Download className="size-3.5" /> {t('delivery.download')}
                     </button>
-                    <button type="button" className={buttonClass} aria-label={`Remove release file of ${name}`} onClick={() => update(entry.id, { releaseAssetId: undefined }, 'Remove release file')}>
-                      <X className="size-3.5" /> Remove file
+                    <button type="button" className={buttonClass} aria-label={t('delivery.removeReleaseFileOf', { name })} onClick={() => update(entry.id, { releaseAssetId: undefined }, 'Remove release file')}>
+                      <X className="size-3.5" /> {t('delivery.removeFile')}
                     </button>
                   </>
                 )}
-                <FileButton label={entry.releaseAssetId ? 'Replace file' : 'Attach signed release'} ariaLabel={`Attach signed release for ${name}`} onFile={(file) => void attach(entry, file)} />
+                <FileButton label={entry.releaseAssetId ? t('delivery.replaceFile') : t('delivery.attachSignedRelease')} ariaLabel={t('delivery.attachSignedReleaseFor', { name })} onFile={(file) => void attach(entry, file)} />
                 <span className="ml-auto flex flex-wrap gap-2">
                   {isContact ? (
-                    <span className="self-center text-xs text-ink-muted">In contacts</span>
+                    <span className="self-center text-xs text-ink-muted">{t('delivery.inContacts')}</span>
                   ) : (
                     <button type="button" className={buttonClass} disabled={!entry.name.trim()} onClick={() => runCommand(saveAsContactCommand, { id: entry.id, personId: createId('person') }, { domain: 'project' })}>
-                      <UserPlus className="size-3.5" /> Save as contact
+                      <UserPlus className="size-3.5" /> {t('delivery.saveAsContact')}
                     </button>
                   )}
-                  <button type="button" className={`${buttonClass} !text-rose-600`} aria-label={`Erase personal data of ${name}`} onClick={() => void erase(entry)}>
-                    <ShieldX className="size-3.5" /> Erase personal data
+                  <button type="button" className={`${buttonClass} !text-rose-600`} aria-label={t('delivery.erasePersonalDataOf', { name })} onClick={() => void erase(entry)}>
+                    <ShieldX className="size-3.5" /> {t('delivery.erasePersonalData')}
                   </button>
                 </span>
               </div>

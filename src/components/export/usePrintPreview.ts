@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openPrintPreview, type PrintPreview, type PrintPreviewSource } from '../../utils/pdf/printPreview';
 import type { PacketPage } from '../../domain/printing/pageLayout';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { sourcePageKey } from '../../domain/printing/pageArrangement';
 
 type PreviewPages = { pageMap?: PacketPage[]; removedPages?: PacketPage[] };
@@ -10,6 +11,7 @@ const previewKey = (page?: PacketPage) => page?.source ? sourcePageKey(page.sour
   : page && JSON.stringify([page.section, page.sectionPage]);
 
 export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision: object, initialSection?: string) {
+  const { t } = useLanguage();
   const [document, setDocument] = useState<PrintPreviewSource & PreviewPages & { revision: object }>();
   const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<PrintPreview>();
@@ -49,7 +51,7 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
         setPage(nextPage);
         setDocument({ ...opened, pageMap, removedPages, revision });
       } catch (reason) {
-        if (active) setError(reason instanceof Error ? reason.message : 'The section preview could not be generated.');
+        if (active) setError(reason instanceof Error ? reason.message : t('shell.export.previewFailed'));
       }
     }, 140);
     return () => {
@@ -57,7 +59,7 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
       window.clearTimeout(timer);
       void opened?.close();
     };
-  }, [revision, retry]);
+  }, [revision, retry, t]);
 
   useEffect(() => {
     if (!document) return;
@@ -68,10 +70,10 @@ export function usePrintPreview(getBytes: () => Promise<PreviewInput>, revision:
         setPreview(image);
       }
     }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : 'This PDF page could not be previewed.');
+      if (active) setError(reason instanceof Error ? reason.message : t('shell.export.pagePreviewFailed'));
     });
     return () => { active = false; };
-  }, [document, page]);
+  }, [document, page, t]);
 
   return {
     preview, renderedPage, error, page, pages: document?.pages, pageMap: document?.pageMap, removedPages: document?.removedPages,

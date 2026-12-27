@@ -117,7 +117,7 @@ import { downloadProductionPackPdfZip, renderPacketPdf, renderFolderSection, typ
 import { bytesToBlob, downloadBlob } from '../../utils/download';
 import { printPdfBytes } from '../../utils/printPdf';
 import { ProductionWriting } from '../workspace/ProductionWriting';
-import { PrintPacketOrder, printSectionLabels } from './PrintPacketOrder';
+import { PrintPacketOrder, printSectionLabelKey } from './PrintPacketOrder';
 import { moveArrangedSection } from '../../domain/printing/pageArrangement';
 import { PrintPageLayout } from './PrintPageLayout';
 import { DeclutterMenu } from './DeclutterMenu';
@@ -137,8 +137,10 @@ import { PrintSectionTabs } from './PrintSectionTabs';
 import { Scene3DPrintPage } from './Scene3DPrint';
 import { readScene3DPrintSnapshot } from '../../utils/scene3DPrintSnapshot';
 import { formatDocumentDate } from '../../domain/documentFormat';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const PrintableShotPlan: React.FC = () => {
+  const { t } = useLanguage();
   const { project, activeSetup: contextSetup, scriptLines, allScriptMarks, allShots, avScriptRows, displaySettings } = useFloorPlan();
   const { isExportModalOpen, closeExportModal, exportSection, setExportSection, exportPreset, openExportModal } = useWorkspaceUI();
   const { notice } = useDialogs();
@@ -649,7 +651,7 @@ export const PrintableShotPlan: React.FC = () => {
               await new Promise<void>((resolve) => setTimeout(resolve, 50));
             }
             if (floorPlanSvgRef.current?.getAttribute('data-setup-id') !== setup.id) {
-              throw new Error(`Scene "${setup.name}" did not finish drawing. Try again.`);
+              throw new Error(t('shell.export.sceneDrawingFailed', { name: setup.name }));
             }
             const svg = floorPlanSvgRef.current;
             if (svg && settings.floorplan.blueprint) await waitForImages(svg);
@@ -715,9 +717,9 @@ export const PrintableShotPlan: React.FC = () => {
       shotScript={shotScript} onShotScript={setShotScript}
       liveBlueprintView={floorPlanZoom} onShowBlueprintView={setFloorPlanZoom} />
     {section === 'crew' && <fieldset className="rounded-lg border border-line bg-surface-muted p-3 text-xs">
-      <legend className="px-1 text-sm font-semibold">Section settings</legend>
+      <legend className="px-1 text-sm font-semibold">{t('export.sectionSettings')}</legend>
       <label className="flex items-center gap-1.5"><input type="checkbox" checked={crewShowRates}
-        onChange={(event) => setCrewShowRates(event.target.checked)} /> Include rates (producer copy)</label>
+        onChange={(event) => setCrewShowRates(event.target.checked)} /> {t('export.includeRates')}</label>
     </fieldset>}
   </>;
 
@@ -731,8 +733,8 @@ export const PrintableShotPlan: React.FC = () => {
       else downloadBlob(bytesToBlob(bytes, 'application/pdf'), filename);
     } catch (error) {
       await notice({
-        title: print ? 'Print is not ready' : 'PDF export failed',
-        message: error instanceof Error ? error.message : 'The PDF could not be created.',
+        title: print ? t('export.printNotReady') : t('export.pdfFailed'),
+        message: error instanceof Error ? error.message : t('export.pdfCreateFailed'),
       });
     } finally {
       setIsDownloadingPdf(false);
@@ -748,20 +750,20 @@ export const PrintableShotPlan: React.FC = () => {
       // the day. The ZIP still downloaded — this is the receipt, not an error.
       if (failures.length > 0) {
         await notice({
-          title: 'Production Pack is incomplete',
+          title: t('export.packIncomplete'),
           message: [
-            `The archive downloaded, but ${failures.length} document${failures.length === 1 ? '' : 's'} could not be created:`,
+            t(failures.length === 1 ? 'export.packMissingOne' : 'export.packMissing', { count: failures.length }),
             '',
             ...failures.map((failure) => `• ${failure.section} — ${failure.reason}`),
             '',
-            'Everything else is in the ZIP. Export the missing sections individually to see the full error.',
+            t('export.packRestHint'),
           ].join('\n'),
         });
       }
     } catch (error) {
       await notice({
-        title: 'Production Pack export failed',
-        message: error instanceof Error ? error.message : 'The Production Pack could not be created.',
+        title: t('export.packFailed'),
+        message: error instanceof Error ? error.message : t('export.packCreateFailed'),
       });
     } finally {
       setIsDownloadingPdf(false);
@@ -805,7 +807,7 @@ export const PrintableShotPlan: React.FC = () => {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Export & Print Studio"
+        aria-label={t('export.studio')}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="relative flex h-[94dvh] max-h-[96vh] w-full max-w-[98vw] cursor-default flex-col overflow-hidden rounded-2xl border border-line bg-surface text-ink shadow-2xl outline-hidden xl:max-w-[1600px]"
@@ -819,7 +821,7 @@ export const PrintableShotPlan: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-semibold">
-                  Export & Print Studio
+                  {t('export.studio')}
                 </h3>
               </div>
             </div>
@@ -836,7 +838,7 @@ export const PrintableShotPlan: React.FC = () => {
               className="flex items-center gap-1.5 px-3.5 py-1.5 border border-line bg-surface hover:bg-surface-hover text-ink rounded-lg text-xs font-semibold transition-colors"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>Print / Save PDF</span>
+              <span>{t('export.printSavePdf')}</span>
             </button>
 
               <button
@@ -845,7 +847,7 @@ export const PrintableShotPlan: React.FC = () => {
                 className="flex items-center gap-1.5 px-3.5 py-1.5 bg-accent hover:brightness-110 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>Download PDF</span>
+                <span>{t('export.downloadPdf')}</span>
               </button>
 
             {exportSection === 'combined' && (
@@ -855,7 +857,7 @@ export const PrintableShotPlan: React.FC = () => {
                 className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-surface-hover disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
-                <span>{isDownloadingPdf ? 'Creating Pack...' : 'Download Production Pack'}</span>
+                <span>{isDownloadingPdf ? t('export.creatingPack') : t('export.downloadPack')}</span>
               </button>
             )}
 
@@ -865,7 +867,7 @@ export const PrintableShotPlan: React.FC = () => {
                 <select
                   value={pngScale}
                   onChange={(e) => setPngScale(Number(e.target.value) as 2 | 3)}
-                  aria-label="PNG resolution scale" title="PNG resolution scale"
+                  aria-label={t('export.pngScale')} title={t('export.pngScale')}
                   className="px-1.5 py-1.5 bg-slate-800 border border-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
                 >
                   <option value={2}>2x</option>
@@ -873,7 +875,7 @@ export const PrintableShotPlan: React.FC = () => {
                 </select>
                 <button
                   onClick={handleExportPng}
-                  title="Download transparent high-resolution PNG"
+                  title={t('export.downloadPng')}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-violet-600 hover:bg-violet-500 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -887,7 +889,7 @@ export const PrintableShotPlan: React.FC = () => {
               <div className="flex items-center gap-1">
                 <button
                   onClick={() => exportShotListToCsv(activeSetup, project.title, shotScript ? { marks: allScriptMarks, lines: scriptLines } : undefined)}
-                  title="Download this scene's shot list as Excel / CSV"
+                  title={t('export.downloadSceneCsv')}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -895,11 +897,11 @@ export const PrintableShotPlan: React.FC = () => {
                 </button>
                 <button
                   onClick={() => exportProjectToCsv(project, shotScript ? { marks: allScriptMarks, lines: scriptLines } : undefined)}
-                  title="Download the whole project (all scenes) as Excel / CSV"
+                  title={t('export.downloadProjectCsv')}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
-                  <span>All Scenes</span>
+                  <span>{t('export.allScenesButton')}</span>
                 </button>
               </div>
             )}
@@ -916,9 +918,9 @@ export const PrintableShotPlan: React.FC = () => {
                       project.setups || [activeSetup]
                     )
                   }
-                  title={`Download ${
-                    equipmentScope === 'all' ? 'All Scenes Master Truck' : `Scene ${activeSetup.sceneNumber || '1'}`
-                  } equipment manifest as Excel / CSV spreadsheet`}
+                  title={equipmentScope === 'all'
+                    ? t('export.downloadEquipmentCsvAll')
+                    : t('export.downloadEquipmentCsvScene', { number: activeSetup.sceneNumber || '1' })}
                   className="flex items-center gap-1.5 px-2.5 py-1.5 bg-emerald-700 hover:bg-emerald-500 text-white rounded-lg text-xs font-semibold transition-colors"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5" />
@@ -930,7 +932,7 @@ export const PrintableShotPlan: React.FC = () => {
             {/* Story board overlays for the blueprint */}
             {exportSection === 'floorplan' && <><button
               onClick={() => changeSettings({ shotlist: { ...settings.shotlist, thumbnails: !showStoryboards } })}
-              title={showStoryboards ? 'Hide storyboard thumbnails in the shot list' : 'Show storyboard thumbnails in the shot list (the plan follows the Declutter settings)'}
+              title={showStoryboards ? t('export.hideThumbs') : t('export.showThumbs')}
               className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
                 showStoryboards
                   ? 'bg-violet-600 text-white border-violet-500'
@@ -944,14 +946,14 @@ export const PrintableShotPlan: React.FC = () => {
               >
                 {showStoryboards ? '✓' : ''}
               </span>
-              Storyboards
+              {t('export.storyboards')}
             </button>
             {showStoryboards && (
               <select
                 value={boardSize}
                 onChange={(event) => setBoardSize(event.target.value as ShotListBoardSize)}
-                title="Storyboard size in the shot list (same setting as the Shot list tab)"
-                aria-label="Storyboard size in the shot list"
+                title={t('export.boardSizeTitle')}
+                aria-label={t('export.boardSize')}
                 className="px-1.5 py-1.5 rounded-lg text-xs font-semibold border bg-slate-800 text-slate-200 border-slate-700"
               >
                 {SHOT_LIST_BOARD_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
@@ -961,8 +963,8 @@ export const PrintableShotPlan: React.FC = () => {
             {/* Close Button */}
             <button
               onClick={closeExportModal}
-              title="Close (Esc or click outside)"
-              aria-label="Close (Esc or click outside)"
+              title={t('export.closeEsc')}
+              aria-label={t('export.closeEsc')}
               className="studio-ghost-button ml-1"
             >
               <X className="w-5 h-5" />
@@ -975,7 +977,7 @@ export const PrintableShotPlan: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-2 bg-slate-950 text-white border-b border-slate-800 text-xs print:hidden">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                Blueprint Mode:
+                {t('export.blueprintMode')}
               </span>
               <div className="flex items-center bg-slate-900 p-0.5 rounded-lg border border-slate-800">
                 <button
@@ -983,7 +985,7 @@ export const PrintableShotPlan: React.FC = () => {
                     setExportViewMode('full');
                     setCustomOverrides({});
                   }}
-                  title="Everything Turned ON: all camera cones, light beams, labels, Kelvin, dim %, blocking waypoints and cues"
+                  title={t('export.fullBlueprintTitle')}
                   className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
                     exportViewMode === 'full' && Object.keys(customOverrides).length === 0
                       ? 'bg-sky-700 text-white shadow-sm'
@@ -991,14 +993,14 @@ export const PrintableShotPlan: React.FC = () => {
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Full Blueprint (All ON)</span>
+                  <span>{t('export.fullBlueprint')}</span>
                 </button>
                 <button
                   onClick={() => {
                     setExportViewMode('canvas');
                     setCustomOverrides({});
                   }}
-                  title="As Shown on Canvas: exactly matches your active floor plan workspace display toggles"
+                  title={t('export.asShownTitle')}
                   className={`flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded-md transition-all ${
                     exportViewMode === 'canvas' && Object.keys(customOverrides).length === 0
                       ? 'bg-sky-700 text-white shadow-sm'
@@ -1006,7 +1008,7 @@ export const PrintableShotPlan: React.FC = () => {
                   }`}
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  <span>As Shown on Canvas</span>
+                  <span>{t('export.asShown')}</span>
                 </button>
               </div>
             </div>
@@ -1017,7 +1019,7 @@ export const PrintableShotPlan: React.FC = () => {
 
             {/* Quick Layer Toggles */}
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] uppercase font-bold text-slate-500 mr-1">Layer Overrides:</span>
+              <span className="text-[10px] uppercase font-bold text-slate-500 mr-1">{t('export.layerOverrides')}</span>
               <button
                 type="button"
                 onClick={() => toggleOverride('showFovCones', true)}
@@ -1027,7 +1029,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                FOV Cones
+                {t('export.fovConesShort')}
               </button>
               <button
                 type="button"
@@ -1038,7 +1040,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                Light Beams
+                {t('export.lightBeamsShort')}
               </button>
               <button
                 type="button"
@@ -1049,7 +1051,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                Labels
+                {t('export.labelsShort')}
               </button>
               <button
                 type="button"
@@ -1067,7 +1069,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                Kelvin & Dim %
+                {t('export.kelvinDim')}
               </button>
               <button
                 type="button"
@@ -1078,7 +1080,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                Waypoints
+                {t('export.waypoints')}
               </button>
               <button
                 type="button"
@@ -1089,7 +1091,7 @@ export const PrintableShotPlan: React.FC = () => {
                     : 'bg-slate-900 text-slate-500 border-slate-800'
                 }`}
               >
-                Grid
+                {t('conn.grid')}
               </button>
             </div>
           </div>
@@ -1098,19 +1100,19 @@ export const PrintableShotPlan: React.FC = () => {
         {/* Mood-board options */}
         {exportSection === 'moodboard' && (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] uppercase font-bold text-slate-500">Board:</span>
+            <span className="text-[10px] uppercase font-bold text-slate-500">{t('export.boardLabel')}</span>
             <select
               value={exportBoard?.id ?? ''}
               onChange={(e) => setExportBoardId(e.target.value || null)}
               className="px-2 py-1.5 bg-slate-800 border border-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
             >
-              {moodBoards.length === 0 && <option value="">No mood boards yet</option>}
+              {moodBoards.length === 0 && <option value="">{t('export.noBoards')}</option>}
               {moodBoards.map((b) => (
                 <option key={b.id} value={b.id}>{b.title}</option>
               ))}
             </select>
             <span className="text-[10px] text-slate-500">
-              Layout, captions and the color palette are edited on the Mood Board tab (Collage view).
+              {t('export.boardHint')}
             </span>
           </div>
         )}
@@ -1119,30 +1121,30 @@ export const PrintableShotPlan: React.FC = () => {
         {exportSection === 'sides' && (
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] uppercase font-bold text-slate-500">Scenes:</span>
-              <button onClick={() => { setSidesSceneIds(null); setSidesDayId(''); }} className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">All</button>
-              <button onClick={() => { setSidesSceneIds([]); setSidesDayId(''); }} className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">None</button>
+              <span className="text-[10px] uppercase font-bold text-slate-500">{t('export.scenesLabel')}</span>
+              <button onClick={() => { setSidesSceneIds(null); setSidesDayId(''); }} className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">{t('search.all')}</button>
+              <button onClick={() => { setSidesSceneIds([]); setSidesDayId(''); }} className="px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 text-slate-200 hover:bg-slate-700">{t('inspector.none')}</button>
               <select
                 value={sidesDayId}
                 onChange={(e) => applySidesDay(e.target.value)}
                 className="px-2 py-1.5 bg-slate-800 border border-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
-                aria-label="Take the scenes scheduled on a shooting day, in shooting order" title="Take the scenes scheduled on a shooting day, in shooting order"
+                aria-label={t('export.fromShootingDayTitle')} title={t('export.fromShootingDayTitle')}
               >
-                <option value="">From shooting day…</option>
+                <option value="">{t('export.fromShootingDay')}</option>
                 {(project.productionDays ?? []).map((day) => (
                   <option key={day.id} value={day.id}>{day.name}{day.date ? ` · ${day.date}` : ''}</option>
                 ))}
               </select>
-              <span className="text-[10px] uppercase font-bold text-slate-500 ml-2">Character:</span>
+              <span className="text-[10px] uppercase font-bold text-slate-500 ml-2">{t('export.characterLabel')}</span>
               <select
                 value={sidesCharacter}
                 onChange={(e) => setSidesCharacter(e.target.value)}
                 className="px-2 py-1.5 bg-slate-800 border border-slate-700 text-slate-200 rounded-lg text-xs font-semibold cursor-pointer"
               >
-                <option value="">Everyone</option>
+                <option value="">{t('export.everyone')}</option>
                 {sidesCharacters.map((name) => <option key={name} value={name}>{name}</option>)}
               </select>
-              <span className="text-[10px] text-slate-500">{sides.scenes.length} scene{sides.scenes.length === 1 ? '' : 's'} in these sides</span>
+              <span className="text-[10px] text-slate-500">{t(sides.scenes.length === 1 ? 'export.sidesScenesOne' : 'export.sidesScenesMany', { count: sides.scenes.length })}</span>
             </div>
             <div className="flex items-center gap-1 flex-wrap max-h-20 overflow-y-auto custom-scrollbar">
               {sceneChunks.map((chunk, index) => {
@@ -1173,8 +1175,8 @@ export const PrintableShotPlan: React.FC = () => {
         {/* Script-report options */}
         {exportSection === 'scriptreports' && (
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] uppercase font-bold text-slate-500">Include:</span>
-            {([['scenes', 'Scene list'], ['characters', 'Characters'], ['locations', 'Locations'], ['elements', 'Elements'], ['dood', 'Day out of days']] as const).map(([key, label]) => (
+            <span className="text-[10px] uppercase font-bold text-slate-500">{t('export.includeLabel')}</span>
+            {([['scenes', 'export.sceneList'], ['characters', 'export.characters'], ['locations', 'export.locations'], ['elements', 'export.elements'], ['dood', 'export.dayOutOfDays']] as const).map(([key, labelKey]) => (
               <label key={key} className="flex items-center gap-1.5 text-[11px] text-slate-300">
                 <input
                   type="checkbox"
@@ -1182,10 +1184,10 @@ export const PrintableShotPlan: React.FC = () => {
                   onChange={(e) => setReportSections((current) => ({ ...current, [key]: e.target.checked }))}
                   className="accent-sky-600"
                 />
-                {label}
+                {t(labelKey)}
               </label>
             ))}
-            <span className="text-[10px] text-slate-500">{reportBreakdown.scenes.length} scenes · {reportCharacterEntries.length} characters · {reportDood.columns.length} shooting days</span>
+            <span className="text-[10px] text-slate-500">{t('export.reportCounts', { scenes: reportBreakdown.scenes.length, characters: reportCharacterEntries.length, days: reportDood.columns.length })}</span>
           </div>
         )}
 
@@ -1193,15 +1195,15 @@ export const PrintableShotPlan: React.FC = () => {
         {exportSection === 'dmx' && (
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-[10px] text-slate-500">
-              {dmxRows.length} patched fixture{dmxRows.length === 1 ? '' : 's'} in this scene · addresses and channel footprints come from each fixture's linked profile.
+              {t(dmxRows.length === 1 ? 'export.dmxCountOne' : 'export.dmxCountMany', { count: dmxRows.length })}
             </span>
           </div>
         )}
 
         {exportPreset === 'client-plan' && <div role="status" className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-muted px-4 py-1.5 text-xs text-ink">
-          <span>Client production plan: private notes, open threads and releases are left out. Changes here are not saved to your folder.</span>
+          <span>{t('export.clientPlanNote')}</span>
           <button type="button" className="rounded border border-line bg-surface px-2 py-0.5 font-medium hover:bg-surface-hover"
-            onClick={() => openExportModal('combined')}>Back to my folder</button>
+            onClick={() => openExportModal('combined')}>{t('export.backToFolder')}</button>
         </div>}
         {folderMode && <PrintPacketOrder key={exportPreset ?? 'saved'} title={project.title} folder={folder} revision={previewRevision}
           onChange={(next, moved) => updateFolder((current) => ({
@@ -1221,15 +1223,15 @@ export const PrintableShotPlan: React.FC = () => {
           </>}</PrintPacketOrder>}
 
         {hasDetail && <div className="flex items-center gap-2 border-b border-line bg-surface px-4 py-1.5 text-ink">
-          <div className="studio-segmented" role="group" aria-label="Document view">
-            <button type="button" aria-pressed={detailSection !== exportSection} onClick={() => setDetailSection(undefined)}>PDF preview</button>
+          <div className="studio-segmented" role="group" aria-label={t('export.documentView')}>
+            <button type="button" aria-pressed={detailSection !== exportSection} onClick={() => setDetailSection(undefined)}>{t('export.pdfPreview')}</button>
             <button type="button" aria-pressed={detailSection === exportSection} onClick={() => setDetailSection(exportSection as PacketSection)}>
-              {exportSection === 'floorplan' ? 'Blueprint controls' : 'On-screen report'}
+              {exportSection === 'floorplan' ? t('export.blueprintControls') : t('export.onScreenReport')}
             </button>
           </div>
         </div>}
         {!folderMode && detailSection !== exportSection && <div className="min-h-0 flex-1 overflow-auto bg-surface">
-          <PrintPageLayout key={exportSection} title={printSectionLabels[exportSection as PacketSection]}
+          <PrintPageLayout key={exportSection} title={t(printSectionLabelKey(exportSection as PacketSection))}
             revision={previewRevision} onPreview={async () => renderPacketPdf([exportSection], await pdfContext())}
             section={exportSection} layouts={folder.pageLayouts} onPageLayout={changePageLayout}>
             {sectionSettings(exportSection)}
@@ -1471,8 +1473,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanZoom(-1)}
-                    title="Zoom out (widen the printed portion)"
-                    aria-label="Zoom out (widen the printed portion)"
+                    title={t('export.zoomOutPrinted')}
+                    aria-label={t('export.zoomOutPrinted')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <Minus className="w-3.5 h-3.5" />
@@ -1483,8 +1485,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanZoom(1)}
-                    title="Zoom in (focus the printed portion)"
-                    aria-label="Zoom in (focus the printed portion)"
+                    title={t('export.zoomInPrinted')}
+                    aria-label={t('export.zoomInPrinted')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1492,8 +1494,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={resetFloorPlanZoom}
-                    title="Reset view to fit the entire scene"
-                    aria-label="Reset view to fit the entire scene"
+                    title={t('export.resetFitScene')}
+                    aria-label={t('export.resetFitScene')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <Maximize2 className="w-3.5 h-3.5" />
@@ -1502,8 +1504,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanPan(-1, 0)}
-                    title="Pan left"
-                    aria-label="Pan left"
+                    title={t('export.panLeft')}
+                    aria-label={t('export.panLeft')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
@@ -1511,8 +1513,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanPan(0, -1)}
-                    title="Pan up"
-                    aria-label="Pan up"
+                    title={t('export.panUp')}
+                    aria-label={t('export.panUp')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -1520,8 +1522,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanPan(0, 1)}
-                    title="Pan down"
-                    aria-label="Pan down"
+                    title={t('export.panDown')}
+                    aria-label={t('export.panDown')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -1529,8 +1531,8 @@ export const PrintableShotPlan: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleFloorPlanPan(1, 0)}
-                    title="Pan right"
-                    aria-label="Pan right"
+                    title={t('export.panRight')}
+                    aria-label={t('export.panRight')}
                     className="p-1 rounded-md hover:bg-slate-200 text-slate-600"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />

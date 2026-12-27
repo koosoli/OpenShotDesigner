@@ -6,8 +6,10 @@ import { importFolderPdf } from '../../utils/pdf/folderPdfAssets';
 import type { PagePlacement } from '../../domain/printing/pagePlacement';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { usePersistentUiState } from '../../utils/usePersistentUiState';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export function useProductionFolder() {
+  const { t } = useLanguage();
   const { project, commitProject } = useFloorPlan();
   const { exportPreset } = useWorkspaceUI();
   // A preset is a working copy: arranging it never rewrites the saved folder.
@@ -34,7 +36,7 @@ export function useProductionFolder() {
     // Convert sequentially to bound peak memory for batches of large Word files.
     for (const file of replaceId ? files.slice(0, 1) : files) {
       try { documents.push(await importFolderPdf(file)); }
-      catch (error) { errors.push(`${file.name}: ${error instanceof Error ? error.message : 'Import failed.'}`); }
+      catch (error) { errors.push(`${file.name}: ${error instanceof Error ? error.message : t('shell.export.importFailed')}`); }
     }
     if (documents.length) updateFolder(current => {
       if (replaceId) return { ...current, pdfs: current.pdfs?.map(pdf => pdf.id === replaceId ? { ...documents[0], id: pdf.id } : pdf) };

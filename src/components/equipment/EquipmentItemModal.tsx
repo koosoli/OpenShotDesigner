@@ -6,6 +6,21 @@ import { fixtureModeLabel, fixtureSpecsLine, gearProfileUpdates } from '../../do
 import type { FixtureProfile, GearBrandOption, GearModelOption } from '../../domain/fixtures';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { BrandOptions, ModelOptions, usesFixtureDatabase } from './GearOptions';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+/** Display labels for equipment categories; stored category values stay English. */
+const CATEGORY_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
+  camera: 'equipment.category.camera',
+  lighting: 'equipment.category.lighting',
+  grip: 'equipment.category.grip',
+  audio: 'equipment.category.audio',
+  power_media: 'equipment.category.power_media',
+  cables: 'equipment.category.cables',
+  props: 'equipment.category.props',
+  expendables: 'equipment.category.expendables',
+  other: 'equipment.category.other',
+};
+
 
 /** The fields of the add / edit equipment item form. */
 export interface EquipmentItemForm {
@@ -45,6 +60,7 @@ export const EquipmentItemModal: React.FC<{
   onClose: () => void;
 }> = ({ fieldId, isLight, sceneLabel, form, setForm, editingItem, availableCameraPackages, brandOptionsFor, modelOptionsFor, profileById, specsIsDerived, onSubmit, onClose }) => {
   const dialogRef = useDialogFocusTrap(true);
+  const { t } = useLanguage();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in">
       <div
@@ -64,7 +80,7 @@ export const EquipmentItemModal: React.FC<{
             </div>
             <div>
               <h3 id={`${fieldId}-add-equipment-title`} className="text-sm font-black text-slate-950 dark:text-slate-100">
-                {editingItem ? 'Edit Production Equipment' : 'Add Production Equipment'}
+                {editingItem ? t('equipment.editProductionEquipment') : t('equipment.addProductionEquipment')}
               </h3>
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                 {sceneLabel}
@@ -73,8 +89,8 @@ export const EquipmentItemModal: React.FC<{
           </div>
           <button
             onClick={() => onClose()}
-            title="Close"
-            aria-label="Close"
+            title={t('common.close')}
+            aria-label={t('common.close')}
             className="p-1 text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white rounded-lg transition-colors"
           >
             <X className="w-4 h-4" />
@@ -86,7 +102,7 @@ export const EquipmentItemModal: React.FC<{
           {!editingItem && availableCameraPackages.length > 0 && (
             <div className={`p-2.5 rounded-xl border bg-sky-50 dark:bg-sky-500/10 border-sky-300 dark:border-sky-500/30`}>
               <label htmlFor={`${fieldId}-destination-package-optional`} className="block text-[11px] font-black uppercase tracking-wider text-sky-950 dark:text-sky-400 mb-1">
-                📦 Destination Package (Optional)
+                {t('equipment.destinationPackage')}
               </label>
               <select id={`${fieldId}-destination-package-optional`}
                 value={form.targetPackageId || ''}
@@ -96,11 +112,11 @@ export const EquipmentItemModal: React.FC<{
                 }`}
               >
                 <option value="" className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                  -- Standalone Item (Not in package) --
+                  {t('equipment.standaloneItem')}
                 </option>
                 {availableCameraPackages.map((pkg) => (
                   <option key={pkg.id} value={pkg.id} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                    Attach directly inside {pkg.name} (Camera Kit)
+                    {t('equipment.attachInsideNamed', { name: pkg.name })}
                   </option>
                 ))}
               </select>
@@ -110,7 +126,7 @@ export const EquipmentItemModal: React.FC<{
           {/* Category Rubric */}
           <div>
             <label htmlFor={`${fieldId}-department-category-rubric`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-              Department / Category Rubric
+              {t('equipment.departmentCategoryRubric')}
             </label>
             <select id={`${fieldId}-department-category-rubric`}
               value={form.category}
@@ -139,7 +155,7 @@ export const EquipmentItemModal: React.FC<{
             >
               {EQUIPMENT_CATEGORIES.map((cat) => (
                 <option key={cat.key} value={cat.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
-                  {cat.label}
+                  {t(CATEGORY_LABEL_KEYS[cat.key])}
                 </option>
               ))}
             </select>
@@ -150,12 +166,12 @@ export const EquipmentItemModal: React.FC<{
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-950 dark:text-slate-300">
-                  Brand Template
+                  {t('equipment.brandTemplate')}
                 </span>
-                <span className="text-[10px] font-bold opacity-70">Dropdown</span>
+                <span className="text-[10px] font-bold opacity-70">{t('equipment.dropdown')}</span>
               </div>
               <select
-                aria-label="Brand Template"
+                aria-label={t('equipment.brandTemplate')}
                 value={form.brand}
                 onChange={(e) => {
                   const newBrand = e.target.value;
@@ -178,7 +194,7 @@ export const EquipmentItemModal: React.FC<{
                   'bg-raised text-ink border-line-strong'
                 }`}
               >
-                <option value="" className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">-- Custom Brand --</option>
+                <option value="" className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">{t('equipment.customBrand')}</option>
                 <BrandOptions options={brandOptionsFor(form.category)} />
               </select>
             </div>
@@ -186,12 +202,12 @@ export const EquipmentItemModal: React.FC<{
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-950 dark:text-slate-300">
-                  Model Template
+                  {t('equipment.modelTemplate')}
                 </span>
-                <span className="text-[10px] font-bold opacity-70">Dropdown</span>
+                <span className="text-[10px] font-bold opacity-70">{t('equipment.dropdown')}</span>
               </div>
               <select
-                aria-label="Model Template"
+                aria-label={t('equipment.modelTemplate')}
                 value={form.model}
                 onChange={(e) => {
                   const newModel = e.target.value;
@@ -217,7 +233,7 @@ export const EquipmentItemModal: React.FC<{
                   'bg-raised text-ink border-line-strong'
                 }`}
               >
-                <option value="" className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">-- Custom Model --</option>
+                <option value="" className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">{t('equipment.customModel')}</option>
                 <ModelOptions options={modelOptionsFor(form.category, form.brand)} />
               </select>
             </div>
@@ -230,7 +246,7 @@ export const EquipmentItemModal: React.FC<{
               if (!usesFixtureDatabase(form.category)) return null;
               return (
                 <p className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 -mt-1">
-                  Models marked ◆ come from the fixture database and bring DMX modes, wattage and weight with them.
+                  {t('equipment.fixtureDatabaseHint')}
                 </p>
               );
             }
@@ -239,7 +255,7 @@ export const EquipmentItemModal: React.FC<{
               <div className={`p-2.5 rounded-xl border bg-violet-50 dark:bg-violet-500/10 border-violet-300 dark:border-violet-500/30`}>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-[11px] font-black uppercase tracking-wider text-violet-950 dark:text-violet-300">
-                    ◆ Fixture database
+                    {t('equipment.fixtureDatabase')}
                   </span>
                   <button
                     type="button"
@@ -253,16 +269,16 @@ export const EquipmentItemModal: React.FC<{
                     }
                     className="text-[10px] font-bold underline opacity-70 hover:opacity-100"
                   >
-                    Unlink
+                    {t('equipment.unlink')}
                   </button>
                 </div>
                 <p className="text-[11px] font-bold text-slate-950 dark:text-slate-100">
-                  {profile.manufacturer} {profile.model}
+                  {profile.manufacturer === 'Generic' ? t('opsTech.genericManufacturer') : profile.manufacturer} {profile.model}
                 </p>
                 {profile.modes.length > 0 ? (
                   <>
                     <label htmlFor={`${fieldId}-dmx-personality`} className="block text-[10px] font-black uppercase tracking-wider mt-2 mb-1 text-slate-950 dark:text-slate-300">
-                      DMX Personality
+                      {t('equipment.dmxPersonality')}
                     </label>
                     <select
                       id={`${fieldId}-dmx-personality`}
@@ -295,11 +311,11 @@ export const EquipmentItemModal: React.FC<{
                   </>
                 ) : (
                   <p className="mt-1 text-[10px] font-semibold text-slate-600 dark:text-slate-400">
-                    No DMX modes listed for this fixture.
+                    {t('equipment.noDmxModes')}
                   </p>
                 )}
                 <p className="mt-1.5 text-[10px] font-mono text-slate-600 dark:text-slate-400">
-                  {fixtureSpecsLine(profile, mode?.id) || 'No measured data'}
+                  {fixtureSpecsLine(profile, mode?.id).replace('No DMX modes listed', t('opsTech.equipment.noDmxModesListed')) || t('equipment.noMeasuredData')}
                 </p>
               </div>
             );
@@ -309,12 +325,12 @@ export const EquipmentItemModal: React.FC<{
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <label htmlFor={`${fieldId}-item-name`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-                Item Name *
+                {t('equipment.itemName')}
               </label>
               <input id={`${fieldId}-item-name`}
                 type="text"
                 required
-                placeholder="e.g. Camera A Package, ARRI SkyPanel S60-C, Sony FX6"
+                placeholder={t('equipment.itemNamePlaceholder')}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className={`w-full p-2 text-xs rounded-lg border font-black focus:ring-2 focus:ring-sky-500 ${
@@ -324,7 +340,7 @@ export const EquipmentItemModal: React.FC<{
             </div>
             <div>
               <label htmlFor={`${fieldId}-quantity`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-                Quantity
+                {t('equipment.quantity')}
               </label>
               <input id={`${fieldId}-quantity`}
                 type="number"
@@ -344,11 +360,11 @@ export const EquipmentItemModal: React.FC<{
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label htmlFor={`${fieldId}-brand-manufacturer`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-                Brand / Manufacturer
+                {t('equipment.brandManufacturer')}
               </label>
               <input id={`${fieldId}-brand-manufacturer`}
                 type="text"
-                placeholder="e.g. ARRI, Aputure, Nanlite"
+                placeholder={t('equipment.brandPlaceholderItem')}
                 value={form.brand}
                 onChange={(e) => setForm({ ...form, brand: e.target.value })}
                 className={`w-full p-2 text-xs rounded-lg border font-bold focus:ring-2 focus:ring-sky-500 ${
@@ -358,11 +374,11 @@ export const EquipmentItemModal: React.FC<{
             </div>
             <div>
               <label htmlFor={`${fieldId}-model-variant`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-                Model / Variant
+                {t('equipment.modelVariant')}
               </label>
               <input id={`${fieldId}-model-variant`}
                 type="text"
-                placeholder="e.g. SkyPanel S60-C, LS 600d Pro"
+                placeholder={t('equipment.modelPlaceholderItem')}
                 value={form.model}
                 onChange={(e) => setForm({ ...form, model: e.target.value })}
                 className={`w-full p-2 text-xs rounded-lg border font-mono font-bold text-[11px] focus:ring-2 focus:ring-sky-500 ${
@@ -375,11 +391,11 @@ export const EquipmentItemModal: React.FC<{
           {/* Role / Function */}
           <div>
             <label htmlFor={`${fieldId}-production-role-function`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-              Production Role / Function
+              {t('equipment.productionRoleFunction')}
             </label>
             <input id={`${fieldId}-production-role-function`}
               type="text"
-              placeholder="e.g. Key Light, Backlight / Rim, A-Cam Main, Overhead Boom"
+              placeholder={t('equipment.rolePlaceholderItem')}
               value={form.roleOrFunction}
               onChange={(e) => setForm({ ...form, roleOrFunction: e.target.value })}
               className={`w-full p-2 text-xs rounded-lg border font-bold focus:ring-2 focus:ring-sky-500 ${
@@ -391,11 +407,11 @@ export const EquipmentItemModal: React.FC<{
           {/* Technical Specs & Notes */}
           <div>
             <label htmlFor={`${fieldId}-technical-specs-notes`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
-              Technical Specs & Notes
+              {t('equipment.technicalSpecsNotes')}
             </label>
             <textarea id={`${fieldId}-technical-specs-notes`}
               rows={2}
-              placeholder="e.g. 5600K · 100% · Barn Doors, V-Lock mount, 12G 4K60p rated"
+              placeholder={t('equipment.specsPlaceholderItem')}
               value={form.specs}
               onChange={(e) => setForm({ ...form, specs: e.target.value })}
               className={`w-full p-2 text-xs rounded-lg border font-medium focus:ring-2 focus:ring-sky-500 custom-scrollbar ${
@@ -413,14 +429,14 @@ export const EquipmentItemModal: React.FC<{
                 'border-line-strong hover:bg-surface-hover text-ink'
               }`}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
             <button
               type="submit"
               className="px-4 py-1.5 text-xs font-black rounded-lg bg-accent hover:bg-accent-hover text-white shadow-md flex items-center gap-1"
             >
               <Check className="w-3.5 h-3.5" />
-              <span>{editingItem ? 'Save Changes' : form.targetPackageId ? 'Attach to Package' : 'Add Item'}</span>
+              <span>{editingItem ? t('equipment.saveChanges') : form.targetPackageId ? t('equipment.attachToPackage') : t('equipment.addItem')}</span>
             </button>
           </div>
         </form>

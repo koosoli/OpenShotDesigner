@@ -12,6 +12,7 @@ import {
   FlowNode,
 } from '../../domain/cable/signalFlow';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface SignalFlowNode extends FlowNode {
   kind: 'element' | 'label';
@@ -31,6 +32,7 @@ const LABEL_PREFIX = 'label:';
 export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
   const { activeSetup, selectElement } = useFloorPlan();
   const { theme } = useWorkspaceUI();
+  const { t } = useLanguage();
   const isLight = theme === 'light';
 
   const cables = useMemo(
@@ -64,7 +66,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
       }
       const key = `${LABEL_PREFIX}${label}`;
       if (!nodeMap.has(key)) {
-        nodeMap.set(key, { id: key, label: label || 'Unnamed endpoint', kind: 'label' });
+        nodeMap.set(key, { id: key, label: label || t('equipment.unnamedEndpoint'), kind: 'label' });
       }
       return key;
     };
@@ -86,7 +88,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
     });
 
     return { nodes: Array.from(nodeMap.values()), edges: builtEdges };
-  }, [activeSetup.elements, cables]);
+  }, [activeSetup.elements, cables, t]);
 
   // Nodes that have at least one outgoing edge (candidate signal sources).
   const outgoingNodeIds = useMemo(() => new Set(edges.map((e) => e.fromId)), [edges]);
@@ -181,12 +183,12 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
   const typeBadge = (node: SignalFlowNode): { text: string; className: string } => {
     if (node.kind === 'label') {
       return {
-        text: 'Endpoint',
+        text: t('equipment.endpointBadge'),
         className: 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-400',
       };
     }
     return {
-      text: node.elementType || 'Element',
+      text: node.elementType || t('equipment.elementBadge'),
       className: 'bg-sky-500/15 text-sky-700 dark:text-sky-400',
     };
   };
@@ -208,16 +210,16 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
               <Workflow className="w-4 h-4" />
             </div>
             <div>
-              <h3 id="signal-flow-title" className="text-sm font-black">Signal Flow</h3>
+              <h3 id="signal-flow-title" className="text-sm font-black">{t('equipment.signalFlow')}</h3>
               <p className={`text-[11px] font-semibold ${subtleText}`}>
-                {cables.length} cable{cables.length === 1 ? '' : 's'} · {nodes.length} node{nodes.length === 1 ? '' : 's'} · {effectiveSourceIds.length} source{effectiveSourceIds.length === 1 ? '' : 's'}
+                {[t(cables.length === 1 ? 'equipment.cablesOne' : 'equipment.cablesMany', { count: cables.length }), t(nodes.length === 1 ? 'equipment.nodesOne' : 'equipment.nodesMany', { count: nodes.length }), t(effectiveSourceIds.length === 1 ? 'equipment.sourcesOne' : 'equipment.sourcesMany', { count: effectiveSourceIds.length })].join(' · ')}
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            title="Close signal flow view"
-            aria-label="Close signal flow view"
+            title={t('equipment.closeSignalFlow')}
+            aria-label={t('equipment.closeSignalFlow')}
             className={`min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg transition-colors ${
               'hover:bg-surface-muted text-ink-muted'
             }`}
@@ -230,17 +232,16 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
           /* Empty state */
           <div className="flex-1 flex flex-col items-center justify-center gap-3 p-10 text-center">
             <Cable className={`w-12 h-12 opacity-40 text-ink-subtle`} />
-            <p className="text-sm font-black">No cables yet</p>
+            <p className="text-sm font-black">{t('equipment.noCablesYet')}</p>
             <p className={`text-xs font-semibold max-w-sm ${subtleText}`}>
-              Draw cable runs on the floor plan (with “from” / “to” endpoints) to see the
-              signal path from sources through to sinks here.
+              {t('equipment.noCablesHint')}
             </p>
           </div>
         ) : (
           <>
             {/* Source override row */}
             <div className={`flex items-center gap-1.5 flex-wrap px-4 py-2.5 border-b border-line`}>
-              <span className="text-[10px] font-black uppercase tracking-wider mr-1">Sources</span>
+              <span className="text-[10px] font-black uppercase tracking-wider mr-1">{t('equipment.sources')}</span>
               {nodes.filter((n) => outgoingNodeIds.has(n.id)).map((node) => {
                 const checked = manualSourceIds ? manualSourceIds.has(node.id) : autoSourceIds.includes(node.id);
                 return (
@@ -249,7 +250,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
                     onClick={() => toggleSource(node.id)}
                     role="checkbox"
                     aria-checked={checked}
-                    title={`${checked ? 'Remove' : 'Add'} “${node.label}” as a flow source`}
+                    title={t(checked ? 'equipment.removeAsSource' : 'equipment.addAsSource', { name: node.label })}
                     className={`min-h-[36px] px-2.5 rounded-lg border text-[11px] font-bold flex items-center gap-1.5 transition-colors ${
                       checked
                         ? 'bg-emerald-500 text-white border-emerald-500'
@@ -272,14 +273,14 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
               {manualSourceIds && (
                 <button
                   onClick={() => setManualSourceIds(null)}
-                  title="Reset to automatically detected sources"
+                  title={t('equipment.resetSourcesTitle')}
                   className={`min-h-[36px] px-2.5 rounded-lg border text-[11px] font-bold transition-colors ${
                     isLight
                       ? 'border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-600'
                       : 'border-slate-700 bg-slate-950 hover:bg-slate-800 text-slate-400'
                   }`}
                 >
-                  Auto
+                  {t('equipment.auto')}
                 </button>
               )}
             </div>
@@ -292,8 +293,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-warn" />
                 <div className="flex flex-col gap-1">
                   <span>
-                    {cycleLabels.length} signal loop{cycleLabels.length === 1 ? '' : 's'} detected —
-                    layered order below is approximate for these paths.
+                    {t(cycleLabels.length === 1 ? 'equipment.signalLoopsOne' : 'equipment.signalLoopsMany', { count: cycleLabels.length })}
                   </span>
                   {cycleLabels.map((label, i) => (
                     <span key={i} className="font-mono font-semibold opacity-90 break-all">
@@ -311,7 +311,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
                   <React.Fragment key={depth}>
                     <div className="flex flex-col gap-2 min-w-[150px]">
                       <span className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
-                        {depth === 0 ? 'Sources' : `Depth ${depth}`}
+                        {depth === 0 ? t('equipment.sources') : t('equipment.depth', { depth })}
                       </span>
                       {entries.map((entry) => {
                         const node = nodeById.get(entry.id);
@@ -325,8 +325,8 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
                             }}
                             title={
                               node.kind === 'element'
-                                ? `Select “${node.label}” on the floor plan`
-                                : `Label-only endpoint “${node.label}”`
+                                ? t('equipment.selectOnPlan', { name: node.label })
+                                : t('equipment.labelOnlyEndpoint', { name: node.label })
                             }
                             className={`text-left p-2.5 rounded-xl border flex flex-col gap-1 transition-shadow hover:shadow-md ${cardBorder}`}
                           >
@@ -369,7 +369,7 @@ export const SignalFlowView: React.FC<SignalFlowViewProps> = ({ onClose }) => {
                   'bg-slate-50 dark:bg-slate-950/60 border-line-strong'
                 }`}>
                   <span className={`text-[10px] font-black uppercase tracking-wider ${subtleText}`}>
-                    Not reachable from selected sources ({unreachableNodes.length})
+                    {t('equipment.notReachable', { count: unreachableNodes.length })}
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {unreachableNodes.map((entry) => {

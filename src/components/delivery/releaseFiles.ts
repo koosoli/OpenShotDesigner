@@ -2,17 +2,18 @@
 import { releaseFileExtension, releaseFileType } from '../../domain/client/release';
 import { downloadBlob, safeFileName } from '../../utils/download';
 import { assetImageStore } from '../../utils/assetImages';
+import { detectLanguage, translate } from '../../i18n/dictionary';
 
 export const storeReleaseFile = async (file: File): Promise<string> => {
   const type = releaseFileType(file);
-  if (!type) throw new Error('Choose a PDF or an image (JPEG, PNG, WebP or HEIC).');
+  if (!type) throw new Error(translate(detectLanguage(), 'delivery.chooseFileType'));
   const blob = file.type === type ? file : file.slice(0, file.size, type);
   return (await assetImageStore.put(blob, { source: 'release' })).id;
 };
 
 const load = async (assetId: string): Promise<Blob> => {
   const blob = await assetImageStore.get(assetId);
-  if (!blob) throw new Error('This file is not available on this device. Attach the original again.');
+  if (!blob) throw new Error(translate(detectLanguage(), 'delivery.fileUnavailable'));
   return blob;
 };
 
