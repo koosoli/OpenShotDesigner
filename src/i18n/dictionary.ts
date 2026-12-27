@@ -26,9 +26,7 @@ export const detectLanguage = (): AppLanguage => {
   try {
     const stored = localStorage.getItem(LANG_KEY);
     if (stored === 'zh' || stored === 'de' || stored === 'en') return stored;
-    const browser = navigator.language.toLowerCase();
-    if (browser.startsWith('zh')) return 'zh';
-    return browser.startsWith('de') ? 'de' : 'en';
+    return 'en';
   } catch {
     return 'en';
   }

@@ -64,12 +64,14 @@ describe('i18n dictionary', () => {
     expect(translate('en', 'top.sceneSetups')).toContain('{count}');
   });
 
-  it('detects Chinese from the browser and honours a stored choice', () => {
+  it('defaults to English regardless of browser language and honours a stored choice', () => {
     vi.spyOn(window.navigator, 'language', 'get').mockReturnValue('zh-CN');
-    expect(detectLanguage()).toBe('zh');
+    expect(detectLanguage()).toBe('en');
     localStorage.setItem('openshotdesigner_lang', 'en');
     expect(detectLanguage()).toBe('en');
     localStorage.setItem('openshotdesigner_lang', 'zh');
     expect(detectLanguage()).toBe('zh');
+    localStorage.setItem('openshotdesigner_lang', 'de');
+    expect(detectLanguage()).toBe('de');
   });
 });

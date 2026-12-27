@@ -4,6 +4,21 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.29.0] - 2026-12-27
+
+### Added
+
+- Simplified Chinese interface translations and a language switcher on the
+  project library and toolbar. English remains the default; a selected
+  language is remembered locally. German remains partially translated.
+- Simplified Chinese README and documentation alongside the existing originals.
+
+### Notes
+
+- Interface language is independent of document and paperwork language.
+  Existing project data and machine-readable export headers are unchanged.
+- No dependencies or persistent project schema changes were added.
+
 ## [1.28.0] - 2026-12-24
 
 ### Added
