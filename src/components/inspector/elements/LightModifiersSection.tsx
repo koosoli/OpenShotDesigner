@@ -15,6 +15,8 @@ import {
 } from '../../../domain/lighting';
 import { convertLength } from '../../../domain/units';
 import { RubricSection } from '../shared/InspectorPrimitives';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import { photometricWarning } from '../../../i18n/catalogDisplay';
 
 interface LightModifiersSectionProps {
   light: LightElement;
@@ -27,6 +29,7 @@ const positiveOrUndefined = (value: string): number | undefined => {
 };
 
 export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ light, isLight }) => {
+  const { t, lang } = useLanguage();
   const { activeSetup, displaySettings, updateElement } = useFloorPlan();
   const [newKind, setNewKind] = useState<LightModifierKind>('softbox');
   const [referenceUnit, setReferenceUnit] = useState<'lux' | 'fc'>('lux');
@@ -62,11 +65,11 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
     <>
       <RubricSection
             persistKey="lightmodifierssection.modifiers-accessories"
-        title="Modifiers & Accessories"
+        title={t('inspector.modifiersAccessories')}
         icon={<WandSparkles className="w-3.5 h-3.5 text-violet-500" />}
         badge={modifiers.filter((modifier) => modifier.enabled).length > 0 ? (
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-violet-500/10 text-violet-500 font-bold">
-            {modifiers.filter((modifier) => modifier.enabled).length} active
+            {t('inspector.countActive', { count: modifiers.filter((modifier) => modifier.enabled).length })}
           </span>
         ) : undefined}
         defaultOpen={false}
@@ -94,15 +97,15 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
             }}
             className="min-w-[72px] rounded-lg bg-accent hover:bg-accent-hover text-white text-[10px] font-bold flex items-center justify-center gap-1"
           >
-            <Plus className="w-3 h-3" /> Add
+            <Plus className="w-3 h-3" /> {t('inspector.add')}
           </button>
         </div>
 
         {modifiers.length === 0 ? (
-          <p className="text-[10px] opacity-60 leading-relaxed">Add the real accessory stack. Each enabled item adds an Asset Library badge to the fixture symbol.</p>
+          <p className="text-[10px] opacity-60 leading-relaxed">{t('inspector.addTheRealAccessoryStackEachEnabled')}</p>
         ) : modifiers.map((modifier) => {
           const definition = getLightModifierDefinition(modifier.kind);
-          const label = definition?.label ?? modifier.label ?? `Unknown modifier (${modifier.kind})`;
+          const label = definition?.label ?? modifier.label ?? t('inspector.unknownModifierKind', { kind: modifier.kind });
           return (
             <div key={modifier.id} className={`rounded-lg border p-2 space-y-2 border-line bg-surface-sunken`}>
               <div className="flex items-center gap-2">
@@ -110,18 +113,18 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
                   type="checkbox"
                   checked={modifier.enabled}
                   onChange={(event) => patchModifier(modifier.id, { enabled: event.target.checked })}
-                  aria-label={`Enable ${label}`}
+                  aria-label={t('inspector.enableLabel', { label })}
                 />
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold">{label}</div>
                   <div className="text-[10px] opacity-55">
-                    {definition?.description ?? 'Kept without inferred optical properties.'}
+                    {definition?.description ?? t('inspector.keptWithoutInferredOpticalProperties')}
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => updateElement(light.id, { modifiers: modifiers.filter((candidate) => candidate.id !== modifier.id) })}
-                  aria-label={`Remove ${label}`}
+                  aria-label={t('inspector.removeLabel', { label })}
                   className="p-1 rounded text-rose-500 hover:bg-rose-500/10"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -129,18 +132,18 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[10px] opacity-70">
-                  Effective beam angle (°)
+                  {t('inspector.effectiveBeamAngle')}
                   <input
-                    type="number" min={1} max={360} placeholder="Unknown"
+                    type="number" min={1} max={360} placeholder={t('inspector.unknown')}
                     value={modifier.beamAngleDeg ?? ''}
                     onChange={(event) => patchModifier(modifier.id, { beamAngleDeg: positiveOrUndefined(event.target.value) })}
                     className={fieldClass}
                   />
                 </label>
                 <label className="text-[10px] opacity-70">
-                  Transmission (%)
+                  {t('inspector.transmission')}
                   <input
-                    type="number" min={0.1} max={100} placeholder="Unknown"
+                    type="number" min={0.1} max={100} placeholder={t('inspector.unknown')}
                     value={modifier.transmissionPercent ?? ''}
                     onChange={(event) => patchModifier(modifier.id, { transmissionPercent: positiveOrUndefined(event.target.value) })}
                     className={fieldClass}
@@ -149,29 +152,29 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
               </div>
               {modifier.kind === 'gel' && (
                 <label className="text-[10px] opacity-70 flex items-center justify-between gap-2">
-                  Gel colour
+                  {t('inspector.gelColour')}
                   <input type="color" value={modifier.colorHex ?? '#ff8a00'} onChange={(event) => patchModifier(modifier.id, { colorHex: event.target.value })} />
                 </label>
               )}
             </div>
           );
         })}
-        <p className="text-[10px] opacity-55 leading-relaxed">Beam angle and transmission stay unknown until you enter sourced values. The app does not guess them from the modifier name.</p>
+        <p className="text-[10px] opacity-55 leading-relaxed">{t('inspector.beamAngleAndTransmissionStayUnknownUntil')}</p>
       </RubricSection>
 
       <RubricSection
             persistKey="lightmodifierssection.photometric-calculator"
-        title="Photometric Calculator"
+        title={t('inspector.photometricCalculator')}
         icon={<Gauge className="w-3.5 h-3.5 text-cyan-500" />}
-        badge={reference ? <span className="text-[10px] font-mono text-cyan-500 font-bold">SOURCE SET</span> : undefined}
+        badge={reference ? <span className="text-[10px] font-mono text-cyan-500 font-bold">{t('inspector.sourceSET')}</span> : undefined}
         defaultOpen={false}
         isLight={isLight}
       >
         <div className="grid grid-cols-[1fr_auto] gap-1.5">
           <label className="text-[10px] opacity-70">
-            Reference illuminance
+            {t('inspector.referenceIlluminance')}
             <input
-              type="number" min={0} placeholder="Required"
+              type="number" min={0} placeholder={t('inspector.required')}
               value={reference ? (referenceUnit === 'lux' ? reference.illuminanceLux : Number(luxToFootCandles(reference.illuminanceLux).toFixed(2))) : ''}
               onChange={(event) => {
                 const value = positiveOrUndefined(event.target.value);
@@ -181,7 +184,7 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
             />
           </label>
           <label className="text-[10px] opacity-70">
-            Unit
+            {t('inspector.unit')}
             <select value={referenceUnit} onChange={(event) => setReferenceUnit(event.target.value as 'lux' | 'fc')} className={fieldClass}>
               <option value="lux">lux</option><option value="fc">fc</option>
             </select>
@@ -189,9 +192,9 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
         </div>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[10px] opacity-70">
-            Reference distance ({planUnit})
+            {t('inspector.referenceDistanceUnit', { unit: planUnit })}
             <input
-              type="number" min={0} step="0.1" placeholder="Required"
+              type="number" min={0} step="0.1" placeholder={t('inspector.required')}
               value={reference ? Number(convertLength(reference.distanceMm, 'mm', planUnit).toFixed(2)) : ''}
               onChange={(event) => {
                 const value = positiveOrUndefined(event.target.value);
@@ -201,7 +204,7 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
             />
           </label>
           <label className="text-[10px] opacity-70">
-            Reference dimmer (%)
+            {t('inspector.referenceDimmer')}
             <input
               type="number" min={1} max={100}
               value={reference?.referenceIntensityPercent ?? 100}
@@ -211,41 +214,41 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
           </label>
         </div>
         <label className="text-[10px] opacity-70 block">
-          Reference includes
+          {t('inspector.referenceIncludes')}
           <select value={reference?.modifierBasis ?? 'current_modifier_stack'} onChange={(event) => patchReference({ modifierBasis: event.target.value as LightPhotometricReference['modifierBasis'] })} className={fieldClass}>
-            <option value="current_modifier_stack">Current modifier stack</option>
-            <option value="bare_fixture">Bare fixture (apply entered transmission)</option>
+            <option value="current_modifier_stack">{t('inspector.currentModifierStack')}</option>
+            <option value="bare_fixture">{t('inspector.bareFixtureApplyEnteredTransmission')}</option>
           </select>
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[10px] opacity-70">
-            Source type
+            {t('inspector.sourceType')}
             <select value={reference?.sourceKind ?? 'manual'} onChange={(event) => patchReference({ sourceKind: event.target.value as LightPhotometricReference['sourceKind'] })} className={fieldClass}>
-              <option value="manual">Manual</option><option value="manufacturer">Manufacturer</option><option value="measured">Measured</option>
+              <option value="manual">{t('inspector.manual')}</option><option value="manufacturer">{t('inspector.manufacturer')}</option><option value="measured">{t('inspector.measured')}</option>
             </select>
           </label>
           <label className="text-[10px] opacity-70">
-            Source / test label
-            <input value={reference?.sourceLabel ?? ''} placeholder="Optional" onChange={(event) => patchReference({ sourceLabel: event.target.value || undefined })} className={fieldClass} />
+            {t('inspector.sourceTestLabel')}
+            <input value={reference?.sourceLabel ?? ''} placeholder={t('inspector.optional')} onChange={(event) => patchReference({ sourceLabel: event.target.value || undefined })} className={fieldClass} />
           </label>
         </div>
         <label className="text-[10px] opacity-70 block">
-          Source URL
-          <input type="url" value={reference?.sourceUrl ?? ''} placeholder="Optional" onChange={(event) => patchReference({ sourceUrl: event.target.value || undefined })} className={fieldClass} />
+          {t('inspector.sourceURL')}
+          <input type="url" value={reference?.sourceUrl ?? ''} placeholder={t('inspector.optional')} onChange={(event) => patchReference({ sourceUrl: event.target.value || undefined })} className={fieldClass} />
         </label>
 
         <div className={`rounded-lg border p-2.5 space-y-1 border-cyan-200 dark:border-cyan-900 bg-cyan-50 dark:bg-cyan-950/30`}>
           <div className="flex items-end gap-2">
             <label className="text-[10px] opacity-70 flex-1">
-              Calculate at ({planUnit})
+              {t('inspector.calculateAtUnit', { unit: planUnit })}
               <input type="number" min={0.1} step="0.1" value={targetDistance} onChange={(event) => setTargetDistance(positiveOrUndefined(event.target.value) ?? 1)} className={fieldClass} />
             </label>
             <div className="text-right pb-1">
-              <div className="text-sm font-black text-cyan-700 dark:text-cyan-400">{calculation.lux === null ? 'Unknown' : `${Math.round(calculation.lux)} lux`}</div>
+              <div className="text-sm font-black text-cyan-700 dark:text-cyan-400">{calculation.lux === null ? t('inspector.unknown') : `${Math.round(calculation.lux)} lux`}</div>
               {calculation.footCandles !== null && <div className="text-[10px] font-mono opacity-65">{calculation.footCandles.toFixed(1)} fc</div>}
             </div>
           </div>
-          {calculation.warnings.map((warning) => <p key={warning} className="text-[10px] opacity-60">{warning}</p>)}
+          {calculation.warnings.map((warning) => <p key={warning} className="text-[10px] opacity-60">{photometricWarning(t, lang, warning)}</p>)}
         </div>
 
         <button
@@ -256,12 +259,12 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
             !reference ? 'opacity-40 cursor-not-allowed' : light.photometricOverlayVisible ? 'bg-cyan-700 text-white border-cyan-500' : 'bg-field border-line-strong'
           }`}
         >
-          {light.photometricOverlayVisible ? 'Hide cone photometric labels' : 'Show photometric labels in light cone'}
+          {light.photometricOverlayVisible ? t('inspector.hideConePhotometricLabels') : t('inspector.showPhotometricLabelsInLightCone')}
         </button>
         {light.photometricOverlayVisible && (!displaySettings.showLightBeams || light.beamVisible === false) && (
-          <p className="text-[10px] text-warn">Turn on Light beams (and this fixture’s beam) to see the labels.</p>
+          <p className="text-[10px] text-warn">{t('inspector.turnOnLightBeamsAndThisFixture')}</p>
         )}
-        <p className="text-[10px] opacity-55 leading-relaxed">Planning estimate only. Inverse-square calculations and linear dimmer scaling do not replace manufacturer data or an on-set light meter.</p>
+        <p className="text-[10px] opacity-55 leading-relaxed">{t('inspector.planningEstimateOnlyInverseSquareCalculationsAnd')}</p>
       </RubricSection>
     </>
   );

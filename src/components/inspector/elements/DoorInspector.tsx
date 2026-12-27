@@ -15,6 +15,7 @@ import type { DoorElement } from '../../../types';
 import { DoorClosed, FlipHorizontal, SquareSplitHorizontal } from 'lucide-react';
 import { RubricSection } from '../shared/InspectorPrimitives';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface DoorInspectorProps {
   door: DoorElement;
@@ -22,19 +23,20 @@ interface DoorInspectorProps {
 }
 
 export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { updateElement } = useFloorPlan();
   return (
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="doorinspector.door-dimensions-swing"
-        title="Door Dimensions & Swing"
+        title={t('inspector.doorDimensionsSwing')}
         icon={<DoorClosed className="w-3.5 h-3.5 text-warn" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-door-width-px`} className="opacity-60 block mb-1">Door Width (px)</label>
+          <label htmlFor={`${fieldId}-door-width-px`} className="opacity-60 block mb-1">{t('inspector.doorWidthPx')}</label>
           <input id={`${fieldId}-door-width-px`}
             type="number"
             min={30}
@@ -48,7 +50,7 @@ export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) =
         </div>
 
         <div>
-          <span id={`${fieldId}-door-swing-angle-group`} className="opacity-60 block mb-1">Door Swing Angle</span>
+          <span id={`${fieldId}-door-swing-angle-group`} className="opacity-60 block mb-1">{t('inspector.doorSwingAngle')}</span>
           <div role="group" aria-labelledby={`${fieldId}-door-swing-angle-group`} className="grid grid-cols-3 gap-1.5">
             {[45, 90, 180].map((deg) => (
               <button
@@ -74,7 +76,7 @@ export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) =
             }`}
           >
             <FlipHorizontal className="w-3.5 h-3.5 text-warn" />
-            <span>{door.swingDirection === 'left' ? 'Left Hinge' : 'Right Hinge'}</span>
+            <span>{door.swingDirection === 'left' ? t('inspector.leftHinge') : t('inspector.rightHinge')}</span>
           </button>
           <button
             onClick={() => updateElement(door.id, { isOpen: !door.isOpen })}
@@ -83,7 +85,7 @@ export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) =
             }`}
           >
             <SquareSplitHorizontal className="w-3.5 h-3.5 text-warn" />
-            <span>{door.isOpen ? 'Door Open' : 'Door Closed'}</span>
+            <span>{door.isOpen ? t('inspector.doorOpen') : t('inspector.doorClosed')}</span>
           </button>
         </div>
       </RubricSection>

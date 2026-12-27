@@ -21,6 +21,7 @@ import { PillToggle, RubricSection } from '../shared/InspectorPrimitives';
 import { MessageSquarePlus, MoveUpRight, StickyNote, Trash2 } from 'lucide-react';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
 import { annotationsForTarget, stripAnnotationsTargeting } from '../../../domain/plan/annotations';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface AnnotationInspectorProps {
   ann: AnnotationElement;
@@ -28,6 +29,7 @@ interface AnnotationInspectorProps {
 }
 
 export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { activeSetup, updateElement, selectElement } = useFloorPlan();
   const inputClass = `w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`;
@@ -47,7 +49,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
   return (
     <div className="space-y-3 pt-1">
       <RubricSection
-        title="Linked Element"
+        title={t('inspector.linkedElement')}
         icon={<MoveUpRight className="w-3.5 h-3.5 text-accent-ink" />}
         defaultOpen={true}
         isLight={isLight}
@@ -55,7 +57,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
         {target ? (
           <button
             onClick={() => selectElement(target.id, false, true)}
-            title="Select the element this callout points at"
+            title={t('inspector.selectTheElementThisCalloutPointsAt')}
             className={`w-full text-left border rounded-lg p-2 transition-colors ${
               'bg-surface-sunken border-line hover:bg-surface-hover'
             }`}
@@ -65,22 +67,22 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
           </button>
         ) : (
           <p className="text-[11px] text-warn font-semibold">
-            Detached — its target element is gone. The text stays where it was; delete this callout or leave it as a free note.
+            {t('inspector.detachedItsTargetElementIsGoneThe')}
           </p>
         )}
         <p className="text-[10px] italic opacity-60">
-          Drag the text anywhere on the plan — the leader line stays connected to the target.
+          {t('inspector.dragTheTextAnywhereOnThePlan')}
         </p>
       </RubricSection>
 
       <RubricSection
-        title="Text Content & Typography"
+        title={t('inspector.textContentTypography')}
         icon={<StickyNote className="w-3.5 h-3.5 text-blue-500" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-annotation-text`} className="opacity-60 block mb-1">Text Content</label>
+          <label htmlFor={`${fieldId}-annotation-text`} className="opacity-60 block mb-1">{t('inspector.textContent')}</label>
           <textarea id={`${fieldId}-annotation-text`}
             value={ann.text}
             onChange={(e) => updateElement(ann.id, { text: e.target.value })}
@@ -91,7 +93,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <span className="opacity-60">Font Size (px)</span>
+            <span className="opacity-60">{t('inspector.fontSizePx')}</span>
             <span className="font-mono font-bold">{ann.fontSize || 14}px</span>
           </div>
           <input
@@ -109,39 +111,39 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
           <PillToggle
             on={(ann.fontWeight || 'normal') === 'bold'}
             onClick={() => updateElement(ann.id, { fontWeight: ann.fontWeight === 'bold' ? 'normal' : 'bold' })}
-            label="Bold"
+            label={t('inspector.bold')}
             isLight={isLight}
           />
           <PillToggle
             on={(ann.fontStyle || 'normal') === 'italic'}
             onClick={() => updateElement(ann.id, { fontStyle: ann.fontStyle === 'italic' ? 'normal' : 'italic' })}
-            label="Italic"
+            label={t('inspector.italic')}
             isLight={isLight}
           />
           <PillToggle
             on={ann.underline === true}
             onClick={() => updateElement(ann.id, { underline: ann.underline !== true })}
-            label="Underline"
+            label={t('inspector.underline')}
             isLight={isLight}
           />
           <PillToggle
             on={ann.strikethrough === true}
             onClick={() => updateElement(ann.id, { strikethrough: ann.strikethrough !== true })}
-            label="Strikethrough"
+            label={t('inspector.strikethrough')}
             isLight={isLight}
           />
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-annotation-font`} className="opacity-60 block mb-1">Font Family</label>
+          <label htmlFor={`${fieldId}-annotation-font`} className="opacity-60 block mb-1">{t('inspector.fontFamily')}</label>
           <select id={`${fieldId}-annotation-font`}
             value={ann.fontFamily || 'sans-serif'}
             onChange={(e) => updateElement(ann.id, { fontFamily: e.target.value })}
             className={inputClass}
           >
-            <option value="sans-serif">Sans-Serif</option>
-            <option value="serif">Serif</option>
-            <option value="monospace">Monospace</option>
+            <option value="sans-serif">{t('inspector.sansSerif')}</option>
+            <option value="serif">{t('inspector.serif')}</option>
+            <option value="monospace">{t('inspector.monospace')}</option>
             <option value="Georgia, serif">Georgia</option>
             <option value="Verdana, sans-serif">Verdana</option>
             <option value="Impact, sans-serif">Impact</option>
@@ -149,7 +151,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
         </div>
 
         <div>
-          <span id={`${fieldId}-annotation-align-group`} className="opacity-60 block mb-1">Text Alignment</span>
+          <span id={`${fieldId}-annotation-align-group`} className="opacity-60 block mb-1">{t('inspector.textAlignment')}</span>
           <div role="group" aria-labelledby={`${fieldId}-annotation-align-group`} className="grid grid-cols-3 gap-1">
             {(['left', 'center', 'right'] as const).map((align) => (
               <button
@@ -157,7 +159,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
                 onClick={() => updateElement(ann.id, { textAlign: align })}
                 className={optionBtn((ann.textAlign || 'center') === align)}
               >
-                {align}
+                {t(({ left: 'inspector.left', center: 'inspector.center', right: 'inspector.right' } as const)[align])}
               </button>
             ))}
           </div>
@@ -165,7 +167,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
 
         <div>
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="opacity-60">Text Color</span>
+            <span className="opacity-60">{t('inspector.textColor')}</span>
             <span className="font-mono font-bold uppercase">{ann.color || '#e2e8f0'}</span>
           </div>
           <input
@@ -180,12 +182,12 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
           <PillToggle
             on={ann.showBackground === true}
             onClick={() => updateElement(ann.id, { showBackground: ann.showBackground !== true })}
-            label="Background Pill"
+            label={t('inspector.backgroundPill')}
             isLight={isLight}
           />
           <div>
             <div className="flex items-center justify-between text-xs mb-1">
-              <span className="opacity-60">Pill Color</span>
+              <span className="opacity-60">{t('inspector.pillColor')}</span>
             </div>
             <input
               type="color"
@@ -199,14 +201,14 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
       </RubricSection>
 
       <RubricSection
-        title="Leader Line"
+        title={t('inspector.leaderLine')}
         icon={<MoveUpRight className="w-3.5 h-3.5 text-slate-400" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="opacity-60">Line Color</span>
+            <span className="opacity-60">{t('inspector.lineColor')}</span>
             <span className="font-mono font-bold uppercase">{ann.lineColor || '#94a3b8'}</span>
           </div>
           <input
@@ -219,7 +221,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <span className="opacity-60">Line Weight</span>
+            <span className="opacity-60">{t('inspector.lineWeight')}</span>
             <span className="font-mono font-bold">{lineWidth}px</span>
           </div>
           <input
@@ -235,7 +237,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <span className="opacity-60">Line Opacity (faint by default)</span>
+            <span className="opacity-60">{t('inspector.lineOpacityFaintByDefault')}</span>
             <span className="font-mono font-bold">{Math.round(lineOpacity * 100)}%</span>
           </div>
           <input
@@ -250,7 +252,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
         </div>
 
         <div>
-          <span id={`${fieldId}-annotation-dash-group`} className="opacity-60 block mb-1">Line Style</span>
+          <span id={`${fieldId}-annotation-dash-group`} className="opacity-60 block mb-1">{t('inspector.lineStyle')}</span>
           <div role="group" aria-labelledby={`${fieldId}-annotation-dash-group`} className="grid grid-cols-3 gap-1">
             {(['solid', 'dashed', 'dotted'] as const).map((dash) => (
               <button
@@ -258,7 +260,7 @@ export const AnnotationInspector: React.FC<AnnotationInspectorProps> = ({ ann, i
                 onClick={() => updateElement(ann.id, { lineDash: dash })}
                 className={optionBtn(lineDash === dash)}
               >
-                {dash}
+                {t(({ solid: 'inspector.solid', dashed: 'inspector.dashed', dotted: 'inspector.dotted' } as const)[dash])}
               </button>
             ))}
           </div>
@@ -277,6 +279,7 @@ export const ElementAnnotationsSection: React.FC<{ elementId: string; isLight: b
   elementId,
   isLight,
 }) => {
+  const { t } = useLanguage();
   const { activeSetup, addElement, selectElement, updateSetupMeta } = useFloorPlan();
   const notes = annotationsForTarget(activeSetup.elements, elementId);
 
@@ -297,7 +300,7 @@ export const ElementAnnotationsSection: React.FC<{ elementId: string; isLight: b
 
   return (
     <RubricSection
-      title="Annotations"
+      title={t('inspector.annotations')}
       icon={<MessageSquarePlus className="w-3.5 h-3.5 text-warn" />}
       badge={
         notes.length > 0 ? (
@@ -320,18 +323,18 @@ export const ElementAnnotationsSection: React.FC<{ elementId: string; isLight: b
             >
               <button
                 onClick={() => selectElement(note.id, false, true)}
-                title="Select this annotation to edit it"
+                title={t('inspector.selectThisAnnotationToEditIt')}
                 className="flex-1 min-w-0 text-left"
               >
-                <span className="block text-[11px] font-semibold truncate">{note.text || 'Note'}</span>
+                <span className="block text-[11px] font-semibold truncate">{note.text || t('top.note')}</span>
                 <span className="block text-[10px] font-mono opacity-50">
                   X:{Math.round(note.x)} Y:{Math.round(note.y)}
                 </span>
               </button>
               <button
                 onClick={() => removeAnnotation(note.id)}
-                title="Delete this annotation"
-                aria-label={`Delete annotation ${note.text || 'Note'}`}
+                title={t('inspector.deleteThisAnnotation')}
+                aria-label={t('inspector.deleteAnnotationText', { text: note.text || t('top.note') })}
                 className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -346,10 +349,10 @@ export const ElementAnnotationsSection: React.FC<{ elementId: string; isLight: b
           'text-warn border-amber-300 dark:border-amber-800 hover:bg-warn-soft'
         }`}
       >
-        <MessageSquarePlus className="w-3.5 h-3.5" /> Add Annotation
+        <MessageSquarePlus className="w-3.5 h-3.5" /> {t('inspector.addAnnotation')}
       </button>
       <p className="text-[10px] italic opacity-60">
-        Adds a note with a faint leader line to this element. Drag the text anywhere — the line follows.
+        {t('inspector.addsANoteWithAFaintLeader')}
       </p>
     </RubricSection>
   );

@@ -18,6 +18,25 @@ import { RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives
 import { createId } from '../../../domain/ids';
 import { parseOption } from '../../../domain/optionValue';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import { catalogName } from '../../../i18n/catalogDisplay';
+import type { I18nKey } from '../../../i18n/dictionary';
+
+/** Prop catalog categories are domain values; only their display is translated. */
+const CATEGORY_KEYS: Record<string, I18nKey> = {
+  Living: 'category.living',
+  'Dining & Office': 'category.diningOffice',
+  Bedroom: 'category.bedroom',
+  'Weapons & Explosives': 'category.weapons',
+  'Documents & Hand Props': 'category.documentsHandProps',
+  Vehicles: 'category.vehicles',
+  Landscape: 'category.landscape',
+  Generic: 'category.generic',
+  'Concert & Stage': 'category.concertStage',
+  'Broadcast & Production': 'category.broadcastProduction',
+  'Studio & Stage': 'category.studioStage',
+  Architecture: 'category.architecture',
+};
 
 interface PropInspectorProps {
   prop: PropElement;
@@ -25,19 +44,20 @@ interface PropInspectorProps {
 }
 
 export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) => {
+  const { t, lang } = useLanguage();
   const fieldId = useId();
   const { activeSetup, updateElement, updateSetupMeta } = useFloorPlan();
   return (
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="propinspector.prop-dimensions-type"
-        title="Prop Dimensions & Type"
+        title={t('inspector.propDimensionsType')}
         icon={<Tv className="w-3.5 h-3.5 text-purple-500" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-prop-type-preset`} className="opacity-60 block mb-1">Prop Type Preset</label>
+          <label htmlFor={`${fieldId}-prop-type-preset`} className="opacity-60 block mb-1">{t('inspector.propTypePreset')}</label>
           <select id={`${fieldId}-prop-type-preset`}
             value={prop.propType}
             onChange={(e) => {
@@ -59,7 +79,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
           >
             {PROP_CATALOG.map((p) => (
               <option key={p.type} value={p.type}>
-                {p.name} ({p.category})
+                {catalogName(t, lang, 'prop', p.type, p.name)} ({CATEGORY_KEYS[p.category] ? t(CATEGORY_KEYS[p.category]) : p.category})
               </option>
             ))}
           </select>
@@ -68,7 +88,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
         {/* Quick Scale Presets */}
         <div>
           <div className="flex justify-between items-center text-[10px] font-bold uppercase opacity-60 mb-1">
-            <span>Quick Scale Factor</span>
+            <span>{t('inspector.quickScaleFactor')}</span>
             <span className="font-mono text-accent-ink">
               {Math.round((prop.width / (PROP_CATALOG.find((p) => p.type === prop.propType)?.defaultWidth || 100)) * 100)}%
             </span>
@@ -108,7 +128,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor={`${fieldId}-width-px`} className="opacity-60 block mb-1">Width (px)</label>
+            <label htmlFor={`${fieldId}-width-px`} className="opacity-60 block mb-1">{t('inspector.widthPx')}</label>
             <input id={`${fieldId}-width-px`}
               type="number"
               min={5}
@@ -121,7 +141,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
             />
           </div>
           <div>
-            <label htmlFor={`${fieldId}-height-px`} className="opacity-60 block mb-1">Height (px)</label>
+            <label htmlFor={`${fieldId}-height-px`} className="opacity-60 block mb-1">{t('inspector.heightPx')}</label>
             <input id={`${fieldId}-height-px`}
               type="number"
               min={5}
@@ -138,7 +158,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
         {/* Prop Opacity Slider */}
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <span className="opacity-60">Opacity</span>
+            <span className="opacity-60">{t('inspector.opacity')}</span>
             <span className="font-mono text-purple-400 font-bold">
               {Math.round((prop.opacity ?? 1) * 100)}%
             </span>
@@ -156,7 +176,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
 
         {/* Color / Material Tint */}
         <div>
-          <span id={`${fieldId}-color-material-tint-group`} className="opacity-60 block mb-1">Color / Material Tint</span>
+          <span id={`${fieldId}-color-material-tint-group`} className="opacity-60 block mb-1">{t('inspector.colorMaterialTint')}</span>
           <div role="group" aria-labelledby={`${fieldId}-color-material-tint-group`} className="flex items-center gap-2">
             <input
               type="color"
@@ -203,14 +223,14 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
         return (
           <RubricSection
             persistKey="propinspector.waypoints-trajectory"
-            title="Waypoints & Trajectory"
+            title={t('inspector.waypointsTrajectory')}
             icon={<Compass className="w-3.5 h-3.5 text-purple-500" />}
             defaultOpen={true}
             isLight={isLight}
             headerRight={
               <button
                 type="button"
-                title={`Add movement waypoint (Beat ${nextBeat})`}
+                title={t('inspector.addMovementWaypointBeatBeat', { beat: nextBeat })}
                 onPointerDown={(e) => {
                   e.stopPropagation();
                   handleAddPropWp();
@@ -220,7 +240,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
                 }}
                 className="px-2 py-0.5 text-[10px] font-bold rounded bg-purple-600 hover:bg-purple-700 active:scale-95 text-white transition-all cursor-pointer select-none"
               >
-                + Waypoint
+                {t('inspector.waypoint')}
               </button>
             }
           >
@@ -237,7 +257,7 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
                 'bg-purple-50 dark:bg-slate-800 text-purple-700 dark:text-purple-300 border-purple-300 dark:border-slate-700 hover:bg-purple-100 dark:hover:bg-slate-700'
               }`}
             >
-              + Add Prop Waypoint (Beat {nextBeat})
+              {t('inspector.addPropWaypointBeatBeat', { beat: nextBeat })}
             </button>
 
             <WaypointListEditor

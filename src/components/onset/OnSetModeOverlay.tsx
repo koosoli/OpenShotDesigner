@@ -28,6 +28,8 @@ import {
 import { createId } from '../../domain/ids';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /**
  * On-set / show-day mode (plan §35, standalone core).
@@ -42,11 +44,19 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
  */
 
 /** Planning statuses. Actual coverage is derived from the take log below. */
-const PLANNING_STATUSES: Array<{ status: ShotStatus; label: string }> = [
-  { status: 'planned', label: 'Planned' },
-  { status: 'rehearsed', label: 'Rehearsed' },
-  { status: 'ready', label: 'Ready' },
+const PLANNING_STATUSES: Array<{ status: ShotStatus; labelKey: 'onset.statusPlanned' | 'onset.statusRehearsed' | 'onset.statusReady' }> = [
+  { status: 'planned', labelKey: 'onset.statusPlanned' },
+  { status: 'rehearsed', labelKey: 'onset.statusRehearsed' },
+  { status: 'ready', labelKey: 'onset.statusReady' },
 ];
+
+const STATUS_LABEL_KEYS = {
+  planned: 'onset.statusPlannedLower',
+  rehearsed: 'onset.statusRehearsedLower',
+  ready: 'onset.statusReadyLower',
+  taken: 'onset.statusTaken',
+  omitted: 'onset.statusOmitted',
+} as const;
 
 const STATUS_BADGE_CLASS: Record<ShotStatus, string> = {
   planned: 'bg-slate-500/15 text-slate-400 border-slate-500/40',
@@ -78,6 +88,7 @@ interface OnSetModeOverlayProps {
 }
 
 export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) => {
+  const { t } = useLanguage();
   const {
     project,
     activeSetup,
@@ -318,11 +329,11 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
               <Clapperboard className="w-5 h-5" />
             </div>
             <div>
-              <h1 id="on-set-mode-title" className="text-base sm:text-lg font-black tracking-tight uppercase">On-set mode</h1>
+              <h1 id="on-set-mode-title" className="text-base sm:text-lg font-black tracking-tight uppercase">{t('onset.title')}</h1>
               <p className={`text-xs ${subtextClass}`}>
                 {selectedDay
                   ? `${selectedDay.name}${selectedDay.date ? ` · ${selectedDay.date}` : ''}`
-                  : `Scene ${activeSetup.sceneNumber}: ${activeSetup.name}`}
+                  : t('onset.sceneFallback', { number: activeSetup.sceneNumber, name: activeSetup.name })}
               </p>
             </div>
           </div>
@@ -331,14 +342,14 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
               className={`px-3 py-2 rounded-xl border font-mono text-sm font-bold tabular-nums ${
                 'bg-surface border-line-strong'
               }`}
-              title="Session time"
+              title={t('onset.sessionTime')}
             >
               {formatElapsed(elapsedSeconds)}
             </div>
             <button
               onClick={onClose}
-              title="Exit on-set mode (Esc)"
-              aria-label="Exit on-set mode (Esc)"
+              title={t('onset.exit')}
+              aria-label={t('onset.exit')}
               className={`p-3 rounded-xl border transition-colors ${
                 'border-line-strong hover:bg-surface-muted'
               }`}
@@ -350,7 +361,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
 
         {productionDays.length > 0 && (
           <label className={`block text-[10px] font-bold uppercase tracking-wider ${subtextClass}`}>
-            Shooting day
+            {t('continuity.shootingDay')}
             <select
               value={selectedDay?.id ?? ''}
               onChange={(event) => {
@@ -375,9 +386,9 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
         {/* Progress bar */}
         <div>
           <div className="flex justify-between text-xs font-semibold mb-1">
-            <span className={subtextClass}>Progress</span>
+            <span className={subtextClass}>{t('schedule.progress')}</span>
             <span className="font-mono">
-              {coveredCount} covered · {attemptedCount} attempted · {remainingCount} remaining
+              {t('onset.progressCounts', { covered: coveredCount, attempted: attemptedCount, remaining: remainingCount })}
             </span>
           </div>
           <div className={`h-2.5 rounded-full overflow-hidden bg-surface-muted`}>
@@ -394,12 +405,12 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
           <div className={`rounded-2xl border p-3 ${panelClass}`}>
             <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-bold">
-                {selectedDay.crewCall ? `Call ${selectedDay.crewCall}` : 'Call TBC'}
+                {selectedDay.crewCall ? t('onset.callAt', { time: selectedDay.crewCall }) : t('onset.callTbc')}
                 {' · '}
-                {selectedDay.plannedWrap ? `Wrap ${selectedDay.plannedWrap}` : 'Wrap TBC'}
+                {selectedDay.plannedWrap ? t('onset.wrapAt', { time: selectedDay.plannedWrap }) : t('onset.wrapTbc')}
               </span>
               <span className={`font-mono ${subtextClass}`}>
-                {formatDurationHours(stripboardDay.totalMinutes)} planned
+                {t('onset.plannedDuration', { duration: formatDurationHours(stripboardDay.totalMinutes) })}
               </span>
             </div>
             {unallocatedMinutes !== null && (
@@ -407,12 +418,12 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                 unallocatedMinutes < 0 ? 'text-amber-500' : subtextClass
               }`}>
                 {unallocatedMinutes < 0
-                  ? `${formatDurationHours(Math.abs(unallocatedMinutes))} beyond planned wrap`
-                  : `${formatDurationHours(unallocatedMinutes)} unallocated before wrap`}
+                  ? t('onset.beyondWrap', { duration: formatDurationHours(Math.abs(unallocatedMinutes)) })
+                  : t('onset.unallocated', { duration: formatDurationHours(unallocatedMinutes) })}
               </div>
             )}
             {stripboardDay.items.length > 0 && (
-              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" aria-label="Shooting day schedule">
+              <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1" aria-label={t('onset.daySchedule')}>
                 {stripboardDay.items.map((item, index) => (
                   <div
                     key={`${item.label}-${index}`}
@@ -422,7 +433,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                   >
                     <div className="font-bold max-w-36 truncate">{item.label}</div>
                     <div className={subtextClass}>
-                      {item.kindLabel}{item.minutes !== undefined ? ` · ${item.minutes}m` : ''}
+                      {t(`opsTech.onset.blockKind.${item.kindLabel.toLowerCase()}` as I18nKey)}{item.minutes !== undefined ? ` · ${item.minutes}m` : ''}
                     </div>
                   </div>
                 ))}
@@ -447,7 +458,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                         : STATUS_BADGE_CLASS[currentShot.status]
                     }`}
                   >
-                    {currentShot.status}
+                    {t(STATUS_LABEL_KEYS[currentShot.status])}
                   </span>
                 </div>
                 <h2 className="text-lg sm:text-xl font-bold truncate mt-0.5">{currentShot.name}</h2>
@@ -456,7 +467,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                 className={`font-mono text-xs font-bold px-2 py-1 rounded-lg border flex-shrink-0 ${
                   'bg-surface-sunken border-slate-300 dark:border-sky-500/40 text-accent-ink'
                 }`}
-                title="Camera"
+                title={t('onset.camera')}
               >
                 CAM {currentShot.cameraLabel || 'A'}
               </span>
@@ -464,19 +475,19 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
 
             <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs ${subtextClass}`}>
               <div className={`rounded-lg border p-2 border-line bg-surface-sunken`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">Size</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">{t('onset.size')}</div>
                 <div className="font-semibold text-sm mt-0.5">{currentShot.shotSize}</div>
               </div>
               <div className={`rounded-lg border p-2 border-line bg-surface-sunken`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">Lens</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">{t('onset.lens')}</div>
                 <div className="font-semibold text-sm mt-0.5">{currentShot.lensMm}mm</div>
               </div>
               <div className={`rounded-lg border p-2 border-line bg-surface-sunken`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">Movement</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">{t('onset.movement')}</div>
                 <div className="font-semibold text-sm mt-0.5 truncate">{currentShot.movement}</div>
               </div>
               <div className={`rounded-lg border p-2 border-line bg-surface-sunken`}>
-                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">Takes</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider opacity-60">{t('onset.takes')}</div>
                 <div className="font-semibold text-sm mt-0.5">{currentEntry?.takeCount ?? 0}</div>
               </div>
             </div>
@@ -487,7 +498,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
 
             {/* Planning state stays available, but no longer claims coverage. */}
             <div className="grid grid-cols-3 gap-2">
-              {PLANNING_STATUSES.map(({ status, label }) => {
+              {PLANNING_STATUSES.map(({ status, labelKey }) => {
                 const isActive = currentShot.status === status;
                 const activeClass = isLight
                   ? 'bg-sky-700 border-sky-600 text-white'
@@ -500,7 +511,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                       isActive ? activeClass : ghostButtonClass
                     }`}
                   >
-                    {label}
+                    {t(labelKey)}
                   </button>
                 );
               })}
@@ -510,11 +521,11 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
               'border-line-strong bg-surface-sunken'
             }`}>
               <label className={`block text-[10px] font-bold uppercase tracking-wider ${subtextClass}`}>
-                Take note
+                {t('onset.takeNote')}
                 <input
                   value={takeNote}
                   onChange={(event) => setTakeNote(event.target.value)}
-                  placeholder="Short note (optional)"
+                  placeholder={t('onset.takeNotePlaceholder')}
                   className={`mt-1 w-full min-h-[44px] rounded-lg border px-3 text-sm normal-case ${
                     isLight
                       ? 'bg-white border-slate-300 text-slate-900'
@@ -524,13 +535,13 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 <button onClick={() => recordTake()} className={ghostButtonClass}>
-                  <Plus className="w-4 h-4" /> Take +
+                  <Plus className="w-4 h-4" /> {t('onset.takePlus')}
                 </button>
                 <button
                   onClick={() => recordTake(true)}
                   className="min-h-[48px] px-3 rounded-xl border border-emerald-500 bg-emerald-700 hover:bg-emerald-500 text-white font-bold flex items-center justify-center gap-2"
                 >
-                  <Check className="w-4 h-4" /> Good
+                  <Check className="w-4 h-4" /> {t('onset.good')}
                 </button>
                 <button
                   onClick={() => recordTake(false)}
@@ -548,7 +559,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                 </button>
               </div>
               <p className={`text-[10px] ${subtextClass}`}>
-                GOOD/NG judges the latest open take, or logs one if TAKE + was skipped. GOOD advances.
+                {t('onset.judgeHint')}
               </p>
             </div>
             <button
@@ -566,7 +577,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
               }`}
             >
               <CircleSlash className="w-4 h-4" />
-              {currentShot.status === 'omitted' ? 'Restore from Omit' : 'Omit'}
+              {currentShot.status === 'omitted' ? t('onset.restoreFromOmit') : t('onset.omit')}
             </button>
 
             {/* Prev / Next navigation */}
@@ -576,7 +587,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                 disabled={clampedIndex <= 0}
                 className={`${ghostButtonClass} flex-1 disabled:opacity-30 disabled:cursor-not-allowed`}
               >
-                <ChevronLeft className="w-5 h-5" /> Prev shot
+                <ChevronLeft className="w-5 h-5" /> {t('onset.prevShot')}
               </button>
               <span className={`font-mono text-xs px-2 ${subtextClass}`}>
                 {clampedIndex + 1}/{shotEntries.length}
@@ -586,15 +597,15 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                 disabled={clampedIndex >= shotEntries.length - 1}
                 className={`${ghostButtonClass} flex-1 disabled:opacity-30 disabled:cursor-not-allowed`}
               >
-                Next shot <ChevronRight className="w-5 h-5" />
+                {t('onset.nextShot')} <ChevronRight className="w-5 h-5" />
               </button>
             </div>
           </div>
         ) : (
           <div className={`rounded-2xl border border-dashed p-8 text-center text-sm ${panelClass}`}>
             {selectedDay
-              ? 'No planned shots on this shooting day. Add scene, setup or shot strips in Schedule.'
-              : 'No shots in this scene yet. Add shots in the shot list first.'}
+              ? t('onset.noPlannedShots')
+              : t('onset.noShotsScene')}
           </div>
         )}
 
@@ -602,7 +613,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
         {upNext.length > 0 && (
           <div className={`rounded-2xl border p-3 ${panelClass}`}>
             <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-2 px-1">
-              Up next
+              {t('onset.upNext')}
             </div>
             <div className="space-y-1">
               {upNext.map((entry, i) => (
@@ -628,7 +639,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                         : STATUS_BADGE_CLASS[entry.shot.status]
                     }`}
                   >
-                    {entry.covered ? 'covered' : entry.attemptedNotCovered ? 'attempted' : entry.shot.status}
+                    {entry.covered ? t('onset.covered') : entry.attemptedNotCovered ? t('onset.attempted') : t(STATUS_LABEL_KEYS[entry.shot.status])}
                   </span>
                 </button>
               ))}
@@ -640,7 +651,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
         {selectedDay && (
           <div className={`rounded-2xl border p-3 ${panelClass}`}>
             <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-2 px-1">
-              Cast clock — performers production time report
+              {t('onset.castClock')}
             </div>
             <OnSetCastClock dayId={selectedDay.id} isLight={isLight} />
           </div>
@@ -650,7 +661,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
         {cues.length > 0 && (
           <div className={`rounded-2xl border p-3 ${panelClass}`}>
             <div className="text-[10px] font-bold uppercase tracking-wider opacity-60 mb-2 px-1">
-              Now / Next — run of show
+              {t('onset.nowNext')}
             </div>
             <div className="space-y-1">
               {cues.map((cue) => {
@@ -678,7 +689,7 @@ export const OnSetModeOverlay: React.FC<OnSetModeOverlayProps> = ({ onClose }) =
                     <span className="flex items-center gap-2 min-w-0">
                       {isNow && (
                         <span className="text-[10px] font-black uppercase tracking-wider text-sky-500 flex-shrink-0">
-                          Now
+                          {t('onset.now')}
                         </span>
                       )}
                       <span

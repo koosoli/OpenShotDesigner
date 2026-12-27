@@ -6,6 +6,42 @@ import type { Location, LocationScout, LocationScoutPhoto, LocationScoutStatus }
 import { forgetAssetUrl, storeImageAsset, useImageRefSrc } from '../../utils/assetImages';
 import { readPhotoExif } from '../../utils/exif';
 import { SCOUT_FIELDS, SCOUT_STATUS_LABELS } from '../../domain/locations/scoutFields';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for domain scout statuses; stored values stay untouched. */
+export const SCOUT_STATUS_LABEL_KEYS: Record<LocationScoutStatus, I18nKey> = {
+  candidate: 'locations.scoutStatus.candidate',
+  shortlisted: 'locations.scoutStatus.shortlisted',
+  approved: 'locations.scoutStatus.approved',
+  rejected: 'locations.scoutStatus.rejected',
+};
+
+/** Display labels/placeholders for domain scout fields, keyed by field key. */
+const SCOUT_FIELD_LABEL_KEYS: Record<string, I18nKey> = {
+  power: 'locations.scoutField.power',
+  parking: 'locations.scoutField.parking',
+  restrooms: 'locations.scoutField.restrooms',
+  holding: 'locations.scoutField.holding',
+  access: 'locations.scoutField.access',
+  sound: 'locations.scoutField.sound',
+  light: 'locations.scoutField.light',
+  cellSignal: 'locations.scoutField.cellSignal',
+  permits: 'locations.scoutField.permits',
+  fee: 'locations.scoutField.fee',
+};
+const SCOUT_FIELD_PLACEHOLDER_KEYS: Record<string, I18nKey> = {
+  power: 'locations.scoutField.powerPlaceholder',
+  parking: 'locations.scoutField.parkingPlaceholder',
+  restrooms: 'locations.scoutField.restroomsPlaceholder',
+  holding: 'locations.scoutField.holdingPlaceholder',
+  access: 'locations.scoutField.accessPlaceholder',
+  sound: 'locations.scoutField.soundPlaceholder',
+  light: 'locations.scoutField.lightPlaceholder',
+  cellSignal: 'locations.scoutField.cellSignalPlaceholder',
+  permits: 'locations.scoutField.permitsPlaceholder',
+  fee: 'locations.scoutField.feePlaceholder',
+};
 
 export const SCOUT_STATUS: Record<LocationScoutStatus, { label: string; className: string }> = {
   candidate: { label: SCOUT_STATUS_LABELS.candidate, className: 'bg-surface-muted text-ink-soft' },
@@ -29,15 +65,16 @@ interface LocationScoutSectionProps {
 }
 
 const ScoutPhotoThumb: React.FC<{ assetId: string; caption?: string; onOpen: () => void }> = ({ assetId, caption, onOpen }) => {
+  const { t } = useLanguage();
   const src = useImageRefSrc(assetId);
   return (
     <button
       type="button"
       onClick={onOpen}
       className="block w-full aspect-[4/3] rounded-md overflow-hidden bg-slate-200 dark:bg-slate-800 cursor-zoom-in"
-      title={caption || 'View photo'}
+      title={caption || t('locations.viewPhoto')}
     >
-      {src ? <img src={src} alt={caption || 'Scout photo'} className="w-full h-full object-cover" /> : null}
+      {src ? <img src={src} alt={caption || t('locations.scoutPhoto')} className="w-full h-full object-cover" /> : null}
     </button>
   );
 };
@@ -49,6 +86,7 @@ const PhotoViewer: React.FC<{
   onIndexChange: (index: number) => void;
   onClose: () => void;
 }> = ({ assetIds, index, photos, onIndexChange, onClose }) => {
+  const { t } = useLanguage();
   const assetId = assetIds[index];
   const src = useImageRefSrc(assetId);
   const meta = photos[assetId] ?? {};
@@ -63,20 +101,20 @@ const PhotoViewer: React.FC<{
     return () => window.removeEventListener('keydown', onKey);
   }, [index, count, onIndexChange, onClose]);
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label="Scout photo" className="fixed inset-0 z-[120] bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
-      <button type="button" onClick={onClose} aria-label="Close" className="absolute top-3 right-3 p-2 rounded-full text-white/80 hover:bg-white/10"><X className="w-5 h-5" /></button>
+    <div role="dialog" aria-modal="true" aria-label={t('locations.scoutPhoto')} className="fixed inset-0 z-[120] bg-black/85 flex items-center justify-center p-4" onClick={onClose}>
+      <button type="button" onClick={onClose} aria-label={t('common.close')} className="absolute top-3 right-3 p-2 rounded-full text-white/80 hover:bg-white/10"><X className="w-5 h-5" /></button>
       <div className="flex items-center gap-2 max-w-6xl w-full" onClick={(event) => event.stopPropagation()}>
-        {count > 1 && <button type="button" aria-label="Previous photo" onClick={() => onIndexChange((index - 1 + count) % count)} className="p-2 rounded-full text-white/80 hover:bg-white/10"><ChevronLeft className="w-6 h-6" /></button>}
+        {count > 1 && <button type="button" aria-label={t('locations.previousPhoto')} onClick={() => onIndexChange((index - 1 + count) % count)} className="p-2 rounded-full text-white/80 hover:bg-white/10"><ChevronLeft className="w-6 h-6" /></button>}
         <figure className="flex-1 min-w-0 text-center">
-          {src && <img src={src} alt={meta.caption || 'Scout photo'} className="mx-auto max-h-[78vh] max-w-full rounded-lg shadow-2xl" />}
+          {src && <img src={src} alt={meta.caption || t('locations.scoutPhoto')} className="mx-auto max-h-[78vh] max-w-full rounded-lg shadow-2xl" />}
           <figcaption className="mt-2 text-sm text-white/85">
-            {meta.caption || <span className="text-white/50">No caption</span>}
+            {meta.caption || <span className="text-white/50">{t('locations.noCaption')}</span>}
             <span className="block text-[11px] text-white/50 mt-0.5">
-              {[meta.takenAt?.replace('T', ' '), meta.heading !== undefined ? `facing ${meta.heading}°` : null, `${index + 1} / ${count}`].filter(Boolean).join(' · ')}
+              {[meta.takenAt?.replace('T', ' '), meta.heading !== undefined ? t('locations.facing', { heading: meta.heading }) : null, `${index + 1} / ${count}`].filter(Boolean).join(' · ')}
             </span>
           </figcaption>
         </figure>
-        {count > 1 && <button type="button" aria-label="Next photo" onClick={() => onIndexChange((index + 1) % count)} className="p-2 rounded-full text-white/80 hover:bg-white/10"><ChevronRight className="w-6 h-6" /></button>}
+        {count > 1 && <button type="button" aria-label={t('locations.nextPhoto')} onClick={() => onIndexChange((index + 1) % count)} className="p-2 rounded-full text-white/80 hover:bg-white/10"><ChevronRight className="w-6 h-6" /></button>}
       </div>
     </div>,
     document.body,
@@ -99,6 +137,7 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
   subCardClass,
   setNames = [],
 }) => {
+  const { t } = useLanguage();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,7 +182,7 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
         added.push({ assetId, meta });
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'A photo could not be read.');
+      setError(cause instanceof Error ? cause.message : t('locations.photoUnreadable'));
     } finally {
       setBusy(false);
     }
@@ -188,8 +227,8 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
     <div className={`rounded-lg border p-2 space-y-2 ${subCardClass}`}>
       <div className="flex items-center gap-1.5 flex-wrap">
         <ScoutIcon className="w-3.5 h-3.5 text-accent-ink" />
-        <span className="text-xs font-bold">Scouting</span>
-        <div className="flex gap-1 flex-wrap ml-auto" role="radiogroup" aria-label={`Scout status for ${location.name}`}>
+        <span className="text-xs font-bold">{t('locations.scouting')}</span>
+        <div className="flex gap-1 flex-wrap ml-auto" role="radiogroup" aria-label={t('locations.scoutStatusFor', { name: location.name })}>
           {(Object.keys(SCOUT_STATUS) as LocationScoutStatus[]).map((status) => (
             <button
               key={status}
@@ -199,20 +238,20 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
               onClick={() => patchScout({ status: scout.status === status ? undefined : status })}
               className={pill(scout.status === status)}
             >
-              {SCOUT_STATUS[status].label}
+              {t(SCOUT_STATUS_LABEL_KEYS[status])}
             </button>
           ))}
         </div>
       </div>
 
       <label className="flex flex-col gap-1">
-        <span className={`text-[11px] font-medium ${mutedText}`}>Candidate for set</span>
+        <span className={`text-[11px] font-medium ${mutedText}`}>{t('locations.candidateForSet')}</span>
         <input
           value={scout.candidateFor ?? ''}
           onChange={(e) => patchScout({ candidateFor: e.target.value || undefined })}
-          placeholder="Script location this place could play, e.g. LIVING ROOM"
+          placeholder={t('locations.candidateForPlaceholder')}
           list={`scout-sets-${location.id}`}
-          aria-label={`Set ${location.name} is a candidate for`}
+          aria-label={t('locations.candidateForLabel', { name: location.name })}
           className={inputClass}
         />
         <datalist id={`scout-sets-${location.id}`}>
@@ -222,23 +261,23 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         <label className="flex flex-col gap-1">
-          <span className={`text-[11px] font-medium ${mutedText}`}>Scouted on</span>
+          <span className={`text-[11px] font-medium ${mutedText}`}>{t('locations.scoutedOn')}</span>
           <input type="date" value={scout.scoutedOn ?? ''} onChange={(e) => patchScout({ scoutedOn: e.target.value || undefined })} className={inputClass} />
         </label>
         <label className="flex flex-col gap-1">
-          <span className={`text-[11px] font-medium ${mutedText}`}>Scouted by</span>
-          <input value={scout.scoutedBy ?? ''} onChange={(e) => patchScout({ scoutedBy: e.target.value || undefined })} placeholder="Location manager" className={inputClass} />
+          <span className={`text-[11px] font-medium ${mutedText}`}>{t('locations.scoutedBy')}</span>
+          <input value={scout.scoutedBy ?? ''} onChange={(e) => patchScout({ scoutedBy: e.target.value || undefined })} placeholder={t('locations.scoutedByPlaceholder')} className={inputClass} />
         </label>
         <div className="flex flex-col gap-1">
-          <span className={`text-[11px] font-medium ${mutedText}`}>Rating</span>
-          <div className="flex items-center min-h-[36px]" role="radiogroup" aria-label="Rating">
+          <span className={`text-[11px] font-medium ${mutedText}`}>{t('locations.rating')}</span>
+          <div className="flex items-center min-h-[36px]" role="radiogroup" aria-label={t('locations.rating')}>
             {[1, 2, 3, 4, 5].map((value) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
                 aria-checked={scout.rating === value}
-                aria-label={`${value} star${value === 1 ? '' : 's'}`}
+                aria-label={t(value === 1 ? 'locations.starOne' : 'locations.starMany', { count: value })}
                 onClick={() => patchScout({ rating: scout.rating === value ? undefined : value })}
                 className="p-0.5"
               >
@@ -252,12 +291,12 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {SCOUT_FIELDS.map((field) => (
           <label key={field.key} className="flex flex-col gap-1">
-            <span className={`text-[11px] font-medium ${mutedText}`}>{field.label}</span>
+            <span className={`text-[11px] font-medium ${mutedText}`}>{SCOUT_FIELD_LABEL_KEYS[field.key] ? t(SCOUT_FIELD_LABEL_KEYS[field.key]) : field.label}</span>
             <input
               value={(scout[field.key] as string | undefined) ?? ''}
               onChange={(e) => patchScout({ [field.key]: e.target.value || undefined })}
-              placeholder={field.placeholder}
-              aria-label={`${field.label} for ${location.name}`}
+              placeholder={SCOUT_FIELD_PLACEHOLDER_KEYS[field.key] ? t(SCOUT_FIELD_PLACEHOLDER_KEYS[field.key]) : field.placeholder}
+              aria-label={t('locations.scoutFieldFor', { field: SCOUT_FIELD_LABEL_KEYS[field.key] ? t(SCOUT_FIELD_LABEL_KEYS[field.key]) : field.label, name: location.name })}
               className={inputClass}
             />
           </label>
@@ -266,7 +305,7 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
 
       <div className="space-y-1.5">
         <div className="flex items-center gap-2">
-          <span className={`text-[11px] font-medium ${mutedText}`}>Photos ({photoIds.length})</span>
+          <span className={`text-[11px] font-medium ${mutedText}`}>{t('locations.photosCount', { count: photoIds.length })}</span>
           <input
             ref={fileRef}
             type="file"
@@ -285,13 +324,13 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
             disabled={busy}
             className={`ml-auto flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold disabled:opacity-50 border-line-strong hover:bg-surface-hover`}
           >
-            <ImagePlus className="w-3.5 h-3.5" /> {busy ? 'Adding…' : 'Add photos'}
+            <ImagePlus className="w-3.5 h-3.5" /> {busy ? t('locations.adding') : t('locations.addPhotos')}
           </button>
         </div>
         {error && <p className="text-[11px] text-rose-500">{error}</p>}
         {photoIds.length === 0 ? (
           <p className={`text-[11px] italic ${mutedText}`}>
-            Add scout photos. Phone photos with location data drop the map pin for you.
+            {t('locations.photosHint')}
           </p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -306,8 +345,8 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => onSetPin({ lat: meta.lat!, lng: meta.lng! })}
-                          title="Move the map pin to where this photo was taken"
-                          aria-label="Use photo location as map pin"
+                          title={t('locations.movePinToPhoto')}
+                          aria-label={t('locations.usePhotoLocation')}
                           className="p-1 rounded bg-black/60 text-white hover:bg-black/80"
                         >
                           <MapPin className="w-3 h-3" />
@@ -316,15 +355,15 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => removePhoto(assetId)}
-                        title="Remove photo"
-                        aria-label="Remove photo"
+                        title={t('locations.removePhoto')}
+                        aria-label={t('locations.removePhoto')}
                         className="p-1 rounded bg-black/60 text-white hover:bg-rose-600"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
                     {meta.heading !== undefined && (
-                      <span className="absolute bottom-1 left-1 flex items-center gap-0.5 px-1 rounded bg-black/60 text-white text-[10px]" title="Camera heading">
+                      <span className="absolute bottom-1 left-1 flex items-center gap-0.5 px-1 rounded bg-black/60 text-white text-[10px]" title={t('locations.cameraHeading')}>
                         <Compass className="w-3 h-3" style={{ transform: `rotate(${meta.heading - 45}deg)` }} />
                         {meta.heading}°
                       </span>
@@ -333,8 +372,8 @@ export const LocationScoutSection: React.FC<LocationScoutSectionProps> = ({
                   <input
                     value={meta.caption ?? ''}
                     onChange={(e) => patchPhoto(assetId, { caption: e.target.value || undefined })}
-                    placeholder={meta.takenAt ? meta.takenAt.replace('T', ' ').slice(0, 16) : 'Caption'}
-                    aria-label="Photo caption"
+                    placeholder={meta.takenAt ? meta.takenAt.replace('T', ' ').slice(0, 16) : t('locations.caption')}
+                    aria-label={t('locations.photoCaption')}
                     className={`${inputClass} !min-h-[28px] !text-[11px]`}
                   />
                 </div>

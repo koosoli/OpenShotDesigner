@@ -3,8 +3,10 @@ import type { FloorPlanElement } from '../../../types';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
 import { elementElevationMm } from '../../../domain/plan/elevation';
 import { convertLength } from '../../../domain/units';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 export function ElementPositionControls({ element }: { element: FloorPlanElement }) {
+  const { t } = useLanguage();
   const id = useId();
   const { activeSetup, updateElement } = useFloorPlan();
   const unit = activeSetup.gridSettings.unit;
@@ -14,14 +16,14 @@ export function ElementPositionControls({ element }: { element: FloorPlanElement
       <div className="grid grid-cols-2 gap-2">
         {(['x', 'y'] as const).map((axis) => (
           <label key={axis} className="text-[10px] text-ink-muted">
-            POS {axis.toUpperCase()} (px)
+            {t('inspector.posAxisPx', { axis: axis.toUpperCase() })}
             <input type="number" value={Math.round(element[axis])} onChange={(event) => updateElement(element.id, { [axis]: event.currentTarget.valueAsNumber })}
               className="w-full border rounded px-2 py-1 font-mono text-xs bg-field text-ink border-line-strong" />
           </label>
         ))}
       </div>
-      <label htmlFor={`${id}-elevation`} className="block text-xs font-semibold text-ink">Height above ground ({unit})</label>
-      <input type="range" aria-label={`Height above ground slider (${unit})`}
+      <label htmlFor={`${id}-elevation`} className="block text-xs font-semibold text-ink">{t('inspector.heightAboveGroundUnit', { unit })}</label>
+      <input type="range" aria-label={t('inspector.heightAboveGroundSliderUnit', { unit })}
         min={Math.min(0, elevation)} max={Math.max(convertLength(10000, 'mm', unit), elevation)}
         step={unit === 'ft' ? .1 : .01} value={elevation}
         onChange={(event) => updateElement(element.id, { elevationMm: convertLength(event.currentTarget.valueAsNumber, unit, 'mm') })}
@@ -39,7 +41,7 @@ export function ElementPositionControls({ element }: { element: FloorPlanElement
           event.currentTarget.blur();
         }}
         className="w-full border rounded px-2 py-1 font-mono text-xs bg-field text-ink border-line-strong" />
-      <p className="text-[10px] text-ink-muted">Enter 3 m to raise a fabric sheet 3 m above the floor. This offsets the object's normal placement.</p>
+      <p className="text-[10px] text-ink-muted">{t('inspector.enter3MToRaiseAFabricSheet3MAboveTheFloorThisOffsetsTheObjectSNo')}</p>
     </div>
   );
 }

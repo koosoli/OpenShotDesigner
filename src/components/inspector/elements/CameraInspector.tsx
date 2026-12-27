@@ -23,6 +23,39 @@ import { createId } from '../../../domain/ids';
 import { parseOptionFrom } from '../../../domain/optionValue';
 import { setFramePatch, slotsOf } from '../../../utils/storyboardFrames';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import type { I18nKey } from '../../../i18n/dictionary';
+
+/** Preset option labels live in constants; only their display is translated here. */
+const OPTION_LABEL_KEYS: Record<string, I18nKey> = {
+  "Tripod (Locked off)": "inspector.tripodLockedOff",
+  "Broadcast Pedestal (Studio/OB)": "inspector.broadcastPedestalStudioOB",
+  "Dana Dolly / Rail Track": "inspector.danaDollyRailTrack",
+  "Camera Slider Track": "inspector.cameraSliderTrack",
+  "Steadicam / Snorricam Vest": "inspector.steadicamSnorricamVest",
+  "Handheld / Shoulder Rig": "inspector.handheldShoulderRig",
+  "Motorized 3-Axis Gimbal (Ronin)": "inspector.motorized3AxisGimbalRonin",
+  "Jib Arm / Crane Boom": "inspector.jibArmCraneBoom",
+  "TechnoCrane (Telescopic)": "inspector.technocraneTelescopic",
+  "Aerial Drone Quadcopter": 'inspector.aerialDroneQuadcopter',
+  "Cable Cam Aerial Rig": 'inspector.cableCamAerialRig',
+  "Car Mount / Hostess Tray": "inspector.carMountHostessTray",
+  "Ground Level (0-1 ft)": "inspector.groundLevel01Ft",
+  "Knee Level (2 ft)": "inspector.kneeLevel2Ft",
+  "Waist / Hip Level (3-4 ft)": "inspector.waistHipLevel34Ft",
+  "Eye Level (5-6 ft)": "inspector.eyeLevel56Ft",
+  "High Angle (7-9 ft)": "inspector.highAngle79Ft",
+  "Overhead / Bird's Eye": 'inspector.overheadBirdSEye', 
+  "Super 35 (Standard Cinema)": "inspector.super35StandardCinema",
+  "Full Frame / 35mm VistaVision": "inspector.fullFrame35mmVistaVision",
+  "Large Format (ARRI LF / Alexa 65)": "inspector.largeFormatARRILFAlexa65",
+  "Micro 4/3 (Pocket Cinema)": "inspector.micro43PocketCinema",
+  "16:9 (1.78:1 HD/UHD)": "inspector.1691781HDUHD",
+  "2.39:1 (Anamorphic Scope)": "inspector.2391AnamorphicScope",
+  "1.85:1 (Theatrical Flat)": "inspector.1851TheatricalFlat",
+  "4:3 (Classic Academy 1.33:1)": "inspector.43ClassicAcademy1331",
+  "9:16 (Vertical Video)": "inspector.916VerticalVideo",
+};
 
 interface CameraInspectorProps {
   cam: CameraElement;
@@ -30,6 +63,7 @@ interface CameraInspectorProps {
 }
 
 export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const selectClass = inspectorSelectClass(isLight);
   const { activeSetup, updateElement, openViewfinder, updateShot, updateSetupMeta } = useFloorPlan();
@@ -41,17 +75,17 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             className="w-full flex items-center justify-center gap-2 py-2 px-3 bg-accent hover:bg-accent-hover text-white rounded-xl font-semibold text-xs transition-colors shadow-sm"
           >
             <Eye className="w-4 h-4" />
-            <span>Simulate Camera Viewfinder</span>
+            <span>{t('inspector.simulateCameraViewfinder')}</span>
           </button>
 
           {/* Rubric 1: Camera Identification & Rig */}
           <RubricSection
             persistKey="camerainspector.camera-identity-rig"
-            title="Camera Identity & Rig"
+            title={t('inspector.cameraIdentityRig')}
             icon={<MovieCameraIcon className="w-3.5 h-3.5 text-accent-ink" />}
             badge={
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-accent-ink font-bold">
-                CAM {cam.cameraLabel}
+                {t('inspector.camLabel', { label: cam.cameraLabel })}
               </span>
             }
             defaultOpen={true}
@@ -60,7 +94,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             {/* Camera Letter & Color */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-camera-id`} className="opacity-60 block mb-1">Camera ID</label>
+                <label htmlFor={`${fieldId}-camera-id`} className="opacity-60 block mb-1">{t('inspector.cameraID')}</label>
                 <input id={`${fieldId}-camera-id`}
                   type="text"
                   value={cam.cameraLabel}
@@ -72,14 +106,14 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 />
               </div>
               <div>
-                <span id={`${fieldId}-color-marker-group`} className="opacity-60 block mb-1">Color Marker</span>
+                <span id={`${fieldId}-color-marker-group`} className="opacity-60 block mb-1">{t('inspector.colorMarker')}</span>
                 <div role="group" aria-labelledby={`${fieldId}-color-marker-group`} className="flex gap-1.5 pt-1">
                   {CAMERA_COLOR_PALETTE.map((c) => (
                     <button
                       key={c}
                       onClick={() => updateElement(cam.id, { color: c })}
-                      title={`Camera color ${c}`}
-                      aria-label={`Camera color ${c}`}
+                      title={t('inspector.cameraColorColor', { color: c })}
+                      aria-label={t('inspector.cameraColorColor', { color: c })}
                       aria-pressed={cam.color === c}
                       style={{ backgroundColor: c }}
                       className={`w-5 h-5 rounded-full border ${
@@ -94,9 +128,9 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             {/* Camera Body Model & Brand Preset */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="opacity-75 block text-xs font-semibold">Camera Body & Model Preset</span>
+                <span className="opacity-75 block text-xs font-semibold">{t('inspector.cameraBodyModelPreset')}</span>
                 <span className="text-[10px] text-sky-400 font-mono font-bold">
-                  {cam.cameraModel ? cam.cameraModel.split(' ')[0] : 'Custom'}
+                  {cam.cameraModel ? cam.cameraModel.split(' ')[0] : t('inspector.custom')}
                 </span>
               </div>
               <select
@@ -116,23 +150,23 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 }`}
               >
                 <option value="" className="bg-surface text-ink">
-                  -- Custom / Generic Cinema Camera --
+                  {t('inspector.customGenericCinemaCamera')}
                 </option>
-                <optgroup label="Sony Cinema Line & Camcorders" className="bg-surface text-ink">
+                <optgroup label={t('inspector.sonyCinemaLineCamcorders')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) => p.brand === 'Sony').filter((p) => !p.label.includes('HDC')).map((p) => (
                     <option key={p.model} value={p.model} className="bg-surface text-ink">
                       {p.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="ARRI Digital & 35mm" className="bg-surface text-ink">
+                <optgroup label={t('inspector.arriDigital35mm')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) => p.brand === 'ARRI').map((p) => (
                     <option key={p.model} value={p.model} className="bg-surface text-ink">
                       {p.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="RED Digital Cinema" className="bg-surface text-ink">
+                <optgroup label={t('inspector.redDigitalCinema')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) => p.brand === 'RED').map((p) => (
                     <option key={p.model} value={p.model} className="bg-surface text-ink">
                       {p.label}
@@ -146,21 +180,21 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Canon Cinema EOS" className="bg-surface text-ink">
+                <optgroup label={t('inspector.canonCinemaEOS')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) => p.brand === 'Canon').map((p) => (
                     <option key={p.model} value={p.model} className="bg-surface text-ink">
                       {p.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Panasonic Cinema & Lumix" className="bg-surface text-ink">
+                <optgroup label={t('inspector.panasonicCinemaLumix')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) => p.brand === 'Panasonic').filter((p) => !p.label.includes('Studio') && !p.label.includes('PTZ')).map((p) => (
                     <option key={p.model} value={p.model} className="bg-surface text-ink">
                       {p.label}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Broadcast / OB Studio & Live" className="bg-surface text-ink">
+                <optgroup label={t('inspector.broadcastOBStudioLive')} className="bg-surface text-ink">
                   {CAMERA_BODY_PRESETS.filter((p) =>
                     p.brand === 'Grass Valley' ||
                     p.label.includes('HDC') ||
@@ -181,7 +215,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             {/* Camera Rig & Height */}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-camera-rig`} className="opacity-60 block mb-1">Camera Rig</label>
+                <label htmlFor={`${fieldId}-camera-rig`} className="opacity-60 block mb-1">{t('inspector.cameraRig')}</label>
                 <select id={`${fieldId}-camera-rig`}
                   value={cam.rigType}
                   onChange={(e) =>
@@ -195,13 +229,13 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 >
                   {CAMERA_RIGS.map((r) => (
                     <option key={r.value} value={r.value}>
-                      {r.label}
+                      {OPTION_LABEL_KEYS[r.label] ? t(OPTION_LABEL_KEYS[r.label]) : r.label}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-camera-height`} className="opacity-60 block mb-1">Camera Height</label>
+                <label htmlFor={`${fieldId}-camera-height`} className="opacity-60 block mb-1">{t('inspector.cameraHeight')}</label>
                 <select id={`${fieldId}-camera-height`}
                   value={cam.cameraHeight}
                   onChange={(e) =>
@@ -219,7 +253,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 >
                   {CAMERA_HEIGHTS.map((h) => (
                     <option key={h.value} value={h.value}>
-                      {h.label}
+                      {OPTION_LABEL_KEYS[h.label] ? t(OPTION_LABEL_KEYS[h.label]) : h.label}
                     </option>
                   ))}
                 </select>
@@ -230,7 +264,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
           {/* Rubric 2: Lens, Sensor & Optics */}
           <RubricSection
             persistKey="camerainspector.lens-optics"
-            title="Lens & Optics"
+            title={t('inspector.lensOptics')}
             icon={<Eye className="w-3.5 h-3.5 text-indigo-500" />}
             badge={
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-500 font-bold">
@@ -243,7 +277,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             {/* Lens Focal Length */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="font-medium opacity-75">Lens Focal Length</span>
+                <span className="font-medium opacity-75">{t('inspector.lensFocalLength')}</span>
                 <span className="font-mono text-accent-ink font-bold">{cam.focalLength}mm</span>
               </div>
               {/* Focal length preset buttons */}
@@ -278,7 +312,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
 
             {/* Sensor Format */}
             <div>
-              <label htmlFor={`${fieldId}-sensor-format`} className="opacity-60 block mb-1">Sensor Format</label>
+              <label htmlFor={`${fieldId}-sensor-format`} className="opacity-60 block mb-1">{t('inspector.sensorFormat')}</label>
               <select id={`${fieldId}-sensor-format`}
                 value={cam.sensorFormat}
                 onChange={(e) => {
@@ -291,18 +325,18 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
               >
                 {SENSOR_FORMATS.map((s) => (
                   <option key={s.value} value={s.value}>
-                    {s.label}
+                    {OPTION_LABEL_KEYS[s.label] ? t(OPTION_LABEL_KEYS[s.label]) : s.label}
                   </option>
                 ))}
               </select>
               <span className="text-[10px] opacity-60 mt-1 block">
-                Horizontal FOV: <strong className="text-accent-ink">{cam.fovAngle}°</strong>
+                {t('inspector.horizontalFOVDegrees', { degrees: cam.fovAngle })}
               </span>
             </div>
 
             {/* Aspect Ratio */}
             <div>
-              <label htmlFor={`${fieldId}-aspect-ratio`} className="opacity-60 block mb-1">Aspect Ratio</label>
+              <label htmlFor={`${fieldId}-aspect-ratio`} className="opacity-60 block mb-1">{t('inspector.aspectRatio')}</label>
               <select id={`${fieldId}-aspect-ratio`}
                 value={cam.aspectRatio}
                 onChange={(e) =>
@@ -316,7 +350,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
               >
                 {ASPECT_RATIOS.map((ar) => (
                   <option key={ar.value} value={ar.value}>
-                    {ar.label}
+                    {OPTION_LABEL_KEYS[ar.label] ? t(OPTION_LABEL_KEYS[ar.label]) : ar.label}
                   </option>
                 ))}
               </select>
@@ -325,7 +359,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             {/* FOV Cone Opacity */}
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="opacity-60">FOV Cone Opacity</span>
+                <span className="opacity-60">{t('inspector.fovConeOpacity')}</span>
                 <span className="font-mono text-accent-ink font-bold">{Math.round((cam.fovOpacity ?? 1) * 100)}%</span>
               </div>
               <input
@@ -343,7 +377,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
           {/* Rubric 3: Cinematography Exposure HUD */}
           <RubricSection
             persistKey="camerainspector.cinematography-exposure"
-            title="Cinematography Exposure"
+            title={t('inspector.cinematographyExposure')}
             icon={<Gauge className="w-3.5 h-3.5 text-warn" />}
             badge={
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-warn font-bold">
@@ -355,7 +389,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
           >
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-iris-t-stop`} className="opacity-60 block mb-1">Iris / T-stop</label>
+                <label htmlFor={`${fieldId}-iris-t-stop`} className="opacity-60 block mb-1">{t('inspector.irisTStop')}</label>
                 <select id={`${fieldId}-iris-t-stop`}
                   value={cam.aperture || 'f/2.8'}
                   onChange={(e) => updateElement(cam.id, { aperture: e.target.value })}
@@ -379,7 +413,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-shutter-angle`} className="opacity-60 block mb-1">Shutter Angle</label>
+                <label htmlFor={`${fieldId}-shutter-angle`} className="opacity-60 block mb-1">{t('inspector.shutterAngle')}</label>
                 <select id={`${fieldId}-shutter-angle`}
                   value={cam.shutterAngle ?? 180}
                   onChange={(e) => updateElement(cam.id, { shutterAngle: Number(e.target.value) })}
@@ -391,14 +425,14 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 </select>
               </div>
               <div>
-                <label htmlFor={`${fieldId}-nd-filter`} className="opacity-60 block mb-1">ND Filter</label>
+                <label htmlFor={`${fieldId}-nd-filter`} className="opacity-60 block mb-1">{t('inspector.ndFilter')}</label>
                 <select id={`${fieldId}-nd-filter`}
                   value={cam.ndFilter || 'None'}
                   onChange={(e) => updateElement(cam.id, { ndFilter: e.target.value })}
                   className={selectClass}
                 >
                   {ND_FILTERS.map((value) => (
-                    <option key={value} value={value}>{value}</option>
+                    <option key={value} value={value}>{value === 'None' ? t('inspector.none') : value}</option>
                   ))}
                 </select>
               </div>
@@ -409,7 +443,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 if (!fpsShot) return null;
                 return (
                   <div>
-                    <label className="opacity-60 block mb-1">Frame Rate (shot {fpsShot.shotNumber})</label>
+                    <label className="opacity-60 block mb-1">{t('inspector.frameRateShotShot', { shot: fpsShot.shotNumber })}</label>
                     <select
                       value={fpsShot.frameRate ?? 24}
                       onChange={(e) => updateShot(fpsShot.id, { frameRate: Number(e.target.value) })}
@@ -452,14 +486,14 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
             return (
               <RubricSection
             persistKey="camerainspector.waypoints-storyboard"
-                title="Waypoints & Storyboard"
+                title={t('inspector.waypointsStoryboard')}
                 icon={<Compass className="w-3.5 h-3.5 text-ok" />}
                 defaultOpen={false}
                 isLight={isLight}
                 headerRight={
                   <button
                     type="button"
-                    title={`Add camera movement waypoint (Beat ${nextBeat})`}
+                    title={t('inspector.addCameraMovementWaypointBeatBeat', { beat: nextBeat })}
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       handleAddCamWp();
@@ -469,7 +503,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                     }}
                     className="px-2 py-0.5 text-[10px] font-bold rounded bg-sky-500 hover:bg-sky-600 active:scale-95 text-white transition-all cursor-pointer select-none"
                   >
-                    + Waypoint
+                    {t('inspector.waypoint')}
                   </button>
                 }
               >
@@ -487,7 +521,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                     'bg-sky-50 dark:bg-slate-800 text-accent-ink border-sky-300 dark:border-slate-700 hover:bg-sky-100 dark:hover:bg-slate-700'
                   }`}
                 >
-                  + Add Camera Movement Waypoint (Beat {nextBeat})
+                  {t('inspector.addCameraMovementWaypointBeatBeat2', { beat: nextBeat })}
                 </button>
 
             {/* Editable waypoint list */}
@@ -519,19 +553,19 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
                 <div className={`pt-3 border-t border-line`}>
                   <h4 className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-1 flex items-center gap-1.5">
                     <ImageIcon className="w-3.5 h-3.5 text-violet-500" />
-                    Storyboard — Shot {linkedShot.shotNumber}
+                    {t('inspector.storyboardShotShot', { shot: linkedShot.shotNumber })}
                   </h4>
                   <p className={`text-[10px] mb-2 text-ink-muted`}>
                     {slots.length > 1
-                      ? `One frame per keyframe of this move (${slots.map((slot) => slot.label).join(' → ')}).`
-                      : 'Add a waypoint to this camera to board the move beat by beat.'}
+                      ? t('inspector.oneFramePerKeyframeOfThisMove', { slots: slots.map((slot) => slot.label).join(' → ') })
+                      : t('inspector.addAWaypointToThisCameraTo')}
                   </p>
 
                   <div className="space-y-3">
                     {slots.map((slot) => (
                       <StoryboardField
                         key={slot.key}
-                        label={slots.length > 1 ? `${slot.label} frame` : `Storyboard for Shot ${linkedShot.shotNumber}`}
+                        label={slots.length > 1 ? t('inspector.labelFrame', { label: slot.label }) : t('inspector.storyboardForShotShot', { shot: linkedShot.shotNumber })}
                         value={slot.frame?.image}
                         onChange={(url) =>
                           updateShot(

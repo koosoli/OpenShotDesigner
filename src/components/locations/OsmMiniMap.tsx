@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Minus, Plus } from 'lucide-react';
 import { OSM_TILE_REFERRER_POLICY, tileUrl } from '../../domain/locations/staticMap';
 import type { GeoPoint } from '../../domain/locations';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * Minimal keyless OpenStreetMap "slippy map" for picking a location pin by
@@ -40,6 +41,7 @@ interface OsmMiniMapProps {
 }
 
 export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 200 }) => {
+  const { t } = useLanguage();
   const [zoom, setZoom] = useState(15);
   const [center, setCenter] = useState<GeoPoint>(point ?? { lat: 51.165691, lng: 10.451526 }); // DE centroid default
   const [size, setSize] = useState({ w: 300, h: height });
@@ -155,7 +157,7 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
         setDragging(false);
       }}
       role="application"
-      aria-label="OpenStreetMap picker — drag to pan, click to drop the pin"
+      aria-label={t('locations.osmPickerLabel')}
     >
       {tiles.map((tile) => (
         <img
@@ -187,26 +189,26 @@ export const OsmMiniMap: React.FC<OsmMiniMapProps> = ({ point, onPick, height = 
         <button
           onClick={(e) => { e.stopPropagation(); setZoom((z) => Math.min(MAX_ZOOM, z + 1)); }}
           className="w-7 h-7 bg-white/95 border border-slate-300 rounded shadow flex items-center justify-center text-slate-700"
-          aria-label="Zoom in"
+          aria-label={t('locations.zoomIn')}
         >
           <Plus className="w-3.5 h-3.5" />
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); setZoom((z) => Math.max(MIN_ZOOM, z - 1)); }}
           className="w-7 h-7 bg-white/95 border border-slate-300 rounded shadow flex items-center justify-center text-slate-700"
-          aria-label="Zoom out"
+          aria-label={t('locations.zoomOut')}
         >
           <Minus className="w-3.5 h-3.5" />
         </button>
       </div>
 
       <div className="absolute bottom-0 inset-x-0 bg-white/80 text-[10px] text-slate-600 px-1 py-px z-10 pointer-events-none">
-        Click to drop the pin · Map data © OpenStreetMap contributors
+        {t('locations.osmFooter')}
       </div>
 
       {(unavailable || !navigator.onLine) && (
         <p role="status" className="pointer-events-none absolute bottom-5 left-2 right-10 z-10 rounded bg-white/95 p-1 text-[10px] text-slate-700">
-          {navigator.onLine ? 'Some OpenStreetMap tiles could not load.' : 'Map tiles are unavailable offline.'} The pin can still be edited.
+          {navigator.onLine ? t('locations.tilesFailed') : t('locations.tilesOffline')} {t('locations.pinStillEditable')}
         </p>
       )}
     </div>

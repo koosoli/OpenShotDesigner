@@ -16,7 +16,6 @@ import { setLogisticsDayFilterCommand, updateLogisticsCommand } from '../../doma
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { createId } from '../../domain/ids';
 import {
-  SAFETY_NOTE,
   calculateContainerLoad,
   catalogueUnitWeightKg,
   listContainerContents,
@@ -32,25 +31,11 @@ import { deriveAllScenesEquipment, deriveSceneEquipment } from '../../utils/equi
 import { useFixtureCatalog } from '../inspector/useFixtureCatalog';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 const CONTAINER_KINDS: LogisticsContainerKind[] = ['case', 'rack', 'cart', 'pallet', 'van', 'truck'];
-const KIND_LABELS: Record<LogisticsContainerKind, string> = {
-  case: 'Case',
-  rack: 'Rack',
-  cart: 'Cart',
-  pallet: 'Pallet',
-  van: 'Van',
-  truck: 'Truck',
-};
-
 const JOURNEY_STAGES: LogisticsJourneyStage[] = ['packed', 'loaded', 'delivered', 'returned'];
-const JOURNEY_LABELS: Record<LogisticsJourneyStage, string> = {
-  packed: 'Packed',
-  loaded: 'Loaded',
-  delivered: 'Delivered',
-  returned: 'Returned',
-};
-
 /**
  * Virtual "Unassigned" pool sentinel for `PackedItem.containerId` — items not
  * (yet) packed into a real container, incl. items whose container was deleted.
@@ -88,6 +73,7 @@ const EMPTY_ITEM_DRAFT: ItemDraft = {
 type PackScope = 'scene' | 'production';
 
 export const LogisticsPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, activeSetup, runCommand } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -121,16 +107,16 @@ export const LogisticsPanel: React.FC = () => {
 
   // --- Mutations (commands over the committed lists) ---
 
-  const mutateContainers = (fn: (prev: LogisticsContainer[]) => LogisticsContainer[], description = 'Edit cases') =>
+  const mutateContainers = (fn: (prev: LogisticsContainer[]) => LogisticsContainer[], description = t('opsTech.logistics.cmdEditCases')) =>
     runCommand(updateLogisticsCommand, { containers: fn, description });
-  const mutateItems = (fn: (prev: PackedItem[]) => PackedItem[], description = 'Edit packed items') =>
+  const mutateItems = (fn: (prev: PackedItem[]) => PackedItem[], description = t('opsTech.logistics.cmdEditPackedItems')) =>
     runCommand(updateLogisticsCommand, { packedItems: fn, description });
 
   const addContainer = (kind: LogisticsContainerKind, name: string, parentContainerId?: string) => {
     const container: LogisticsContainer = {
       id: createId('container'),
       kind,
-      name: name.trim() || KIND_LABELS[kind],
+      name: name.trim() || t(`logistics.kind.${kind}` as I18nKey),
       parentContainerId: parentContainerId || undefined,
     };
     mutateContainers((prev) => [...prev, container]);
@@ -164,7 +150,7 @@ export const LogisticsPanel: React.FC = () => {
     const item: PackedItem = {
       id: createId('packed'),
       containerId,
-      label: draft.label.trim() || 'Untitled item',
+      label: draft.label.trim() || t('opsTech.logistics.untitledItem'),
       quantity: Math.max(1, Math.round(Number(draft.quantity) || 1)),
       unitWeightKg: parseOptionalNumber(draft.unitWeightRaw),
       packedVolumeLiters: parseOptionalNumber(draft.volumeRaw),
@@ -248,9 +234,13 @@ export const LogisticsPanel: React.FC = () => {
       unitWeightKg: (item) => catalogueUnitWeightKg(catalog.profiles, item),
       newId: () => createId('packed'),
     });
-    mutateItems(() => result.items, 'Pack equipment');
+    mutateItems(() => result.items, t('opsTech.logistics.cmdPackEquipment'));
     setPackReport(
-      `${result.added} added, ${result.updated} updated · ${result.unknownWeightCount} without a known weight`,
+      t('logistics.packReport', {
+        added: result.added,
+        updated: result.updated,
+        unknown: result.unknownWeightCount,
+      }),
     );
   };
 
@@ -289,7 +279,7 @@ export const LogisticsPanel: React.FC = () => {
   const unknownText = 'text-warn italic';
 
   const containerLabel = (c: LogisticsContainer): string =>
-    `${KIND_LABELS[c.kind]} · ${c.name}`;
+    `${t(`logistics.kind.${c.kind}` as I18nKey)} · ${c.name}`;
 
   /** Items directly inside a container (full records for inline editing). */
   const directItems = (containerId: string): PackedItem[] =>
@@ -302,8 +292,8 @@ export const LogisticsPanel: React.FC = () => {
         <input
           value={item.label}
           onChange={(e) => updateItem(item.id, { label: e.target.value })}
-          placeholder="Item label"
-          aria-label={`Label for item in ${ownerLabel}`}
+          placeholder={t('logistics.itemLabel')}
+          aria-label={t('logistics.labelForItemIn', { owner: ownerLabel })}
           className={`${inputClass} flex-1 min-w-[110px]`}
         />
         <input
@@ -315,7 +305,7 @@ export const LogisticsPanel: React.FC = () => {
               quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
             })
           }
-          aria-label={`Quantity for ${item.label} in ${ownerLabel}`}
+          aria-label={t('logistics.quantityForItemIn', { name: item.label, owner: ownerLabel })}
           className={`${inputClass} !w-14`}
         />
         <input
@@ -326,8 +316,8 @@ export const LogisticsPanel: React.FC = () => {
           onChange={(e) =>
             updateItem(item.id, { unitWeightKg: parseOptionalNumber(e.target.value) })
           }
-          placeholder="kg each"
-          aria-label={`Unit weight in kg for ${item.label}; blank means unknown`}
+          placeholder={t('logistics.kgEach')}
+          aria-label={t('logistics.unitWeightFor', { name: item.label })}
           className={`${inputClass} !w-24`}
         />
         <input
@@ -338,17 +328,17 @@ export const LogisticsPanel: React.FC = () => {
           onChange={(e) =>
             updateItem(item.id, { packedVolumeLiters: parseOptionalNumber(e.target.value) })
           }
-          placeholder="L each"
-          aria-label={`Packed volume in liters for ${item.label}; blank means unknown`}
+          placeholder={t('logistics.litersEach')}
+          aria-label={t('logistics.volumeFor', { name: item.label })}
           className={`${inputClass} !w-20`}
         />
         <select
           value={item.containerId}
           onChange={(e) => updateItem(item.id, { containerId: e.target.value })}
-          aria-label={`Move ${item.label} to another container`}
+          aria-label={t('logistics.moveItem', { name: item.label })}
           className={`${inputClass} !w-auto max-w-[150px]`}
         >
-          <option value={UNASSIGNED_CONTAINER_ID}>Unassigned</option>
+          <option value={UNASSIGNED_CONTAINER_ID}>{t('logistics.unassigned')}</option>
           {containers.map((c) => (
             <option key={c.id} value={c.id}>
               {containerLabel(c)}
@@ -357,8 +347,8 @@ export const LogisticsPanel: React.FC = () => {
         </select>
         <button
           onClick={() => removeItem(item.id)}
-          title="Remove item"
-          aria-label={`Remove ${item.label} from ${ownerLabel}`}
+          title={t('logistics.removeItem')}
+          aria-label={t('logistics.removeItemFrom', { name: item.label, owner: ownerLabel })}
           className={`${iconBtnClass} hover:!text-red-500`}
         >
           <Trash2 className="w-3.5 h-3.5" />
@@ -377,7 +367,7 @@ export const LogisticsPanel: React.FC = () => {
           }
           className="accent-sky-500"
         />
-        Volume is an estimate (from physical dims)
+        {t('logistics.volumeEstimate')}
       </label>
     </li>
   );
@@ -394,8 +384,8 @@ export const LogisticsPanel: React.FC = () => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') addItem(containerId, draft);
             }}
-            placeholder="New item label"
-            aria-label={`New item label for ${ownerLabel}`}
+            placeholder={t('logistics.newItemLabel')}
+            aria-label={t('logistics.newItemLabelFor', { owner: ownerLabel })}
             className={`${inputClass} flex-1 min-w-[120px]`}
           />
           <input
@@ -403,8 +393,8 @@ export const LogisticsPanel: React.FC = () => {
             min={1}
             value={draft.quantity}
             onChange={(e) => patchDraft(containerId, { quantity: e.target.value })}
-            placeholder="Qty"
-            aria-label={`Quantity for new item in ${ownerLabel}`}
+            placeholder={t('logistics.qty')}
+            aria-label={t('logistics.quantityForNewItem', { owner: ownerLabel })}
             className={`${inputClass} !w-14`}
           />
           <input
@@ -413,8 +403,8 @@ export const LogisticsPanel: React.FC = () => {
             step="0.1"
             value={draft.unitWeightRaw}
             onChange={(e) => patchDraft(containerId, { unitWeightRaw: e.target.value })}
-            placeholder="kg each"
-            aria-label={`Unit weight in kg for new item in ${ownerLabel}; blank means unknown`}
+            placeholder={t('logistics.kgEach')}
+            aria-label={t('logistics.unitWeightForNewItem', { owner: ownerLabel })}
             className={`${inputClass} !w-24`}
           />
           <input
@@ -423,18 +413,18 @@ export const LogisticsPanel: React.FC = () => {
             step="0.5"
             value={draft.volumeRaw}
             onChange={(e) => patchDraft(containerId, { volumeRaw: e.target.value })}
-            placeholder="L each"
-            aria-label={`Packed volume in liters for new item in ${ownerLabel}; blank means unknown`}
+            placeholder={t('logistics.litersEach')}
+            aria-label={t('logistics.volumeForNewItem', { owner: ownerLabel })}
             className={`${inputClass} !w-20`}
           />
           <button
             onClick={() => addItem(containerId, draft)}
-            title={`Add packed item to ${ownerLabel}`}
-            aria-label={`Add packed item to ${ownerLabel}`}
+            title={t('logistics.addItemTo', { owner: ownerLabel })}
+            aria-label={t('logistics.addItemTo', { owner: ownerLabel })}
             className={secondaryBtnClass}
           >
             <Plus className="w-3 h-3" />
-            Item
+            {t('logistics.item')}
           </button>
         </div>
         <label
@@ -448,7 +438,7 @@ export const LogisticsPanel: React.FC = () => {
             onChange={(e) => patchDraft(containerId, { volumeIsEstimate: e.target.checked })}
             className="accent-sky-500"
           />
-          Volume is an estimate (from physical dims)
+          {t('logistics.volumeEstimate')}
         </label>
       </div>
     );
@@ -462,28 +452,32 @@ export const LogisticsPanel: React.FC = () => {
       <div className={`rounded-lg border p-2 flex flex-col gap-1 ${subCardClass}`}>
         <h4 className={`text-[11px] font-bold flex items-center gap-1.5 ${headingText}`}>
           <Truck className="w-3.5 h-3.5" />
-          Load
+          {t('logistics.load')}
           {load.volumeIsEstimate && (
-            <span className={estimateChipClass} title="Some volumes derived from physical dims">
-              est.
+            <span className={estimateChipClass} title={t('logistics.estimatedTitle')}>
+              {t('logistics.estimatedChip')}
             </span>
           )}
         </h4>
         <dl className="text-[11px] flex flex-col gap-0.5">
           <div className="flex justify-between gap-2">
-            <dt className={mutedText}>Total weight</dt>
+            <dt className={mutedText}>{t('logistics.totalWeight')}</dt>
             <dd className="font-mono">
               {load.totalWeightKg !== null ? (
                 <>
                   {formatKg(load.totalWeightKg)}
                   {load.tareUnknown && (
-                    <span className={`${mutedText}`}> (tare unknown)</span>
+                    <span className={`${mutedText}`}>{t('logistics.tareUnknownSuffix')}</span>
                   )}
                 </>
               ) : (
                 <span className={unknownText}>
-                  unknown — {load.unknownItemCount}{' '}
-                  {load.unknownItemCount === 1 ? 'item' : 'items'} without weight — not counted
+                  {t(
+                    load.unknownItemCount === 1
+                      ? 'logistics.unknownItemsNoWeightOne'
+                      : 'logistics.unknownItemsNoWeightMany',
+                    { count: load.unknownItemCount },
+                  )}
                 </span>
               )}
             </dd>
@@ -493,31 +487,39 @@ export const LogisticsPanel: React.FC = () => {
           {load.nestedContainerCount > 0 && (
             <div className="flex justify-between gap-2">
               <dt className={mutedText}>
-                Incl. {load.nestedContainerCount} nested{' '}
-                {load.nestedContainerCount === 1 ? 'container' : 'containers'}
+                {t(
+                  load.nestedContainerCount === 1
+                    ? 'logistics.inclNestedOne'
+                    : 'logistics.inclNestedMany',
+                  { count: load.nestedContainerCount },
+                )}
               </dt>
               <dd className="font-mono">
                 {load.rolledUpWeightKg !== null ? (
                   <>
                     {formatKg(load.rolledUpWeightKg)}
-                    {load.rolledUpTareUnknown && <span className={mutedText}> (a tare unknown)</span>}
+                    {load.rolledUpTareUnknown && <span className={mutedText}>{t('logistics.aTareUnknownSuffix')}</span>}
                   </>
                 ) : (
                   <span className={unknownText}>
-                    unknown — {load.rolledUpUnknownItemCount}{' '}
-                    {load.rolledUpUnknownItemCount === 1 ? 'item' : 'items'} without weight in here
+                    {t(
+                      load.rolledUpUnknownItemCount === 1
+                        ? 'logistics.unknownItemsInHereOne'
+                        : 'logistics.unknownItemsInHereMany',
+                      { count: load.rolledUpUnknownItemCount },
+                    )}
                   </span>
                 )}
               </dd>
             </div>
           )}
           <div className="flex justify-between gap-2">
-            <dt className={mutedText}>Used volume</dt>
+            <dt className={mutedText}>{t('logistics.usedVolume')}</dt>
             <dd className="font-mono flex items-center gap-1">
               {load.usedVolumeLiters !== null ? (
                 formatLiters(load.usedVolumeLiters)
               ) : (
-                <span className={unknownText}>unknown</span>
+                <span className={unknownText}>{t('logistics.unknown')}</span>
               )}
             </dd>
           </div>
@@ -525,7 +527,8 @@ export const LogisticsPanel: React.FC = () => {
             {/* Judged on the rolled-up weight: a truck goes over its payload
                 because of what is in the cases. */}
             <dt className={mutedText}>
-              Payload utilization{load.nestedContainerCount > 0 ? ' (incl. nested)' : ''}
+              {t('logistics.payloadUtilization')}
+              {load.nestedContainerCount > 0 ? t('logistics.inclNestedSuffix') : ''}
             </dt>
             <dd className="font-mono">
               {load.rolledUpPayloadUtilization !== null ? (
@@ -533,22 +536,22 @@ export const LogisticsPanel: React.FC = () => {
               ) : (
                 <span className={unknownText}>
                   {container.maxPayloadKg !== undefined && load.rolledUpWeightKg === null
-                    ? 'total weight unknown'
-                    : 'payload limit unknown'}
+                    ? t('logistics.totalWeightUnknown')
+                    : t('logistics.payloadLimitUnknown')}
                 </span>
               )}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt className={mutedText}>Volume utilization</dt>
+            <dt className={mutedText}>{t('logistics.volumeUtilization')}</dt>
             <dd className="font-mono flex items-center gap-1">
               {load.volumeUtilization !== null ? (
                 formatPercent(load.volumeUtilization)
               ) : (
                 <span className={unknownText}>
                   {container.usableVolumeLiters !== undefined && load.usedVolumeLiters === null
-                    ? 'item volumes unknown'
-                    : 'usable volume unknown'}
+                    ? t('logistics.itemVolumesUnknown')
+                    : t('logistics.usableVolumeUnknown')}
                 </span>
               )}
             </dd>
@@ -583,8 +586,8 @@ export const LogisticsPanel: React.FC = () => {
             <input
               value={container.name}
               onChange={(e) => updateContainer(container.id, { name: e.target.value })}
-              placeholder="Container name"
-              aria-label={`Name for container ${container.name || container.id}`}
+              placeholder={t('logistics.containerName')}
+              aria-label={t('logistics.nameForContainer', { name: container.name || container.id })}
               className={`${inputClass} font-semibold flex-1 min-w-[120px]`}
             />
             <select
@@ -592,12 +595,12 @@ export const LogisticsPanel: React.FC = () => {
               onChange={(e) =>
                 updateContainer(container.id, { kind: e.target.value as LogisticsContainerKind })
               }
-              aria-label={`Kind for container ${container.name}`}
+              aria-label={t('logistics.kindForContainer', { name: container.name })}
               className={`${inputClass} !w-auto`}
             >
               {CONTAINER_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {KIND_LABELS[k]}
+                  {t(`logistics.kind.${k}` as I18nKey)}
                 </option>
               ))}
             </select>
@@ -608,22 +611,22 @@ export const LogisticsPanel: React.FC = () => {
                   parentContainerId: e.target.value || undefined,
                 })
               }
-              aria-label={`Parent container for ${container.name}`}
+              aria-label={t('logistics.parentForContainer', { name: container.name })}
               className={`${inputClass} !w-auto max-w-[170px]`}
             >
-              <option value="">Top level</option>
+              <option value="">{t('logistics.topLevel')}</option>
               {containers
                 .filter((c) => c.id !== container.id)
                 .map((c) => (
                   <option key={c.id} value={c.id}>
-                    In: {containerLabel(c)}
+                    {t('logistics.inContainer', { container: containerLabel(c) })}
                   </option>
                 ))}
             </select>
             <button
               onClick={() => removeContainer(container.id)}
-              title="Delete container (children move to top level; items move to Unassigned)"
-              aria-label={`Delete container ${container.name}`}
+              title={t('logistics.deleteContainerTitle')}
+              aria-label={t('logistics.deleteContainerNamed', { name: container.name })}
               className={`${iconBtnClass} hover:!text-red-500`}
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -637,17 +640,17 @@ export const LogisticsPanel: React.FC = () => {
               at this case. */}
           <div className="grid grid-cols-3 gap-1.5">
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Shoot day</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.shootDay')}</span>
               <select
                 value={container.productionDayId ?? ''}
                 onChange={(e) =>
                   updateContainer(container.id, { productionDayId: e.target.value || undefined })
                 }
-                aria-label={`Shoot day for ${container.name}`}
+                aria-label={t('logistics.shootDayFor', { name: container.name })}
                 className={inputClass}
               >
                 <option value="">
-                  {inheritedDay ? `Inherited: ${inheritedDay}` : 'Not routed'}
+                  {inheritedDay ? t('logistics.inherited', { value: inheritedDay }) : t('logistics.notRouted')}
                 </option>
                 {productionDays.map((day) => (
                   <option key={day.id} value={day.id}>
@@ -657,17 +660,17 @@ export const LogisticsPanel: React.FC = () => {
               </select>
             </label>
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Going to</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.goingTo')}</span>
               <select
                 value={container.locationId ?? ''}
                 onChange={(e) =>
                   updateContainer(container.id, { locationId: e.target.value || undefined })
                 }
-                aria-label={`Destination location for ${container.name}`}
+                aria-label={t('logistics.destinationFor', { name: container.name })}
                 className={inputClass}
               >
                 <option value="">
-                  {inheritedLocation ? `Inherited: ${inheritedLocation}` : 'Not set'}
+                  {inheritedLocation ? t('logistics.inherited', { value: inheritedLocation }) : t('logistics.notSet')}
                 </option>
                 {locations.map((location) => (
                   <option key={location.id} value={location.id}>
@@ -677,7 +680,7 @@ export const LogisticsPanel: React.FC = () => {
               </select>
             </label>
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Journey</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.journey')}</span>
               <select
                 value={container.journey ?? ''}
                 onChange={(e) =>
@@ -685,13 +688,13 @@ export const LogisticsPanel: React.FC = () => {
                     journey: (e.target.value || undefined) as LogisticsJourneyStage | undefined,
                   })
                 }
-                aria-label={`Journey stage for ${container.name}`}
+                aria-label={t('logistics.journeyFor', { name: container.name })}
                 className={inputClass}
               >
-                <option value="">Not marked</option>
+                <option value="">{t('logistics.notMarked')}</option>
                 {JOURNEY_STAGES.map((stage) => (
                   <option key={stage} value={stage}>
-                    {JOURNEY_LABELS[stage]}
+                    {t(`logistics.journey.${stage}` as I18nKey)}
                   </option>
                 ))}
               </select>
@@ -701,7 +704,7 @@ export const LogisticsPanel: React.FC = () => {
           {/* Specs grid — all optional; blank stays unknown (rule 13) */}
           <div className="grid grid-cols-3 gap-1.5">
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Tare weight kg</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.tareWeightKg')}</span>
               <input
                 type="number"
                 min={0}
@@ -710,13 +713,13 @@ export const LogisticsPanel: React.FC = () => {
                 onChange={(e) =>
                   updateContainer(container.id, { tareWeightKg: parseOptionalNumber(e.target.value) })
                 }
-                placeholder="unknown"
-                aria-label={`Tare weight in kg for ${container.name}; blank means unknown`}
+                placeholder={t('logistics.unknownPlaceholder')}
+                aria-label={t('logistics.tareFor', { name: container.name })}
                 className={inputClass}
               />
             </label>
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Usable volume L</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.usableVolumeLiters')}</span>
               <input
                 type="number"
                 min={0}
@@ -727,13 +730,13 @@ export const LogisticsPanel: React.FC = () => {
                     usableVolumeLiters: parseOptionalNumber(e.target.value),
                   })
                 }
-                placeholder="unknown"
-                aria-label={`Usable volume in liters for ${container.name}; blank means unknown`}
+                placeholder={t('logistics.unknownPlaceholder')}
+                aria-label={t('logistics.usableVolumeFor', { name: container.name })}
                 className={inputClass}
               />
             </label>
             <label className="flex flex-col gap-0.5">
-              <span className={`text-[10px] ${mutedText}`}>Max payload kg</span>
+              <span className={`text-[10px] ${mutedText}`}>{t('logistics.maxPayloadKg')}</span>
               <input
                 type="number"
                 min={0}
@@ -744,8 +747,8 @@ export const LogisticsPanel: React.FC = () => {
                     maxPayloadKg: parseOptionalNumber(e.target.value),
                   })
                 }
-                placeholder="unknown"
-                aria-label={`Maximum payload in kg for ${container.name}; blank means unknown`}
+                placeholder={t('logistics.unknownPlaceholder')}
+                aria-label={t('logistics.maxPayloadFor', { name: container.name })}
                 className={inputClass}
               />
             </label>
@@ -754,12 +757,12 @@ export const LogisticsPanel: React.FC = () => {
           {/* Contents */}
           <div className={`rounded-lg border p-2 flex flex-col gap-1.5 ${subCardClass}`}>
             <h4 className={`text-[11px] font-bold ${headingText}`}>
-              Packed items
+              {t('logistics.packedItems')}
               <span className={`${chipClass} ml-1.5`}>{ownItems.length}</span>
             </h4>
             {ownItems.length === 0 && (
               <p className={`text-[10px] ${mutedText}`}>
-                Nothing packed yet. Blank weights/volumes count as unknown.
+                {t('logistics.nothingPacked')}
               </p>
             )}
             {ownItems.length > 0 && (
@@ -790,17 +793,17 @@ export const LogisticsPanel: React.FC = () => {
   const hiddenByDayFilter = containers.length - fleet.containerCount;
 
   return (
-    <TechnicalWorkspace title="Logistics" icon={Truck} subtitle="Pack the equipment list and review each day’s load." actions={<>
+    <TechnicalWorkspace title={t('workspace.logistics')} icon={Truck} subtitle={t('logistics.subtitle')} actions={<>
         {/* Day scope: what the panel shows and what the print button prints. */}
         <label className="flex items-center gap-1.5">
-          <span className={`text-[11px] ${mutedText}`}>Day</span>
+          <span className={`text-[11px] ${mutedText}`}>{t('logistics.day')}</span>
           <select
             value={dayFilterId ?? ''}
             onChange={(e) => runCommand(setLogisticsDayFilterCommand, { productionDayId: e.target.value || undefined })}
-            aria-label="Show the load for one shoot day"
+            aria-label={t('logistics.dayFilterAria')}
             className={`${inputClass} !w-auto max-w-[180px]`}
           >
-            <option value="">Whole production</option>
+            <option value="">{t('logistics.wholeProduction')}</option>
             {productionDays.map((day) => (
               <option key={day.id} value={day.id}>
                 {dayLabel(day.id)}
@@ -809,73 +812,74 @@ export const LogisticsPanel: React.FC = () => {
           </select>
         </label>
         {/* The load list is worked from paper at the truck. */}
-        <PdfExportButton onClick={() => openExportModal('logistics')} title="Download the load list as a PDF" className="ml-auto" />
+        <PdfExportButton onClick={() => openExportModal('logistics')} title={t('logistics.downloadPdfTitle')} className="ml-auto" />
       </>}>
-      <TechnicalSection title="Fleet" icon={Truck} open>
-        {dayFilterId && <p className="text-ink-muted">{dayLabel(dayFilterId)} · Includes unrouted containers and loose gear.</p>}
+      <TechnicalSection title={t('logistics.fleet')} icon={Truck} open>
+        {dayFilterId && <p className="text-ink-muted">{t('logistics.dayScopeNote', { day: dayLabel(dayFilterId) ?? '' })}</p>}
         <div className="fleet-totals">
         <span className={`text-[11px] ${mutedText}`}>
-          Containers <span className={`font-mono ${headingText}`}>{fleet.containerCount}</span>
+          {t('logistics.containers')} <span className={`font-mono ${headingText}`}>{fleet.containerCount}</span>
         </span>
         <span className={`text-[11px] ${mutedText}`}>
-          Known weight including contents{' '}
-          <span className={`font-mono ${headingText}`}>{fleet.knownWeightKg === null ? 'Unknown' : formatKg(fleet.knownWeightKg)}</span>
+          {t('logistics.knownWeightInclContents')}{' '}
+          <span className={`font-mono ${headingText}`}>{fleet.knownWeightKg === null ? t('logistics.unknownCapital') : formatKg(fleet.knownWeightKg)}</span>
           {fleet.topLevelWithUnknownWeight > 0 && (
             <span className={`${unknownText}`}>
               {' '}
-              ({fleet.topLevelWithUnknownWeight} top-level{' '}
-              {fleet.topLevelWithUnknownWeight === 1 ? 'container' : 'containers'} with unknown weights excluded)
+              {t(
+                fleet.topLevelWithUnknownWeight === 1
+                  ? 'logistics.topLevelUnknownOne'
+                  : 'logistics.topLevelUnknownMany',
+                { count: fleet.topLevelWithUnknownWeight },
+              )}
             </span>
           )}
         </span>
         <span className={`text-[11px] ${mutedText}`}>
-          Items without weight{' '}
+          {t('logistics.itemsWithoutWeight')}{' '}
           <span className={`font-mono ${headingText}`}>{fleet.unknownWeightItemCount}</span>
         </span>
         </div>
       </TechnicalSection>
 
       {/* Pack equipment — the manifest is already derived; nobody types it twice */}
-      <TechnicalSection title="Pack equipment" icon={Wand2} count={packSource.length}>
+      <TechnicalSection title={t('logistics.packEquipment')} icon={Wand2} count={packSource.length}>
         <div className="pt-2 space-y-2">
         <p className={`text-[10px] ${mutedText}`}>
-          Creates a packed item per line of the equipment list, with the weight the fixture
-          catalogue knows. Gear it has no weight for is packed with none, so the container total
-          says "unknown" instead of quietly reading light. Re-run it after the scene changes: it
-          rewrites the rows it made and never touches anything you packed by hand.
+          {t('logistics.packEquipmentNote')}
         </p>
         <div className="flex flex-wrap items-center gap-1.5">
           <select
             value={packScope}
             onChange={(e) => setPackScope(e.target.value as PackScope)}
-            aria-label="Equipment scope to pack"
+            aria-label={t('logistics.packScopeAria')}
             className={`${inputClass} !w-auto`}
           >
-            <option value="scene">This scene ({activeSetup.name})</option>
-            <option value="production">Whole production (peak quantities)</option>
+            <option value="scene">{t('logistics.thisScene', { name: activeSetup.name })}</option>
+            <option value="production">{t('logistics.wholeProductionPeak')}</option>
           </select>
           <select
             value={packTargetId}
             onChange={(e) => setPackTargetId(e.target.value)}
-            aria-label="Container the packed equipment goes into"
+            aria-label={t('logistics.packTargetAria')}
             className={`${inputClass} !w-auto max-w-[180px]`}
           >
-            <option value="">Into: Unassigned</option>
+            <option value="">{t('logistics.intoUnassigned')}</option>
             {containers.map((c) => (
               <option key={c.id} value={c.id}>
-                Into: {containerLabel(c)}
+                {t('logistics.intoContainer', { container: containerLabel(c) })}
               </option>
             ))}
           </select>
           <button
             onClick={packEquipment}
             disabled={packSource.length === 0}
-            title="Create packed items from the derived equipment list"
-            aria-label="Pack equipment from the derived equipment list"
+            title={t('logistics.packTitle')}
+            aria-label={t('logistics.packAria')}
             className={primaryBtnClass}
           >
             <Wand2 className="w-3.5 h-3.5" />
-            Pack
+            {t('logistics.pack')}
           </button>
         </div>
         {packReport && <p className={`text-[10px] ${mutedText}`}>{packReport}</p>}
@@ -883,7 +887,7 @@ export const LogisticsPanel: React.FC = () => {
       </TechnicalSection>
 
       {/* Containers */}
-      <TechnicalSection title="Containers" icon={Package} count={fleet.containerCount}>
+      <TechnicalSection title={t('logistics.containers')} icon={Package} count={fleet.containerCount}>
         <div className="pt-2 space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
           <input
@@ -896,32 +900,32 @@ export const LogisticsPanel: React.FC = () => {
                 setNewParentId('');
               }
             }}
-            placeholder={`New container name (default "${KIND_LABELS[newKind]}")`}
-            aria-label="New container name"
+            placeholder={t('logistics.newContainerNamePlaceholder', { kind: t(`logistics.kind.${newKind}` as I18nKey) })}
+            aria-label={t('logistics.newContainerName')}
             className={`${inputClass} flex-1 min-w-[140px]`}
           />
           <select
             value={newKind}
             onChange={(e) => setNewKind(e.target.value as LogisticsContainerKind)}
-            aria-label="New container kind"
+            aria-label={t('logistics.newContainerKind')}
             className={`${inputClass} !w-auto`}
           >
             {CONTAINER_KINDS.map((k) => (
               <option key={k} value={k}>
-                {KIND_LABELS[k]}
+                {t(`logistics.kind.${k}` as I18nKey)}
               </option>
             ))}
           </select>
           <select
             value={newParentId}
             onChange={(e) => setNewParentId(e.target.value)}
-            aria-label="Parent container for new container"
+            aria-label={t('logistics.parentForNew')}
             className={`${inputClass} !w-auto max-w-[180px]`}
           >
-            <option value="">Top level</option>
+            <option value="">{t('logistics.topLevel')}</option>
             {containers.map((c) => (
               <option key={c.id} value={c.id}>
-                In: {containerLabel(c)}
+                {t('logistics.inContainer', { container: containerLabel(c) })}
               </option>
             ))}
           </select>
@@ -931,24 +935,25 @@ export const LogisticsPanel: React.FC = () => {
               setNewName('');
               setNewParentId('');
             }}
-            title="Add container"
-            aria-label="Add container"
+            title={t('logistics.addContainer')}
+            aria-label={t('logistics.addContainer')}
             className={primaryBtnClass}
           >
             <Plus className="w-3.5 h-3.5" />
-            Container
+            {t('logistics.container')}
           </button>
         </div>
         {containers.length === 0 && (
-          <EmptyState icon={<Package className="w-5 h-5" />} title="No containers yet">
-            Add cases, carts and vehicles above, then pack the scene's gear into them to get weights, volumes and a load list per day.
+          <EmptyState icon={<Package className="w-5 h-5" />} title={t('logistics.noContainersYet')}>
+            {t('logistics.noContainersHint')}
           </EmptyState>
         )}
         {hiddenByDayFilter > 0 && (
           <p className={`text-[10px] ${mutedText}`}>
-            Showing {dayLabel(dayFilterId)} — {hiddenByDayFilter}{' '}
-            {hiddenByDayFilter === 1 ? 'container is' : 'containers are'} routed to another day and
-            hidden. Containers with no day set stay listed.
+            {t(hiddenByDayFilter === 1 ? 'logistics.hiddenByDayOne' : 'logistics.hiddenByDayMany', {
+              day: dayLabel(dayFilterId) ?? '',
+              count: hiddenByDayFilter,
+            })}
           </p>
         )}
         <div className="flex flex-col gap-2">
@@ -958,21 +963,20 @@ export const LogisticsPanel: React.FC = () => {
       </TechnicalSection>
 
       {/* Unassigned pool — items not inside any known container */}
-      <TechnicalSection title="Unassigned items" icon={Box} count={unassignedItems.length}>
+      <TechnicalSection title={t('logistics.unassignedItems')} icon={Box} count={unassignedItems.length}>
         <div className="pt-2 space-y-2">
         <p className={`text-[10px] ${mutedText}`}>
-          Gear not packed into any container (or whose container was deleted). Assign a
-          container via the dropdown on each row.
+          {t('logistics.unassignedNote')}
         </p>
         {unassignedItems.length === 0 && (
-          <p className={`text-[11px] ${mutedText}`}>Everything is packed.</p>
+          <p className={`text-[11px] ${mutedText}`}>{t('logistics.everythingPacked')}</p>
         )}
         {unassignedItems.length > 0 && (
           <ul className="flex flex-col gap-1.5">
-            {unassignedItems.map((item) => renderItemRow(item, 'unassigned pool'))}
+            {unassignedItems.map((item) => renderItemRow(item, t('logistics.unassignedPool')))}
           </ul>
         )}
-        {renderAddItemForm(UNASSIGNED_CONTAINER_ID, 'unassigned pool')}
+        {renderAddItemForm(UNASSIGNED_CONTAINER_ID, t('logistics.unassignedPool'))}
         </div>
       </TechnicalSection>
 
@@ -983,7 +987,7 @@ export const LogisticsPanel: React.FC = () => {
         }`}
       >
         <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-        <p>{SAFETY_NOTE}</p>
+        <p>{t('opsTech.logistics.disclaimer')}</p>
       </div>
     </TechnicalWorkspace>
   );

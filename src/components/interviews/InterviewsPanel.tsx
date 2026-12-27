@@ -20,6 +20,17 @@ import { GoodAnswers } from './GoodAnswers';
 import { QuestionRow, type QuestionActions } from './QuestionRow';
 import { SlotForm } from './SlotForm';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { displayRole } from '../contacts/roleLabels';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display names for domain starter question sets; set contents stay untouched. */
+const STARTER_SET_LABEL_KEYS: Record<string, I18nKey> = {
+  founder: 'interviews.starter.founder',
+  customer: 'interviews.starter.customer',
+  documentary: 'interviews.starter.documentary',
+  vox: 'interviews.starter.vox',
+};
 
 const NO_INTERVIEWS: Interview[] = [];
 
@@ -30,6 +41,7 @@ function DraftLine({ followUp, onSave, onCancel, onPasteList }: {
   onCancel: () => void;
   onPasteList: (list: string) => void;
 }) {
+  const { t } = useLanguage();
   const [text, setText] = useState('');
   const ref = useRef<HTMLInputElement>(null);
   // Enter saves and remounts this line; the blur that follows must not save twice.
@@ -40,8 +52,8 @@ function DraftLine({ followUp, onSave, onCancel, onPasteList }: {
       <input
         ref={ref}
         value={text}
-        aria-label={followUp ? 'New follow-up question' : 'New question'}
-        placeholder={followUp ? 'Follow-up, then Enter' : 'Question, then Enter. Paste a list to add many.'}
+        aria-label={followUp ? t('interviews.newFollowUp') : t('interviews.newQuestion')}
+        placeholder={followUp ? t('interviews.followUpPlaceholder') : t('interviews.questionPlaceholder')}
         className={`${fieldClass} w-full`}
         onChange={(event) => setText(event.target.value)}
         onBlur={() => {
@@ -74,6 +86,7 @@ function DraftLine({ followUp, onSave, onCancel, onPasteList }: {
 }
 
 export const InterviewsPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, activeSetup } = useFloorPlan();
   const { setActiveRightTab, openExportModal } = useWorkspaceUI();
   const { confirm, prompt } = useDialogs();
@@ -122,9 +135,9 @@ export const InterviewsPanel: React.FC = () => {
   const deleteInterview = async () => {
     if (!interview) return;
     const ok = await confirm({
-      title: `Delete ${interview.name}'s interview?`,
-      message: 'The questions, answer notes and timecodes are removed. The person stays in the project.',
-      confirmLabel: 'Delete',
+      title: t('interviews.deleteInterviewTitle', { name: interview.name }),
+      message: t('interviews.deleteInterviewMessage'),
+      confirmLabel: t('common.delete'),
       danger: true,
     });
     if (ok) write({ interviews: interviews.filter((item) => item.id !== interview.id) }, `Delete ${interview.name}'s interview`);
@@ -172,13 +185,13 @@ export const InterviewsPanel: React.FC = () => {
   };
 
   const addSection = async () => {
-    const name = (await prompt({ title: 'New section', label: 'Section name', placeholder: 'The beginning', requireValue: true, confirmLabel: 'Add' }))?.trim();
+    const name = (await prompt({ title: t('interviews.newSection'), label: t('interviews.sectionName'), placeholder: t('interviews.sectionPlaceholder'), requireValue: true, confirmLabel: t('interviews.add') }))?.trim();
     if (name) openDraft({ section: name });
   };
 
   const deleteSection = async (name: string) => {
     const count = questions.filter((question) => sectionOf(question) === name).length;
-    const ok = await confirm({ title: `Delete “${name}”?`, message: `${count} question${count === 1 ? '' : 's'} and their notes are removed.`, confirmLabel: 'Delete', danger: true });
+    const ok = await confirm({ title: t('interviews.deleteSectionTitle', { name }), message: t(count === 1 ? 'interviews.deleteSectionOne' : 'interviews.deleteSectionMany', { count }), confirmLabel: t('common.delete'), danger: true });
     if (ok) saveQuestions(questions.filter((question) => sectionOf(question) !== name), `Delete section ${name}`);
   };
 
@@ -186,9 +199,9 @@ export const InterviewsPanel: React.FC = () => {
     const assembly = BUILT_IN_ASSEMBLIES.find((item) => item.id === 'assembly-builtin-interview');
     if (!assembly) return;
     const ok = await confirm({
-      title: 'Add an interview setup to the floor plan?',
-      message: `Two chairs and a camera are added to “${activeSetup.name}”, in the middle of the current view. Undo removes them.`,
-      confirmLabel: 'Add to plan',
+      title: t('interviews.insertSetupTitle'),
+      message: t('interviews.insertSetupMessage', { name: activeSetup.name }),
+      confirmLabel: t('interviews.addToPlan'),
     });
     if (!ok) return;
     insertAssembly(assembly);
@@ -212,7 +225,7 @@ export const InterviewsPanel: React.FC = () => {
     <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); addPerson({ name: newName }); }}>
       {candidates.length > 0 && (
         <select
-          aria-label="Add someone already in the project"
+          aria-label={t('interviews.addExistingLabel')}
           className={`${fieldClass} w-full`}
           value=""
           onChange={(event) => {
@@ -220,13 +233,13 @@ export const InterviewsPanel: React.FC = () => {
             if (source) addPerson(source);
           }}
         >
-          <option value="">From this project…</option>
-          {candidates.map((candidate) => <option key={candidate.key} value={candidate.key}>{candidate.name}{candidate.role ? ` · ${candidate.role}` : ''}</option>)}
+          <option value="">{t('interviews.fromProject')}</option>
+          {candidates.map((candidate) => <option key={candidate.key} value={candidate.key}>{candidate.name}{candidate.role ? ` · ${displayRole(t, candidate.role)}` : ''}</option>)}
         </select>
       )}
       <div className="flex gap-2">
-        <input aria-label="Name of a new person" placeholder="New name" value={newName} onChange={(event) => setNewName(event.target.value)} className={`${fieldClass} min-w-0 flex-1`} />
-        <button type="submit" className={primaryButton} disabled={!newName.trim()}>Add</button>
+        <input aria-label={t('interviews.newPersonName')} placeholder={t('interviews.newNamePlaceholder')} value={newName} onChange={(event) => setNewName(event.target.value)} className={`${fieldClass} min-w-0 flex-1`} />
+        <button type="submit" className={primaryButton} disabled={!newName.trim()}>{t('interviews.add')}</button>
       </div>
     </form>
   );
@@ -234,8 +247,8 @@ export const InterviewsPanel: React.FC = () => {
   if (!interview) {
     return (
       <div className="h-full overflow-y-auto bg-surface p-4 text-ink">
-        <EmptyState icon={<Mic className="size-6" />} title="Plan who you will ask what" offerExamples={false}>
-          Add each person on camera, write their questions, then switch to On set to tick them off and note the good answers.
+        <EmptyState icon={<Mic className="size-6" />} title={t('interviews.emptyTitle')} offerExamples={false}>
+          {t('interviews.emptyHint')}
         </EmptyState>
         <div className="mx-auto mt-4 max-w-sm">{addPersonForm}</div>
       </div>
@@ -245,24 +258,24 @@ export const InterviewsPanel: React.FC = () => {
   return (
     <div className="@container flex h-full min-h-0 flex-col bg-surface text-ink">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
-        <PdfExportButton onClick={() => openExportModal('interviews')} title="Print the interview sheets" />
+        <PdfExportButton onClick={() => openExportModal('interviews')} title={t('interviews.pdfTitle')} />
         {!onSet && (
           <>
-            <button type="button" className={primaryButton} onClick={() => { setView('questions'); openDraft({ section: sections.at(-1)?.name }); }}><Plus className="size-3.5" /> Add question</button>
-            <button type="button" className={toolButton} onClick={() => void insertSetup()}><Video className="size-3.5" /> Interview setup</button>
+            <button type="button" className={primaryButton} onClick={() => { setView('questions'); openDraft({ section: sections.at(-1)?.name }); }}><Plus className="size-3.5" /> {t('interviews.addQuestion')}</button>
+            <button type="button" className={toolButton} onClick={() => void insertSetup()}><Video className="size-3.5" /> {t('interviews.interviewSetup')}</button>
           </>
         )}
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <button type="button" role="switch" aria-checked={onSet} className={`${toolButton} min-h-11`} onClick={() => { setOnSet(!onSet); setView('questions'); setDraft(null); setDrawer(null); }}>
             <span aria-hidden="true" className={`flex h-5 w-9 items-center rounded-full p-0.5 ${onSet ? 'justify-end bg-accent' : 'justify-start bg-surface-sunken border border-line-strong'}`}><span className="size-3.5 rounded-full bg-white shadow" /></span>
-            On set
+            {t('interviews.onSet')}
           </button>
-          <button type="button" className={`${toolButton} min-h-11`} aria-pressed={view === 'good'} onClick={() => setView(view === 'good' ? 'questions' : 'good')}><ThumbsUp className="size-3.5" /> Good answers</button>
+          <button type="button" className={`${toolButton} min-h-11`} aria-pressed={view === 'good'} onClick={() => setView(view === 'good' ? 'questions' : 'good')}><ThumbsUp className="size-3.5" /> {t('interviews.goodAnswers')}</button>
         </span>
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col @2xl:flex-row">
-        <nav aria-label="People to interview" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2 @2xl:w-56 @2xl:flex-col @2xl:overflow-y-auto @2xl:border-b-0 @2xl:border-r">
+        <nav aria-label={t('interviews.peopleNav')} className="flex shrink-0 gap-1 overflow-x-auto border-b border-line p-2 @2xl:w-56 @2xl:flex-col @2xl:overflow-y-auto @2xl:border-b-0 @2xl:border-r">
           {interviews.map((item) => {
             const counts = questionStats(item.questions);
             const active = item.id === interview.id;
@@ -270,13 +283,13 @@ export const InterviewsPanel: React.FC = () => {
               <button key={item.id} type="button" aria-current={active ? 'true' : undefined} onClick={() => select(item.id)} className={`min-h-11 w-44 shrink-0 rounded-lg border px-2.5 py-1.5 text-left @2xl:w-full ${active ? 'border-line-strong bg-surface-sunken' : 'border-transparent hover:bg-surface-sunken'}`}>
                 <span className="block truncate text-sm font-semibold text-ink">{item.name}</span>
                 <span className="block truncate text-xs text-ink-muted">
-                  {counts.total === 0 ? 'No questions yet' : `${counts.total} question${counts.total === 1 ? '' : 's'} · ${counts.mustAsk} must ask`}
-                  {onSet && counts.total > 0 ? ` · ${counts.asked} asked` : ''}
+                  {counts.total === 0 ? t('interviews.noQuestionsYet') : t(counts.total === 1 ? 'interviews.questionCountOne' : 'interviews.questionCountMany', { count: counts.total, mustAsk: counts.mustAsk })}
+                  {onSet && counts.total > 0 ? t('interviews.askedCount', { count: counts.asked }) : ''}
                 </span>
               </button>
             );
           })}
-          <button type="button" className={`${toolButton} min-h-11 shrink-0 justify-center`} aria-expanded={adding} onClick={() => setAdding(!adding)}><UserPlus className="size-3.5" /> Add someone</button>
+          <button type="button" className={`${toolButton} min-h-11 shrink-0 justify-center`} aria-expanded={adding} onClick={() => setAdding(!adding)}><UserPlus className="size-3.5" /> {t('interviews.addSomeone')}</button>
           {adding && <div className="w-64 shrink-0 @2xl:w-full">{addPersonForm}</div>}
         </nav>
 
@@ -287,14 +300,14 @@ export const InterviewsPanel: React.FC = () => {
             <div className="mx-auto max-w-3xl px-3 pb-24 pt-3">
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-48 flex-1">
-                  <CommitField key={`name-${interview.id}`} value={interview.name} aria-label="Name" className="w-full bg-transparent text-xl font-semibold text-ink" onCommit={(name) => { if (name.trim()) saveInterview({ name: name.trim() }, 'Rename interviewee'); }} />
-                  <CommitField key={`role-${interview.id}`} value={interview.role ?? ''} aria-label="Role" placeholder="Role or relationship to the story" className="w-full bg-transparent text-sm text-ink-muted" onCommit={(role) => saveInterview({ role: role.trim() || undefined }, 'Edit interviewee role')} />
+                  <CommitField key={`name-${interview.id}`} value={interview.name} aria-label={t('interviews.name')} className="w-full bg-transparent text-xl font-semibold text-ink" onCommit={(name) => { if (name.trim()) saveInterview({ name: name.trim() }, 'Rename interviewee'); }} />
+                  <CommitField key={`role-${interview.id}`} value={interview.role ?? ''} aria-label={t('interviews.role')} placeholder={t('interviews.rolePlaceholder')} className="w-full bg-transparent text-sm text-ink-muted" onCommit={(role) => saveInterview({ role: role.trim() || undefined }, 'Edit interviewee role')} />
                 </div>
                 {onSet ? <ElapsedTimer key={interview.id} interviewId={interview.id} /> : (
                   <>
-                    <button type="button" className={toolButton} aria-expanded={drawer === 'add'} onClick={() => setDrawer(drawer === 'add' ? null : 'add')}><ListPlus className="size-3.5" /> Question sets</button>
-                    <button type="button" className={toolButton} aria-expanded={drawer === 'slot'} onClick={() => setDrawer(drawer === 'slot' ? null : 'slot')}><CalendarPlus className="size-3.5" /> Add to call sheet</button>
-                    <button type="button" className={iconButton} aria-label={`Delete ${interview.name}'s interview`} onClick={() => void deleteInterview()}><Trash2 className="size-4" /></button>
+                    <button type="button" className={toolButton} aria-expanded={drawer === 'add'} onClick={() => setDrawer(drawer === 'add' ? null : 'add')}><ListPlus className="size-3.5" /> {t('interviews.questionSets')}</button>
+                    <button type="button" className={toolButton} aria-expanded={drawer === 'slot'} onClick={() => setDrawer(drawer === 'slot' ? null : 'slot')}><CalendarPlus className="size-3.5" /> {t('interviews.addToCallSheet')}</button>
+                    <button type="button" className={iconButton} aria-label={t('interviews.deleteInterviewLabel', { name: interview.name })} onClick={() => void deleteInterview()}><Trash2 className="size-4" /></button>
                   </>
                 )}
               </div>
@@ -302,15 +315,15 @@ export const InterviewsPanel: React.FC = () => {
               {!onSet && drawer === 'slot' && <div className="mt-3 rounded-xl border border-line bg-surface-sunken p-3"><SlotForm key={interview.id} interview={interview} /></div>}
               {!onSet && (drawer === 'add' || (questions.length === 0 && !draft)) && (
                 <div className="mt-3 space-y-2 rounded-xl border border-line bg-surface-sunken p-3">
-                  <p className="text-xs text-ink-muted">Start from a set; questions already on the list are skipped.</p>
+                  <p className="text-xs text-ink-muted">{t('interviews.starterHint')}</p>
                   <div className="flex flex-wrap gap-2">
                     {STARTER_SETS.map((set) => (
-                      <button key={set.id} type="button" className={toolButton} onClick={() => addList(parseQuestionList(set.list), `Add ${set.name} questions`)}>{set.name}</button>
+                      <button key={set.id} type="button" className={toolButton} onClick={() => addList(parseQuestionList(set.list), `Add ${set.name} questions`)}>{STARTER_SET_LABEL_KEYS[set.id] ? t(STARTER_SET_LABEL_KEYS[set.id]) : set.name}</button>
                     ))}
                   </div>
                   {interviews.some((item) => item.id !== interview.id && item.questions.length) && (
                     <select
-                      aria-label="Copy questions from another interview"
+                      aria-label={t('interviews.copyFromLabel')}
                       className={`${fieldClass} w-full`}
                       value=""
                       onChange={(event) => {
@@ -318,7 +331,7 @@ export const InterviewsPanel: React.FC = () => {
                         if (source) addList(source.questions, `Copy questions from ${source.name}`);
                       }}
                     >
-                      <option value="">Copy questions from…</option>
+                      <option value="">{t('interviews.copyFrom')}</option>
                       {interviews.filter((item) => item.id !== interview.id && item.questions.length).map((item) => <option key={item.id} value={item.id}>{item.name} ({item.questions.length})</option>)}
                     </select>
                   )}
@@ -326,10 +339,10 @@ export const InterviewsPanel: React.FC = () => {
               )}
 
               {onSet && stats.mustAsk > 0 && (
-                <section aria-label="Still to ask" className="sticky top-0 z-10 mt-3 max-h-48 overflow-y-auto rounded-xl border-2 border-amber-400 bg-surface p-2 shadow-md">
+                <section aria-label={t('interviews.stillToAsk')} className="sticky top-0 z-10 mt-3 max-h-48 overflow-y-auto rounded-xl border-2 border-amber-400 bg-surface p-2 shadow-md">
                   <h3 className="flex items-center gap-1.5 px-1 text-sm font-semibold text-ink">
                     <Star className="size-4 fill-amber-400 text-amber-500" aria-hidden="true" />
-                    {stats.stillToAsk.length ? `Still to ask (${stats.stillToAsk.length})` : 'All must-ask questions asked'}
+                    {stats.stillToAsk.length ? t('interviews.stillToAskCount', { count: stats.stillToAsk.length }) : t('interviews.allMustAskAsked')}
                   </h3>
                   {stats.stillToAsk.map((question) => (
                     <button key={question.id} type="button" className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-left text-base text-ink hover:bg-surface-sunken" onClick={() => document.getElementById(`interview-${question.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })}>
@@ -340,7 +353,7 @@ export const InterviewsPanel: React.FC = () => {
                 </section>
               )}
 
-              {onSet && questions.length === 0 && <p className="mt-4 text-sm text-ink-muted">No questions yet. Switch off On set to write them.</p>}
+              {onSet && questions.length === 0 && <p className="mt-4 text-sm text-ink-muted">{t('interviews.noQuestionsOnSet')}</p>}
 
               {sections.map((section) => (
                 <section key={section.name || '(none)'} className="mt-4">
@@ -348,9 +361,9 @@ export const InterviewsPanel: React.FC = () => {
                     <div className="flex items-center gap-1 border-b border-line-strong">
                       {onSet ? <h3 className="flex-1 py-2 text-sm font-bold text-ink">{section.name}</h3> : (
                         <>
-                          <CommitField key={section.name} value={section.name} aria-label="Section name" className="min-h-9 min-w-0 flex-1 bg-transparent text-sm font-bold text-ink" onCommit={(name) => { saveQuestions(renameSection(questions, section.name, name), 'Rename section'); setDraft(null); }} />
-                          <button type="button" className={iconButton} aria-label={`Add a question to ${section.name}`} onClick={() => openDraft({ section: section.name })}><Plus className="size-4" /></button>
-                          <button type="button" className={iconButton} aria-label={`Delete section ${section.name}`} onClick={() => void deleteSection(section.name)}><Trash2 className="size-4" /></button>
+                          <CommitField key={section.name} value={section.name} aria-label={t('interviews.sectionName')} className="min-h-9 min-w-0 flex-1 bg-transparent text-sm font-bold text-ink" onCommit={(name) => { saveQuestions(renameSection(questions, section.name, name), 'Rename section'); setDraft(null); }} />
+                          <button type="button" className={iconButton} aria-label={t('interviews.addQuestionToSection', { name: section.name })} onClick={() => openDraft({ section: section.name })}><Plus className="size-4" /></button>
+                          <button type="button" className={iconButton} aria-label={t('interviews.deleteSectionLabel', { name: section.name })} onClick={() => void deleteSection(section.name)}><Trash2 className="size-4" /></button>
                         </>
                       )}
                     </div>
@@ -369,8 +382,8 @@ export const InterviewsPanel: React.FC = () => {
 
               {!onSet && (
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" className={toolButton} onClick={() => openDraft({ section: sections.at(-1)?.name })}><Plus className="size-3.5" /> Question</button>
-                  <button type="button" className={toolButton} onClick={() => void addSection()}><Plus className="size-3.5" /> Section</button>
+                  <button type="button" className={toolButton} onClick={() => openDraft({ section: sections.at(-1)?.name })}><Plus className="size-3.5" /> {t('interviews.question')}</button>
+                  <button type="button" className={toolButton} onClick={() => void addSection()}><Plus className="size-3.5" /> {t('interviews.section')}</button>
                 </div>
               )}
             </div>

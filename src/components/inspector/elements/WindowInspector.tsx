@@ -15,6 +15,7 @@ import type { WindowElement } from '../../../types';
 import { PillToggle, RubricSection } from '../shared/InspectorPrimitives';
 import { RotateCw, AppWindow } from 'lucide-react';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface WindowInspectorProps {
   win: WindowElement;
@@ -22,19 +23,20 @@ interface WindowInspectorProps {
 }
 
 export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { updateElement } = useFloorPlan();
   return (
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="windowinspector.window-dimensions-sunlight"
-        title="Window Dimensions & Sunlight"
+        title={t('inspector.windowDimensionsSunlight')}
         icon={<AppWindow className="w-3.5 h-3.5 text-accent-ink" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-window-width-px`} className="opacity-60 block mb-1">Window Width (px)</label>
+          <label htmlFor={`${fieldId}-window-width-px`} className="opacity-60 block mb-1">{t('inspector.windowWidthPx')}</label>
           <input id={`${fieldId}-window-width-px`}
             type="number"
             min={30}
@@ -46,7 +48,7 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-depth-frame-px`} className="opacity-60 block mb-1">Depth / Frame (px)</label>
+          <label htmlFor={`${fieldId}-depth-frame-px`} className="opacity-60 block mb-1">{t('inspector.depthFramePx')}</label>
           <input id={`${fieldId}-depth-frame-px`}
             type="number"
             min={6}
@@ -58,8 +60,8 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
         </div>
 
         <div className="p-2.5 bg-sky-500/10 border border-sky-500/30 rounded-lg text-[11px] text-sky-600">
-          <span className="font-semibold block mb-0.5">Natural Sunlight Simulation</span>
-          Acts as an ambient daylight portal on the floor plan and camera coverage preview.
+          <span className="font-semibold block mb-0.5">{t('inspector.naturalSunlightSimulation')}</span>
+          {t('inspector.actsAsAnAmbientDaylightPortalOn')}
         </div>
 
         <PillToggle
@@ -69,14 +71,14 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
               beamVisible: !win.beamVisible,
             })
           }
-          label="Sunlight cone"
+          label={t('inspector.sunlightCone')}
           isLight={isLight}
         />
 
         {/* Window Orientation & Direction */}
         <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
           <div className="flex justify-between items-center mb-1">
-            <span className="opacity-60 text-xs">Window Facing Angle</span>
+            <span className="opacity-60 text-xs">{t('inspector.windowFacingAngle')}</span>
             <span className="font-mono text-xs font-bold text-accent-ink">
               {Math.round(((win.rotation || 0) % 360 + 360) % 360)}°
             </span>
@@ -104,7 +106,7 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
               }`}
             >
               <RotateCw className="w-3 h-3" />
-              Flip 180°
+              {t('inspector.flip180')}
             </button>
             <button
               type="button"
@@ -120,7 +122,7 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
               }`}
             >
               <RotateCw className="w-3 h-3" />
-              Rotate +90°
+              {t('inspector.rotate90')}
             </button>
           </div>
         </div>

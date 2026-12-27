@@ -40,12 +40,43 @@ import { createIdbAssetStore } from '../../../domain/storage/idbAssetStore';
 import { useDialogs } from '../../dialog/DialogProvider';
 import { parseOption, parseOptionFrom } from '../../../domain/optionValue';
 import { FresnelLightIcon } from '../../icons/ProductionIcons';
-import { flagLabel, isFlagFixture } from '../../canvas/FlagFixtureIcon';
+import { localizedFlagLabel, isFlagFixture } from '../../canvas/FlagFixtureIcon';
 import { FixtureProfilePicker } from '../FixtureProfilePicker';
 import { PillToggle, RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives';
 import { LightModifiersSection } from './LightModifiersSection';
 import { LightBeamThrowSection } from './LightBeamThrowSection';
 import { FixtureBeamAimControls } from './FixtureBeamAimControls';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import { catalogName } from '../../../i18n/catalogDisplay';
+import type { I18nKey } from '../../../i18n/dictionary';
+
+/** Light role labels/descriptions live in constants; only their display is translated here. */
+const ROLE_LABEL_KEYS: Record<string, I18nKey> = {
+  "Key Light": 'inspector.keyLight',
+  "Primary subject illumination source": 'inspector.primarySubjectIlluminationSource',
+  "Fill Light": 'inspector.fillLight',
+  "Softens shadows created by key light": 'inspector.softensShadowsCreatedByKeyLight',
+  "Negative Fill / Floppy": 'inspector.negativeFillFloppy',
+  "Blocks light, deepens shadows & contrast": 'inspector.blocksLightDeepensShadowsContrast',
+  "Kicker / Side Light": 'inspector.kickerSideLight',
+  "Highlight along side of face/body": 'inspector.highlightAlongSideOfFaceBody',
+  "Backlight / Rim Light": 'inspector.backlightRimLight',
+  "Separates subject from background": 'inspector.separatesSubjectFromBackground',
+  "Background / Set Light": 'inspector.backgroundSetLight',
+  "Illuminates set walls & props": 'inspector.illuminatesSetWallsProps',
+  "Hair Light": 'inspector.hairLight',
+  "Top/rear light accentuating hair detail": 'inspector.topRearLightAccentuatingHairDetail',
+  "Eye Light / Catchlight": 'inspector.eyeLightCatchlight',
+  "Creates reflection in subject eyes": 'inspector.createsReflectionInSubjectEyes',
+  "Accent / Top Light": 'inspector.accentTopLight',
+  "Highlights specific set elements": 'inspector.highlightsSpecificSetElements',
+  "Practical Light": 'inspector.practicalLight',
+  "Visible in-camera lamp or bulb": 'inspector.visibleInCameraLampOrBulb',
+  "Bounce / Ambient": 'inspector.bounceAmbient',
+  "Diffused indirect fill light": 'inspector.diffusedIndirectFillLight',
+  "Unassigned": 'inspector.unassigned',
+  "General production lighting": 'inspector.generalProductionLighting',
+};
 
 const DmxUniverseView = lazy(() => import('../../equipment/DmxUniverseView').then((m) => ({ default: m.DmxUniverseView })));
 
@@ -57,6 +88,7 @@ interface LightInspectorProps {
 const gdtfAssetStore = createIdbAssetStore();
 
 export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }) => {
+  const { t, lang } = useLanguage();
   // Prefix for pairing each caption with its control (`htmlFor`/`id`). From
   // `useId` so two instances of this panel on screen cannot collide — the
   // captions used to be plain siblings with no `htmlFor`, which meant screen
@@ -84,12 +116,12 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
       {/* Rubric 1: Role, Fixture & Model */}
       <RubricSection
             persistKey="lightinspector.role-fixture-model"
-        title="Role, Fixture & Model"
+        title={t('inspector.roleFixtureModel')}
         icon={<FresnelLightIcon className="w-3.5 h-3.5 text-warn" />}
         badge={
           light.lightRole && light.lightRole !== 'unassigned' ? (
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-warn font-bold uppercase truncate max-w-[100px]">
-              {LIGHT_ROLES.find((r) => r.value === light.lightRole)?.label || light.lightRole}
+              {(() => { const role = LIGHT_ROLES.find((r) => r.value === light.lightRole); return role ? t(ROLE_LABEL_KEYS[role.label]) : light.lightRole; })()}
             </span>
           ) : undefined
         }
@@ -98,7 +130,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
       >
         {/* Light Function / Role */}
         <div>
-          <label htmlFor={`${fieldId}-light-function-role`} className="opacity-60 block mb-1 font-semibold">Light Function / Role</label>
+          <label htmlFor={`${fieldId}-light-function-role`} className="opacity-60 block mb-1 font-semibold">{t('inspector.lightFunctionRole')}</label>
           <select id={`${fieldId}-light-function-role`}
             value={light.lightRole || 'unassigned'}
             onChange={(e) =>
@@ -116,7 +148,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           >
             {LIGHT_ROLES.map((r) => (
               <option key={r.value} value={r.value}>
-                {r.label} ({r.description})
+                {t(ROLE_LABEL_KEYS[r.label])} ({t(ROLE_LABEL_KEYS[r.description])})
               </option>
             ))}
           </select>
@@ -133,7 +165,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               <div className={`mt-2 p-2 rounded-xl border space-y-1.5 bg-surface-sunken border-line`}>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold uppercase tracking-wider opacity-50">
-                    Role Tag Color
+                    {t('inspector.roleTagColor')}
                   </span>
                   <button
                     type="button"
@@ -146,7 +178,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                         : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                     }`}
                   >
-                    Auto (Beam Color)
+                    {t('inspector.autoBeamColor')}
                   </button>
                 </div>
 
@@ -157,11 +189,11 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       style={{ backgroundColor: activeRoleColor }}
                     />
                     <span className="text-xs font-mono font-bold truncate">
-                      {isAuto ? 'Auto' : light.roleColor}
+                      {isAuto ? t('inspector.auto') : light.roleColor}
                     </span>
                     {isAuto && (
                       <span className="text-[10px] opacity-60 truncate">
-                        (Matches {isFlag ? 'white' : (light.colorTemp > 0 ? `${light.colorTemp}K` : 'RGB')})
+                        {t('inspector.matchesValue', { value: isFlag ? t('inspector.white') : (light.colorTemp > 0 ? `${light.colorTemp}K` : 'RGB') })}
                       </span>
                     )}
                   </div>
@@ -171,10 +203,10 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       className={`relative w-6 h-6 rounded-md border cursor-pointer overflow-hidden ${
                         'border-line-strong'
                       }`}
-                      title="Pick custom color for this role tag"
+                      title={t('inspector.pickCustomColorForThisRoleTag')}
                     >
                       <input
-                        aria-label="Pick custom color for this role tag"
+                        aria-label={t('inspector.pickCustomColorForThisRoleTag')}
                         type="color"
                         value={ensureHexColor(activeRoleColor, '#f59e0b')}
                         onChange={(e) => updateElement(light.id, { roleColor: e.target.value })}
@@ -190,15 +222,15 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
                 {/* Quick Swatches */}
                 <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-800/60">
-                  <span className="text-[10px] opacity-50">Custom:</span>
+                  <span className="text-[10px] opacity-50">{t('inspector.custom2')}</span>
                   {[
-                    { color: '#ffffff', label: 'White' },
-                    { color: '#f59e0b', label: 'Amber' },
-                    { color: '#38bdf8', label: 'Sky' },
-                    { color: '#10b981', label: 'Emerald' },
-                    { color: '#a855f7', label: 'Purple' },
-                    { color: '#ec4899', label: 'Pink' },
-                    { color: '#94a3b8', label: 'Slate' },
+                    { color: '#ffffff', label: t('inspector.white2') },
+                    { color: '#f59e0b', label: t('inspector.amber') },
+                    { color: '#38bdf8', label: t('inspector.sky') },
+                    { color: '#10b981', label: t('inspector.emerald') },
+                    { color: '#a855f7', label: t('inspector.purple') },
+                    { color: '#ec4899', label: t('inspector.pink') },
+                    { color: '#94a3b8', label: t('inspector.slate') },
                   ].map((s) => (
                     <button
                       key={s.color}
@@ -223,7 +255,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
         {/* Fixture Type */}
         <div>
-          <label htmlFor={`${fieldId}-fixture-model-type`} className="opacity-60 block mb-1 font-semibold">Fixture Model / Type</label>
+          <label htmlFor={`${fieldId}-fixture-model-type`} className="opacity-60 block mb-1 font-semibold">{t('inspector.fixtureModelType')}</label>
           <select id={`${fieldId}-fixture-model-type`}
             value={light.fixtureType}
             onChange={(e) => {
@@ -251,7 +283,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           >
             {LIGHT_FIXTURES.map((f) => (
               <option key={f.type} value={f.type}>
-                {f.name}
+                {catalogName(t, lang, 'fixture', f.type, f.name)}
               </option>
             ))}
           </select>
@@ -261,7 +293,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor={`${fieldId}-brand`} className="opacity-60 block mb-1 font-semibold">Brand</label>
+              <label htmlFor={`${fieldId}-brand`} className="opacity-60 block mb-1 font-semibold">{t('inspector.brand')}</label>
               <select id={`${fieldId}-brand`}
                 value={light.brand || ''}
                 onChange={(e) => {
@@ -282,15 +314,15 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                   'bg-field text-ink border-line-strong'
                 }`}
               >
-                <option value="">(No Brand / Generic)</option>
-                <optgroup label="Presets">
+                <option value="">{t('inspector.noBrandGeneric')}</option>
+                <optgroup label={t('inspector.presets')}>
                   {brandOptions.filter((b) => b.preset).map((b) => (
                     <option key={b.brand} value={b.brand}>
-                      {b.brand}{b.profileCount > 0 ? ` · ${b.profileCount} in database` : ''}
+                      {b.brand}{b.profileCount > 0 ? ` · ${t('inspector.countInDatabase', { count: b.profileCount })}` : ''}
                     </option>
                   ))}
                 </optgroup>
-                <optgroup label="Fixture database (OFL)">
+                <optgroup label={t('inspector.fixtureDatabaseOFL')}>
                   {brandOptions.filter((b) => !b.preset).map((b) => (
                     <option key={b.brand} value={b.brand}>
                       {b.brand} · {b.profileCount}
@@ -301,7 +333,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             </div>
 
             <div>
-              <span className="opacity-60 block mb-1 font-semibold">Model</span>
+              <span className="opacity-60 block mb-1 font-semibold">{t('inspector.model2')}</span>
               {(() => {
                 const brandObj = LIGHTING_BRANDS.find((b) => b.brand === light.brand);
                 const models = brandObj?.models || [];
@@ -348,9 +380,9 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       'bg-field text-ink border-line-strong'
                     }`}
                   >
-                    <option value="">(Select a Model...)</option>
+                    <option value="">{t('inspector.selectAModel')}</option>
                     {models.length > 0 && (
-                      <optgroup label="Presets">
+                      <optgroup label={t('inspector.presets')}>
                         {models.map((m) => (
                           <option key={m} value={m}>
                             {m}
@@ -359,7 +391,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       </optgroup>
                     )}
                     {dbProfiles.length > 0 && (
-                      <optgroup label="Fixture database — real watts / weight / DMX">
+                      <optgroup label={t('inspector.fixtureDatabaseRealWattsWeightDMX')}>
                         {dbProfiles.map((p) => {
                           const summary = fixtureProfileSummary(p);
                           return (
@@ -370,7 +402,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                         })}
                       </optgroup>
                     )}
-                    <option value="__custom__">✏️ Custom Model Name…</option>
+                    <option value="__custom__">{t('inspector.customModelName')}</option>
                   </select>
                 );
               })()}
@@ -378,7 +410,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           </div>
           {light.fixtureProfileId && (
             <p className="text-[10px]" style={{ color: isLight ? '#0369a1' : '#7dd3fc' }}>
-              Linked to fixture database — power, weight, size and DMX modes below come from measured data.
+              {t('inspector.linkedToFixtureDatabasePowerWeightSize')}
             </p>
           )}
 
@@ -391,7 +423,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
             return (
               <div>
-                <label htmlFor={`${fieldId}-custom-model-unit-name`} className="opacity-60 block mb-1 text-[11px]">Custom Model / Unit Name</label>                        <input id={`${fieldId}-custom-model-unit-name`}
+                <label htmlFor={`${fieldId}-custom-model-unit-name`} className="opacity-60 block mb-1 text-[11px]">{t('inspector.customModelUnitName')}</label>                        <input id={`${fieldId}-custom-model-unit-name`}
                   type="text"
                   value={light.fixtureModel || ''}
                   onChange={(e) => {
@@ -402,7 +434,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       : (light.brand ? `${light.brand} ${fix?.name || 'Light'}` : (fix?.name || 'Light'));
                     updateElement(light.id, { fixtureModel: val || undefined, name: newName });
                   }}
-                  placeholder="e.g. LS 600d Pro / Custom Unit"
+                  placeholder={t('inspector.eGLS600dProCustomUnit')}
                   className={`w-full border rounded-lg p-2 text-xs ${
                     'bg-field text-ink border-line-strong'
                   }`}
@@ -417,7 +449,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             if (models.length === 0) return null;
             return (
               <div>
-                <span className="text-[10px] opacity-60 block mb-1 font-medium">Quick Presets:</span>
+                <span className="text-[10px] opacity-60 block mb-1 font-medium">{t('inspector.quickPresets')}</span>
                 <div className="flex flex-wrap gap-1">
                   {models.slice(0, 8).map((m) => (
                     <button
@@ -455,7 +487,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           /* ---------- C-STAND FLAG CONTROLS ---------- */
           <div className="space-y-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
             <div>
-              <span id={`${fieldId}-flag-fabric-size-group`} className="opacity-60 block mb-1">Flag Fabric Size</span>
+              <span id={`${fieldId}-flag-fabric-size-group`} className="opacity-60 block mb-1">{t('inspector.flagFabricSize')}</span>
               <div role="group" aria-labelledby={`${fieldId}-flag-fabric-size-group`} className="grid grid-cols-4 gap-1">
                 {FLAG_SIZE_PRESETS.map((s) => (
                   <button
@@ -482,7 +514,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
             {light.fixtureType === 'flag_net' && (
               <div>
-                <span id={`${fieldId}-net-density-light-cut-group`} className="opacity-60 block mb-1">Net Density (Light Cut)</span>
+                <span id={`${fieldId}-net-density-light-cut-group`} className="opacity-60 block mb-1">{t('inspector.netDensityLightCut')}</span>
                 <div role="group" aria-labelledby={`${fieldId}-net-density-light-cut-group`} className="grid grid-cols-2 gap-1">
                   <button
                     onClick={() => updateElement(light.id, { netValue: 'single' })}
@@ -494,7 +526,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                         : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                     }`}
                   >
-                    Single Net (≈½ stop)
+                    {t('inspector.singleNetStop')}
                   </button>
                   <button
                     onClick={() => updateElement(light.id, { netValue: 'double' })}
@@ -506,7 +538,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                         : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                     }`}
                   >
-                    Double Net (≈1 stop)
+                    {t('inspector.doubleNet1Stop')}
                   </button>
                 </div>
               </div>
@@ -515,7 +547,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             {light.fixtureType === 'flag_shutter' && (
               <div>
                 <label className="opacity-60 block mb-1">
-                  Shutter Cut — {Math.round(light.shutterCutDeg ?? 35)}°
+                  {t('inspector.shutterCutDegrees', { degrees: Math.round(light.shutterCutDeg ?? 35) })}
                 </label>
                 <input
                   type="range"
@@ -529,7 +561,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                   className="w-full accent-sky-500"
                 />
                 <p className="opacity-50 text-[10px] mt-0.5">
-                  0° = doors folded flat against the face, 85° = wide open.
+                  {t('inspector.0DoorsFoldedFlatAgainstTheFace')}
                 </p>
               </div>
             )}
@@ -538,22 +570,22 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               'bg-surface-sunken text-ink-muted border-line'
             }`}>
               <strong className="text-ink-soft">
-                {flagLabel(light)}
+                {localizedFlagLabel(light, t)}
               </strong>
               {light.fixtureType === 'flag_solid' || light.fixtureType === 'c_stand_flag'
-                ? ' — blocks / removes light (negative fill).'
+                ? t('inspector.blocksRemovesLightNegativeFill')
                 : light.fixtureType === 'flag_silk'
-                ? ' — softens & diffuses the light passing through it.'
+                ? t('inspector.softensDiffusesTheLightPassingThroughIt')
                 : light.fixtureType === 'flag_net'
-                ? ' — reduces intensity in a wash without changing color or softness.'
+                ? t('inspector.reducesIntensityInAWashWithoutChanging')
                 : light.fixtureType === 'flag_cucoloris'
-                ? ' — throws a dappled, broken-up shadow pattern through cut-outs.'
+                ? t('inspector.throwsADappledBrokenUpShadowPattern')
                 : light.fixtureType === 'flag_branchaloris'
-                ? ' — a branch on a grip arm; breaks the light into foliage shadows.'
+                ? t('inspector.aBranchOnAGripArmBreaks')
                 : light.fixtureType === 'flag_shutter'
-                ? ' — barn doors / framing shutters that cut spill at the fixture face.'
-                : ' — shapes light with a long blade (kicks, forehead shadows).'}
-              {' '}Flags do not emit light, so they have no beam, color temp, or intensity.
+                ? t('inspector.barnDoorsFramingShuttersThatCutSpill')
+                : t('inspector.shapesLightWithALongBladeKicks')}
+              {' '}{t('inspector.flagsDoNotEmitLightSoThey')}
             </div>
           </div>
         )}
@@ -564,7 +596,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           {/* Rubric 2: Color Temperature & Intensity */}
           <RubricSection
             persistKey="lightinspector.color-intensity"
-            title="Color & Intensity"
+            title={t('inspector.colorIntensity')}
             icon={<Sun className="w-3.5 h-3.5 text-warn" />}
             badge={
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-warn font-bold">
@@ -576,7 +608,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           >
             {/* Color Mode Selector */}
             <div>
-              <span id={`${fieldId}-color-mode-group`} className="opacity-60 block mb-1 font-semibold">Color Mode</span>
+              <span id={`${fieldId}-color-mode-group`} className="opacity-60 block mb-1 font-semibold">{t('inspector.colorMode')}</span>
               <div role="group" aria-labelledby={`${fieldId}-color-mode-group`} className="grid grid-cols-2 gap-1.5 mb-2">
                 <button
                   type="button"
@@ -598,7 +630,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                   }`}
                 >
-                  Kelvin CCT (White)
+                  {t('inspector.kelvinCCTWhite')}
                 </button>
                 <button
                   type="button"
@@ -621,7 +653,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                   }`}
                 >
-                  RGB / HSV Color
+                  {t('inspector.rgbHSVColor')}
                 </button>
               </div>
             </div>
@@ -630,7 +662,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               /* ---------- KELVIN CCT MODE (DEFAULT) ---------- */
               <div className="space-y-2">
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-60">Color Temp (Kelvin)</span>
+                  <span className="opacity-60">{t('view.colorTemp')}</span>
                   <div className="flex items-center gap-1.5">
                     <span
                       className="w-2.5 h-2.5 rounded-full border border-black/20 inline-block shadow-sm"
@@ -685,7 +717,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               /* ---------- RGB / HSV FULL COLOR MODE ---------- */
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="opacity-60 font-semibold">RGB / HSV Color</span>
+                  <span className="opacity-60 font-semibold">{t('inspector.rgbHSVColor')}</span>
                   <div className="flex items-center gap-1.5">
                     <span
                       className="w-3 h-3 rounded-full border border-white/20 shadow-sm"
@@ -779,7 +811,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                     'border-line-strong hover:bg-surface-hover'
                   }`}
                 >
-                  ✕ Remove RGB Color (Reset to Kelvin White)
+                  {t('inspector.removeRGBColorResetToKelvinWhite')}
                 </button>
               </div>
             )}
@@ -787,7 +819,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             {/* Light Intensity */}
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="opacity-60">Intensity (Dimmer)</span>
+                <span className="opacity-60">{t('inspector.intensityDimmer')}</span>
                 <span className="font-mono font-bold">{light.intensity}%</span>
               </div>
               <input
@@ -807,7 +839,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 <PillToggle
                   on={light.beamVisible !== false}
                   onClick={() => updateElement(light.id, { beamVisible: light.beamVisible === false })}
-                  label="Light beam"
+                  label={t('inspector.lightBeam')}
                   isLight={isLight}
                 />
               </div>
@@ -823,7 +855,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
       {/* Rubric 4: Floorplan Badge & Custom Label Color */}
       <RubricSection
             persistKey="lightinspector.badge-info-label-color"
-        title="Badge Info & Label Color"
+        title={t('inspector.badgeInfoLabelColor')}
         icon={<Tags className="w-3.5 h-3.5 text-purple-500" />}
         defaultOpen={false}
         isLight={isLight}
@@ -831,31 +863,31 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
         {/* Floor Plan Label Toggles */}
         <div className="space-y-1.5">
           <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-1">
-            Floorplan Badge Info
+            {t('inspector.floorplanBadgeInfo')}
           </span>
           <div className="grid grid-cols-2 gap-1">
             <PillToggle
               on={displaySettings.showLightRoleLabels !== false}
               onClick={() => updateDisplaySettings({ showLightRoleLabels: !(displaySettings.showLightRoleLabels !== false) })}
-              label="Role (Key/Fill)"
+              label={t('inspector.roleKeyFill')}
               isLight={isLight}
             />
             <PillToggle
               on={displaySettings.showLightNameLabels !== false}
               onClick={() => updateDisplaySettings({ showLightNameLabels: !(displaySettings.showLightNameLabels !== false) })}
-              label="Name / Model"
+              label={t('inspector.nameModel')}
               isLight={isLight}
             />
             <PillToggle
               on={displaySettings.showLightKelvinLabels === true}
               onClick={() => updateDisplaySettings({ showLightKelvinLabels: !(displaySettings.showLightKelvinLabels === true) })}
-              label="Color Temp (K)"
+              label={t('inspector.colorTempK')}
               isLight={isLight}
             />
             <PillToggle
               on={displaySettings.showLightIntensityLabels === true}
               onClick={() => updateDisplaySettings({ showLightIntensityLabels: !(displaySettings.showLightIntensityLabels === true) })}
-              label="Dim Level (%)"
+              label={t('view.dimLevel')}
               isLight={isLight}
             />
           </div>
@@ -872,7 +904,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             <div className={`mt-2 p-2 rounded-xl border space-y-2 bg-surface-sunken border-line`}>
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-bold uppercase tracking-wider opacity-50">
-                  Fixture Label Color
+                  {t('inspector.fixtureLabelColor')}
                 </span>
                 <button
                   type="button"
@@ -885,7 +917,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                       : 'bg-slate-900 text-slate-400 border-slate-700 hover:bg-slate-800'
                   }`}
                 >
-                  Auto (Beam Color)
+                  {t('inspector.autoBeamColor')}
                 </button>
               </div>
 
@@ -896,11 +928,11 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                     style={{ backgroundColor: light.labelColor ? ensureHexColor(light.labelColor) : beamHex }}
                   />
                   <span className="text-xs font-mono font-bold truncate">
-                    {isAuto ? 'Auto' : light.labelColor}
+                    {isAuto ? t('inspector.auto') : light.labelColor}
                   </span>
                   {isAuto && (
                     <span className="text-[10px] opacity-60 truncate">
-                      (Matches {isFlag ? 'white' : (light.colorTemp > 0 ? `${light.colorTemp}K` : 'RGB')})
+                      {t('inspector.matchesValue', { value: isFlag ? t('inspector.white') : (light.colorTemp > 0 ? `${light.colorTemp}K` : 'RGB') })}
                     </span>
                   )}
                 </div>
@@ -910,10 +942,10 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                     className={`relative w-6 h-6 rounded-md border cursor-pointer overflow-hidden ${
                       'border-line-strong'
                     }`}
-                    title="Pick custom label color"
+                    title={t('inspector.pickCustomLabelColor')}
                   >
                     <input
-                      aria-label="Pick custom label color"
+                      aria-label={t('inspector.pickCustomLabelColor')}
                       type="color"
                       value={ensureHexColor(light.labelColor || beamHex, '#ffffff')}
                       onChange={(e) => updateElement(light.id, { labelColor: e.target.value })}
@@ -929,14 +961,14 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
               {/* Quick Swatches */}
               <div className="flex items-center gap-1.5 pt-1 border-t border-slate-200 dark:border-slate-800/60">
-                <span className="text-[10px] opacity-50">Custom:</span>
+                <span className="text-[10px] opacity-50">{t('inspector.custom2')}</span>
                 {[
-                  { color: '#ffffff', label: 'White' },
-                  { color: '#f59e0b', label: 'Amber' },
-                  { color: '#38bdf8', label: 'Sky' },
-                  { color: '#10b981', label: 'Emerald' },
-                  { color: '#ec4899', label: 'Pink' },
-                  { color: '#94a3b8', label: 'Slate' },
+                  { color: '#ffffff', label: t('inspector.white2') },
+                  { color: '#f59e0b', label: t('inspector.amber') },
+                  { color: '#38bdf8', label: t('inspector.sky') },
+                  { color: '#10b981', label: t('inspector.emerald') },
+                  { color: '#ec4899', label: t('inspector.pink') },
+                  { color: '#94a3b8', label: t('inspector.slate') },
                 ].map((s) => (
                   <button
                     key={s.color}
@@ -962,7 +994,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
       {/* Real fixture data (OFL snapshot + custom profiles) */}
       <RubricSection
             persistKey="lightinspector.fixture-data-dmx-modes"
-        title="Fixture Data & DMX Modes"
+        title={t('inspector.fixtureDataDMXModes')}
         icon={<Database className="w-3.5 h-3.5 text-violet-500" />}
         defaultOpen={false}
         isLight={isLight}
@@ -975,9 +1007,9 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
         <div className={`mt-3 rounded-lg border p-2.5 border-line bg-surface-sunken`}>
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <div className="text-[10px] font-black uppercase tracking-wide">MVR / GDTF resource</div>
+              <div className="text-[10px] font-black uppercase tracking-wide">{t('inspector.mvrGDTFResource')}</div>
               <div className="text-[10px] opacity-60 truncate">
-                {light.gdtfFileName || 'No real .gdtf archive attached'}
+                {light.gdtfFileName || t('inspector.noRealGdtfArchiveAttached')}
               </div>
             </div>
             {light.gdtfAssetId && (
@@ -986,12 +1018,12 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 onClick={() => updateElement(light.id, { gdtfAssetId: undefined, gdtfFileName: undefined })}
                 className="text-[10px] font-bold text-rose-500 hover:text-rose-400"
               >
-                Remove
+                {t('inspector.remove')}
               </button>
             )}
           </div>
           <label className="mt-2 min-h-[32px] px-2.5 rounded border border-violet-500/50 bg-violet-500/10 text-violet-500 text-[10px] font-bold flex items-center justify-center cursor-pointer hover:bg-violet-500/20">
-            {light.gdtfAssetId ? 'Replace GDTF file' : 'Attach GDTF file'}
+            {light.gdtfAssetId ? t('inspector.replaceGDTFFile') : t('inspector.attachGDTFFile')}
             <input
               type="file"
               accept=".gdtf,application/zip"
@@ -1001,7 +1033,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 event.target.value = '';
                 if (!file) return;
                 if (!file.name.toLowerCase().endsWith('.gdtf')) {
-                  void notice({ title: 'Invalid GDTF file', message: 'Please choose a real .gdtf archive.' });
+                  void notice({ title: t('inspector.invalidGDTFFile'), message: t('inspector.pleaseChooseARealGdtfArchive') });
                   return;
                 }
                 void import('../../../domain/technical/mvrExport')
@@ -1009,13 +1041,13 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                   .then(() => gdtfAssetStore.put(file, { source: `GDTF: ${file.name}` }, `gdtf:${light.id}`))
                   .then((ref) => updateElement(light.id, { gdtfAssetId: ref.id, gdtfFileName: file.name }))
                   .catch((error: unknown) => {
-                    void notice({ title: 'GDTF could not be stored', message: error instanceof Error ? error.message : 'The GDTF file could not be stored.' });
+                    void notice({ title: t('inspector.gdtfCouldNotBeStored'), message: error instanceof Error ? error.message : t('inspector.theGDTFFileCouldNotBeStored') });
                   });
               }}
             />
           </label>
           <p className="text-[10px] opacity-50 mt-1.5 leading-snug">
-            MVR embeds this exact archive. Set the fixture mode above to the matching GDTF DMX mode name.
+            {t('inspector.mvrEmbedsThisExactArchiveSetThe')}
           </p>
         </div>
       </RubricSection>
@@ -1023,7 +1055,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
       {/* DMX-512 Control Patch */}
       <RubricSection
             persistKey="lightinspector.dmx-512-control"
-        title="DMX-512 Control"
+        title={t('inspector.dmx512Control')}
         icon={<Zap className="w-3.5 h-3.5 text-yellow-500" />}
         defaultOpen={light.dmxUniverse || light.dmxAddress ? true : false}
         isLight={isLight}
@@ -1032,7 +1064,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           <>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-universe`} className="opacity-60 block mb-1">Universe</label>
+                <label htmlFor={`${fieldId}-universe`} className="opacity-60 block mb-1">{t('inspector.universe')}</label>
                 <input id={`${fieldId}-universe`}
                   type="number"
                   min={1}
@@ -1047,7 +1079,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-start-address-1-512`} className="opacity-60 block mb-1">Start Address (1–512)</label>
+                <label htmlFor={`${fieldId}-start-address-1-512`} className="opacity-60 block mb-1">{t('inspector.startAddress1512')}</label>
                 <input id={`${fieldId}-start-address-1-512`}
                   type="number"
                   min={1}
@@ -1066,17 +1098,17 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-fixture-mode`} className="opacity-60 block mb-1">Fixture mode</label>
+                <label htmlFor={`${fieldId}-fixture-mode`} className="opacity-60 block mb-1">{t('inspector.fixtureMode')}</label>
                 <input id={`${fieldId}-fixture-mode`}
                   type="text"
                   value={light.dmxModeName ?? ''}
                   onChange={(e) => updateElement(light.id, { dmxModeName: e.target.value || undefined })}
-                  placeholder="e.g. RGBW 16-bit"
+                  placeholder={t('inspector.eGRGBW16Bit')}
                   className={`w-full border rounded p-1.5 text-xs bg-field text-ink border-line-strong`}
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-mode-footprint-channels`} className="opacity-60 block mb-1">Mode footprint (channels)</label>
+                <label htmlFor={`${fieldId}-mode-footprint-channels`} className="opacity-60 block mb-1">{t('inspector.modeFootprintChannels')}</label>
                 <input id={`${fieldId}-mode-footprint-channels`}
                   type="number"
                   min={1}
@@ -1086,7 +1118,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                     const value = e.target.value;
                     updateElement(light.id, { dmxChannelCount: value === '' ? undefined : Math.max(1, Math.min(512, Number(value))) });
                   }}
-                  placeholder="Required"
+                  placeholder={t('inspector.required')}
                   className={`w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`}
                 />
               </div>
@@ -1097,16 +1129,14 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 <span>
                   U{light.dmxUniverse}:{String(light.dmxAddress).padStart(3, '0')}
                   <span className="opacity-60">
-                    {' '}· {light.dmxChannelCount}ch (range{' '}
-                    {light.dmxAddress}–{light.dmxAddress + light.dmxChannelCount - 1})
+                    {' '}{t('inspector.countchRangeFromTo', { count: light.dmxChannelCount, from: light.dmxAddress, to: light.dmxAddress + light.dmxChannelCount - 1 })}
                   </span>
                 </span>
-                <span className="opacity-70">PATCHED</span>
+                <span className="opacity-70">{t('inspector.patched')}</span>
               </div>
             ) : (
               <p className="text-[10px] opacity-60 leading-snug">
-                Set the real fixture mode footprint plus universe and address. Unknown mode data is never
-                guessed, because different modes of the same fixture can consume very different ranges.
+                {t('inspector.setTheRealFixtureModeFootprintPlus')}
               </p>
             )}
             <button
@@ -1115,7 +1145,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               className="w-full min-h-[36px] rounded-lg border border-amber-500/60 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-black flex items-center justify-center gap-1.5 transition-colors"
             >
               <Zap className="w-3.5 h-3.5" />
-              Open DMX Patch Bay
+              {t('inspector.openDMXPatchBay')}
             </button>
             {dmxUniverseFixtureId === light.id && (
               <Suspense fallback={null}>
@@ -1128,7 +1158,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
           </>
         ) : (
           <p className="text-[10px] opacity-60 leading-snug">
-            {isFlagFixture(light.fixtureType) ? 'Flags & grip modifiers are not DMX-controlled.' : ''}
+            {isFlagFixture(light.fixtureType) ? t('inspector.flagsGripModifiersAreNotDMXControlled') : ''}
           </p>
         )}
       </RubricSection>
@@ -1165,18 +1195,18 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
         return (
           <RubricSection
             persistKey="lightinspector.waypoints-trajectory"
-            title="Waypoints & Trajectory"
+            title={t('inspector.waypointsTrajectory')}
             icon={<Compass className="w-3.5 h-3.5 text-warn" />}
             defaultOpen={(light.path || []).length > 0}
             isLight={isLight}
             headerRight={
               <button
                 type="button"
-                title={`Add movement waypoint (Beat ${nextBeat})`}
+                title={t('inspector.addMovementWaypointBeatBeat', { beat: nextBeat })}
                 onClick={handleAddLightWp}
                 className="px-2 py-0.5 text-[10px] font-bold rounded bg-amber-600 hover:bg-amber-700 active:scale-95 text-white transition-all cursor-pointer select-none"
               >
-                + Waypoint
+                {t('inspector.waypoint')}
               </button>
             }
           >
@@ -1187,7 +1217,7 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
                 'bg-amber-50 dark:bg-slate-800 text-warn border-amber-300 dark:border-slate-700 hover:bg-amber-100 dark:hover:bg-slate-700'
               }`}
             >
-              + Add Light Waypoint (Beat {nextBeat})
+              {t('inspector.addLightWaypointBeatBeat', { beat: nextBeat })}
             </button>
 
             <WaypointListEditor

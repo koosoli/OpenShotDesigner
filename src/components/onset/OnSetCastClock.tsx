@@ -4,6 +4,8 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { updatePerformerTimeReportCommand } from '../../domain/commands';
 import { exhibitGTotals, formatMinutes, nextClockStep } from '../../domain/reports';
 import type { PerformerTimeEntry } from '../../domain/reports';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 
 const nowClock = (): string => {
@@ -17,6 +19,7 @@ const nowClock = (): string => {
  * in Schedule → Time report; this only records times as they happen.
  */
 export const OnSetCastClock: React.FC<{ dayId: string; isLight: boolean }> = ({ dayId, isLight: _isLight }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const report = useMemo(
     () => (project.performerTimeReports ?? []).find((entry) => entry.dayId === dayId),
@@ -26,11 +29,14 @@ export const OnSetCastClock: React.FC<{ dayId: string; isLight: boolean }> = ({ 
   if (!report || report.entries.length === 0) {
     return (
       <p className={`text-xs text-ink-muted`}>
-        No time report for this day yet. Set it up in Schedule → Time report (“From schedule” adds today’s cast), then clock times here.
+        {t('onset.noTimeReport')}
       </p>
     );
   }
 
+  // Domain clock-step labels are English (Exhibit G wording); map by step key.
+  const stepLabel = (step: { key: string; label: string }): string =>
+    t(`opsTech.onset.clock.${step.key}` as I18nKey);
   const stamp = (entry: PerformerTimeEntry, key: string, label: string) => {
     const time = nowClock();
     runCommand(
@@ -60,21 +66,21 @@ export const OnSetCastClock: React.FC<{ dayId: string; isLight: boolean }> = ({ 
                 {entry.name}
               </div>
               <div className={`text-xs text-ink-muted`}>
-                {last ? `${last.label} ${String(entry[last.key])}` : 'Not in yet'}
-                {totals.workedMinutes !== undefined && ` · ${formatMinutes(totals.workedMinutes)} worked`}
+                {last ? `${stepLabel(last)} ${String(entry[last.key])}` : t('onset.notInYet')}
+                {totals.workedMinutes !== undefined && t('onset.worked', { duration: formatMinutes(totals.workedMinutes) })}
                 {totals.mealPenalties > 0 && <span className="text-rose-500 font-bold"> · {totals.mealPenalties} MP</span>}
               </div>
             </div>
             {next ? (
               <button
                 type="button"
-                onClick={() => stamp(entry, next.key, next.label)}
+                onClick={() => stamp(entry, next.key, stepLabel(next))}
                 className="min-h-12 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-bold flex items-center gap-2 shrink-0"
               >
-                <Clock className="w-4 h-4" /> {next.label}
+                <Clock className="w-4 h-4" /> {stepLabel(next)}
               </button>
             ) : (
-              <span className="text-xs font-bold text-emerald-500 shrink-0">Day done</span>
+              <span className="text-xs font-bold text-emerald-500 shrink-0">{t('onset.dayDone')}</span>
             )}
           </div>
         );

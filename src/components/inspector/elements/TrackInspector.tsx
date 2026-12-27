@@ -16,6 +16,7 @@ import type { TrackElement } from '../../../types';
 import { Gauge, MoveRight } from 'lucide-react';
 import { RubricSection } from '../shared/InspectorPrimitives';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface TrackInspectorProps {
   track: TrackElement;
@@ -23,6 +24,7 @@ interface TrackInspectorProps {
 }
 
 export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { updateElement } = useFloorPlan();
   const trackLen = Math.round(
@@ -34,7 +36,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="trackinspector.dolly-track-geometry"
-        title="Dolly Track Geometry"
+        title={t('inspector.dollyTrackGeometry')}
         icon={<DollyIcon className="w-3.5 h-3.5 text-blue-500" />}
         badge={
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-500/10 font-bold">
@@ -45,13 +47,13 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
         isLight={isLight}
       >
         <div className="flex items-center justify-between text-xs">
-          <span className="opacity-60">Track Length:</span>
+          <span className="opacity-60">{t('inspector.trackLength')}</span>
           <span className="font-mono text-accent-ink font-bold">{(trackLen / 25).toFixed(0)}ft ({trackLen}px)</span>
         </div>
 
         {/* Straight / Curved toggle */}
         <div>
-          <span id={`${fieldId}-track-shape-group`} className="opacity-60 block mb-1">Track Shape</span>
+          <span id={`${fieldId}-track-shape-group`} className="opacity-60 block mb-1">{t('inspector.trackShape')}</span>
           <div role="group" aria-labelledby={`${fieldId}-track-shape-group`} className="grid grid-cols-2 gap-2">
             <button
               onClick={() => updateElement(track.id, { isCurved: false })}
@@ -64,7 +66,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
               }`}
             >
               <MoveRight className="w-3.5 h-3.5" />
-              Straight
+              {t('inspector.straight')}
             </button>
             <button
               onClick={() => updateElement(track.id, { isCurved: true, curveOffset: curveOffset || 60 })}
@@ -77,7 +79,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
               }`}
             >
               <Gauge className="w-3.5 h-3.5" />
-              Curved
+              {t('inspector.curved')}
             </button>
           </div>
         </div>
@@ -87,7 +89,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
             {/* Curve magnitude slider */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="opacity-60">Curve Magnitude</span>
+                <span className="opacity-60">{t('inspector.curveMagnitude')}</span>
                 <span className="font-mono font-bold text-warn">{curveOffset}px</span>
               </div>
               <input
@@ -100,9 +102,9 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
                 className="w-full accent-amber-500 cursor-pointer"
               />
               <div className="flex justify-between text-[10px] font-mono opacity-50 mt-0.5">
-                <span>Bends left</span>
+                <span>{t('inspector.bendsLeft')}</span>
                 <span>0</span>
-                <span>Bends right</span>
+                <span>{t('inspector.bendsRight')}</span>
               </div>
             </div>
 
@@ -113,7 +115,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
                   'bg-surface text-ink-muted border-line-strong hover:bg-surface-hover'
                 }`}
               >
-                Flip Curve Direction
+                {t('inspector.flipCurveDirection')}
               </button>
               <button
                 onClick={() => updateElement(track.id, { isCurved: false, curveOffset: 0 })}
@@ -121,15 +123,14 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({ track, isLight }
                   'bg-surface text-ink-muted border-line-strong hover:bg-surface-hover'
                 }`}
               >
-                Make Straight
+                {t('inspector.makeStraight')}
               </button>
             </div>
           </>
         )}
 
         <p className="text-[10px] opacity-50 leading-relaxed">
-          Tip: select the track and drag the amber curve handle on the canvas to bend it live.
-          Hold <kbd className="px-1 py-0.5 rounded bg-slate-800 text-slate-200 font-mono text-[10px]">Shift</kbd> to snap the curve in 10px steps.
+          {t('inspector.tipSelectTheTrackAndDragThe', { key: 'Shift' })}
         </p>
       </RubricSection>
     </div>

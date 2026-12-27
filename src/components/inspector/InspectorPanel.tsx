@@ -135,8 +135,33 @@ import {
   PillToggle,
   RubricSection,
 } from './shared/InspectorPrimitives';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Aspect-ratio preset labels live in constants; only their display is translated here. */
+const ASPECT_LABEL_KEYS: Record<string, I18nKey> = {
+  "16:9 (1.78:1 HD/UHD)": 'inspector.1691781HDUHD',
+  "2.39:1 (Anamorphic Scope)": 'inspector.2391AnamorphicScope',
+  "1.85:1 (Theatrical Flat)": 'inspector.1851TheatricalFlat',
+  "4:3 (Classic Academy 1.33:1)": 'inspector.43ClassicAcademy1331',
+  "9:16 (Vertical Video)": 'inspector.916VerticalVideo',
+};
+
+/** Element type values are domain data; only their display is translated. */
+const ELEMENT_TYPE_KEYS: Record<string, I18nKey> = {
+  camera: 'inspector.camera', actor: 'inspector.actor', light: 'inspector.light', prop: 'inspector.prop', wall: 'inspector.wall',
+  door: 'inspector.door', window: 'inspector.window', text: 'inspector.text', shape: 'inspector.shape', arrow: 'inspector.arrow',
+  track: 'inspector.track', road: 'inspector.road', cable: 'inspector.cable', annotation: 'inspector.annotation',
+  stroke: 'inspector.stroke', measurement: 'inspector.measurement',
+};
+
+/** Facing labels come from domain/plan/rotation; only their display is translated. */
+const FACING_LABEL_KEYS: Record<string, I18nKey> = {
+  Down: 'inspector.downFacing', Left: 'inspector.leftFacing', Up: 'inspector.upFacing', Right: 'inspector.rightFacing',
+};
 
 export const InspectorPanel: React.FC = () => {
+  const { t } = useLanguage();
   // Prefix for pairing each caption with its control (`htmlFor`/`id`). From
   // `useId` so two instances of this panel on screen cannot collide — the
   // captions used to be plain siblings with no `htmlFor`, which meant screen
@@ -185,8 +210,8 @@ export const InspectorPanel: React.FC = () => {
     const { position } = sunPlan;
     return position.elevationDeg > 0
       ? `${compassPoint(position.azimuthDeg)} ${Math.round(position.elevationDeg)}°`
-      : 'below horizon';
-  }, [sunPlan]);
+      : t('inspector.belowHorizon');
+  }, [sunPlan, t]);
 
   const patchSunSettings = (updates: Partial<NonNullable<SceneSetup['sunSettings']>>) =>
     updateSetupMeta({ sunSettings: { ...(activeSetup.sunSettings ?? {}), ...updates } });
@@ -256,13 +281,13 @@ export const InspectorPanel: React.FC = () => {
           <div className="flex items-center gap-2 min-w-0">
             <ImageIcon className="w-4 h-4 text-teal-500 flex-shrink-0" />
             <h3 className="text-xs font-bold uppercase tracking-wider truncate">
-              Reference Image
+              {t('inspector.referenceImage')}
             </h3>
           </div>
           <button
             onClick={() => setSelectedBackgroundId(null)}
-            title="Close image settings (back to scene setup)"
-            aria-label="Close image settings (back to scene setup)"
+            title={t('inspector.closeImageSettingsBackToSceneSetup')}
+            aria-label={t('inspector.closeImageSettingsBackToSceneSetup')}
             className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition-colors ${
               'text-ink-muted hover:bg-surface-muted'
             }`}
@@ -279,7 +304,7 @@ export const InspectorPanel: React.FC = () => {
           >
             <img
               src={selectedBg.url}
-              alt={selectedBg.name || 'Reference image'}
+              alt={selectedBg.name || t('inspector.referenceImage2')}
               className="max-h-32 max-w-full object-contain"
               style={{ opacity: selectedBg.opacity ?? 0.5 }}
             />
@@ -289,13 +314,13 @@ export const InspectorPanel: React.FC = () => {
         {/* Name */}
         <div>
           <label htmlFor={`${fieldId}-image-name`} className={`block mb-1 font-medium text-ink-muted`}>
-            Image Name
+            {t('inspector.imageName')}
           </label>
           <input id={`${fieldId}-image-name`}
             type="text"
             value={selectedBg.name || ''}
             onChange={(e) => updateBackgroundImage(selectedBg.id, { name: e.target.value })}
-            placeholder="e.g. Floorplan Scan, Scout Photo"
+            placeholder={t('inspector.eGFloorplanScanScoutPhoto')}
             className={`w-full border rounded-lg p-2 focus:border-teal-500 focus:outline-none ${
               'bg-field text-ink border-line-strong'
             }`}
@@ -305,7 +330,7 @@ export const InspectorPanel: React.FC = () => {
         {/* Opacity */}
         <div>
           <div className="flex justify-between text-[11px] mb-1">
-            <span className="opacity-60">Opacity</span>
+            <span className="opacity-60">{t('inspector.opacity')}</span>
             <span className="font-mono font-bold text-teal-500">
               {Math.round((selectedBg.opacity ?? 0.5) * 100)}%
             </span>
@@ -346,7 +371,7 @@ export const InspectorPanel: React.FC = () => {
             />
           </div>
           <div>
-            <label htmlFor={`${fieldId}-width`} className={`block mb-1 text-ink-muted`}>Width</label>
+            <label htmlFor={`${fieldId}-width`} className={`block mb-1 text-ink-muted`}>{t('inspector.width')}</label>
             <input id={`${fieldId}-width`}
               type="number"
               value={Math.round(selectedBg.width)}
@@ -357,7 +382,7 @@ export const InspectorPanel: React.FC = () => {
             />
           </div>
           <div>
-            <label htmlFor={`${fieldId}-height`} className={`block mb-1 text-ink-muted`}>Height</label>
+            <label htmlFor={`${fieldId}-height`} className={`block mb-1 text-ink-muted`}>{t('inspector.height')}</label>
             <input id={`${fieldId}-height`}
               type="number"
               value={Math.round(selectedBg.height)}
@@ -375,15 +400,15 @@ export const InspectorPanel: React.FC = () => {
           <div className="flex items-start gap-2">
             <Ruler className="w-4 h-4 text-orange-500 mt-0.5 flex-shrink-0" />
             <div className="min-w-0">
-              <div className="text-[11px] font-bold">Set image scale from a known distance</div>
+              <div className="text-[11px] font-bold">{t('inspector.setImageScaleFromAKnownDistance')}</div>
               <p className="text-[10px] opacity-65 mt-0.5">
-                Mark both ends of a printed scale bar or known dimension, then enter its real length.
+                {t('inspector.markBothEndsOfAPrintedScale')}
               </p>
             </div>
           </div>
           {selectedBg.calibration && (
             <div className={`text-[10px] rounded-md px-2 py-1.5 bg-white/80 dark:bg-slate-950/50`}>
-              Calibrated from {selectedBg.calibration.realLength}{selectedBg.calibration.unit} · image resized {selectedBg.calibration.appliedScaleFactor.toFixed(3)}×
+              {t('inspector.calibratedFromLengthunitImageResizedFactor', { length: selectedBg.calibration.realLength, unit: selectedBg.calibration.unit, factor: selectedBg.calibration.appliedScaleFactor.toFixed(3) })}
             </div>
           )}
           <button
@@ -398,7 +423,7 @@ export const InspectorPanel: React.FC = () => {
                 : 'bg-orange-500 hover:bg-orange-400 text-slate-950 border-orange-400'
             }`}
           >
-            {calibratingBackgroundId === selectedBg.id ? 'Cancel scale calibration' : selectedBg.calibration ? 'Recalibrate scale' : 'Calibrate scale'}
+            {calibratingBackgroundId === selectedBg.id ? t('inspector.cancelScaleCalibration') : selectedBg.calibration ? t('inspector.recalibrateScale') : t('inspector.calibrateScale')}
           </button>
         </div>
 
@@ -414,11 +439,11 @@ export const InspectorPanel: React.FC = () => {
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
-            {selectedBg.visible ? 'Visible' : 'Hidden'}
+            {selectedBg.visible ? t('inspector.visible') : t('inspector.hidden')}
           </button>
           <button
             onClick={() => updateBackgroundImage(selectedBg.id, { locked: !selectedBg.locked })}
-            title={selectedBg.locked ? 'Unlock (allow moving & resizing)' : 'Lock (prevent accidental moves)'}
+            title={selectedBg.locked ? t('inspector.unlockAllowMovingResizing') : t('inspector.lockPreventAccidentalMoves')}
             aria-pressed={selectedBg.locked}
             className={`py-2 text-[11px] font-semibold rounded-lg border flex items-center justify-center gap-1.5 transition-colors ${
               selectedBg.locked
@@ -427,7 +452,7 @@ export const InspectorPanel: React.FC = () => {
             }`}
           >
             {selectedBg.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
-            {selectedBg.locked ? 'Locked' : 'Unlocked'}
+            {selectedBg.locked ? t('inspector.locked') : t('inspector.unlocked')}
           </button>
         </div>
 
@@ -444,12 +469,11 @@ export const InspectorPanel: React.FC = () => {
           }`}
         >
           <Trash2 className="w-3.5 h-3.5" />
-          Delete Image
+          {t('inspector.deleteImage')}
         </button>
 
         <p className={`text-[10px] italic text-ink-subtle`}>
-          Drag the image on the canvas to move it, use the corner handles to scale
-          (proportions preserved), or press <strong>Delete</strong> to remove it.
+          {t('inspector.dragTheImageOnTheCanvasTo', { key: 'Delete' })}
         </p>
       </div>
     );
@@ -473,18 +497,18 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 1: Scene & Environment */}
           <RubricSection
             persistKey="inspectorpanel.scene-environment"
-            title="Scene & Environment"
+            title={t('inspector.sceneEnvironment')}
             icon={<Sliders className="w-3.5 h-3.5 text-accent-ink" />}
             badge={
               <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/10 text-accent-ink font-semibold">
-                Scene {activeSetup.sceneNumber}
+                {t('inspector.sceneNumber', { number: activeSetup.sceneNumber })}
               </span>
             }
             defaultOpen={true}
             isLight={isLight}
           >
             <div>
-              <label htmlFor={`${fieldId}-scene-setup-name`} className={`block mb-1 font-medium text-ink-muted`}>Scene Setup Name</label>
+              <label htmlFor={`${fieldId}-scene-setup-name`} className={`block mb-1 font-medium text-ink-muted`}>{t('inspector.sceneSetupName')}</label>
               <input id={`${fieldId}-scene-setup-name`}
                 type="text"
                 value={activeSetup.name}
@@ -499,7 +523,7 @@ export const InspectorPanel: React.FC = () => {
                 Linked plans follow their scene's number and heading. */}
             {(project.scriptScenes?.length ?? 0) > 0 && (
               <div>
-                <label htmlFor={`${fieldId}-script-scene`} className={`block mb-1 text-ink-muted`}>Script Scene</label>
+                <label htmlFor={`${fieldId}-script-scene`} className={`block mb-1 text-ink-muted`}>{t('inspector.scriptScene')}</label>
                 <select
                   id={`${fieldId}-script-scene`}
                   value={linkedScene?.id ?? NOT_IN_SCRIPT}
@@ -511,7 +535,7 @@ export const InspectorPanel: React.FC = () => {
                   }
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 bg-field text-ink border-line-strong`}
                 >
-                  <option value={NOT_IN_SCRIPT}>Not in the script</option>
+                  <option value={NOT_IN_SCRIPT}>{t('inspector.notInTheScript')}</option>
                   {(project.scriptScenes ?? []).filter((scene) => !scene.omitted || scene.id === linkedScene?.id).map((scene) => (
                     <option key={scene.id} value={scene.id}>
                       {scene.sceneNumber}. {scene.heading}
@@ -520,33 +544,33 @@ export const InspectorPanel: React.FC = () => {
                 </select>
                 <p className="mt-1 text-[10px] text-ink-muted">
                   {linkedScene
-                    ? 'Follows the scene: its number and heading update with the script.'
-                    : 'Link it, and the plan follows the scene when the script is renumbered.'}
+                    ? t('inspector.followsTheSceneItsNumberAndHeading')
+                    : t('inspector.linkItAndThePlanFollowsThe')}
                 </p>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-scene-setup-number`} className={`block mb-1 text-ink-muted`}>Scene / Setup Number</label>
+                <label htmlFor={`${fieldId}-scene-setup-number`} className={`block mb-1 text-ink-muted`}>{t('inspector.sceneSetupNumber')}</label>
                 <input id={`${fieldId}-scene-setup-number`}
                   type="text"
                   value={activeSetup.sceneNumber}
                   onChange={(e) => updateSetupMeta({ sceneNumber: e.target.value })}
                   readOnly={!!linkedScene}
-                  title={linkedScene ? 'Numbered by the script scene this plan is linked to' : undefined}
+                  title={linkedScene ? t('inspector.numberedByTheScriptSceneThisPlan') : undefined}
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                     'bg-field text-ink border-line-strong'
                   } ${linkedScene ? 'opacity-70' : ''}`}
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-script-page`} className={`block mb-1 text-ink-muted`}>Script Page</label>
+                <label htmlFor={`${fieldId}-script-page`} className={`block mb-1 text-ink-muted`}>{t('inspector.scriptPage')}</label>
                 <input id={`${fieldId}-script-page`}
                   type="text"
                   value={activeSetup.scriptPage || ''}
                   onChange={(e) => updateSetupMeta({ scriptPage: e.target.value })}
-                  placeholder="e.g. p. 12-14"
+                  placeholder={t('inspector.eGP1214')}
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                     'bg-field text-ink border-line-strong'
                   }`}
@@ -555,12 +579,12 @@ export const InspectorPanel: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor={`${fieldId}-scene-location-slugline`} className={`block mb-1 text-ink-muted`}>Scene Location / Slugline</label>
+              <label htmlFor={`${fieldId}-scene-location-slugline`} className={`block mb-1 text-ink-muted`}>{t('inspector.sceneLocationSlugline')}</label>
               <input id={`${fieldId}-scene-location-slugline`}
                 type="text"
                 value={activeSetup.location}
                 onChange={(e) => updateSetupMeta({ location: e.target.value })}
-                placeholder="e.g. INT. LIVING ROOM - NIGHT"
+                placeholder={t('inspector.eGINTLIVINGROOMNIGHT')}
                 className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                   'bg-field text-ink border-line-strong'
                 }`}
@@ -568,7 +592,7 @@ export const InspectorPanel: React.FC = () => {
             </div>
 
             <div>
-              <label htmlFor={`${fieldId}-lighting-time-of-day`} className={`block mb-1 text-ink-muted`}>Lighting / Time of Day</label>
+              <label htmlFor={`${fieldId}-lighting-time-of-day`} className={`block mb-1 text-ink-muted`}>{t('inspector.lightingTimeOfDay')}</label>
               <select id={`${fieldId}-lighting-time-of-day`}
                 value={activeSetup.timeOfDay}
                 onChange={(e) =>
@@ -580,17 +604,17 @@ export const InspectorPanel: React.FC = () => {
                   'bg-field text-ink border-line-strong'
                 }`}
               >
-                <option value="Day INT">Day INT (Interior Daylight)</option>
-                <option value="Night INT">Night INT (Interior Night)</option>
-                <option value="Day EXT">Day EXT (Exterior Sun)</option>
-                <option value="Night EXT">Night EXT (Exterior Night)</option>
+                <option value="Day INT">{t('inspector.dayINTInteriorDaylight')}</option>
+                <option value="Night INT">{t('inspector.nightINTInteriorNight')}</option>
+                <option value="Day EXT">{t('inspector.dayEXTExteriorSun')}</option>
+                <option value="Night EXT">{t('inspector.nightEXTExteriorNight')}</option>
               </select>
             </div>
 
             {/* Project Aspect Ratio (also frames storyboards) */}
             <div>
               <label htmlFor={`${fieldId}-project-aspect-ratio`} className={`block mb-1 font-medium text-ink-muted`}>
-                Project Aspect Ratio
+                {t('inspector.projectAspectRatio')}
               </label>
               <select id={`${fieldId}-project-aspect-ratio`}
                 value={activeSetup.aspectRatio || '16:9'}
@@ -609,7 +633,7 @@ export const InspectorPanel: React.FC = () => {
               >
                 {ASPECT_RATIOS.map((ar) => (
                   <option key={ar.value} value={ar.value}>
-                    {ar.label}
+                    {ASPECT_LABEL_KEYS[ar.label] ? t(ASPECT_LABEL_KEYS[ar.label]) : ar.label}
                   </option>
                 ))}
               </select>
@@ -618,7 +642,7 @@ export const InspectorPanel: React.FC = () => {
             {/* Measurement / Grid Units */}
             <div>
               <span id={`${fieldId}-measurement-units-group`} className={`block mb-1 font-medium text-ink-muted`}>
-                Measurement Units
+                {t('inspector.measurementUnits')}
               </span>
               <div role="group" aria-labelledby={`${fieldId}-measurement-units-group`} className="grid grid-cols-2 gap-1.5">
                 <button
@@ -636,7 +660,7 @@ export const InspectorPanel: React.FC = () => {
                       : 'bg-field text-ink-soft border-line hover:bg-surface-hover'
                   }`}
                 >
-                  <span>Meters (m)</span>
+                  <span>{t('inspector.metersM')}</span>
                 </button>
                 <button
                   type="button"
@@ -653,7 +677,7 @@ export const InspectorPanel: React.FC = () => {
                       : 'bg-field text-ink-soft border-line hover:bg-surface-hover'
                   }`}
                 >
-                  <span>Feet (ft)</span>
+                  <span>{t('inspector.feetFt')}</span>
                 </button>
               </div>
             </div>
@@ -662,7 +686,7 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 1b: Location link (plan §4.13, §13 master plans) */}
           <RubricSection
             persistKey="inspectorpanel.location"
-            title="Location"
+            title={t('inspector.location')}
             icon={<MapPin className="w-3.5 h-3.5 text-accent-ink" />}
             badge={
               assignedLocation ? (
@@ -676,11 +700,11 @@ export const InspectorPanel: React.FC = () => {
           >
             <div>
               <span className={`block mb-1 text-ink-muted`}>
-                Linked location
+                {t('inspector.linkedLocation')}
               </span>
               {(project.locations ?? []).length === 0 ? (
                 <p className={`text-[11px] italic mb-1 text-ink-subtle`}>
-                  No locations defined yet — add some in the Loc tab.
+                  {t('inspector.noLocationsDefinedYetAddSomeIn')}
                 </p>
               ) : null}
               <select
@@ -690,7 +714,7 @@ export const InspectorPanel: React.FC = () => {
                   'bg-field text-ink border-line-strong'
                 }`}
               >
-                <option value="">— none —</option>
+                <option value="">{t('inspector.none2')}</option>
                 {(project.locations ?? []).map((l) => (
                   <option key={l.id} value={l.id}>{l.name}</option>
                 ))}
@@ -701,14 +725,14 @@ export const InspectorPanel: React.FC = () => {
               <button
                 type="button"
                 onClick={makeThisSetupMasterPlan}
-                title="Declare this scene setup as the reusable master plan for the linked location"
+                title={t('inspector.declareThisSceneSetupAsTheReusable')}
                 className={`w-full py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
                   isLight
                     ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                     : 'border-emerald-700 text-emerald-300 hover:bg-emerald-900/30'
                 }`}
               >
-                Make this setup the master plan
+                {t('inspector.makeThisSetupTheMasterPlan')}
               </button>
             )}
 
@@ -718,19 +742,19 @@ export const InspectorPanel: React.FC = () => {
                   'text-ok'
                 }`}>
                   <Crosshair className="w-3 h-3 flex-shrink-0" />
-                  This is the master plan for “{assignedLocation.name}”.
+                  {t('inspector.thisIsTheMasterPlanForName', { name: assignedLocation.name })}
                 </span>
                 <button
                   type="button"
                   onClick={unsetMasterPlan}
-                  title="Stop being the master plan (keeps this setup untouched)"
+                  title={t('inspector.stopBeingTheMasterPlanKeepsThis')}
                   className={`px-2 py-1 rounded-lg text-[10px] font-semibold border transition-colors flex-shrink-0 ${
                     isLight
                       ? 'border-slate-300 text-slate-600 hover:bg-slate-200/70'
                       : 'border-slate-700 text-slate-400 hover:bg-slate-800'
                   }`}
                 >
-                  Unset
+                  {t('inspector.unset')}
                 </button>
               </div>
             )}
@@ -740,36 +764,36 @@ export const InspectorPanel: React.FC = () => {
                 'bg-field border-line-strong'
               }`}>
                 <p className={`text-[11px] text-ink-muted`}>
-                  Master plan for this location: <strong>{masterSetupForLocation.name}</strong>
+                  {t('inspector.masterPlanForThisLocationName', { name: masterSetupForLocation.name })}
                 </p>
                 <div className="flex gap-1.5 flex-wrap">
                   <button
                     type="button"
                     onClick={() => setActiveSetupId(masterSetupForLocation.id)}
-                    title="Switch to the master plan setup"
+                    title={t('inspector.switchToTheMasterPlanSetup')}
                     className={`flex-1 px-2 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
                       isLight
                         ? 'border-slate-300 text-slate-700 hover:bg-slate-100'
                         : 'border-slate-700 text-slate-300 hover:bg-slate-800'
                     }`}
                   >
-                    Open master plan
+                    {t('inspector.openMasterPlan')}
                   </button>
                   <button
                     type="button"
                     onClick={insertCopyOfMasterElements}
-                    title="Copy the master plan's floor plan elements into this setup with fresh ids"
+                    title={t('inspector.copyTheMasterPlanSFloorPlan')}
                     className={`flex-1 px-2 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
                       isLight
                         ? 'bg-accent hover:bg-accent-hover text-white'
                         : 'bg-accent hover:bg-accent-hover text-white'
                     }`}
                   >
-                    Insert copy of master elements
+                    {t('inspector.insertCopyOfMasterElements')}
                   </button>
                 </div>
                 <p className={`text-[10px] italic text-ink-subtle`}>
-                  Copies current state — future edits stay independent.
+                  {t('inspector.copiesCurrentStateFutureEditsStayIndependent')}
                 </p>
               </div>
             )}
@@ -778,7 +802,7 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 2: Production Info */}
           <RubricSection
             persistKey="inspectorpanel.production-details-whole-project"
-            title="Production Details (whole project)"
+            title={t('inspector.productionDetailsWholeProject')}
             icon={<Film className="w-3.5 h-3.5 text-accent-ink" />}
             badge={
               project.title ? (
@@ -791,7 +815,7 @@ export const InspectorPanel: React.FC = () => {
             isLight={isLight}
           >
             <div>
-              <label htmlFor={`${fieldId}-project-title`} className={`block mb-1 text-ink-muted`}>Project Title</label>
+              <label htmlFor={`${fieldId}-project-title`} className={`block mb-1 text-ink-muted`}>{t('inspector.projectTitle')}</label>
               <input id={`${fieldId}-project-title`}
                 type="text"
                 value={project.title}
@@ -803,12 +827,12 @@ export const InspectorPanel: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-director`} className={`block mb-1 text-ink-muted`}>Director</label>
+                <label htmlFor={`${fieldId}-director`} className={`block mb-1 text-ink-muted`}>{t('inspector.director')}</label>
                 <input id={`${fieldId}-director`}
                   type="text"
                   list="crew-name-options"
                   value={project.director}
-                  placeholder="e.g. Jane Doe"
+                  placeholder={t('inspector.eGJaneDoe')}
                   onChange={(e) => runCommand(updateProductionDetailsCommand, { updates: { director: e.target.value } }, { domain: 'project' })}
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                     'bg-field text-ink border-line-strong'
@@ -816,12 +840,12 @@ export const InspectorPanel: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-cinematographer-dp`} className={`block mb-1 text-ink-muted`}>Cinematographer / DP</label>
+                <label htmlFor={`${fieldId}-cinematographer-dp`} className={`block mb-1 text-ink-muted`}>{t('inspector.cinematographerDP')}</label>
                 <input id={`${fieldId}-cinematographer-dp`}
                   type="text"
                   list="crew-name-options"
                   value={project.cinematographer}
-                  placeholder="e.g. John Smith"
+                  placeholder={t('inspector.eGJohnSmith')}
                   onChange={(e) => runCommand(updateProductionDetailsCommand, { updates: { cinematographer: e.target.value } }, { domain: 'project' })}
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                     'bg-field text-ink border-line-strong'
@@ -837,16 +861,17 @@ export const InspectorPanel: React.FC = () => {
               ))}
             </datalist>
             <p className={`text-[10px] text-ink-muted`}>
-              Assign these by role — with phone, email and department — on the Crew tab.
+              {t('inspector.assignTheseByRoleWithPhoneEmail')}
             </p>
             {/* Paperwork language. Deliberately here and not in the app's own
                 language switch: the interface follows the reader, the call
                 sheet follows the production, and a German AD can be shooting
                 an English-language co-production. */}
-            {/* Hidden while language switching is off — unless a project
-                already prints in another language, so it can be switched back. */}
+            {/* Shown while paperwork-language switching is on — and always
+                for a project already printing in another language, so it can
+                be switched back even if the switch is turned off again. */}
             {(LANGUAGE_SWITCHING_ENABLED || (project.documentLanguage ?? 'en') !== 'en') && <div>
-              <label htmlFor={`${fieldId}-document-language`} className={`block mb-1 text-ink-muted`}>Paperwork language</label>
+              <label htmlFor={`${fieldId}-document-language`} className={`block mb-1 text-ink-muted`}>{t('inspector.paperworkLanguage')}</label>
               <select id={`${fieldId}-document-language`}
                 value={project.documentLanguage ?? 'en'}
                 onChange={(e) => runCommand(setDocumentLanguageCommand, { language: e.target.value as DocumentLanguage }, { domain: 'project' })}
@@ -859,16 +884,16 @@ export const InspectorPanel: React.FC = () => {
                 ))}
               </select>
               <p className={`text-[10px] mt-1 text-ink-muted`}>
-                Call sheets print in this language for everyone, whatever language the app itself is set to.
+                {t('inspector.callSheetsPrintInThisLanguageFor')}
               </p>
             </div>}
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label htmlFor={`${fieldId}-production-company`} className={`block mb-1 text-ink-muted`}>Production Company</label>
+                <label htmlFor={`${fieldId}-production-company`} className={`block mb-1 text-ink-muted`}>{t('inspector.productionCompany')}</label>
                 <input id={`${fieldId}-production-company`}
                   type="text"
                   value={project.productionCompany || ''}
-                  placeholder="e.g. Studio Films"
+                  placeholder={t('inspector.eGStudioFilms')}
                   onChange={(e) => runCommand(updateProductionDetailsCommand, { updates: { productionCompany: e.target.value } }, { domain: 'project' })}
                   className={`w-full border rounded-lg p-2 focus:border-sky-500 ${
                     'bg-field text-ink border-line-strong'
@@ -876,7 +901,7 @@ export const InspectorPanel: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-date`} className={`block mb-1 text-ink-muted`}>Date</label>
+                <label htmlFor={`${fieldId}-date`} className={`block mb-1 text-ink-muted`}>{t('inspector.date')}</label>
                 <input id={`${fieldId}-date`}
                   type="text"
                   value={project.date}
@@ -890,7 +915,7 @@ export const InspectorPanel: React.FC = () => {
             </div>
             {/* Production logo (mirrored with Schedule → Call sheets) */}
             <div>
-              <span id={`${fieldId}-production-logo-group`} className={`block mb-1 text-ink-muted`}>Production Logo</span>
+              <span id={`${fieldId}-production-logo-group`} className={`block mb-1 text-ink-muted`}>{t('inspector.productionLogo')}</span>
               <div role="group" aria-labelledby={`${fieldId}-production-logo-group`} className="flex items-center gap-2">
                 <div
                   className={`w-16 h-12 rounded-lg border flex items-center justify-center overflow-hidden flex-shrink-0 ${
@@ -898,7 +923,7 @@ export const InspectorPanel: React.FC = () => {
                   }`}
                 >
                   {project.logo ? (
-                    <ProjectImage imageRef={project.logo} alt="Production logo" className="max-w-full max-h-full object-contain" />
+                    <ProjectImage imageRef={project.logo} alt={t('inspector.productionLogo2')} className="max-w-full max-h-full object-contain" />
                   ) : (
                     <ImagePlus className="w-4 h-4 opacity-40" />
                   )}
@@ -914,7 +939,7 @@ export const InspectorPanel: React.FC = () => {
                       if (file) {
                         loadLogoFile(file)
                           .then(({ ref, name }) => runCommand(updateProductionDetailsCommand, { updates: { logo: ref, logoName: name } }, { domain: 'project' }))
-                          .catch(() => { void notice({ title: 'Logo unreadable', message: 'Could not load that image as a logo.' }); });
+                          .catch(() => { void notice({ title: t('inspector.logoUnreadable'), message: t('inspector.couldNotLoadThatImageAsA') }); });
                       }
                       e.target.value = '';
                     }}
@@ -926,7 +951,7 @@ export const InspectorPanel: React.FC = () => {
                         'border-line-strong hover:bg-surface-hover'
                       }`}
                     >
-                      {project.logo ? 'Replace logo' : 'Upload logo'}
+                      {project.logo ? t('inspector.replaceLogo') : t('inspector.uploadLogo')}
                     </button>
                     {project.logo && (
                       <button
@@ -938,7 +963,7 @@ export const InspectorPanel: React.FC = () => {
                     )}
                   </div>
                   <p className={`text-[10px] truncate text-ink-subtle`}>
-                    {project.logoName || 'PNG with transparency works best'}
+                    {project.logoName || t('inspector.pngWithTransparencyWorksBest')}
                   </p>
                 </div>
               </div>
@@ -946,11 +971,11 @@ export const InspectorPanel: React.FC = () => {
             {/* Company contact block (same canonical fields as the call-sheet workspace) */}
             <div className="grid grid-cols-2 gap-2">
               <div className="col-span-2">
-                <label htmlFor={`${fieldId}-company-address`} className={`block mb-1 text-ink-muted`}>Company Address</label>
+                <label htmlFor={`${fieldId}-company-address`} className={`block mb-1 text-ink-muted`}>{t('inspector.companyAddress')}</label>
                 <input id={`${fieldId}-company-address`}
                   type="text"
                   value={project.productionCompanyInfo?.address || ''}
-                  placeholder="Street, city"
+                  placeholder={t('inspector.streetCity')}
                   onChange={(e) =>
                     runCommand(updateProductionDetailsCommand, { updates: { productionCompanyInfo: { address: e.target.value || undefined } } }, { domain: 'project' })
                   }
@@ -960,7 +985,7 @@ export const InspectorPanel: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-company-phone`} className={`block mb-1 text-ink-muted`}>Company Phone</label>
+                <label htmlFor={`${fieldId}-company-phone`} className={`block mb-1 text-ink-muted`}>{t('inspector.companyPhone')}</label>
                 <input id={`${fieldId}-company-phone`}
                   type="text"
                   value={project.productionCompanyInfo?.phone || ''}
@@ -974,7 +999,7 @@ export const InspectorPanel: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor={`${fieldId}-company-email`} className={`block mb-1 text-ink-muted`}>Company Email</label>
+                <label htmlFor={`${fieldId}-company-email`} className={`block mb-1 text-ink-muted`}>{t('inspector.companyEmail')}</label>
                 <input id={`${fieldId}-company-email`}
                   type="text"
                   value={project.productionCompanyInfo?.email || ''}
@@ -988,7 +1013,7 @@ export const InspectorPanel: React.FC = () => {
                 />
               </div>
               <div className="col-span-2">
-                <label htmlFor={`${fieldId}-company-website`} className={`block mb-1 text-ink-muted`}>Company Website</label>
+                <label htmlFor={`${fieldId}-company-website`} className={`block mb-1 text-ink-muted`}>{t('inspector.companyWebsite')}</label>
                 <input id={`${fieldId}-company-website`}
                   type="text"
                   value={project.productionCompanyInfo?.website || ''}
@@ -1003,8 +1028,7 @@ export const InspectorPanel: React.FC = () => {
               </div>
             </div>
             <p className={`text-[10px] italic text-ink-subtle`}>
-              These details also appear on every call sheet — the same fields are editable in{' '}
-              <span className="font-semibold not-italic">Schedule → Call sheets → Production company</span>.
+              {t('inspector.theseDetailsAlsoAppearOnEveryCall', { path: t('inspector.scheduleCallSheetsProductionCompany') })}
             </p>
           </RubricSection>
 
@@ -1014,7 +1038,7 @@ export const InspectorPanel: React.FC = () => {
               rather than guessing a position. */}
           <RubricSection
             persistKey="inspectorpanel.sun-time-of-day"
-            title="Sun & Time of Day"
+            title={t('inspector.sunTimeOfDay')}
             icon={<Sun className="w-3.5 h-3.5 text-warn" />}
             badge={
               sunReadout ? (
@@ -1028,26 +1052,25 @@ export const InspectorPanel: React.FC = () => {
           >
             {!sunLocation ? (
               <p className="text-[10px] opacity-60 leading-snug">
-                Link this scene to a location and drop its map pin (Locations tab) to plan the
-                sun. Coordinates are never guessed.
+                {t('inspector.linkThisSceneToALocationAnd')}
               </p>
             ) : (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="opacity-60">Show sun &amp; compass on the plan</span>
+                  <span className="opacity-60">{t('inspector.showSunCompassOnThePlan')}</span>
                   <PillToggle
                     on={!!activeSetup.sunSettings?.enabled}
                     onClick={() =>
                       patchSunSettings({ enabled: !activeSetup.sunSettings?.enabled })
                     }
-                    label={activeSetup.sunSettings?.enabled ? 'On' : 'Off'}
+                    label={activeSetup.sunSettings?.enabled ? t('inspector.on') : t('inspector.off')}
                     isLight={isLight}
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label htmlFor={`${fieldId}-date-2`} className="opacity-60 block mb-1">Date</label>
+                    <label htmlFor={`${fieldId}-date-2`} className="opacity-60 block mb-1">{t('inspector.date')}</label>
                     <input id={`${fieldId}-date-2`}
                       type="date"
                       value={activeSetup.sunSettings?.date ?? project.date ?? ''}
@@ -1059,7 +1082,7 @@ export const InspectorPanel: React.FC = () => {
                   </div>
                   <div>
                     <label className="opacity-60 block mb-1">
-                      Time — {formatMinutesOfDay(activeSetup.sunSettings?.timeMinutes ?? 720)}
+                      {t('inspector.timeTime', { time: formatMinutesOfDay(activeSetup.sunSettings?.timeMinutes ?? 720) })}
                     </label>
                     <input
                       type="range"
@@ -1075,7 +1098,7 @@ export const InspectorPanel: React.FC = () => {
 
                 <div>
                   <label className="opacity-60 block mb-1">
-                    Plan north — {Math.round(activeSetup.sunSettings?.planNorthDeg ?? 0)}° from screen-up
+                    {t('inspector.planNorthDegreesFromScreenUp', { degrees: Math.round(activeSetup.sunSettings?.planNorthDeg ?? 0) })}
                   </label>
                   <input
                     type="range"
@@ -1087,7 +1110,7 @@ export const InspectorPanel: React.FC = () => {
                     className="w-full accent-sky-500 cursor-pointer"
                   />
                   <p className="opacity-50 text-[10px] mt-0.5">
-                    A floor plan is drawn to fit the page, so tell it which way north actually points.
+                    {t('inspector.aFloorPlanIsDrawnToFit')}
                   </p>
                 </div>
 
@@ -1098,37 +1121,24 @@ export const InspectorPanel: React.FC = () => {
                     }`}
                   >
                     {sunDayTimes.polarNight ? (
-                      <p>The sun does not rise on this date at this latitude.</p>
+                      <p>{t('inspector.theSunDoesNotRiseOnThis')}</p>
                     ) : sunDayTimes.midnightSun ? (
-                      <p>The sun does not set on this date at this latitude.</p>
+                      <p>{t('inspector.theSunDoesNotSetOnThis')}</p>
                     ) : (
                       <>
                         <p>
-                          Sunrise <strong>{formatSunTime(sunDayTimes.sunrise, sunZoneId)}</strong> · Solar noon{' '}
-                          <strong>{formatSunTime(sunDayTimes.solarNoon, sunZoneId)}</strong> · Sunset{' '}
-                          <strong>{formatSunTime(sunDayTimes.sunset, sunZoneId)}</strong>
+                          {t('inspector.sunriseSunriseSolarNoonNoonSunsetSunset', { sunrise: formatSunTime(sunDayTimes.sunrise, sunZoneId), noon: formatSunTime(sunDayTimes.solarNoon, sunZoneId), sunset: formatSunTime(sunDayTimes.sunset, sunZoneId) })}
                         </p>
                         <p className="opacity-80">
-                          Golden hour {formatSunTime(sunDayTimes.sunrise, sunZoneId)}–
-                          {formatSunTime(sunDayTimes.goldenHourMorningEnd, sunZoneId)} and{' '}
-                          {formatSunTime(sunDayTimes.goldenHourEveningStart, sunZoneId)}–
-                          {formatSunTime(sunDayTimes.sunset, sunZoneId)}
+                          {t('inspector.goldenHourMorningStartMorningEndAndEveningStartEveningEn', { morningStart: formatSunTime(sunDayTimes.sunrise, sunZoneId), morningEnd: formatSunTime(sunDayTimes.goldenHourMorningEnd, sunZoneId), eveningStart: formatSunTime(sunDayTimes.goldenHourEveningStart, sunZoneId), eveningEnd: formatSunTime(sunDayTimes.sunset, sunZoneId) })}
                         </p>
                         <p className="opacity-80">
-                          Civil twilight from {formatSunTime(sunDayTimes.civilDawn, sunZoneId)} to{' '}
-                          {formatSunTime(sunDayTimes.civilDusk, sunZoneId)}
+                          {t('inspector.civilTwilightFromDawnToDusk', { dawn: formatSunTime(sunDayTimes.civilDawn, sunZoneId), dusk: formatSunTime(sunDayTimes.civilDusk, sunZoneId) })}
                         </p>
                       </>
                     )}
                     <p className="opacity-70 pt-1">
-                      Calculated for {sunLocation.name}, times in {sunZoneId}
-                      {sunPlan?.timeZone.origin !== 'requested' && (
-                        <>
-                          {' '}
-                          — this machine&rsquo;s zone, because the location has no time zone set
-                        </>
-                      )}
-                      . Planning aid — check the site for what actually blocks the light.
+                      {t('inspector.calculatedForNameTimesInZonenotePlanning', { name: sunLocation.name, zone: sunZoneId ?? '', note: sunPlan?.timeZone.origin !== 'requested' ? t('inspector.thisMachineSZoneBecauseTheLocation') : '' })}
                     </p>
                   </div>
                 )}
@@ -1138,18 +1148,18 @@ export const InspectorPanel: React.FC = () => {
 
           <RubricSection
             persistKey="inspectorpanel.display-labels"
-            title="Display & Labels"
+            title={t('inspector.displayLabels')}
             icon={<Tags className="w-3.5 h-3.5 text-violet-500" />}
             defaultOpen={false}
             isLight={isLight}
           >
             {/* Master toggle */}
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold">Show all labels</span>
+              <span className="text-[11px] font-semibold">{t('inspector.showAllLabels')}</span>
               <button
                 onClick={() => updateDisplaySettings({ showLabels: !displaySettings.showLabels })}
-                title="Show all labels"
-                aria-label="Show all labels"
+                title={t('inspector.showAllLabels')}
+                aria-label={t('inspector.showAllLabels')}
                 aria-pressed={displaySettings.showLabels}
                 className={`relative w-10 h-5 rounded-full transition-colors ${
                   displaySettings.showLabels ? 'bg-teal-500' : 'bg-slate-300 dark:bg-slate-700'
@@ -1166,7 +1176,7 @@ export const InspectorPanel: React.FC = () => {
             {/* Size & opacity */}
             <div>
               <div className="flex justify-between text-[11px] mb-1">
-                <span className="opacity-60">Label size</span>
+                <span className="opacity-60">{t('inspector.labelSize')}</span>
                 <span className="font-mono font-bold text-teal-500">
                   {Math.round(displaySettings.labelScale * 100)}%
                 </span>
@@ -1184,7 +1194,7 @@ export const InspectorPanel: React.FC = () => {
 
             <div>
               <div className="flex justify-between text-[11px] mb-1">
-                <span className="opacity-60">Label transparency</span>
+                <span className="opacity-60">{t('inspector.labelTransparency')}</span>
                 <span className="font-mono font-bold text-teal-500">
                   {Math.round((1 - displaySettings.labelOpacity) * 100)}%
                 </span>
@@ -1204,18 +1214,18 @@ export const InspectorPanel: React.FC = () => {
             {(() => {
               const scale = displaySettings.labelCategoryScale ?? {};
               const rows: Array<{ key: keyof NonNullable<DisplaySettings['labelCategoryScale']>; label: string }> = [
-                { key: 'actors', label: 'Actor labels' },
-                { key: 'cameras', label: 'Camera labels' },
-                { key: 'lights', label: 'Light labels' },
-                { key: 'props', label: 'Prop labels' },
-                { key: 'tracks', label: 'Track labels' },
-                { key: 'cables', label: 'Cable labels' },
-                { key: 'measurements', label: 'Measurements' },
+                { key: 'actors', label: t('inspector.actorLabels') },
+                { key: 'cameras', label: t('inspector.cameraLabels') },
+                { key: 'lights', label: t('inspector.lightLabels') },
+                { key: 'props', label: t('inspector.propLabels') },
+                { key: 'tracks', label: t('inspector.trackLabels') },
+                { key: 'cables', label: t('inspector.cableLabels') },
+                { key: 'measurements', label: t('inspector.measurements') },
               ];
               return (
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-1.5">
-                    Size per label type
+                    {t('inspector.sizePerLabelType')}
                   </span>
                   <div className="space-y-1.5">
                     {rows.map(({ key, label }) => {
@@ -1253,17 +1263,17 @@ export const InspectorPanel: React.FC = () => {
             {/* Per-category visibility */}
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-1.5">
-                Show labels for
+                {t('inspector.showLabelsFor')}
               </span>
               <div className="grid grid-cols-2 gap-1.5">
-                <PillToggle on={displaySettings.showActorLabels} onClick={() => updateDisplaySettings({ showActorLabels: !displaySettings.showActorLabels })} label="Actors" isLight={isLight} />
-                <PillToggle on={displaySettings.showCharacterNames !== false} onClick={() => updateDisplaySettings({ showCharacterNames: displaySettings.showCharacterNames === false })} label="Character names" isLight={isLight} />
-                <PillToggle on={displaySettings.showCameraLabels} onClick={() => updateDisplaySettings({ showCameraLabels: !displaySettings.showCameraLabels })} label="Cameras" isLight={isLight} />
-                <PillToggle on={displaySettings.showPropLabels} onClick={() => updateDisplaySettings({ showPropLabels: !displaySettings.showPropLabels })} label="Props" isLight={isLight} />
-                <PillToggle on={displaySettings.showTrackLabels} onClick={() => updateDisplaySettings({ showTrackLabels: !displaySettings.showTrackLabels })} label="Tracks" isLight={isLight} />
-                <PillToggle on={displaySettings.showLightLabels} onClick={() => updateDisplaySettings({ showLightLabels: !displaySettings.showLightLabels })} label="Lights" isLight={isLight} />
-                <PillToggle on={displaySettings.showLightNameLabels} onClick={() => updateDisplaySettings({ showLightNameLabels: !displaySettings.showLightNameLabels })} label="Light names" isLight={isLight} />
-                <PillToggle on={displaySettings.showMeasurementLabels} onClick={() => updateDisplaySettings({ showMeasurementLabels: !displaySettings.showMeasurementLabels })} label="Measurements" isLight={isLight} />
+                <PillToggle on={displaySettings.showActorLabels} onClick={() => updateDisplaySettings({ showActorLabels: !displaySettings.showActorLabels })} label={t('inspector.actors')} isLight={isLight} />
+                <PillToggle on={displaySettings.showCharacterNames !== false} onClick={() => updateDisplaySettings({ showCharacterNames: displaySettings.showCharacterNames === false })} label={t('inspector.characterNames')} isLight={isLight} />
+                <PillToggle on={displaySettings.showCameraLabels} onClick={() => updateDisplaySettings({ showCameraLabels: !displaySettings.showCameraLabels })} label={t('inspector.cameras')} isLight={isLight} />
+                <PillToggle on={displaySettings.showPropLabels} onClick={() => updateDisplaySettings({ showPropLabels: !displaySettings.showPropLabels })} label={t('tool.props')} isLight={isLight} />
+                <PillToggle on={displaySettings.showTrackLabels} onClick={() => updateDisplaySettings({ showTrackLabels: !displaySettings.showTrackLabels })} label={t('inspector.tracks')} isLight={isLight} />
+                <PillToggle on={displaySettings.showLightLabels} onClick={() => updateDisplaySettings({ showLightLabels: !displaySettings.showLightLabels })} label={t('inspector.lights')} isLight={isLight} />
+                <PillToggle on={displaySettings.showLightNameLabels} onClick={() => updateDisplaySettings({ showLightNameLabels: !displaySettings.showLightNameLabels })} label={t('inspector.lightNames')} isLight={isLight} />
+                <PillToggle on={displaySettings.showMeasurementLabels} onClick={() => updateDisplaySettings({ showMeasurementLabels: !displaySettings.showMeasurementLabels })} label={t('inspector.measurements')} isLight={isLight} />
               </div>
             </div>
           </RubricSection>
@@ -1271,7 +1281,7 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 4: Camera & Light HUD Badge Info */}
           <RubricSection
             persistKey="inspectorpanel.camera-light-hud-details"
-            title="Camera & Light HUD Details"
+            title={t('inspector.cameraLightHUDDetails')}
             icon={<Tv className="w-3.5 h-3.5 text-accent-ink" />}
             defaultOpen={false}
             isLight={isLight}
@@ -1279,44 +1289,44 @@ export const InspectorPanel: React.FC = () => {
             {/* Shot info shown on camera labels */}
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-1.5">
-                Camera Badge HUD
+                {t('inspector.cameraBadgeHUD')}
               </span>
               <div className="grid grid-cols-3 gap-1.5">
-                <PillToggle on={displaySettings.showShotNumberOnCamera} onClick={() => updateDisplaySettings({ showShotNumberOnCamera: !displaySettings.showShotNumberOnCamera })} label="Shot #" isLight={isLight} />
-                <PillToggle on={displaySettings.showShotSizeOnCamera} onClick={() => updateDisplaySettings({ showShotSizeOnCamera: !displaySettings.showShotSizeOnCamera })} label="Shot size" isLight={isLight} />
-                <PillToggle on={displaySettings.showShotLensOnCamera} onClick={() => updateDisplaySettings({ showShotLensOnCamera: !displaySettings.showShotLensOnCamera })} label="Lens" isLight={isLight} />
-                <PillToggle on={displaySettings.showShotAngleOnCamera} onClick={() => updateDisplaySettings({ showShotAngleOnCamera: !displaySettings.showShotAngleOnCamera })} label="Angle" isLight={isLight} />
+                <PillToggle on={displaySettings.showShotNumberOnCamera} onClick={() => updateDisplaySettings({ showShotNumberOnCamera: !displaySettings.showShotNumberOnCamera })} label={t('inspector.shot')} isLight={isLight} />
+                <PillToggle on={displaySettings.showShotSizeOnCamera} onClick={() => updateDisplaySettings({ showShotSizeOnCamera: !displaySettings.showShotSizeOnCamera })} label={t('inspector.shotSize')} isLight={isLight} />
+                <PillToggle on={displaySettings.showShotLensOnCamera} onClick={() => updateDisplaySettings({ showShotLensOnCamera: !displaySettings.showShotLensOnCamera })} label={t('inspector.lens')} isLight={isLight} />
+                <PillToggle on={displaySettings.showShotAngleOnCamera} onClick={() => updateDisplaySettings({ showShotAngleOnCamera: !displaySettings.showShotAngleOnCamera })} label={t('inspector.angle')} isLight={isLight} />
               </div>
             </div>
 
             {/* Light info shown on light labels */}
             <div className="pt-2 border-t border-slate-200/60 dark:border-slate-800/60">
               <span className="text-[10px] font-bold uppercase tracking-wider opacity-50 block mb-1.5">
-                Light Badge HUD
+                {t('inspector.lightBadgeHUD')}
               </span>
               <div className="grid grid-cols-2 gap-1.5">
                 <PillToggle
                   on={displaySettings.showLightRoleLabels !== false}
                   onClick={() => updateDisplaySettings({ showLightRoleLabels: !(displaySettings.showLightRoleLabels !== false) })}
-                  label="Function / Role"
+                  label={t('inspector.functionRole')}
                   isLight={isLight}
                 />
                 <PillToggle
                   on={displaySettings.showLightNameLabels !== false}
                   onClick={() => updateDisplaySettings({ showLightNameLabels: !(displaySettings.showLightNameLabels !== false) })}
-                  label="Name / Model"
+                  label={t('inspector.nameModel')}
                   isLight={isLight}
                 />
                 <PillToggle
                   on={displaySettings.showLightKelvinLabels === true}
                   onClick={() => updateDisplaySettings({ showLightKelvinLabels: !(displaySettings.showLightKelvinLabels === true) })}
-                  label="Color Temp (K)"
+                  label={t('inspector.colorTempK')}
                   isLight={isLight}
                 />
                 <PillToggle
                   on={displaySettings.showLightIntensityLabels === true}
                   onClick={() => updateDisplaySettings({ showLightIntensityLabels: !(displaySettings.showLightIntensityLabels === true) })}
-                  label="Dim Level (%)"
+                  label={t('view.dimLevel')}
                   isLight={isLight}
                 />
               </div>
@@ -1326,14 +1336,14 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 5: Label Colors & Opacity */}
           <RubricSection
             persistKey="inspectorpanel.label-colors-opacity"
-            title="Label Colors & Opacity"
+            title={t('inspector.labelColorsOpacity')}
             icon={<Palette className="w-3.5 h-3.5 text-warn" />}
             defaultOpen={false}
             isLight={isLight}
           >
             <div className="space-y-1">
               <ColorField
-                label="Actors"
+                label={t('inspector.actors')}
                 value={displaySettings.actorLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.actors ?? 1}
                 onChange={(c) => updateDisplaySettings({ actorLabelColor: c })}
@@ -1348,7 +1358,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Cameras"
+                label={t('inspector.cameras')}
                 value={displaySettings.cameraLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.cameras ?? 1}
                 onChange={(c) => updateDisplaySettings({ cameraLabelColor: c })}
@@ -1363,7 +1373,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Props"
+                label={t('tool.props')}
                 value={displaySettings.propLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.props ?? 1}
                 onChange={(c) => updateDisplaySettings({ propLabelColor: c })}
@@ -1378,7 +1388,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Tracks"
+                label={t('inspector.tracks')}
                 value={displaySettings.trackLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.tracks ?? 1}
                 onChange={(c) => updateDisplaySettings({ trackLabelColor: c })}
@@ -1393,7 +1403,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Lights"
+                label={t('inspector.lights')}
                 value={displaySettings.lightLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.lights ?? 1}
                 onChange={(c) => updateDisplaySettings({ lightLabelColor: c })}
@@ -1408,7 +1418,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Doors/Wins"
+                label={t('inspector.doorsWins')}
                 value={displaySettings.doorWindowLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.doorWindows ?? 1}
                 onChange={(c) => updateDisplaySettings({ doorWindowLabelColor: c })}
@@ -1423,7 +1433,7 @@ export const InspectorPanel: React.FC = () => {
                 isLight={isLight}
               />
               <ColorField
-                label="Measures"
+                label={t('inspector.measures')}
                 value={displaySettings.measurementLabelColor}
                 opacity={displaySettings.labelCategoryOpacity?.measurements ?? 1}
                 onChange={(c) => updateDisplaySettings({ measurementLabelColor: c })}
@@ -1443,7 +1453,7 @@ export const InspectorPanel: React.FC = () => {
           {/* Plan Layers (§6.1): visibility, lock & opacity per layer */}
           <RubricSection
             persistKey="inspectorpanel.layers"
-            title="Layers"
+            title={t('inspector.layers')}
             icon={<Layers className="w-3.5 h-3.5 text-violet-500" />}
             defaultOpen={false}
             isLight={isLight}
@@ -1454,17 +1464,17 @@ export const InspectorPanel: React.FC = () => {
           {/* Rubric 6: Declutter Floor Plan */}
           <RubricSection
             persistKey="inspectorpanel.declutter-floor-plan"
-            title="Declutter Floor Plan"
+            title={t('inspector.declutterFloorPlan')}
             icon={<Grid3x3 className="w-3.5 h-3.5 text-ok" />}
             defaultOpen={false}
             isLight={isLight}
           >
             <div className="grid grid-cols-2 gap-1.5">
-              <PillToggle on={displaySettings.showWaypoints} onClick={() => updateDisplaySettings({ showWaypoints: !displaySettings.showWaypoints })} label="Waypoints & paths" isLight={isLight} />
-              <PillToggle on={displaySettings.showFovCones} onClick={() => updateDisplaySettings({ showFovCones: !displaySettings.showFovCones })} label="Camera FOV cones" isLight={isLight} />
-              <PillToggle on={displaySettings.showLightBeams} onClick={() => updateDisplaySettings({ showLightBeams: !displaySettings.showLightBeams })} label="Light beams" isLight={isLight} />
-              <PillToggle on={displaySettings.showStoryboardThumbs} onClick={() => updateDisplaySettings({ showStoryboardThumbs: !displaySettings.showStoryboardThumbs })} label="Storyboard frames" isLight={isLight} />
-              <PillToggle on={displaySettings.showDoorWindowLabels} onClick={() => updateDisplaySettings({ showDoorWindowLabels: !displaySettings.showDoorWindowLabels })} label="Door/window labels" isLight={isLight} />
+              <PillToggle on={displaySettings.showWaypoints} onClick={() => updateDisplaySettings({ showWaypoints: !displaySettings.showWaypoints })} label={t('inspector.waypointsPaths')} isLight={isLight} />
+              <PillToggle on={displaySettings.showFovCones} onClick={() => updateDisplaySettings({ showFovCones: !displaySettings.showFovCones })} label={t('inspector.cameraFOVCones')} isLight={isLight} />
+              <PillToggle on={displaySettings.showLightBeams} onClick={() => updateDisplaySettings({ showLightBeams: !displaySettings.showLightBeams })} label={t('inspector.lightBeams')} isLight={isLight} />
+              <PillToggle on={displaySettings.showStoryboardThumbs} onClick={() => updateDisplaySettings({ showStoryboardThumbs: !displaySettings.showStoryboardThumbs })} label={t('inspector.storyboardFrames')} isLight={isLight} />
+              <PillToggle on={displaySettings.showDoorWindowLabels} onClick={() => updateDisplaySettings({ showDoorWindowLabels: !displaySettings.showDoorWindowLabels })} label={t('inspector.doorWindowLabels')} isLight={isLight} />
               <PillToggle
                 on={displaySettings.showGrid || activeSetup.gridSettings?.showGrid === true}
                 onClick={() => {
@@ -1472,7 +1482,7 @@ export const InspectorPanel: React.FC = () => {
                   updateDisplaySettings({ showGrid: next });
                   setGridSettings({ showGrid: next });
                 }}
-                label="Grid & axes"
+                label={t('inspector.gridAxes')}
                 isLight={isLight}
               />
             </div>
@@ -1481,7 +1491,7 @@ export const InspectorPanel: React.FC = () => {
             {displaySettings.showFovCones !== false && (
               <div className="pt-2.5 mt-2 border-t border-slate-700/30">
                 <div className="flex justify-between text-[11px] mb-1">
-                  <span className="opacity-70">Camera FOV Cone Opacity</span>
+                  <span className="opacity-70">{t('inspector.cameraFOVConeOpacity')}</span>
                   <span className="font-mono text-accent-ink font-bold">
                     {Math.round((displaySettings.fovConeOpacity ?? 1) * 100)}%
                   </span>
@@ -1510,7 +1520,7 @@ export const InspectorPanel: React.FC = () => {
               // changed with the count would file the preference under a new
               // slot every time an image was added.
               persistKey="inspectorpanel.reference-images"
-              title={`Reference Images (${backgroundImages.length})`}
+              title={t('inspector.referenceImagesCount', { count: backgroundImages.length })}
               icon={<ImageIcon className="w-3.5 h-3.5 text-teal-500" />}
               defaultOpen={false}
               isLight={isLight}
@@ -1526,12 +1536,12 @@ export const InspectorPanel: React.FC = () => {
                     {/* Header row */}
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10px] font-mono font-bold text-teal-500 uppercase truncate pr-2">
-                        {bg.name || `Reference ${idx + 1}`}
+                        {bg.name || t('inspector.referenceNumber', { number: idx + 1 })}
                       </span>
                       <button
                         onClick={() => updateBackgroundImage(bg.id, { visible: !bg.visible })}
-                        title={bg.visible ? 'Hide on canvas' : 'Show on canvas'}
-                        aria-label={bg.visible ? 'Hide on canvas' : 'Show on canvas'}
+                        title={bg.visible ? t('inspector.hideOnCanvas') : t('inspector.showOnCanvas')}
+                        aria-label={bg.visible ? t('inspector.hideOnCanvas') : t('inspector.showOnCanvas')}
                         aria-pressed={bg.visible}
                         className="p-1 rounded hover:bg-slate-500/15 transition-colors"
                       >
@@ -1544,7 +1554,7 @@ export const InspectorPanel: React.FC = () => {
                     {/* Opacity */}
                     <div>
                       <div className="flex justify-between text-[11px] mb-1">
-                        <span className="opacity-60">Opacity</span>
+                        <span className="opacity-60">{t('inspector.opacity')}</span>
                         <span className="font-mono font-bold text-teal-500">
                           {Math.round((bg.opacity ?? 0.5) * 100)}%
                         </span>
@@ -1574,11 +1584,11 @@ export const InspectorPanel: React.FC = () => {
                         }`}
                       >
                         <Eye className="w-3 h-3" />
-                        {bg.visible ? 'Visible' : 'Hidden'}
+                        {bg.visible ? t('inspector.visible') : t('inspector.hidden')}
                       </button>
                       <button
                         onClick={() => updateBackgroundImage(bg.id, { locked: !bg.locked })}
-                        title={bg.locked ? 'Unlock (allow moving & resizing)' : 'Lock (prevent accidental moves)'}
+                        title={bg.locked ? t('inspector.unlockAllowMovingResizing') : t('inspector.lockPreventAccidentalMoves')}
                         aria-pressed={bg.locked}
                         className={`py-1.5 text-[10px] font-semibold rounded-lg border flex items-center justify-center gap-1 transition-colors ${
                           bg.locked
@@ -1587,7 +1597,7 @@ export const InspectorPanel: React.FC = () => {
                         }`}
                       >
                         {bg.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-                        {bg.locked ? 'Locked' : 'Unlocked'}
+                        {bg.locked ? t('inspector.locked') : t('inspector.unlocked')}
                       </button>
                     </div>
 
@@ -1601,15 +1611,13 @@ export const InspectorPanel: React.FC = () => {
                       }`}
                     >
                       <Trash2 className="w-3 h-3" />
-                      Delete Image
+                      {t('inspector.deleteImage')}
                     </button>
                   </div>
                 ))}
 
                 <p className={`text-[10px] italic text-ink-subtle`}>
-                  Click an image on the canvas to select it, drag it to move, use the corner handles to scale
-                  (proportions preserved), or press <strong>Delete</strong> to remove it. Upload more via the
-                  teal image button in the left toolbar.
+                  {t('inspector.clickAnImageOnTheCanvasTo', { key: 'Delete' })}
                 </p>
               </div>
             </RubricSection>
@@ -1617,14 +1625,14 @@ export const InspectorPanel: React.FC = () => {
 
           <div className={`pt-4 border-t border-line`}>
             <h4 className="text-[11px] font-bold uppercase tracking-wider opacity-60 mb-2">
-              Scene Statistics
+              {t('inspector.sceneStatistics')}
             </h4>            <div className="grid grid-cols-2 gap-2 text-xs">
               <div className={`p-2.5 rounded-lg border bg-surface-sunken border-line`}>
-                <span className="opacity-60 block text-[10px]">TOTAL ELEMENTS</span>
+                <span className="opacity-60 block text-[10px]">{t('inspector.totalELEMENTS')}</span>
                 <span className="text-base font-bold font-mono text-accent-ink">{activeSetup.elements.length}</span>
               </div>
               <div className={`p-2.5 rounded-lg border bg-surface-sunken border-line`}>
-                <span className="opacity-60 block text-[10px]">PLANNED SHOTS</span>
+                <span className="opacity-60 block text-[10px]">{t('inspector.plannedSHOTS')}</span>
                 <span className="text-base font-bold font-mono text-ok">{activeSetup.shots.length}</span>
               </div>
             </div>
@@ -1684,7 +1692,7 @@ export const InspectorPanel: React.FC = () => {
           <div className="flex items-center gap-2">
             <Users className="w-4 h-4 text-accent-ink" />
             <h3 className="text-xs font-bold uppercase tracking-wider">
-              {selectedElementIds.length} Items Selected
+              {t('inspector.countItemsSelected', { count: selectedElementIds.length })}
             </h3>
           </div>
 
@@ -1697,7 +1705,7 @@ export const InspectorPanel: React.FC = () => {
                 true
               );
             }}
-            title="Lock or unlock all selected elements (prevent accidental drag moves) [L]"
+            title={t('inspector.lockOrUnlockAllSelectedElementsPrevent')}
             aria-pressed={selectedElementIds.every((id) => activeSetup.elements.find((e) => e.id === id)?.locked)}
             className={`py-1.5 px-2.5 rounded-lg border flex items-center gap-1.5 font-bold text-xs transition-colors ${
               selectedElementIds.every((id) => activeSetup.elements.find((e) => e.id === id)?.locked)
@@ -1710,19 +1718,19 @@ export const InspectorPanel: React.FC = () => {
             {selectedElementIds.every((id) => activeSetup.elements.find((e) => e.id === id)?.locked) ? (
               <>
                 <Lock className="w-3.5 h-3.5 text-warn" />
-                <span>All Locked</span>
+                <span>{t('inspector.allLocked')}</span>
               </>
             ) : (
               <>
                 <Unlock className="w-3.5 h-3.5" />
-                <span>Lock All</span>
+                <span>{t('inspector.lockAll')}</span>
               </>
             )}
           </button>
         </div>
 
         <p className="text-xs opacity-75">
-          Multiple floor plan elements selected. You can move them together or rotate the selection.
+          {t('inspector.multipleFloorPlanElementsSelectedYouCan')}
         </p>
 
         {/* Reusable assemblies (plan §6.5): save the selection as a template */}
@@ -1735,12 +1743,12 @@ export const InspectorPanel: React.FC = () => {
           }`}
         >
           <Package className="w-4 h-4" />
-          <span>Save Selection as Assembly</span>
+          <span>{t('inspector.saveSelectionAsAssembly')}</span>
         </button>
 
         {/* Multi rotate buttons */}
         <div className="space-y-1.5 pt-2">
-          <span id={`${fieldId}-rotate-selection-group`} className="text-[10px] font-bold uppercase opacity-60 block">Rotate Selection</span>
+          <span id={`${fieldId}-rotate-selection-group`} className="text-[10px] font-bold uppercase opacity-60 block">{t('inspector.rotateSelection')}</span>
           <div role="group" aria-labelledby={`${fieldId}-rotate-selection-group`} className="grid grid-cols-2 gap-2">
             <button
               onClick={() => rotateMultiSelection(-45)}
@@ -1749,7 +1757,7 @@ export const InspectorPanel: React.FC = () => {
               }`}
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Rotate -45&deg;</span>
+              <span>{t('inspector.rotate45')}</span>
             </button>
             <button
               onClick={() => rotateMultiSelection(45)}
@@ -1758,7 +1766,7 @@ export const InspectorPanel: React.FC = () => {
               }`}
             >
               <RotateCw className="w-3.5 h-3.5" />
-              <span>Rotate +45&deg;</span>
+              <span>{t('inspector.rotate452')}</span>
             </button>
           </div>
         </div>
@@ -1768,7 +1776,7 @@ export const InspectorPanel: React.FC = () => {
           if (!activeGroup) {
             return (
               <p className="text-[10px] opacity-50 leading-snug">
-                Tip: group items (right-click &gt; Group) to rotate them around a shared pivot and animate them together with keyframes.
+                {t('inspector.tipGroupItemsRightClickGroupTo')}
               </p>
             );
           }
@@ -1820,15 +1828,14 @@ export const InspectorPanel: React.FC = () => {
             <>
               <div className="space-y-1.5 pt-2">
                 <label className="text-[10px] font-bold uppercase opacity-60 block">
-                  Group ({activeGroup.childIds.length} items)
+                  {t('inspector.groupCountItems', { count: activeGroup.childIds.length })}
                 </label>
                 <p className="text-[10px] opacity-50 leading-snug">
-                  Rotation turns the whole group around its shared pivot. Keyframes move and rotate every member
-                  together during playback — drag the numbered dots on the plan to set where the group travels.
+                  {t('inspector.rotationTurnsTheWholeGroupAroundIts')}
                 </p>
                 <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
                   {keyframes.length === 0 && (
-                    <p className="text-[10px] opacity-50">No keyframes yet.</p>
+                    <p className="text-[10px] opacity-50">{t('inspector.noKeyframesYet')}</p>
                   )}
                   {keyframes.map((wp) => (
                     <div
@@ -1843,23 +1850,23 @@ export const InspectorPanel: React.FC = () => {
                         min={1}
                         value={wp.beat}
                         onChange={(e) => updateGroupKeyframe(wp.id, { beat: Math.max(1, Math.round(Number(e.target.value)) || 1) })}
-                        title="Beat"
-                        aria-label={`Group keyframe beat (currently ${wp.beat})`}
+                        title={t('inspector.beat')}
+                        aria-label={t('inspector.groupKeyframeBeatCurrentlyBeat', { beat: wp.beat })}
                         className={`w-12 border rounded px-1 py-0.5 text-[10px] font-mono bg-surface border-line-strong`}
                       />
                       <input
                         type="number"
                         value={Math.round(wp.rotation ?? 0)}
                         onChange={(e) => updateGroupKeyframe(wp.id, { rotation: Number(e.target.value) || 0 })}
-                        title="Rotation delta at this keyframe (degrees)"
-                        aria-label="Group keyframe rotation delta in degrees"
+                        title={t('inspector.rotationDeltaAtThisKeyframeDegrees')}
+                        aria-label={t('inspector.groupKeyframeRotationDeltaInDegrees')}
                         className={`flex-1 min-w-0 border rounded px-1 py-0.5 text-[10px] font-mono bg-surface border-line-strong`}
                       />
-                      <span className="text-[10px] opacity-50">deg</span>
+                      <span className="text-[10px] opacity-50">{t('inspector.deg')}</span>
                       <button
                         onClick={() => deleteGroupKeyframe(wp.id)}
-                        title="Delete keyframe"
-                        aria-label="Delete group keyframe"
+                        title={t('inspector.deleteKeyframe')}
+                        aria-label={t('inspector.deleteGroupKeyframe')}
                         className="p-1 rounded text-red-500 hover:bg-red-500/10"
                       >
                         <Trash2 className="w-3 h-3" />
@@ -1873,7 +1880,7 @@ export const InspectorPanel: React.FC = () => {
                     'bg-emerald-50 dark:bg-slate-800 text-ok border-emerald-300 dark:border-slate-700 hover:bg-emerald-100 dark:hover:bg-slate-700'
                   }`}
                 >
-                  + Add Group Keyframe (Beat {nextBeat})
+                  {t('inspector.addGroupKeyframeBeatBeat', { beat: nextBeat })}
                 </button>
               </div>
             </>
@@ -1883,16 +1890,16 @@ export const InspectorPanel: React.FC = () => {
         {/* Align & Distribute tools */}
         <div className="space-y-3 pt-2">
           <div>
-            <span id={`${fieldId}-align-selection-group`} className="text-[10px] font-bold uppercase opacity-60 block mb-1.5">Align Selection</span>
+            <span id={`${fieldId}-align-selection-group`} className="text-[10px] font-bold uppercase opacity-60 block mb-1.5">{t('inspector.alignSelection')}</span>
             <div role="group" aria-labelledby={`${fieldId}-align-selection-group`} className="grid grid-cols-6 gap-1.5">
               {(
                 [
-                  { mode: 'left' as AlignMode, Icon: AlignLeft, title: 'Align Left Edges' },
-                  { mode: 'hcenter' as AlignMode, Icon: AlignCenterHorizontal, title: 'Align Horizontal Centers' },
-                  { mode: 'right' as AlignMode, Icon: AlignRight, title: 'Align Right Edges' },
-                  { mode: 'top' as AlignMode, Icon: AlignStartVertical, title: 'Align Top Edges' },
-                  { mode: 'vcenter' as AlignMode, Icon: AlignCenterVertical, title: 'Align Vertical Centers' },
-                  { mode: 'bottom' as AlignMode, Icon: AlignEndVertical, title: 'Align Bottom Edges' },
+                  { mode: 'left' as AlignMode, Icon: AlignLeft, title: t('inspector.alignLeftEdges') },
+                  { mode: 'hcenter' as AlignMode, Icon: AlignCenterHorizontal, title: t('inspector.alignHorizontalCenters') },
+                  { mode: 'right' as AlignMode, Icon: AlignRight, title: t('inspector.alignRightEdges') },
+                  { mode: 'top' as AlignMode, Icon: AlignStartVertical, title: t('inspector.alignTopEdges') },
+                  { mode: 'vcenter' as AlignMode, Icon: AlignCenterVertical, title: t('inspector.alignVerticalCenters') },
+                  { mode: 'bottom' as AlignMode, Icon: AlignEndVertical, title: t('inspector.alignBottomEdges') },
                 ]
               ).map(({ mode, Icon, title }) => {
                 const doAlign = () => {
@@ -1938,7 +1945,7 @@ export const InspectorPanel: React.FC = () => {
           </div>
 
           <div>
-            <span id={`${fieldId}-distribute-spacing-3-items-group`} className="text-[10px] font-bold uppercase opacity-60 block mb-1.5">Distribute Spacing (3+ items)</span>
+            <span id={`${fieldId}-distribute-spacing-3-items-group`} className="text-[10px] font-bold uppercase opacity-60 block mb-1.5">{t('inspector.distributeSpacing3Items')}</span>
             <div role="group" aria-labelledby={`${fieldId}-distribute-spacing-3-items-group`} className="grid grid-cols-2 gap-1.5">
               <button
                 onClick={() => {
@@ -1955,7 +1962,7 @@ export const InspectorPanel: React.FC = () => {
                   }));
                   updateMultipleElements(updates, true);
                 }}
-                title="Evenly space selected items horizontally"
+                title={t('inspector.evenlySpaceSelectedItemsHorizontally')}
                 className={`py-2 border rounded-lg flex items-center justify-center gap-1.5 font-medium transition-colors ${
                   isLight
                     ? 'bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 border-slate-300'
@@ -1963,7 +1970,7 @@ export const InspectorPanel: React.FC = () => {
                 }`}
               >
                 <AlignHorizontalSpaceBetween className="w-4 h-4" />
-                <span>Horizontal</span>
+                <span>{t('inspector.horizontal')}</span>
               </button>
               <button
                 onClick={() => {
@@ -1980,7 +1987,7 @@ export const InspectorPanel: React.FC = () => {
                   }));
                   updateMultipleElements(updates, true);
                 }}
-                title="Evenly space selected items vertically"
+                title={t('inspector.evenlySpaceSelectedItemsVertically')}
                 className={`py-2 border rounded-lg flex items-center justify-center gap-1.5 font-medium transition-colors ${
                   isLight
                     ? 'bg-slate-100 hover:bg-sky-100 text-slate-600 hover:text-sky-700 border-slate-300'
@@ -1988,7 +1995,7 @@ export const InspectorPanel: React.FC = () => {
                 }`}
               >
                 <AlignVerticalSpaceBetween className="w-4 h-4" />
-                <span>Vertical</span>
+                <span>{t('inspector.vertical')}</span>
               </button>
             </div>
           </div>
@@ -1998,7 +2005,7 @@ export const InspectorPanel: React.FC = () => {
           <button
             onClick={deleteSelectedElements}
             disabled={allLocked}
-            title={allLocked ? 'Locked elements cannot be deleted' : 'Delete selected elements'}
+            title={allLocked ? t('inspector.lockedElementsCannotBeDeleted') : t('inspector.deleteSelectedElements')}
             className={`w-full flex items-center justify-center gap-2 py-2 rounded-lg text-xs font-semibold transition-colors border ${
               allLocked
                 ? 'bg-slate-500/10 text-slate-500 border-slate-600/30 cursor-not-allowed opacity-60'
@@ -2006,7 +2013,7 @@ export const InspectorPanel: React.FC = () => {
             }`}
           >
             <Trash2 className="w-4 h-4 text-red-400" />
-            <span>Delete {selectedElementIds.length} Selected Items</span>
+            <span>{t('inspector.deleteCountSelectedItems', { count: selectedElementIds.length })}</span>
           </button>
         </div>
       </div>
@@ -2042,14 +2049,14 @@ export const InspectorPanel: React.FC = () => {
             <Sliders className="w-4 h-4 text-purple-500" />
           )}
           <h3 className="text-xs font-bold uppercase tracking-wider">
-            {el.type} Inspector
+            {t('inspector.typeInspector', { type: ELEMENT_TYPE_KEYS[el.type] ? t(ELEMENT_TYPE_KEYS[el.type]) : el.type })}
           </h3>
         </div>
 
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => updateElement(el.id, { locked: !el.locked })}
-            title={el.locked ? 'Unlock element (allow moving & rotating) [L]' : 'Lock element (prevent accidental drag moves) [L]'}
+            title={el.locked ? t('inspector.unlockElementAllowMovingRotatingL') : t('inspector.lockElementPreventAccidentalDragMovesL')}
             aria-pressed={el.locked}
             className={`px-2 py-1 rounded-lg border flex items-center gap-1 font-bold text-xs transition-colors ${
               el.locked
@@ -2060,12 +2067,12 @@ export const InspectorPanel: React.FC = () => {
             }`}
           >
             {el.locked ? <Lock className="w-3.5 h-3.5 text-warn" /> : <Unlock className="w-3.5 h-3.5" />}
-            <span>{el.locked ? 'Locked' : 'Lock'}</span>
+            <span>{el.locked ? t('inspector.locked') : t('inspector.lock')}</span>
           </button>
           <button
             onClick={duplicateSelected}
-            title="Duplicate (Ctrl+D)"
-            aria-label="Duplicate (Ctrl+D)"
+            title={t('inspector.duplicateCtrlD')}
+            aria-label={t('inspector.duplicateCtrlD')}
             className={`p-1.5 rounded-lg transition-colors ${
               'text-ink-muted hover:text-ink hover:bg-surface-hover'
             }`}
@@ -2075,8 +2082,8 @@ export const InspectorPanel: React.FC = () => {
           <button
             onClick={deleteSelectedElements}
             disabled={el.locked}
-            title={el.locked ? 'Locked elements cannot be deleted' : 'Delete element (Del)'}
-            aria-label={el.locked ? 'Locked elements cannot be deleted' : 'Delete element (Del)'}
+            title={el.locked ? t('inspector.lockedElementsCannotBeDeleted') : t('inspector.deleteElementDel')}
+            aria-label={el.locked ? t('inspector.lockedElementsCannotBeDeleted') : t('inspector.deleteElementDel')}
             className={`p-1.5 rounded-lg transition-colors ${
               el.locked
                 ? 'text-slate-500 cursor-not-allowed opacity-50'
@@ -2091,7 +2098,7 @@ export const InspectorPanel: React.FC = () => {
       {/* 2. Common Properties (Name & Position Rubric) */}
       <div className="space-y-3">
         <div>
-          <label htmlFor={`${fieldId}-element-name-label`} className={`block mb-1 font-medium text-ink-muted`}>Element Name / Label</label>
+          <label htmlFor={`${fieldId}-element-name-label`} className={`block mb-1 font-medium text-ink-muted`}>{t('inspector.elementNameLabel')}</label>
           <input id={`${fieldId}-element-name-label`}
             type="text"
             value={el.name}
@@ -2107,7 +2114,7 @@ export const InspectorPanel: React.FC = () => {
         {/* Position, Rotation & Transform Rubric */}
         <RubricSection
             persistKey="inspectorpanel.position-orientation"
-          title="Position & Orientation"
+          title={t('inspector.positionOrientation')}
           icon={<Move3d className="w-3.5 h-3.5 text-slate-400" />}
           badge={
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-500/10 opacity-75">
@@ -2123,7 +2130,7 @@ export const InspectorPanel: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-xs flex items-center gap-1.5 opacity-80">
                   <Compass className="w-3.5 h-3.5 text-accent-ink" />
-                  Rotation Angle
+                  {t('inspector.rotationAngle')}
                 </span>
                 <div className="flex items-center gap-1">
                   <input
@@ -2154,7 +2161,7 @@ export const InspectorPanel: React.FC = () => {
               <div className="grid grid-cols-4 gap-1 pt-0.5">
                 <button
                   onClick={() => rotateElementBy(el.id, -90)}
-                  title="Rotate -90°"
+                  title={t('inspector.rotate902')}
                   className={`py-1 text-[10px] font-mono rounded border flex items-center justify-center gap-0.5 ${
                     'bg-surface hover:bg-surface-hover border-line-strong'
                   }`}
@@ -2163,7 +2170,7 @@ export const InspectorPanel: React.FC = () => {
                 </button>
                 <button
                   onClick={() => rotateElementBy(el.id, -45)}
-                  title="Rotate -45°"
+                  title={t('inspector.rotate45')}
                   className={`py-1 text-[10px] font-mono rounded border flex items-center justify-center gap-0.5 ${
                     'bg-surface hover:bg-surface-hover border-line-strong'
                   }`}
@@ -2172,7 +2179,7 @@ export const InspectorPanel: React.FC = () => {
                 </button>
                 <button
                   onClick={() => rotateElementBy(el.id, 45)}
-                  title="Rotate +45°"
+                  title={t('inspector.rotate452')}
                   className={`py-1 text-[10px] font-mono rounded border flex items-center justify-center gap-0.5 ${
                     'bg-surface hover:bg-surface-hover border-line-strong'
                   }`}
@@ -2181,7 +2188,7 @@ export const InspectorPanel: React.FC = () => {
                 </button>
                 <button
                   onClick={() => rotateElementBy(el.id, 90)}
-                  title="Rotate +90°"
+                  title={t('inspector.rotate90')}
                   className={`py-1 text-[10px] font-mono rounded border flex items-center justify-center gap-0.5 ${
                     'bg-surface hover:bg-surface-hover border-line-strong'
                   }`}
@@ -2209,7 +2216,7 @@ export const InspectorPanel: React.FC = () => {
                       currentRotation === display ? 'bg-accent text-white font-bold border-sky-500' : 'bg-surface border-line-strong'
                     }`}
                   >
-                    {display}°{label ? ` (${label})` : ''}
+                    {display}°{label ? ` (${FACING_LABEL_KEYS[label] ? t(FACING_LABEL_KEYS[label]) : label})` : ''}
                   </button>
                 ))}
               </div>
@@ -2219,7 +2226,7 @@ export const InspectorPanel: React.FC = () => {
           {/* Per-Item Opacity Slider */}
           <div className="pt-1 border-t border-slate-200/60 dark:border-slate-800/60">
             <div className="flex justify-between text-[11px] mb-1 font-medium">
-              <span className="text-ink-muted">Item Opacity</span>
+              <span className="text-ink-muted">{t('inspector.itemOpacity')}</span>
               <span className="font-mono font-bold text-accent-ink">
                 {Math.round((el.opacity ?? 1.0) * 100)}%
               </span>

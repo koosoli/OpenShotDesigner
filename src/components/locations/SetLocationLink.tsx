@@ -4,6 +4,7 @@ import { setLocationsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { createId } from '../../domain/ids';
 import { linkSetNameToLocation, locationForSetName, unlinkSetName } from '../../domain/locations';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface SetLocationLinkProps {
   /** The set as the script names it — the location part of a scene heading. */
@@ -26,6 +27,7 @@ const NONE = '__none__';
  * appears: on the heading itself and on the sheet that needs the address.
  */
 export const SetLocationLink: React.FC<SetLocationLinkProps> = ({ setName, isLight: _isLight, compact }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const locations = project.locations ?? [];
   const linked = locationForSetName(locations, setName);
@@ -51,23 +53,23 @@ export const SetLocationLink: React.FC<SetLocationLinkProps> = ({ setName, isLig
   return (
     <label
       className={`inline-flex items-center gap-1 rounded-md border ${tone} ${compact ? 'px-1 py-0 text-[10px]' : 'px-1.5 py-0.5 text-[10px]'} font-semibold max-w-full`}
-      title={linked ? `Linked to ${linked.name}${linked.address ? ` — ${linked.address}` : ' (no address yet)'}` : 'Not linked to a project location: the call sheet has no address or map pin for it'}
+      title={linked ? (linked.address ? t('locations.linkedToAddress', { name: linked.name, address: linked.address }) : t('locations.linkedNoAddress', { name: linked.name })) : t('locations.notLinkedTitle')}
     >
       <MapPin className="w-3 h-3 shrink-0" />
       <select
         value={linked?.id ?? NONE}
         onChange={(event) => choose(event.target.value)}
-        aria-label={`Location for ${setName}`}
+        aria-label={t('locations.locationFor', { name: setName })}
         className="bg-transparent outline-none cursor-pointer min-w-0 max-w-[180px] truncate"
       >
-        <option value={NONE}>{linked ? 'Unlink' : 'Link location…'}</option>
+        <option value={NONE}>{linked ? t('locations.unlink') : t('locations.linkLocation')}</option>
         {locations.map((location) => (
           <option key={location.id} value={location.id}>
             {location.name}{location.address ? ` — ${location.address}` : ''}
           </option>
         ))}
         {!locations.some((location) => location.name.trim().toLowerCase() === setName.trim().toLowerCase()) && (
-          <option value={CREATE}>＋ Create “{setName.trim()}”</option>
+          <option value={CREATE}>{t('locations.createNamed', { name: setName.trim() })}</option>
         )}
       </select>
     </label>

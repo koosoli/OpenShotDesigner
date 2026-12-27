@@ -28,6 +28,7 @@ import { framesOf, setFramePatch } from '../../../utils/storyboardFrames';
 import { loadStoryboardImageFile } from '../../../utils/image';
 import { ensureHexColor } from '../../../utils/geometry';
 import { shownRotation, storedRotation } from '../../../domain/plan/rotation';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 export const PillToggle: React.FC<{
   on: boolean;
@@ -62,6 +63,7 @@ export const StoryboardField: React.FC<{
   onPositionChange?: (pos: { x: number; y: number }) => void;
   isLight: boolean;
 }> = ({ label, value, onChange, aspectRatio, fit, position, onFitChange, onPositionChange, isLight: _isLight }) => {
+  const { t } = useLanguage();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [showLinkInput, setShowLinkInput] = useState(false);
   const [linkDraft, setLinkDraft] = useState('');
@@ -116,10 +118,10 @@ export const StoryboardField: React.FC<{
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center p-2 bg-slate-200 dark:bg-slate-900">
                 <ImageIcon className="w-5 h-5 text-slate-400" />
                 <span className="text-[10px] font-semibold text-slate-500">
-                  Storyboard image could not be loaded.
+                  {t('inspector.storyboardImageCouldNotBeLoaded')}
                 </span>
                 <span className="text-[10px] text-slate-400">
-                  The file may have moved. Re-link or upload it again.
+                  {t('inspector.theFileMayHaveMovedReLink')}
                 </span>
               </div>
             ) : (
@@ -148,7 +150,7 @@ export const StoryboardField: React.FC<{
                     : 'bg-surface-sunken text-ink-muted border-line-strong'
                 }`}
               >
-                Crop to frame
+                {t('inspector.cropToFrame')}
               </button>
               <button
                 onClick={() => onFitChange?.('contain')}
@@ -158,13 +160,13 @@ export const StoryboardField: React.FC<{
                     : 'bg-surface-sunken text-ink-muted border-line-strong'
                 }`}
               >
-                Fit whole image
+                {t('inspector.fitWholeImage')}
               </button>
             </div>
             {curFit === 'cover' && (
               <div>
                 <div className="flex justify-between text-[10px] mb-0.5">
-                  <span className="opacity-60">Horizontal framing</span>
+                  <span className="opacity-60">{t('inspector.horizontalFraming')}</span>
                   <span className="font-mono font-bold text-violet-500">{Math.round(posX)}%</span>
                 </div>
                 <input
@@ -182,8 +184,8 @@ export const StoryboardField: React.FC<{
             {/* Storage note */}
             <p className={`text-[10px] leading-snug text-ink-subtle`}>
               {isEmbedded
-                ? 'Embedded in the project file — saves and loads everywhere with the project.'
-                : 'Linked by URL — only loads when this address is reachable.'}
+                ? t('inspector.embeddedInTheProjectFileSavesAnd')
+                : t('inspector.linkedByURLOnlyLoadsWhenThis')}
             </p>
 
             <div className="flex">
@@ -193,7 +195,7 @@ export const StoryboardField: React.FC<{
                   'text-accent-ink border-line hover:bg-sky-50 dark:hover:bg-slate-800'
                 }`}
               >
-                Replace
+                {t('inspector.replace')}
               </button>
               <button
                 onClick={() => setShowLinkInput((v) => !v)}
@@ -204,7 +206,7 @@ export const StoryboardField: React.FC<{
                     : 'text-violet-700 dark:text-violet-300 border-line hover:bg-violet-50 dark:hover:bg-slate-800'
                 }`}
               >
-                {showLinkInput ? 'Cancel' : 'Link URL'}
+                {showLinkInput ? t('common.cancel') : t('inspector.linkURL')}
               </button>
               <button
                 onClick={() => onChange(null)}
@@ -212,7 +214,7 @@ export const StoryboardField: React.FC<{
                   'text-danger border-line hover:bg-danger-soft'
                 }`}
               >
-                Remove
+                {t('inspector.remove')}
               </button>
             </div>
 
@@ -232,7 +234,7 @@ export const StoryboardField: React.FC<{
                   onClick={applyLink}
                   className="px-2.5 py-1.5 text-[10px] font-semibold bg-accent hover:bg-accent-hover text-white rounded-lg"
                 >
-                  Apply
+                  {t('inspector.apply')}
                 </button>
               </div>
             )}
@@ -246,7 +248,7 @@ export const StoryboardField: React.FC<{
               'text-ink-muted border-line-strong hover:bg-surface-hover'
             }`}
           >
-            + Attach Storyboard Image
+            {t('inspector.attachStoryboardImage')}
           </button>
           <button
             onClick={() => setShowLinkInput((v) => !v)}
@@ -255,7 +257,7 @@ export const StoryboardField: React.FC<{
               'text-violet-600 dark:text-violet-300 border-violet-300 dark:border-violet-800 hover:bg-violet-50 dark:hover:bg-slate-800'
             }`}
           >
-            {showLinkInput ? 'Cancel linking' : 'or Link Image by URL…'}
+            {showLinkInput ? t('inspector.cancelLinking') : t('inspector.orLinkImageByURL')}
           </button>
           {showLinkInput && (
             <div className="flex gap-1">
@@ -273,13 +275,12 @@ export const StoryboardField: React.FC<{
                 onClick={applyLink}
                 className="px-2.5 py-1.5 text-[10px] font-semibold bg-accent hover:bg-accent-hover text-white rounded-lg"
               >
-                Apply
+                {t('inspector.apply')}
               </button>
             </div>
           )}
           <p className={`text-[10px] leading-snug text-ink-subtle`}>
-            Uploading embeds the image in the project file (self-contained). Linking stores only the
-            URL — the image must stay reachable for it to display later.
+            {t('inspector.uploadingEmbedsTheImageInTheProject')}
           </p>
         </div>
       )}
@@ -293,6 +294,8 @@ export const StoryboardField: React.FC<{
  */
 const KEEP_UPPER = new Set(['DMX', 'HUD', 'FOV', 'AV', 'A/V', 'LED', 'RGB', 'CCT', 'DOP', 'DP', 'GDTF', 'MVR', 'ID', 'PDF', 'CSV', 'OSM', 'II', 'III']);
 export const sentenceCase = (title: string): string => {
+  // Translated titles (e.g. Chinese) are already in display case.
+  if (/[\u4e00-\u9fff]/.test(title)) return title;
   if (title !== title.toUpperCase()) return title;
   return title
     .toLowerCase()
@@ -402,12 +405,14 @@ export const ColorField: React.FC<{
   onChange: (color: string | null) => void;
   onOpacityChange?: (opacity: number) => void;
   isLight: boolean;
-}> = ({ label, value, opacity = 1, onChange, onOpacityChange, isLight }) => (
+}> = ({ label, value, opacity = 1, onChange, onOpacityChange, isLight }) => {
+  const { t } = useLanguage();
+  return (
   <div className="flex items-center justify-between gap-1.5 py-1">
     <span className="text-[11px] opacity-75 min-w-[70px] flex-shrink-0">{label}</span>
     <div className="flex items-center gap-1.5 flex-1 justify-end min-w-0">
       {onOpacityChange && (
-        <div className="flex items-center gap-1 flex-1 max-w-[110px]" title={`${label} label opacity`}>
+        <div className="flex items-center gap-1 flex-1 max-w-[110px]" title={t('inspector.labelLabelOpacity', { label })}>
           <input
             type="range"
             min={0}
@@ -426,11 +431,11 @@ export const ColorField: React.FC<{
         className={`relative w-6 h-6 rounded-md border cursor-pointer overflow-hidden flex-shrink-0 ${
           'border-line-strong'
         }`}
-        title={`Pick a color for ${label.toLowerCase()}`}
+        title={t('inspector.pickAColorForLabel', { label: label.toLowerCase() })}
       >
         {/* The swatch is the label; the input inside it needs its own name. */}
         <input
-          aria-label={`Pick a color for ${label.toLowerCase()}`}
+          aria-label={t('inspector.pickAColorForLabel', { label: label.toLowerCase() })}
           type="color"
           value={ensureHexColor(value, '#ffffff')}
           onChange={(e) => onChange(e.target.value)}
@@ -443,7 +448,7 @@ export const ColorField: React.FC<{
       </label>
       <button
         onClick={() => onChange(null)}
-        title="Reset to element's default color"
+        title={t('inspector.resetToElementSDefaultColor')}
         className={`flex items-center gap-0.5 px-1.5 py-1 rounded text-[10px] font-semibold border transition-colors flex-shrink-0 ${
           isLight
             ? 'border-slate-300 text-slate-500 hover:bg-slate-200'
@@ -451,11 +456,12 @@ export const ColorField: React.FC<{
         } ${value ? '' : 'opacity-40 pointer-events-none'}`}
       >
         <RotateCcw className="w-2.5 h-2.5" />
-        Auto
+        {t('inspector.auto')}
       </button>
     </div>
   </div>
-);
+  );
+};
 
 /**
  * Shared movement waypoint list editor (actors & cameras).
@@ -470,6 +476,7 @@ export const WaypointListEditor: React.FC<{
   /** Cameras only: the shot whose storyboard this camera's beats belong to. */
   boardShot?: Shot | null;
 }> = ({ elementId, path, baseRotation, accentClass, isLight: _isLight, boardShot }) => {
+  const { t } = useLanguage();
   const { updateElement, updateShot, activeSetup } = useFloorPlan();
   // Facing angles are shown with 0° = facing down (domain/plan/rotation).
   const elementType = activeSetup.elements.find((element) => element.id === elementId)?.type;
@@ -505,7 +512,7 @@ export const WaypointListEditor: React.FC<{
               type="number"
               min={2}
               value={wp.beat}
-              aria-label="Beat number" title="Beat number"
+              aria-label={t('inspector.beatNumber')} title={t('inspector.beatNumber')}
               onChange={(e) => updateWaypoint(wp.id, { beat: Math.max(2, Number(e.target.value) || 2) })}
               className={`w-10 border rounded px-1 py-0.5 text-[11px] font-mono ${
                 'bg-surface text-ink border-line-strong'
@@ -516,7 +523,7 @@ export const WaypointListEditor: React.FC<{
               min={0}
               max={359}
               value={wpRot}
-              aria-label="Facing rotation (degrees) at this waypoint" title="Facing rotation (degrees) at this waypoint"
+              aria-label={t('inspector.facingRotationDegreesAtThisWaypoint')} title={t('inspector.facingRotationDegreesAtThisWaypoint')}
               onChange={(e) => updateWaypoint(wp.id, { rotation: storedRotation(elementType, Number(e.target.value)) })}
               className={`w-14 border rounded px-1 py-0.5 text-[11px] font-mono text-center ${
                 'bg-surface text-ink border-line-strong'
@@ -527,8 +534,8 @@ export const WaypointListEditor: React.FC<{
               <input
                 type="text"
                 value={wp.dialogueCue || ''}
-                placeholder="Dialogue / action cue..."
-                title={wp.hideCue ? "Dialogue or action cue (Hidden on floorplan)" : "Dialogue or action cue at this waypoint"}
+                placeholder={t('inspector.dialogueActionCue')}
+                title={wp.hideCue ? t('inspector.dialogueOrActionCueHiddenOnFloorplan') : t('inspector.dialogueOrActionCueAtThisWaypoint')}
                 onChange={(e) => updateWaypoint(wp.id, { dialogueCue: e.target.value })}
                 className={`w-full border rounded px-1.5 py-0.5 pr-6 text-[11px] ${
                   wp.hideCue ? 'line-through opacity-50' : ''
@@ -540,7 +547,7 @@ export const WaypointListEditor: React.FC<{
                 <button
                   type="button"
                   onClick={() => updateWaypoint(wp.id, { hideCue: !wp.hideCue })}
-                  title={wp.hideCue ? "Show cue on floorplan" : "Hide cue on floorplan"}
+                  title={wp.hideCue ? t('inspector.showCueOnFloorplan') : t('inspector.hideCueOnFloorplan')}
                   className={`absolute right-1 p-0.5 rounded transition-colors ${
                     wp.hideCue
                       ? 'text-warn hover:text-amber-400 bg-amber-500/15'
@@ -560,8 +567,8 @@ export const WaypointListEditor: React.FC<{
                 }}
                 title={
                   boardedFrames[wp.id]?.image
-                    ? `Replace the storyboard frame for beat ${wp.beat}`
-                    : `Add a storyboard frame for beat ${wp.beat}`
+                    ? t('inspector.replaceTheStoryboardFrameForBeatBeat', { beat: wp.beat })
+                    : t('inspector.addAStoryboardFrameForBeatBeat', { beat: wp.beat })
                 }
                 className={`p-1 rounded transition-colors ${
                   boardedFrames[wp.id]?.image
@@ -574,7 +581,7 @@ export const WaypointListEditor: React.FC<{
             )}
             <button
               onClick={() => removeWaypoint(wp.id)}
-              title="Delete waypoint"
+              title={t('inspector.deleteWaypoint')}
               className="p-1 rounded text-red-400 hover:bg-red-500/15 transition-colors"
             >
               <Trash2 className="w-3 h-3" />
@@ -595,7 +602,7 @@ export const WaypointListEditor: React.FC<{
                 .then((dataUrl) =>
                   updateShot(boardShot.id, setFramePatch(boardShot, beatUploadSlot, { image: dataUrl, fit: 'cover' }))
                 )
-                .catch(() => { void notice({ title: 'Image unreadable', message: 'That image could not be read.' }); });
+                .catch(() => { void notice({ title: t('left.imageUnreadable'), message: t('inspector.thatImageCouldNotBeRead') }); });
             }
             setBeatUploadSlot(null);
             e.target.value = '';
@@ -603,8 +610,8 @@ export const WaypointListEditor: React.FC<{
         />
       )}
       <p className={`text-[10px] italic text-ink-subtle`}>
-        Tip: drag a numbered marker to reposition it, or drag its small circle handle to rotate its facing.
-        {boardShot ? ' The picture button boards that beat.' : ''}
+        {t('inspector.tipDragANumberedMarkerToReposition')}
+        {boardShot ? t('inspector.thePictureButtonBoardsThatBeat') : ''}
       </p>
     </div>
   );

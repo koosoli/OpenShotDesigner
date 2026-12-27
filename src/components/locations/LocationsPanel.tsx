@@ -36,9 +36,23 @@ import { removeLocationCommand, setLocationsCommand } from '../../domain/command
 import type { Location } from '../../domain/locations';
 import { parseSceneHeading } from '../../domain/script/logic';
 import { LocationScoutSection, SCOUT_STATUS } from './LocationScoutSection';
-import { LocationSummary } from './LocationSummary';
+import { LocationSummary, LOCATION_TYPE_LABEL_KEYS } from './LocationSummary';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const LOCATION_TYPES: LocationType[] = ['location', 'studio', 'stage', 'venue', 'arena', 'outdoor', 'other'];
+
+/** Domain geocode failure messages, localised for display; unknown text passes through. */
+const localiseGeocodeMessage = (
+  t: ReturnType<typeof useLanguage>['t'],
+  message: string | undefined,
+): string | undefined => {
+  if (!message) return message;
+  const http = message.match(/^Lookup failed \(HTTP (\d+)\)\.$/);
+  if (http) return t('shell.locations.lookupFailedHttp', { status: http[1] });
+  if (message === 'Lookup timed out — check your connection.') return t('shell.locations.lookupTimedOut');
+  if (message === 'Lookup unavailable — check your connection.') return t('shell.locations.lookupUnavailable');
+  return message;
+};
 
 /**
  * The zones this browser can offer, read once. Engines without
@@ -51,6 +65,7 @@ const TIME_ZONES = supportedTimeZones();
 const MACHINE_TIME_ZONE = machineTimeZone();
 
 export const LocationsPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, setActiveSetupId } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -122,7 +137,7 @@ export const LocationsPanel: React.FC = () => {
   const addLocation = () => {
     const location = {
       id: createId('loc'),
-      name: newName.trim() || `New ${TYPE_LABELS[newType].toLowerCase()}`,
+      name: newName.trim() || t('shell.locations.newNamed', { type: t(LOCATION_TYPE_LABEL_KEYS[newType]).toLowerCase() }),
       type: newType,
       referenceAssetIds: [],
     };
@@ -174,13 +189,13 @@ export const LocationsPanel: React.FC = () => {
       switch (result.status) {
         case 'ok':
           updateLocation(loc.id, { lat: result.point.lat, lng: result.point.lng });
-          setGeocodeMessage({ id: loc.id, text: 'Pin placed from OpenStreetMap.' });
+          setGeocodeMessage({ id: loc.id, text: t('locations.pinPlaced') });
           break;
         case 'not_found':
-          setGeocodeMessage({ id: loc.id, text: 'No match found — refine the address and retry.' });
+          setGeocodeMessage({ id: loc.id, text: t('locations.noMatchRetry') });
           break;
         case 'unavailable':
-          setGeocodeMessage({ id: loc.id, text: result.message });
+          setGeocodeMessage({ id: loc.id, text: localiseGeocodeMessage(t, result.message) ?? result.message });
           break;
       }
     } finally {
@@ -195,18 +210,18 @@ export const LocationsPanel: React.FC = () => {
   const pickPin = async (loc: { id: string; address?: string }, picked: { lat: number; lng: number }, overwrite = false) => {
     updateLocation(loc.id, { lat: picked.lat, lng: picked.lng });
     if (loc.address && !overwrite) {
-      setGeocodeMessage({ id: loc.id, text: 'Pin moved. Use “Address from pin” to replace the typed address.' });
+      setGeocodeMessage({ id: loc.id, text: t('locations.pinMoved') });
       return;
     }
     setGeocodingId(loc.id);
-    setGeocodeMessage({ id: loc.id, text: 'Looking up the address for this pin…' });
+    setGeocodeMessage({ id: loc.id, text: t('locations.lookingUpAddress') });
     try {
       const result = await reverseGeocode(picked);
       if (result.status === 'ok') {
         updateLocation(loc.id, { lat: picked.lat, lng: picked.lng, address: result.address });
-        setGeocodeMessage({ id: loc.id, text: 'Address filled in from the pin (OpenStreetMap).' });
+        setGeocodeMessage({ id: loc.id, text: t('locations.addressFromPinDone') });
       } else {
-        setGeocodeMessage({ id: loc.id, text: result.status === 'not_found' ? 'Pin placed — no address known for this spot.' : result.message ?? 'Address lookup unavailable.' });
+        setGeocodeMessage({ id: loc.id, text: result.status === 'not_found' ? t('locations.pinNoAddress') : localiseGeocodeMessage(t, result.message) ?? t('locations.addressLookupUnavailable') });
       }
     } finally {
       setGeocodingId(null);
@@ -258,10 +273,10 @@ export const LocationsPanel: React.FC = () => {
     <div className={`h-full overflow-y-auto p-3 space-y-3 select-none bg-surface`}>
       <PanelHeader
         icon={<MapPin />}
-        title="Locations"
+        title={t('locations.title')}
         count={locations.length}
-        subtitle="Places, map pins, site contacts and scouting reports"
-        actions={<PdfExportButton onClick={() => { void exportPdf(); }} title="Download the location report as a PDF" />}
+        subtitle={t('locations.subtitle')}
+        actions={<PdfExportButton onClick={() => { void exportPdf(); }} title={t('locations.pdfTitle')} />}
       />
 
       {/* New location */}
@@ -272,45 +287,45 @@ export const LocationsPanel: React.FC = () => {
           onKeyDown={(e) => {
             if (e.key === 'Enter') addLocation();
           }}
-          placeholder="New location name"
-          aria-label="New location name"
+          placeholder={t('locations.newName')}
+          aria-label={t('locations.newName')}
           className={`${inputClass} flex-1 min-w-[140px]`}
         />
         <select
           value={newType}
           onChange={(e) => setNewType(e.target.value as LocationType)}
-          aria-label="New location type"
+          aria-label={t('locations.newType')}
           className={`${inputClass} !w-auto`}
         >
-          {LOCATION_TYPES.map((t) => (
-            <option key={t} value={t}>{TYPE_LABELS[t]}</option>
+          {LOCATION_TYPES.map((type) => (
+            <option key={type} value={type}>{t(LOCATION_TYPE_LABEL_KEYS[type])}</option>
           ))}
         </select>
-        <button onClick={addLocation} title="Add location" aria-label="Add location" className={primaryBtnClass}>
+        <button onClick={addLocation} title={t('locations.addLocation')} aria-label={t('locations.addLocation')} className={primaryBtnClass}>
           <Plus className="w-3.5 h-3.5" />
-          Add
+          {t('locations.add')}
         </button>
       </div>
 
       {locations.length === 0 && (
         <EmptyState
           icon={<ScoutIcon className="w-5 h-5" />}
-          title="No locations yet"
-          action={{ label: 'Add a location', onClick: addLocation, icon: <Plus className="w-3.5 h-3.5" /> }}
+          title={t('locations.noneYet')}
+          action={{ label: t('locations.addALocation'), onClick: addLocation, icon: <Plus className="w-3.5 h-3.5" /> }}
         >
-          Practical locations, studios and stages, with map pins, site contacts and scouting reports with photos. A screenplay is never required.
+          {t('locations.noneYetHint')}
         </EmptyState>
       )}
 
       {locations.length > 0 && (
         <div className="flex gap-2 items-center text-xs text-ink-muted">
-          <input type="search" aria-label="Search locations" placeholder="Search name, address, type or status…"
+          <input type="search" aria-label={t('locations.searchLocations')} placeholder={t('locations.searchPlaceholder')}
             className={`${inputClass} flex-1 min-w-0`} value={search} onChange={e => searchLocations(e.target.value)} />
-          <span role="status">{matches.length} of {locations.length}</span>
-          {search && <button className="p-2 text-accent-ink font-semibold" onClick={() => setSearch('')}>Clear</button>}
+          <span role="status">{t('locations.matchCount', { shown: matches.length, total: locations.length })}</span>
+          {search && <button className="p-2 text-accent-ink font-semibold" onClick={() => setSearch('')}>{t('locations.clear')}</button>}
         </div>
       )}
-      {locations.length > 0 && !matches.length && <p className="text-sm text-ink-muted">No matching locations.</p>}
+      {locations.length > 0 && !matches.length && <p className="text-sm text-ink-muted">{t('locations.noMatching')}</p>}
       <ul className="space-y-2">
         {matches.map((loc) => {
           const master = masterSetupByLocation.get(loc.id);
@@ -325,24 +340,24 @@ export const LocationsPanel: React.FC = () => {
                 <input
                   value={loc.name}
                   onChange={(e) => updateLocation(loc.id, { name: e.target.value })}
-                  placeholder="Location name"
-                  aria-label={`Name for ${loc.name}`}
+                  placeholder={t('locations.namePlaceholder')}
+                  aria-label={t('locations.nameFor', { name: loc.name })}
                   className={`${inputClass} flex-1 min-w-[120px] font-semibold`}
                 />
                 <select
                   value={loc.type}
                   onChange={(e) => updateLocation(loc.id, { type: e.target.value as LocationType })}
-                  aria-label={`Type for ${loc.name}`}
+                  aria-label={t('locations.typeFor', { name: loc.name })}
                   className={`${inputClass} !w-auto`}
                 >
-                  {LOCATION_TYPES.map((t) => (
-                    <option key={t} value={t}>{TYPE_LABELS[t]}</option>
+                  {LOCATION_TYPES.map((type) => (
+                    <option key={type} value={type}>{t(LOCATION_TYPE_LABEL_KEYS[type])}</option>
                   ))}
                 </select>
                 <button
                   onClick={() => deleteLocation(loc.id)}
-                  title={`Delete ${loc.name}`}
-                  aria-label={`Delete ${loc.name}`}
+                  title={t('locations.deleteNamed', { name: loc.name })}
+                  aria-label={t('locations.deleteNamed', { name: loc.name })}
                   className={`${iconBtnClass} hover:!text-red-500`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
@@ -351,24 +366,24 @@ export const LocationsPanel: React.FC = () => {
 
               <div className="grid grid-cols-1 @2xl/workspace:grid-cols-2 gap-2">
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-medium ${mutedText}`}>Address</span>
+                  <span className={`text-[10px] font-medium ${mutedText}`}>{t('locations.address')}</span>
                   <input
                     value={loc.address ?? ''}
                     onChange={(e) => updateLocation(loc.id, { address: e.target.value || undefined })}
-                    placeholder="Street, city"
-                    aria-label={`Address for ${loc.name}`}
+                    placeholder={t('locations.addressPlaceholder')}
+                    aria-label={t('locations.addressFor', { name: loc.name })}
                     className={inputClass}
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-medium ${mutedText}`}>Parent location</span>
+                  <span className={`text-[10px] font-medium ${mutedText}`}>{t('locations.parent')}</span>
                   <select
                     value={loc.parentLocationId ?? ''}
                     onChange={(e) => updateLocation(loc.id, { parentLocationId: e.target.value || undefined })}
-                    aria-label={`Parent location for ${loc.name}`}
+                    aria-label={t('locations.parentFor', { name: loc.name })}
                     className={inputClass}
                   >
-                    <option value="">— none (top level) —</option>
+                    <option value="">{t('locations.noneTopLevel')}</option>
                     {locations.filter((l) => l.id !== loc.id).map((l) => (
                       <option key={l.id} value={l.id}>{l.name}</option>
                     ))}
@@ -378,20 +393,20 @@ export const LocationsPanel: React.FC = () => {
                     unit's wall clock, not the producer's. Left unset they stay
                     in this machine's zone, which is what they always were. */}
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-medium ${mutedText}`}>Time zone</span>
+                  <span className={`text-[10px] font-medium ${mutedText}`}>{t('locations.timeZone')}</span>
                   {TIME_ZONES.length > 0 ? (
                     <select
                       value={loc.timeZone ?? ''}
                       onChange={(e) => updateLocation(loc.id, { timeZone: e.target.value || undefined })}
-                      aria-label={`Time zone for ${loc.name}`}
+                      aria-label={t('locations.timeZoneFor', { name: loc.name })}
                       className={inputClass}
                     >
-                      <option value="">— this machine ({MACHINE_TIME_ZONE}) —</option>
+                      <option value="">{t('locations.thisMachineZone', { zone: MACHINE_TIME_ZONE })}</option>
                       {/* A zone stored by another browser that this one does not
                           know still has to be selectable, or opening the panel
                           would quietly discard it. */}
                       {loc.timeZone && !TIME_ZONES.includes(loc.timeZone) && (
-                        <option value={loc.timeZone}>{loc.timeZone} (not recognised here)</option>
+                        <option value={loc.timeZone}>{t('locations.zoneNotRecognised', { zone: loc.timeZone })}</option>
                       )}
                       {TIME_ZONES.map((zone) => (
                         <option key={zone} value={zone}>{zone}</option>
@@ -402,7 +417,7 @@ export const LocationsPanel: React.FC = () => {
                       value={loc.timeZone ?? ''}
                       onChange={(e) => updateLocation(loc.id, { timeZone: e.target.value.trim() || undefined })}
                       placeholder={MACHINE_TIME_ZONE}
-                      aria-label={`Time zone for ${loc.name}`}
+                      aria-label={t('locations.timeZoneFor', { name: loc.name })}
                       className={inputClass}
                     />
                   )}
@@ -417,16 +432,16 @@ export const LocationsPanel: React.FC = () => {
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <Navigation className={`w-3 h-3 flex-shrink-0 ${point ? 'text-ok' : 'text-slate-400'}`} />
                       <span className={`text-[10px] font-medium flex-1 min-w-0 ${mutedText}`}>
-                        {point ? `Pinned at ${loc.lat?.toFixed(5)}, ${loc.lng?.toFixed(5)}` : 'No map pin yet'}
+                        {point ? t('locations.pinnedAt', { lat: loc.lat?.toFixed(5) ?? '', lng: loc.lng?.toFixed(5) ?? '' }) : t('locations.noPinYet')}
                       </span>
                       <button
                         onClick={() => locateOnMap(loc)}
                         disabled={geocodingId === loc.id}
-                        title="Find this address on the map (OpenStreetMap)"
-                        aria-label={`Find ${loc.name} on the map`}
+                        title={t('locations.findOnMapTitle')}
+                        aria-label={t('locations.findNamedOnMap', { name: loc.name })}
                         className={`${secondaryBtnClass} !min-h-[28px] !px-2 !text-[10px] disabled:opacity-50`}
                       >
-                        {geocodingId === loc.id ? 'Locating…' : 'Find on map'}
+                        {geocodingId === loc.id ? t('locations.locating') : t('locations.findOnMap')}
                       </button>
                       {point && (
                         <>
@@ -434,8 +449,8 @@ export const LocationsPanel: React.FC = () => {
                             href={locationMapLinkUrl(loc)}
                             target="_blank"
                             rel="noreferrer"
-                            title="Open in Google Maps"
-                            aria-label={`Open ${loc.name} in Google Maps`}
+                            title={t('locations.openGoogleMaps')}
+                            aria-label={t('locations.openNamedGoogleMaps', { name: loc.name })}
                             className={`${iconBtnClass} !min-w-[28px] !min-h-[28px] !w-7 !h-7`}
                           >
                             <ExternalLink className="w-3.5 h-3.5" />
@@ -444,16 +459,16 @@ export const LocationsPanel: React.FC = () => {
                             href={locationOsmLinkUrl(loc)}
                             target="_blank"
                             rel="noreferrer"
-                            title="Open in OpenStreetMap"
-                            aria-label={`Open ${loc.name} in OpenStreetMap`}
+                            title={t('locations.openOsm')}
+                            aria-label={t('locations.openNamedOsm', { name: loc.name })}
                             className={`${iconBtnClass} !min-w-[28px] !min-h-[28px] !w-7 !h-7 font-mono !text-[10px] font-bold`}
                           >
                             OSM
                           </a>
                           <button
                             onClick={() => updateLocation(loc.id, { lat: undefined, lng: undefined })}
-                            title="Clear map pin"
-                            aria-label={`Clear map pin for ${loc.name}`}
+                            title={t('locations.clearPin')}
+                            aria-label={t('locations.clearPinFor', { name: loc.name })}
                             className={`${iconBtnClass} !min-w-[28px] !min-h-[28px] !w-7 !h-7 hover:!text-red-500`}
                           >
                             <X className="w-3.5 h-3.5" />
@@ -469,14 +484,14 @@ export const LocationsPanel: React.FC = () => {
                           onPick={(picked) => void pickPin(loc, picked)}
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <p className={`text-[10px] ${mutedText}`}>Drag to pan · click to move the pin · buttons zoom.</p>
+                          <p className={`text-[10px] ${mutedText}`}>{t('locations.mapHint')}</p>
                           <button
                             onClick={() => void pickPin(loc, point, true)}
                             disabled={geocodingId === loc.id}
                             className={`${secondaryBtnClass} !min-h-[24px] !px-2 !text-[10px] disabled:opacity-50`}
-                            title="Replace the address field with the pin's postal address"
+                            title={t('locations.addressFromPinTitle')}
                           >
-                            Address from pin
+                            {t('locations.addressFromPin')}
                           </button>
                         </div>
                       </>
@@ -484,7 +499,7 @@ export const LocationsPanel: React.FC = () => {
                       <>
                         <OsmMiniMap point={null} height={160} onPick={(picked) => void pickPin(loc, picked)} />
                         <p className={`text-[10px] leading-snug ${mutedText}`}>
-                          Click the map to drop a pin — the address fills in automatically — or enter an address above and use “Find on map”. The pin follows the location into the scheduler and call sheets.
+                          {t('locations.mapEmptyHint')}
                         </p>
                       </>
                     )}
@@ -493,7 +508,7 @@ export const LocationsPanel: React.FC = () => {
                     )}
                     {point && (
                       <p className="text-[10px] text-slate-400">
-                        Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> contributors
+                        {t('locations.mapDataBefore')} <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" className="underline">OpenStreetMap</a> {t('locations.mapDataAfter')}
                       </p>
                     )}
                   </div>
@@ -503,10 +518,10 @@ export const LocationsPanel: React.FC = () => {
               {/* Location contacts (people domain) — the same people the call
                   sheet and crew list use; never a second copy of the details. */}
               <div className="flex flex-col gap-1">
-                <span className={`text-[10px] font-medium ${mutedText}`}>Site contacts</span>
+                <span className={`text-[10px] font-medium ${mutedText}`}>{t('locations.siteContacts')}</span>
                 {people.length === 0 ? (
                   <p className={`text-[10px] italic ${mutedText}`}>
-                    Add people in the Contacts module to link a site manager, owner or security here.
+                    {t('locations.siteContactsHint')}
                   </p>
                 ) : (
                   <div className="flex flex-wrap gap-1">
@@ -543,12 +558,12 @@ export const LocationsPanel: React.FC = () => {
               </div>
 
               <label className="flex flex-col gap-1">
-                <span className={`text-[10px] font-medium ${mutedText}`}>Notes</span>
+                <span className={`text-[10px] font-medium ${mutedText}`}>{t('inspector.notes')}</span>
                 <textarea
                   value={loc.notes ?? ''}
                   onChange={(e) => updateLocation(loc.id, { notes: e.target.value || undefined })}
-                  placeholder="Parking, access, power, contacts…"
-                  aria-label={`Notes for ${loc.name}`}
+                  placeholder={t('locations.notesPlaceholder')}
+                  aria-label={t('locations.notesFor', { name: loc.name })}
                   rows={2}
                   className={`${inputClass} resize-y`}
                 />
@@ -571,29 +586,29 @@ export const LocationsPanel: React.FC = () => {
                   <>
                     <span className={`text-[11px] flex items-center gap-1 min-w-0 ${headingText}`}>
                       <Crosshair className="w-3 h-3 text-ok flex-shrink-0" />
-                      Master plan:
+                      {t('locations.masterPlan')}
                       <span className="truncate max-w-[160px]" title={master.name}>{master.name}</span>
                     </span>
                     <button
                       onClick={() => jumpToMasterPlan(master.id)}
-                      title="Open this setup as the active scene"
-                      aria-label={`Open master plan for ${loc.name}`}
+                      title={t('locations.openSetupTitle')}
+                      aria-label={t('locations.openMasterPlanFor', { name: loc.name })}
                       className={secondaryBtnClass}
                     >
-                      Open
+                      {t('locations.open')}
                     </button>
                   </>
                 ) : (
                   <span className={`text-[11px] italic ${mutedText}`}>
-                    No master plan yet — open a scene assigned here and use “Make this setup the master plan” in the Inspector.
+                    {t('locations.noMasterPlan')}
                   </span>
                 )}
               </div>
 
               <p className={`text-[10px] ${mutedText}`}>
                 {usageCount === 0
-                  ? 'No scenes linked to this location.'
-                  : `${usageCount} ${usageCount === 1 ? 'scene' : 'scenes'} linked.`}
+                  ? t('locations.noScenesLinked')
+                  : t(usageCount === 1 ? 'locations.scenesLinkedOne' : 'locations.scenesLinkedMany', { count: usageCount })}
               </p>
               {/* Where this location is used: scenes, days, call sheets, tasks. */}
               <UsageList entries={usagesFor(usageIndex, 'location', loc.id)} isLight={isLight} />

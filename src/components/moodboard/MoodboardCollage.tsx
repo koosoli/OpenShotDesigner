@@ -7,6 +7,7 @@ import {
   collagePaintOrder,
   resolveCollageLayouts,
 } from '../../domain/moodboard';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CollageGridProps {
   cards: MoodBoardCard[];
@@ -20,11 +21,12 @@ const DEFAULT_COLUMNS = 3;
 const DEFAULT_GAP = 8;
 const DEFAULT_BACKGROUND = '#ffffff';
 
-const CardImage: React.FC<{ src: string | null; caption?: string; radius: number; fill?: boolean }> = ({ src, caption, radius, fill }) =>
-  src ? (
+const CardImage: React.FC<{ src: string | null; caption?: string; radius: number; fill?: boolean }> = ({ src, caption, radius, fill }) => {
+  const { t } = useLanguage();
+  return src ? (
     <img
       src={src}
-      alt={caption || 'Mood board reference'}
+      alt={caption || t('shell.moodboard.referenceAlt')}
       draggable={false}
       style={{
         width: '100%',
@@ -49,9 +51,10 @@ const CardImage: React.FC<{ src: string | null; caption?: string; radius: number
         color: '#94a3b8',
       }}
     >
-      Image unavailable
+      {t('shell.moodboard.imageUnavailable')}
     </div>
   );
+};
 
 /**
  * Shared collage renderer for the mood-board panel preview and the printed /
@@ -124,6 +127,7 @@ export const CollageFreeform: React.FC<CollageFreeformProps> = ({
   selectedCardId,
   onSelect,
 }) => {
+  const { t } = useLanguage();
   const canvasRef = useRef<HTMLDivElement | null>(null);
   // The active gesture lives in a ref so pointermove can read it in the same
   // tick it was started (state would lag one render behind).
@@ -267,7 +271,7 @@ export const CollageFreeform: React.FC<CollageFreeformProps> = ({
                 onPointerMove={moveGesture}
                 onPointerUp={endGesture}
                 onPointerCancel={endGesture}
-                title="Drag to resize"
+                title={t('moodboard.dragToResize')}
                 style={{
                   position: 'absolute',
                   right: -4,

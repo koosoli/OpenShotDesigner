@@ -15,6 +15,7 @@ import type { ArrowElement } from '../../../types';
 import { MoveRight } from 'lucide-react';
 import { RubricSection } from '../shared/InspectorPrimitives';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface ArrowInspectorProps {
   arr: ArrowElement;
@@ -22,6 +23,7 @@ interface ArrowInspectorProps {
 }
 
 export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { updateElement } = useFloorPlan();
   const arrowColor = arr.color || '#f97316';
@@ -41,25 +43,25 @@ export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) 
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="arrowinspector.arrow-direction-style"
-        title="Arrow Direction & Style"
+        title={t('inspector.arrowDirectionStyle')}
         icon={<MoveRight className="w-3.5 h-3.5 text-orange-500" />}
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-label-optional-2`} className="opacity-60 block mb-1">Label (optional)</label>
+          <label htmlFor={`${fieldId}-label-optional-2`} className="opacity-60 block mb-1">{t('inspector.labelOptional')}</label>
           <input id={`${fieldId}-label-optional-2`}
             type="text"
             value={arr.label || ''}
             onChange={(e) => updateElement(arr.id, { label: e.target.value })}
-            placeholder="e.g. Camera move, Actor blocking…"
+            placeholder={t('inspector.eGCameraMoveActorBlocking')}
             className={`w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`}
           />
         </div>
 
         <div>
           <div className="flex items-center justify-between text-xs mb-1">
-            <span className="opacity-60">Arrow Color</span>
+            <span className="opacity-60">{t('inspector.arrowColor')}</span>
             <span className="font-mono font-bold uppercase">{arrowColor}</span>
           </div>
           <input
@@ -72,7 +74,7 @@ export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) 
 
         <div>
           <div className="flex justify-between text-xs mb-1">
-            <span className="opacity-60">Line Weight</span>
+            <span className="opacity-60">{t('inspector.lineWeight')}</span>
             <span className="font-mono font-bold">{strokeWidth}px</span>
           </div>
           <input
@@ -87,7 +89,7 @@ export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) 
         </div>
 
         <div>
-          <span id={`${fieldId}-arrowhead-group`} className="opacity-60 block mb-1">Arrowhead</span>
+          <span id={`${fieldId}-arrowhead-group`} className="opacity-60 block mb-1">{t('inspector.arrowhead')}</span>
           <div role="group" aria-labelledby={`${fieldId}-arrowhead-group`} className="grid grid-cols-3 gap-1">
             {(['single', 'double', 'open'] as const).map((style) => (
               <button
@@ -95,14 +97,14 @@ export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) 
                 onClick={() => updateElement(arr.id, { headStyle: style })}
                 className={optionBtn(headStyle === style)}
               >
-                {style}
+                {t(({ single: 'inspector.single', double: 'inspector.double', open: 'inspector.open' } as const)[style])}
               </button>
             ))}
           </div>
         </div>
 
         <div>
-          <span id={`${fieldId}-line-style-group`} className="opacity-60 block mb-1">Line Style</span>
+          <span id={`${fieldId}-line-style-group`} className="opacity-60 block mb-1">{t('inspector.lineStyle')}</span>
           <div role="group" aria-labelledby={`${fieldId}-line-style-group`} className="grid grid-cols-3 gap-1">
             {(['solid', 'dashed', 'dotted'] as const).map((dash) => (
               <button
@@ -110,7 +112,7 @@ export const ArrowInspector: React.FC<ArrowInspectorProps> = ({ arr, isLight }) 
                 onClick={() => updateElement(arr.id, { dashStyle: dash })}
                 className={optionBtn(dashStyle === dash)}
               >
-                {dash}
+                {t(({ solid: 'inspector.solid', dashed: 'inspector.dashed', dotted: 'inspector.dotted' } as const)[dash])}
               </button>
             ))}
           </div>

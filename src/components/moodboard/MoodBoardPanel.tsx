@@ -32,19 +32,22 @@ import { CollageFreeform, CollageGrid } from './MoodboardCollage';
 import { extractBoardPalette } from './paletteClient';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for linked-entity kinds; stored values stay untouched. */
+const LINK_KIND_LABEL_KEYS: Record<LinkKind, I18nKey> = {
+  project: 'moodboard.linkKind.project',
+  character: 'moodboard.linkKind.character',
+  location: 'moodboard.linkKind.location',
+  script_scene: 'moodboard.linkKind.scriptScene',
+  setup: 'moodboard.linkKind.setup',
+  shot: 'moodboard.linkKind.shot',
+};
 
 type LinkKind = NonNullable<MoodBoardCard['linkedEntity']>['kind'];
 
 const LINK_KINDS: LinkKind[] = ['project', 'character', 'location', 'script_scene', 'setup', 'shot'];
-
-const LINK_KIND_LABELS: Record<LinkKind, string> = {
-  project: 'Project',
-  character: 'Character',
-  location: 'Location',
-  script_scene: 'Script Scene',
-  setup: 'Setup',
-  shot: 'Shot',
-};
 
 const useAssetObjectUrl = (assetId?: string): string | null => {
   const [url, setUrl] = useState<string | null>(null);
@@ -72,13 +75,14 @@ const useAssetObjectUrl = (assetId?: string): string | null => {
 };
 
 const CardThumb: React.FC<{ card: MoodBoardCard; isLight: boolean }> = ({ card, isLight: _isLight }) => {
+  const { t } = useLanguage();
   const objectUrl = useAssetObjectUrl(card.assetId);
   const src = objectUrl ?? (card.sourceUrl ? card.sourceUrl : null);
   if (src) {
     return (
       <img
         src={src}
-        alt={card.caption || 'Mood board card'}
+        alt={card.caption || t('moodboard.cardAlt')}
         draggable={false}
         className="w-full h-28 object-cover rounded-md pointer-events-none"
       />
@@ -91,7 +95,7 @@ const CardThumb: React.FC<{ card: MoodBoardCard; isLight: boolean }> = ({ card, 
       }`}
     >
       <ImageOff className="w-5 h-5" />
-      <span>{card.assetId ? 'Asset missing' : card.sourceUrl ? 'Preview unavailable' : 'No image'}</span>
+      <span>{card.assetId ? t('moodboard.assetMissing') : card.sourceUrl ? t('moodboard.previewUnavailable') : t('moodboard.noImage')}</span>
     </div>
   );
 };
@@ -106,6 +110,7 @@ interface CardViewProps {
 }
 
 const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, onDelete, onMove }) => {
+  const { t } = useLanguage();
   const [showNotes, setShowNotes] = useState(false);
   const [linkKind, setLinkKind] = useState<LinkKind | ''>(card.linkedEntity?.kind ?? '');
   const [linkId, setLinkId] = useState(card.linkedEntity?.id ?? '');
@@ -139,14 +144,14 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
 
       <input
         value={card.caption ?? ''}
-        placeholder="Caption…"
+        placeholder={t('moodboard.captionPlaceholder')}
         onChange={(e) => onUpdate(card.id, { caption: e.target.value })}
         className={inputCls}
       />
 
       <input
         value={card.tags.join(', ')}
-        placeholder="Tags (comma separated)"
+        placeholder={t('moodboard.tagsPlaceholder')}
         onChange={(e) =>
           onUpdate(card.id, {
             tags: e.target.value
@@ -162,7 +167,7 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
         <select
           value={card.sectionId}
           onChange={(e) => onMove(card.id, e.target.value)}
-          aria-label="Move to section" title="Move to section"
+          aria-label={t('moodboard.moveToSection')} title={t('moodboard.moveToSection')}
           className={`min-h-[36px] flex-1 rounded-md border px-1.5 py-1 text-xs outline-none ${
             isLight
               ? 'border-slate-200 bg-white text-slate-700'
@@ -177,8 +182,8 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
         </select>
         <button
           onClick={() => onDelete(card)}
-          title="Delete card"
-          aria-label="Delete card"
+          title={t('moodboard.deleteCard')}
+          aria-label={t('moodboard.deleteCard')}
           className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md transition-colors ${
             'text-ink-muted hover:bg-danger-soft hover:text-danger'
           }`}
@@ -195,32 +200,32 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
         }`}
       >
         {showNotes ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
-        Notes &amp; link
+        {t('moodboard.notesAndLink')}
       </button>
 
       {showNotes && (
         <div className="space-y-1.5">
           <input
             value={card.colorNotes ?? ''}
-            placeholder="Color notes…"
+            placeholder={t('moodboard.colorNotesPlaceholder')}
             onChange={(e) => onUpdate(card.id, { colorNotes: e.target.value })}
             className={inputCls}
           />
           <input
             value={card.lensNotes ?? ''}
-            placeholder="Lens notes…"
+            placeholder={t('moodboard.lensNotesPlaceholder')}
             onChange={(e) => onUpdate(card.id, { lensNotes: e.target.value })}
             className={inputCls}
           />
           <input
             value={card.lightingNotes ?? ''}
-            placeholder="Lighting notes…"
+            placeholder={t('moodboard.lightingNotesPlaceholder')}
             onChange={(e) => onUpdate(card.id, { lightingNotes: e.target.value })}
             className={inputCls}
           />
           <textarea
             value={card.notes ?? ''}
-            placeholder="Notes…"
+            placeholder={t('moodboard.notesPlaceholder')}
             rows={2}
             onChange={(e) => onUpdate(card.id, { notes: e.target.value })}
             className={`${inputCls} resize-y`}
@@ -230,7 +235,7 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
             <select
               value={linkKind}
               onChange={(e) => commitLink(e.target.value as LinkKind | '', linkId)}
-              aria-label="Linked entity kind" title="Linked entity kind"
+              aria-label={t('moodboard.linkedEntityKind')} title={t('moodboard.linkedEntityKind')}
               className={`min-h-[36px] rounded-md border px-1 py-1 text-xs outline-none flex-shrink-0 ${
                 isLight
                   ? 'border-slate-200 bg-white text-slate-700'
@@ -240,21 +245,21 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
               <option value="">—</option>
               {LINK_KINDS.map((k) => (
                 <option key={k} value={k}>
-                  {LINK_KIND_LABELS[k]}
+                  {t(LINK_KIND_LABEL_KEYS[k])}
                 </option>
               ))}
             </select>
             <input
               value={linkId}
-              placeholder="Entity id…"
+              placeholder={t('moodboard.entityIdPlaceholder')}
               onChange={(e) => commitLink(linkKind, e.target.value)}
               className={`${inputCls} min-w-0 flex-1`}
             />
             {(linkKind || linkId) && (
               <button
                 onClick={() => commitLink('', '')}
-                title="Clear link"
-                aria-label="Clear link"
+                title={t('moodboard.clearLink')}
+                aria-label={t('moodboard.clearLink')}
                 className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md transition-colors ${
                   'hover:bg-slate-200/60 dark:hover:bg-slate-800'
                 }`}
@@ -265,7 +270,7 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
           </div>
           {card.sourceUrl && (
             <p className={`truncate text-[10px] text-ink-subtle`} title={card.sourceUrl}>
-              Source: {card.sourceUrl}
+              {t('moodboard.source', { url: card.sourceUrl })}
             </p>
           )}
         </div>
@@ -275,6 +280,7 @@ const CardView: React.FC<CardViewProps> = ({ card, sections, isLight, onUpdate, 
 };
 
 export const MoodBoardPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -347,7 +353,7 @@ export const MoodBoardPanel: React.FC = () => {
   }, [activeBoard, pasteTargetSectionId]);
 
   const handleNewBoard = () => {
-    const board = createBoard(createId('board'), `Mood Board ${boards.length + 1}`);
+    const board = createBoard(createId('board'), t('shell.moodboard.defaultBoard', { number: boards.length + 1 }));
     setBoards([...boards, board]);
     setActiveBoardId(board.id);
   };
@@ -391,9 +397,7 @@ export const MoodBoardPanel: React.FC = () => {
       const palette = await extractBoardPalette(sources, 8);
       if (palette.length === 0) {
         setPaletteError(
-          sources.some(Boolean)
-            ? 'No colors could be sampled — remote images without CORS headers cannot be read; upload the files instead.'
-            : 'Images are still loading — try again in a moment.',
+          sources.some(Boolean) ? t('moodboard.paletteNoColors') : t('moodboard.paletteLoading'),
         );
         return;
       }
@@ -401,7 +405,7 @@ export const MoodBoardPanel: React.FC = () => {
       // sampling was running survive.
       updateBoardWith(activeBoard.id, (prevBoard) => ({ ...prevBoard, palette }));
     } catch (error) {
-      setPaletteError(error instanceof Error ? error.message : 'Palette extraction failed.');
+      setPaletteError(error instanceof Error ? error.message : t('moodboard.paletteFailed'));
     } finally {
       setExtracting(false);
     }
@@ -419,7 +423,7 @@ export const MoodBoardPanel: React.FC = () => {
 
   const handleAddSection = () => {
     if (!activeBoard) return;
-    updateBoard(addSection(activeBoard, newSectionTitle.trim() || `Section ${activeBoard.sections.length + 1}`));
+    updateBoard(addSection(activeBoard, newSectionTitle.trim() || t('shell.moodboard.defaultSection', { number: activeBoard.sections.length + 1 })));
     setNewSectionTitle('');
   };
 
@@ -566,7 +570,7 @@ export const MoodBoardPanel: React.FC = () => {
     // focusable plain container.
     <div
       role="group"
-      aria-label="Mood board"
+      aria-label={t('moodboard.ariaLabel')}
       tabIndex={0}
       onPaste={handleContainerPaste}
       className={`h-full overflow-y-auto p-3 space-y-3 outline-none bg-surface`}
@@ -585,58 +589,58 @@ export const MoodBoardPanel: React.FC = () => {
         <select
           value={activeBoard?.id ?? ''}
           onChange={(e) => setActiveBoardId(e.target.value || null)}
-          aria-label="Select mood board" title="Select mood board"
+          aria-label={t('moodboard.selectBoard')} title={t('moodboard.selectBoard')}
           className={`min-h-[36px] rounded-md border px-2 py-1.5 text-xs font-semibold outline-none ${
             isLight
               ? 'border-slate-200 bg-white text-slate-800'
               : 'border-slate-700 bg-slate-950/60 text-slate-200'
           }`}
         >
-          {boards.length === 0 && <option value="">No boards yet</option>}
+          {boards.length === 0 && <option value="">{t('moodboard.noBoardsYet')}</option>}
           {boards.map((b) => (
             <option key={b.id} value={b.id}>
               {b.title}
             </option>
           ))}
         </select>
-        <button onClick={handleNewBoard} className={btnCls} title="Create a new mood board">
-          <Plus className="w-3.5 h-3.5" /> New board
+        <button onClick={handleNewBoard} className={btnCls} title={t('moodboard.createBoardTitle')}>
+          <Plus className="w-3.5 h-3.5" /> {t('moodboard.newBoard')}
         </button>
         {activeBoard && (
           <>
             <input
               value={activeBoard.title}
               onChange={(e) => handleRenameBoard(e.target.value)}
-              aria-label="Board name" title="Board name"
+              aria-label={t('moodboard.boardName')} title={t('moodboard.boardName')}
               className={`${inputCls} w-40`}
             />
             <div className={`flex p-0.5 rounded-md border border-line-strong bg-field`}>
               <button
                 onClick={() => setView('sections')}
                 aria-pressed={view === 'sections'}
-                title="Sections board view"
+                title={t('moodboard.sectionsViewTitle')}
                 className={`px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors ${
                   view === 'sections' ? ('bg-accent text-white') : mutedCls
                 }`}
               >
-                <Rows3 className="w-3 h-3" /> Sections
+                <Rows3 className="w-3 h-3" /> {t('moodboard.sections')}
               </button>
               <button
                 onClick={() => setView('collage')}
                 aria-pressed={view === 'collage'}
-                title="Collage of all images"
+                title={t('moodboard.collageViewTitle')}
                 className={`px-2 py-1 rounded text-[10px] font-bold flex items-center gap-1 transition-colors ${
                   view === 'collage' ? 'bg-accent text-white' : mutedCls
                 }`}
               >
-                <LayoutGrid className="w-3 h-3" /> Collage
+                <LayoutGrid className="w-3 h-3" /> {t('moodboard.collage')}
               </button>
             </div>
-            <PdfExportButton onClick={() => openExportModal('moodboard')} title="Download the moodboard as a PDF" />
+            <PdfExportButton onClick={() => openExportModal('moodboard')} title={t('moodboard.pdfTitle')} />
             <button
               onClick={handleDeleteBoard}
-              title="Delete this board"
-              aria-label="Delete this board"
+              title={t('moodboard.deleteBoard')}
+              aria-label={t('moodboard.deleteBoard')}
               className={`min-h-[36px] min-w-[36px] flex items-center justify-center rounded-md transition-colors ${
                 'text-ink-muted hover:bg-danger-soft hover:text-danger'
               }`}
@@ -649,14 +653,14 @@ export const MoodBoardPanel: React.FC = () => {
 
       {!activeBoard ? (
         <p className={`py-8 text-center text-xs ${mutedCls}`}>
-          No mood boards yet — create one to collect visual references.
+          {t('moodboard.emptyHint')}
         </p>
       ) : view === 'collage' ? (
         <>
           {/* Collage controls — persisted on the board so print/export match */}
           <div className="flex items-end gap-2 flex-wrap">
             <div className="flex flex-col gap-1">
-              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Layout</span>
+              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.layout')}</span>
               <div className={`flex p-0.5 rounded-md border border-line-strong bg-field`}>
                 {(['grid', 'free'] as const).map((mode) => {
                   const active = (activeBoard.collage?.mode ?? 'grid') === mode;
@@ -664,10 +668,10 @@ export const MoodBoardPanel: React.FC = () => {
                     <button
                       key={mode}
                       onClick={() => updateCollage({ mode })}
-                      title={mode === 'grid' ? 'Flow images in columns' : 'Free drag-and-drop placement (drag to move, corner to resize)'}
+                      title={mode === 'grid' ? t('moodboard.gridTitle') : t('moodboard.freeTitle')}
                       className={`px-2 py-1 rounded text-[10px] font-bold transition-colors ${active ? 'bg-accent text-white' : mutedCls}`}
                     >
-                      {mode === 'grid' ? 'Grid' : 'Free'}
+                      {mode === 'grid' ? t('moodboard.grid') : t('moodboard.free')}
                     </button>
                   );
                 })}
@@ -676,7 +680,7 @@ export const MoodBoardPanel: React.FC = () => {
             {(activeBoard.collage?.mode ?? 'grid') === 'grid' ? (
               <>
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Columns</span>
+                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.columns')}</span>
                   <input
                     type="range" min={1} max={6} step={1}
                     value={activeBoard.collage?.columns ?? 3}
@@ -685,7 +689,7 @@ export const MoodBoardPanel: React.FC = () => {
                   />
                 </label>
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Gap</span>
+                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.gap')}</span>
                   <input
                     type="range" min={0} max={24} step={1}
                     value={activeBoard.collage?.gap ?? 8}
@@ -697,7 +701,7 @@ export const MoodBoardPanel: React.FC = () => {
             ) : (
               <>
                 <label className="flex flex-col gap-1">
-                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Canvas height</span>
+                  <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.canvasHeight')}</span>
                   <input
                     type="range" min={300} max={2000} step={50}
                     value={collageCanvasHeight(activeBoard)}
@@ -708,34 +712,34 @@ export const MoodBoardPanel: React.FC = () => {
                 <button
                   onClick={() => updateBoard(autoArrangeCollage(activeBoard))}
                   className={btnCls}
-                  title="Reset every image to a tidy grid; you can drag from there"
+                  title={t('moodboard.autoArrangeTitle')}
                 >
-                  Auto-arrange
+                  {t('moodboard.autoArrange')}
                 </button>
               </>
             )}
             <label className="flex flex-col gap-1">
-              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Background</span>
+              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.background')}</span>
               <input
                 type="color"
                 value={activeBoard.collage?.background || '#ffffff'}
                 onChange={(e) => updateCollage({ background: e.target.value })}
                 className="w-10 h-8 p-0 border-0 bg-transparent cursor-pointer rounded"
-                aria-label="Collage background color"
+                aria-label={t('moodboard.backgroundColor')}
               />
             </label>
             <button
               onClick={() => updateCollage({ showCaptions: !(activeBoard.collage?.showCaptions ?? true) })}
               className={`${btnCls} ${!(activeBoard.collage?.showCaptions ?? true) ? 'opacity-50' : ''}`}
-              title="Toggle captions under each image"
+              title={t('moodboard.captionsToggleTitle')}
             >
-              Captions {activeBoard.collage?.showCaptions ?? true ? 'on' : 'off'}
+              {activeBoard.collage?.showCaptions ?? true ? t('moodboard.captionsOn') : t('moodboard.captionsOff')}
             </button>
             <button onClick={handleExtractPalette} disabled={extracting || allCards.length === 0} className={`${btnCls} disabled:opacity-40`}>
-              <Palette className="w-3.5 h-3.5" /> {extracting ? 'Analyzing…' : 'Extract palette'}
+              <Palette className="w-3.5 h-3.5" /> {extracting ? t('moodboard.analyzing') : t('moodboard.extractPalette')}
             </button>
             <span className={`text-[10px] max-w-[220px] leading-snug ${mutedCls}`}>
-              Layout and palette are saved with the board and used by Print / Export.
+              {t('moodboard.layoutSavedHint')}
             </span>
           </div>
           {paletteError && (
@@ -744,12 +748,12 @@ export const MoodBoardPanel: React.FC = () => {
 
           {(activeBoard.palette?.length ?? 0) > 0 && (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>Dominant colors</span>
+              <span className={`text-[10px] font-bold uppercase ${mutedCls}`}>{t('moodboard.dominantColors')}</span>
               {activeBoard.palette!.map((hex) => (
                 <button
                   key={hex}
                   onClick={() => copyHex(hex)}
-                  title={`${hex.toUpperCase()}${copiedHex === hex ? ' — copied!' : ' — click to copy'}`}
+                  title={copiedHex === hex ? t('moodboard.copiedTitle', { hex: hex.toUpperCase() }) : t('moodboard.clickToCopyTitle', { hex: hex.toUpperCase() })}
                   className="group relative w-12 h-8 rounded border border-slate-400/60 cursor-pointer"
                   style={{ backgroundColor: hex }}
                 >
@@ -789,11 +793,11 @@ export const MoodBoardPanel: React.FC = () => {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddUrl();
               }}
-              placeholder="Add by image URL (referenced, not downloaded — attribution preserved)"
+              placeholder={t('moodboard.urlPlaceholder')}
               className={`${inputCls} flex-1 min-w-[200px]`}
             />
             <button onClick={handleAddUrl} disabled={!urlInput.trim()} className={`${btnCls} disabled:opacity-40`}>
-              <Plus className="w-3.5 h-3.5" /> Add URL card
+              <Plus className="w-3.5 h-3.5" /> {t('moodboard.addUrlCard')}
             </button>
           </div>
 
@@ -804,14 +808,14 @@ export const MoodBoardPanel: React.FC = () => {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') handleAddSection();
               }}
-              placeholder="New section name…"
+              placeholder={t('moodboard.newSectionPlaceholder')}
               className={`${inputCls} w-44`}
             />
             <button onClick={handleAddSection} className={btnCls}>
-              <Plus className="w-3.5 h-3.5" /> Add section
+              <Plus className="w-3.5 h-3.5" /> {t('moodboard.addSection')}
             </button>
             <span className={`text-[10px] ${mutedCls}`}>
-              Paste or drop images anywhere — they land in the highlighted section.
+              {t('moodboard.pasteHint')}
             </span>
           </div>
 
@@ -857,7 +861,7 @@ export const MoodBoardPanel: React.FC = () => {
                     </div>
 
                     <button onClick={() => openFilePicker(section.id)} className={`${btnCls} w-full`}>
-                      <Plus className="w-3.5 h-3.5" /> Add images
+                      <Plus className="w-3.5 h-3.5" /> {t('moodboard.addImages')}
                     </button>
                     <div className="mood-cards">
                     {cards.map((card) => (

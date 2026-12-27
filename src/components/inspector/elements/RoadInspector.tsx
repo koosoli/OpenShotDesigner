@@ -15,6 +15,7 @@ import type { RoadElement } from '../../../types';
 import { RubricSection } from '../shared/InspectorPrimitives';
 import { Square } from 'lucide-react';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface RoadInspectorProps {
   road: RoadElement;
@@ -22,6 +23,7 @@ interface RoadInspectorProps {
 }
 
 export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { updateElement } = useFloorPlan();
   const length = Math.round(
@@ -40,7 +42,7 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="roadinspector.street-surface-markings"
-        title="Street Surface & Markings"
+        title={t('inspector.streetSurfaceMarkings')}
         icon={<Square className="w-3.5 h-3.5 text-zinc-400" />}
         badge={
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-500/10 font-bold">
@@ -51,13 +53,13 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
         isLight={isLight}
       >
         <div className="flex items-center justify-between text-xs">
-          <span className="opacity-60">Run length:</span>
+          <span className="opacity-60">{t('inspector.runLength')}</span>
           <span className="font-mono text-accent-ink font-bold">{(length / 50).toFixed(2)}m ({length}px)</span>
         </div>
 
         <div>
           <label className="opacity-60 block mb-1">
-            Carriageway width &mdash; {((road.width || 120) / 50).toFixed(2)}m
+            {t('inspector.carriagewayWidthWidthm', { width: ((road.width || 120) / 50).toFixed(2) })}
           </label>
           <input
             type="range"
@@ -71,43 +73,43 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
         </div>
 
         <div>
-          <span id={`${fieldId}-surface-group`} className="opacity-60 block mb-1">Surface</span>
+          <span id={`${fieldId}-surface-group`} className="opacity-60 block mb-1">{t('inspector.surface')}</span>
           <div role="group" aria-labelledby={`${fieldId}-surface-group`} className="grid grid-cols-3 gap-1">
             {([
-              ['asphalt', 'Asphalt'],
-              ['concrete', 'Concrete'],
-              ['cobble', 'Cobble'],
-              ['gravel', 'Gravel'],
-              ['dirt', 'Dirt track'],
-              ['rail', 'Rail / tram'],
+              ['asphalt', 'inspector.asphalt'],
+              ['concrete', 'inspector.concrete'],
+              ['cobble', 'inspector.cobble'],
+              ['gravel', 'inspector.gravel'],
+              ['dirt', 'inspector.dirtTrack'],
+              ['rail', 'inspector.railTram'],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
                 onClick={() => updateElement(road.id, { surface: value })}
                 className={btn((road.surface ?? 'asphalt') === value)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
         </div>
 
         <div>
-          <span id={`${fieldId}-centre-marking-group`} className="opacity-60 block mb-1">Centre marking</span>
+          <span id={`${fieldId}-centre-marking-group`} className="opacity-60 block mb-1">{t('inspector.centreMarking')}</span>
           <div role="group" aria-labelledby={`${fieldId}-centre-marking-group`} className="grid grid-cols-3 gap-1">
             {([
-              ['none', 'None'],
-              ['dashed', 'Dashed'],
-              ['solid', 'Solid'],
-              ['double', 'Double'],
-              ['crosswalk', 'Crossing'],
+              ['none', 'inspector.none'],
+              ['dashed', 'inspector.dashedRoad'],
+              ['solid', 'inspector.solidRoad'],
+              ['double', 'inspector.doubleRoad'],
+              ['crosswalk', 'inspector.crossing'],
             ] as const).map(([value, label]) => (
               <button
                 key={value}
                 onClick={() => updateElement(road.id, { marking: value })}
                 className={btn((road.marking ?? 'dashed') === value)}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
           </div>
@@ -115,7 +117,7 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label htmlFor={`${fieldId}-lanes`} className="opacity-60 block mb-1">Lanes</label>
+            <label htmlFor={`${fieldId}-lanes`} className="opacity-60 block mb-1">{t('inspector.lanes')}</label>
             <input id={`${fieldId}-lanes`}
               type="number"
               min={1}
@@ -130,25 +132,25 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
             />
           </div>
           <div>
-            <span className="opacity-60 block mb-1">Pavements</span>
+            <span className="opacity-60 block mb-1">{t('inspector.pavements')}</span>
             <button
-              aria-label="Pavements"
+              aria-label={t('inspector.pavements')}
               aria-pressed={!!road.sidewalks}
               onClick={() => updateElement(road.id, { sidewalks: !road.sidewalks })}
               className={`w-full ${btn(!!road.sidewalks)}`}
             >
-              {road.sidewalks ? 'On' : 'Off'}
+              {road.sidewalks ? t('inspector.on') : t('inspector.off')}
             </button>
           </div>
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-street-name`} className="opacity-60 block mb-1">Street name</label>
+          <label htmlFor={`${fieldId}-street-name`} className="opacity-60 block mb-1">{t('inspector.streetName')}</label>
           <input id={`${fieldId}-street-name`}
             type="text"
             value={road.label ?? ''}
             onChange={(e) => updateElement(road.id, { label: e.target.value || undefined })}
-            placeholder="e.g. Riverside Promenade"
+            placeholder={t('inspector.eGRiversidePromenade')}
             className={`w-full border rounded p-1.5 text-xs ${
               'bg-field text-ink border-line-strong'
             }`}
@@ -165,11 +167,11 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
             }
             className={`w-full ${btn(!!road.isCurved)}`}
           >
-            {road.isCurved ? 'Curved run' : 'Straight run'}
+            {road.isCurved ? t('inspector.curvedRun') : t('inspector.straightRun')}
           </button>
           {road.isCurved && (
             <div>
-              <label className="opacity-60 block mb-1">Bend &mdash; {curveOffset}px</label>
+              <label className="opacity-60 block mb-1">{t('inspector.bendOffsetpx', { offset: curveOffset })}</label>
               <input
                 type="range"
                 min={-500}
@@ -182,9 +184,7 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
             </div>
           )}
           <p className="text-[10px] opacity-50 leading-relaxed">
-            Drag either endpoint to lay the run, and the amber handle to bend it &mdash; the same
-            controls as a dolly track. Widths convert at the plan scale, so a 6&nbsp;m street is
-            300px at the default 50px/m.
+            {t('inspector.dragEitherEndpointToLayTheRun')}
           </p>
         </div>
       </RubricSection>

@@ -18,6 +18,7 @@ import { resizeWallToLength, wallAxis } from '../../../domain/plan/wallDimension
 import { getWallPreviewHeightMm, isValidWallHeightMm } from '../../../domain/plan/planArchitecture';
 import { convertLength } from '../../../domain/units';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 interface WallInspectorProps {
   wall: WallElement;
@@ -25,6 +26,7 @@ interface WallInspectorProps {
 }
 
 export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const { activeSetup, updateElement, insertDoorInWall, insertWindowInWall } = useFloorPlan();
   const grid = activeSetup.gridSettings;
@@ -36,18 +38,18 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
     <div className="space-y-3 pt-1">
       <RubricSection
             persistKey="wallinspector.wall-dimensions-inserts"
-        title="Wall Dimensions & Inserts"
+        title={t('inspector.wallDimensionsInserts')}
         icon={<Square className="w-3.5 h-3.5 text-slate-400" />}
         badge={
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-500/10 font-bold">
-            {calibrated ? `${displayLength} ${grid.unit}` : 'Unknown'}
+            {calibrated ? `${displayLength} ${grid.unit}` : t('inspector.unknown')}
           </span>
         }
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-length`} className="opacity-60 block mb-1">Wall length ({grid.unit})</label>
+          <label htmlFor={`${fieldId}-length`} className="opacity-60 block mb-1">{t('inspector.wallLengthUnit', { unit: grid.unit })}</label>
           <input
             id={`${fieldId}-length`}
             key={`${wall.id}-${grid.unit}-${displayLength}`}
@@ -78,7 +80,7 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-height`} className="opacity-60 block mb-1">Wall height ({grid.unit})</label>
+          <label htmlFor={`${fieldId}-height`} className="opacity-60 block mb-1">{t('inspector.wallHeightUnit', { unit: grid.unit })}</label>
           <input
             id={`${fieldId}-height`}
             key={`${wall.id}-${grid.unit}-${displayHeight}`}
@@ -104,7 +106,7 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-thickness-px`} className="opacity-60 block mb-1">Thickness (px)</label>
+          <label htmlFor={`${fieldId}-thickness-px`} className="opacity-60 block mb-1">{t('inspector.thicknessPx')}</label>
           <input id={`${fieldId}-thickness-px`}
             type="number"
             min={4}
@@ -120,21 +122,21 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
         {/* Quick Snap Insert Door / Window Buttons */}
         <div className="pt-2 space-y-2 border-t border-slate-200/60 dark:border-slate-700/50">
           <span className="text-[10px] font-bold uppercase tracking-wider opacity-60 block">
-            Quick Wall Insertions
+            {t('inspector.quickWallInsertions')}
           </span>
           <button
             onClick={() => insertDoorInWall(wall.id)}
             className="w-full flex items-center justify-center gap-2 py-2 bg-amber-500/15 hover:bg-amber-500/25 text-amber-600 border border-amber-500/40 rounded-lg text-xs font-semibold transition-colors"
           >
             <DoorClosed className="w-4 h-4 text-warn" />
-            <span>+ Snap Door onto this Wall</span>
+            <span>{t('inspector.snapDoorOntoThisWall')}</span>
           </button>
           <button
             onClick={() => insertWindowInWall(wall.id)}
             className="w-full flex items-center justify-center gap-2 py-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-600 border border-sky-500/40 rounded-lg text-xs font-semibold transition-colors"
           >
             <AppWindow className="w-4 h-4 text-accent-ink" />
-            <span>+ Snap Window onto this Wall</span>
+            <span>{t('inspector.snapWindowOntoThisWall')}</span>
           </button>
         </div>
       </RubricSection>

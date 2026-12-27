@@ -3,9 +3,11 @@ import { Pause, Play, RotateCcw } from 'lucide-react';
 import { formatElapsed } from '../../domain/client/interviews';
 import { usePersistentUiState } from '../../utils/usePersistentUiState';
 import { iconButton } from './fields';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /** Running time of this sitting. Stored per viewer, so switching pages keeps it going. */
 export const ElapsedTimer: React.FC<{ interviewId: string }> = ({ interviewId }) => {
+  const { t } = useLanguage();
   const [timer, setTimer] = usePersistentUiState<{ since: number | null; banked: number }>(`interview_timer_${interviewId}`, { since: null, banked: 0 });
   const [now, setNow] = useState(() => Date.now());
   const running = timer.since !== null;
@@ -25,11 +27,11 @@ export const ElapsedTimer: React.FC<{ interviewId: string }> = ({ interviewId })
 
   return (
     <span className="flex items-center gap-1">
-      <span role="timer" aria-label="Elapsed interview time" className="min-w-16 text-right text-xl font-semibold tabular-nums text-ink">{formatElapsed(elapsed)}</span>
-      <button type="button" className={`${iconButton} size-11`} aria-label={running ? 'Pause timer' : 'Start timer'} onClick={toggle}>
+      <span role="timer" aria-label={t('interviews.elapsedLabel')} className="min-w-16 text-right text-xl font-semibold tabular-nums text-ink">{formatElapsed(elapsed)}</span>
+      <button type="button" className={`${iconButton} size-11`} aria-label={running ? t('interviews.pauseTimer') : t('interviews.startTimer')} onClick={toggle}>
         {running ? <Pause className="size-5" /> : <Play className="size-5" />}
       </button>
-      <button type="button" className={`${iconButton} size-11`} aria-label="Reset timer" disabled={running || elapsed === 0} onClick={() => setTimer({ since: null, banked: 0 })}>
+      <button type="button" className={`${iconButton} size-11`} aria-label={t('interviews.resetTimer')} disabled={running || elapsed === 0} onClick={() => setTimer({ since: null, banked: 0 })}>
         <RotateCcw className="size-4" />
       </button>
     </span>

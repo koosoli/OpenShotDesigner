@@ -20,6 +20,7 @@ import { RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives
 import { collectCharacterDialogue } from '../../../domain/script/logic';
 import { createId } from '../../../domain/ids';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
+import { useLanguage } from '../../../i18n/LanguageContext';
 
 /** Stable empty script, so the shared breakdown cache can hit. */
 const NO_LINES: never[] = [];
@@ -30,6 +31,7 @@ interface ActorInspectorProps {
 }
 
 export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const selectClass = inspectorSelectClass(isLight);
   const { activeSetup, project, updateElement, playback, updateSetupMeta, displaySettings, updateDisplaySettings } = useFloorPlan();
@@ -68,7 +70,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
           {/* Rubric 1: Character & Stance */}
           <RubricSection
             persistKey="actorinspector.character-stance"
-            title="Character & Stance"
+            title={t('inspector.characterStance')}
             icon={<User className="w-3.5 h-3.5 text-ok" />}
             badge={
               actor.characterName ? (
@@ -81,10 +83,10 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
             isLight={isLight}
           >
             <div>
-              <span className="opacity-60 block mb-1">Script Character</span>
+              <span className="opacity-60 block mb-1">{t('inspector.scriptCharacter')}</span>
               {scriptCharacters.length > 0 ? (
                 <select
-                  aria-label="Script Character"
+                  aria-label={t('inspector.scriptCharacter')}
                   value={actor.characterId || ''}
                   onChange={(event) => {
                     const picked = scriptCharacters.find((c) => c.id === event.target.value);
@@ -95,7 +97,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                   }}
                   className={selectClass}
                 >
-                  <option value="">Not from script / free text</option>
+                  <option value="">{t('inspector.notFromScriptFreeText')}</option>
                   {scriptCharacters.map((character) => (
                     <option key={character.id} value={character.id}>
                       {character.canonicalName}
@@ -104,17 +106,17 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                 </select>
               ) : (
                 <p className="text-[10px] opacity-50 leading-snug">
-                  No script attached - name the character freely below.
+                  {t('inspector.noScriptAttachedNameTheCharacterFreely')}
                 </p>
               )}
             </div>
 
             <div>
-              <label htmlFor={`${fieldId}-character-name-id`} className="opacity-60 block mb-1">Character Name / ID</label>
+              <label htmlFor={`${fieldId}-character-name-id`} className="opacity-60 block mb-1">{t('inspector.characterNameID')}</label>
               <input id={`${fieldId}-character-name-id`}
                 type="text"
                 value={actor.characterName || ''}
-                placeholder="e.g. SARAH (Lead Detective)"
+                placeholder={t('inspector.eGSARAHLeadDetective')}
                 onChange={(e) => updateElement(actor.id, { characterName: e.target.value })}
                 className={`w-full border rounded-lg p-2 ${
                   'bg-field text-ink border-line-strong'
@@ -124,14 +126,14 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
 
             {/* Color Marker */}
             <div>
-              <span id={`${fieldId}-avatar-color-group`} className="opacity-60 block mb-1">Avatar Color</span>
+              <span id={`${fieldId}-avatar-color-group`} className="opacity-60 block mb-1">{t('inspector.avatarColor')}</span>
               <div role="group" aria-labelledby={`${fieldId}-avatar-color-group`} className="flex gap-2">
                 {ACTOR_COLOR_PALETTE.map((c) => (
                   <button
                     key={c}
                     onClick={() => updateElement(actor.id, { color: c })}
-                    title={`Avatar color ${c}`}
-                    aria-label={`Avatar color ${c}`}
+                    title={t('inspector.avatarColorColor', { color: c })}
+                    aria-label={t('inspector.avatarColorColor', { color: c })}
                     aria-pressed={actor.color === c}
                     style={{ backgroundColor: c }}
                     className={`w-6 h-6 rounded-full border ${
@@ -152,7 +154,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                     : 'bg-surface-sunken text-ink-muted border-line-strong'
                 }`}
               >
-                Standing
+                {t('inspector.standing')}
               </button>
               <button
                 onClick={() => updateElement(actor.id, { isStanding: false })}
@@ -162,17 +164,17 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                     : 'bg-surface-sunken text-ink-muted border-line-strong'
                 }`}
               >
-                Seated / Chair
+                {t('inspector.seatedChair')}
               </button>
             </div>
 
             {/* Blocking Action & Dialogue notes */}
             <div>
-              <label htmlFor={`${fieldId}-actor-action-dialogue-notes`} className="opacity-60 block mb-1">Actor Action / Dialogue Notes</label>
+              <label htmlFor={`${fieldId}-actor-action-dialogue-notes`} className="opacity-60 block mb-1">{t('inspector.actorActionDialogueNotes')}</label>
               <textarea id={`${fieldId}-actor-action-dialogue-notes`}
                 value={actor.actionNotes || ''}
                 onChange={(e) => updateElement(actor.id, { actionNotes: e.target.value })}
-                placeholder="e.g. Enters through front door on Beat 1, confronts Sarah on Beat 2..."
+                placeholder={t('inspector.eGEntersThroughFrontDoorOn')}
                 rows={2}
                 className={`w-full border rounded-lg p-2 focus:border-emerald-500 ${
                   'bg-field text-ink border-line-strong'
@@ -183,7 +185,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
 
           <RubricSection
             persistKey="actorinspector.speech-by-beat"
-            title="Speech by Beat"
+            title={t('inspector.speechByBeat')}
             icon={<MessageCircle className="w-3.5 h-3.5 text-ok" />}
             badge={
               <button
@@ -195,16 +197,16 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                     : 'bg-surface-muted text-slate-500 border-line-strong'
                 }`}
               >
-                Bubbles {displaySettings.showSpeechBubbles ? 'on' : 'off'}
+                {displaySettings.showSpeechBubbles ? t('inspector.bubblesOn') : t('inspector.bubblesOff')}
               </button>
             }
             defaultOpen={true}
             isLight={isLight}
           >
             <p className="text-[10px] opacity-60 mb-2">
-              Dialogue follows the timeline even when the actor does not move. Empty beats stay silent.
+              {t('inspector.dialogueFollowsTheTimelineEvenWhenThe')}
               {effectiveCharacter && scriptedLines.length > 0
-                ? ` Scripted lines for ${effectiveCharacter.canonicalName} can be picked per beat.`
+                ? t('inspector.scriptedLinesForNameCanBePicked', { name: effectiveCharacter.canonicalName })
                 : ''}
             </p>
             <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
@@ -226,8 +228,8 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                         type="text"
                         value={cue?.text || ''}
                         onChange={(event) => updateActorSpeech(beat, event.target.value)}
-                        placeholder={beat === 1 ? 'What does the actor say?' : 'Silent beat'}
-                        aria-label={`${actor.name} speech at beat ${beat}`}
+                        placeholder={beat === 1 ? t('inspector.whatDoesTheActorSay') : t('inspector.silentBeat')}
+                        aria-label={t('inspector.nameSpeechAtBeatBeat', { name: actor.name, beat })}
                         className={`flex-1 min-w-0 border rounded-md px-2 py-1 text-[11px] ${
                           'bg-surface text-ink border-line-strong'
                         }`}
@@ -240,13 +242,13 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                           const pickedLine = scriptedLines.find((line) => line.lineId === event.target.value);
                           if (pickedLine) updateActorSpeech(beat, pickedLine.text);
                         }}
-                        aria-label={`Pick a scripted line for ${actor.name} at beat ${beat}`}
+                        aria-label={t('inspector.pickAScriptedLineForNameAt', { name: actor.name, beat })}
                         className={`w-full px-2 py-1 mb-1.5 mx-1 text-[10px] rounded-md border cursor-pointer ${
                           'bg-surface text-ink-muted border-line-strong'
                         }`}
                         style={{ width: 'calc(100% - 0.5rem)' }}
                       >
-                        <option value="">Pick line from script...</option>
+                        <option value="">{t('inspector.pickLineFromScript')}</option>
                         {scriptedLines.map((line, lineIndex) => (
                           <option key={line.lineId} value={line.lineId}>
                             {(line.sceneNumber ? `Sc${line.sceneNumber} ` : '') +
@@ -289,14 +291,14 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
             return (
               <RubricSection
             persistKey="actorinspector.waypoints-trajectory"
-                title="Waypoints & Trajectory"
+                title={t('inspector.waypointsTrajectory')}
                 icon={<Compass className="w-3.5 h-3.5 text-accent-ink" />}
                 defaultOpen={true}
                 isLight={isLight}
                 headerRight={
                   <button
                     type="button"
-                    title={`Add actor waypoint (Beat ${nextBeat})`}
+                    title={t('inspector.addActorWaypointBeatBeat', { beat: nextBeat })}
                     onPointerDown={(e) => {
                       e.stopPropagation();
                       handleAddActorWp();
@@ -306,7 +308,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                     }}
                     className="px-2 py-0.5 text-[10px] font-bold rounded bg-emerald-700 hover:bg-emerald-700 active:scale-95 text-white transition-all cursor-pointer select-none"
                   >
-                    + Waypoint
+                    {t('inspector.waypoint')}
                   </button>
                 }
               >
@@ -324,7 +326,7 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
                     'bg-emerald-50 dark:bg-slate-800 text-ok border-emerald-300 dark:border-slate-700 hover:bg-emerald-100 dark:hover:bg-slate-700'
                   }`}
                 >
-                  + Add Actor Waypoint (Beat {nextBeat})
+                  {t('inspector.addActorWaypointBeatBeat2', { beat: nextBeat })}
                 </button>
 
             {/* Editable waypoint list */}

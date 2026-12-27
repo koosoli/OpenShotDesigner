@@ -21,6 +21,21 @@ import { getSymbolById } from '../../../domain/assets';
 import { symbolPlacementSize } from '../../../domain/assets/symbolPlacement';
 import { symbolFixtureKind } from '../../../domain/assets/fixtureSymbols';
 import { FixtureBeamAimControls } from './FixtureBeamAimControls';
+import { useLanguage } from '../../../i18n/LanguageContext';
+import type { I18nKey } from '../../../i18n/dictionary';
+
+/** Shape type values are domain data; only their display is translated. */
+const SHAPE_TYPE_KEYS: Record<ShapeType, I18nKey> = {
+  line: 'inspector.line',
+  rectangle: 'shape.rectangle',
+  circle: 'shape.circle',
+  ellipse: 'shape.ellipse',
+  triangle: 'shape.triangle',
+  diamond: 'shape.diamond',
+  pentagon: 'shape.pentagon',
+  hexagon: 'shape.hexagon',
+  star: 'shape.star',
+};
 
 const SHAPE_TYPES: ShapeType[] = [
   'line',
@@ -40,6 +55,7 @@ interface ShapeInspectorProps {
 }
 
 export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }) => {
+  const { t } = useLanguage();
   const fieldId = useId();
   const selectClass = inspectorSelectClass(isLight);
   const { activeSetup, updateElement } = useFloorPlan();
@@ -67,23 +83,23 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
       {physicalSize && (
         <button type="button" onClick={() => updateElement(shape.id, physicalSize)}
           className="w-full rounded border border-line-strong bg-field px-3 py-2 text-xs text-ink">
-          Reset to physical size
+          {t('inspector.resetToPhysicalSize')}
         </button>
       )}
       <RubricSection
             persistKey="shapeinspector.shape-geometry-styling"
-        title="Shape Geometry & Styling"
+        title={t('inspector.shapeGeometryStyling')}
         icon={<Circle className="w-3.5 h-3.5 text-cyan-500" />}
         badge={
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/10 text-cyan-500 font-bold capitalize">
-            {shape.shapeType}
+            {t(SHAPE_TYPE_KEYS[shape.shapeType])}
           </span>
         }
         defaultOpen={true}
         isLight={isLight}
       >
         <div>
-          <label htmlFor={`${fieldId}-type`} className="opacity-60 block mb-1">Type</label>
+          <label htmlFor={`${fieldId}-type`} className="opacity-60 block mb-1">{t('inspector.type')}</label>
           <select id={`${fieldId}-type`}
             value={shape.shapeType}
             onChange={(e) => updateElement(shape.id, { shapeType: e.target.value as ShapeType })}
@@ -91,17 +107,17 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
           >
             {SHAPE_TYPES.map((value) => (
               <option key={value} value={value}>
-                {value.charAt(0).toUpperCase() + value.slice(1)}
+                {t(SHAPE_TYPE_KEYS[value])}
               </option>
             ))}
           </select>
         </div>
 
         <div className="flex items-center justify-between">
-          <span className="text-xs opacity-60">Show on floor plan</span>
+          <span className="text-xs opacity-60">{t('inspector.showOnFloorPlan')}</span>
           <button
             onClick={() => updateElement(shape.id, { visible: shape.visible === false ? true : false })}
-            title={shape.visible === false ? 'Hidden shapes stay on the canvas as a faint dashed ghost' : 'Hide this shape (it becomes a faint ghost you can click to re-show)'}
+            title={shape.visible === false ? t('inspector.hiddenShapesStayOnTheCanvasAs') : t('inspector.hideThisShapeItBecomesAFaint')}
             className={`px-3 py-1 text-[10px] font-bold rounded border ${
               shape.visible !== false
                 ? 'bg-accent text-white border-sky-500'
@@ -110,17 +126,17 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
                 : 'bg-slate-950 text-slate-500 border-slate-700'
             }`}
           >
-            {shape.visible !== false ? 'Visible' : 'Hidden'}
+            {shape.visible !== false ? t('inspector.visible') : t('inspector.hidden')}
           </button>
         </div>
 
         <div>
-          <label htmlFor={`${fieldId}-label-optional`} className="opacity-60 block mb-1">Label (optional)</label>
+          <label htmlFor={`${fieldId}-label-optional`} className="opacity-60 block mb-1">{t('inspector.labelOptional')}</label>
           <input id={`${fieldId}-label-optional`}
             type="text"
             value={shape.label || ''}
             onChange={(e) => updateElement(shape.id, { label: e.target.value })}
-            placeholder="e.g. Hot zone, carpet, shadow…"
+            placeholder={t('inspector.eGHotZoneCarpetShadow')}
             className={`w-full border rounded p-1.5 text-xs bg-field text-ink border-line-strong`}
           />
         </div>
@@ -130,7 +146,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
           <div className="space-y-3 pt-1">
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="font-semibold text-slate-300">Line Length (px)</span>
+                <span className="font-semibold text-slate-300">{t('inspector.lineLengthPx')}</span>
                 <span className="font-mono font-bold text-sky-400">{Math.round(shape.width)} px</span>
               </div>
               <input
@@ -145,7 +161,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="font-semibold text-slate-300">Line Thickness / Stroke (px)</span>
+                <span className="font-semibold text-slate-300">{t('inspector.lineThicknessStrokePx')}</span>
                 <span className="font-mono font-bold text-sky-400">{shape.strokeWidth ?? 4} px</span>
               </div>
               <input
@@ -161,7 +177,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="font-semibold text-slate-300">Line Color</span>
+                <span className="font-semibold text-slate-300">{t('inspector.lineColor')}</span>
                 <span className="font-mono font-bold uppercase text-sky-400">{strokeColor}</span>
               </div>
               <input
@@ -174,7 +190,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="font-semibold text-slate-300">Line Opacity</span>
+                <span className="font-semibold text-slate-300">{t('inspector.lineOpacity')}</span>
                 <span className="font-mono font-bold text-sky-400">{Math.round(strokeOpacity * 100)}%</span>
               </div>
               <input
@@ -194,7 +210,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-60">Width</span>
+                  <span className="opacity-60">{t('inspector.width')}</span>
                   <span className="font-mono font-bold">{Math.round(shape.width)}</span>
                 </div>
                 <input
@@ -208,7 +224,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
               </div>
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-60">Height</span>
+                  <span className="opacity-60">{t('inspector.height')}</span>
                   <span className="font-mono font-bold">{Math.round(shape.height)}</span>
                 </div>
                 <input
@@ -224,7 +240,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="opacity-60">Fill</span>
+                <span className="opacity-60">{t('inspector.fill')}</span>
                 <button
                   onClick={() => updateElement(shape.id, { filled: !filled })}
                   className={`px-2 py-0.5 rounded text-[10px] font-semibold border ${
@@ -235,7 +251,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
                       : 'bg-slate-950 text-slate-400 border-slate-700'
                   }`}
                 >
-                  {filled ? 'Filled' : 'Outline only'}
+                  {filled ? t('inspector.filled') : t('inspector.outlineOnly')}
                 </button>
               </div>
               <input
@@ -248,7 +264,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex justify-between text-xs mb-1">
-                <span className="opacity-60">Fill Opacity</span>
+                <span className="opacity-60">{t('inspector.fillOpacity')}</span>
                 <span className="font-mono font-bold">{Math.round(fillOpacity * 100)}%</span>
               </div>
               <input
@@ -264,7 +280,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
 
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="opacity-60">Outline Color</span>
+                <span className="opacity-60">{t('inspector.outlineColor')}</span>
                 <span className="font-mono font-bold uppercase">{strokeColor}</span>
               </div>
               <input
@@ -278,7 +294,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-60">Outline</span>
+                  <span className="opacity-60">{t('inspector.outline')}</span>
                   <span className="font-mono font-bold">{strokeWidth}px</span>
                 </div>
                 <input
@@ -293,7 +309,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
               </div>
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="opacity-60">Outline Opacity</span>
+                  <span className="opacity-60">{t('inspector.outlineOpacity')}</span>
                   <span className="font-mono font-bold">{Math.round(strokeOpacity * 100)}%</span>
                 </div>
                 <input
@@ -311,7 +327,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
         )}
 
         <div>
-          <span id={`${fieldId}-outline-style-group`} className="opacity-60 block mb-1">Outline Style</span>
+          <span id={`${fieldId}-outline-style-group`} className="opacity-60 block mb-1">{t('inspector.outlineStyle')}</span>
           <div role="group" aria-labelledby={`${fieldId}-outline-style-group`} className="grid grid-cols-3 gap-1">
             {(['solid', 'dashed', 'dotted'] as const).map((style) => (
               <button
@@ -319,7 +335,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
                 onClick={() => updateElement(shape.id, { dashStyle: style })}
                 className={optionBtn(dashStyle === style)}
               >
-                {style}
+                {t(({ solid: 'inspector.solid', dashed: 'inspector.dashed', dotted: 'inspector.dotted' } as const)[style])}
               </button>
             ))}
           </div>
@@ -328,7 +344,7 @@ export const ShapeInspector: React.FC<ShapeInspectorProps> = ({ shape, isLight }
         {shape.shapeType === 'rectangle' && (
           <div>
             <div className="flex justify-between text-xs mb-1">
-              <span className="opacity-60">Corner Radius</span>
+              <span className="opacity-60">{t('inspector.cornerRadius')}</span>
               <span className="font-mono font-bold">{shape.cornerRadius ?? 0}px</span>
             </div>
             <input
