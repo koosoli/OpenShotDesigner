@@ -1,5 +1,7 @@
 # Open Shot Designer
 
+English | [简体中文](README.zh-CN.md)
+
 <div align="center">
 
 <img src="logo/big.png" alt="Open Shot Designer" width="340" />
