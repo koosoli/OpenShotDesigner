@@ -3,19 +3,22 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { groupPeopleByDepartment } from '../../domain/people';
 import { useProductionNeeds } from './useProductionNeeds';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import { equipmentCategoryText } from './displayText';
 
 interface DayNeedsViewProps {
   isLight: boolean;
 }
 
 /** "23 Aug" from an ISO day; the string itself when it is not one. */
-const shortDate = (iso: string): string => {
+const shortDate = (iso: string, lang: string): string => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!match) return iso;
-  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const locale = lang === 'zh' ? 'zh-CN' : lang === 'de' ? 'de-DE' : 'en-GB';
+  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))).toLocaleDateString(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' });
 };
-
-const DAY_KIND_LABEL = { shoot: 'Shoot', rehearsal: 'Rehearsal', scout: 'Scout', event: 'Event' } as const;
 
 /**
  * Who and what has to be available on which day — one grid for people, one
@@ -23,6 +26,7 @@ const DAY_KIND_LABEL = { shoot: 'Shoot', rehearsal: 'Rehearsal', scout: 'Scout',
  * question, answered from the schedule rather than from memory.
  */
 export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight }) => {
+  const { t, lang } = useLanguage();
   const { project } = useFloorPlan();
   const { setActiveRightTab } = useWorkspaceUI();
   const { needs, shootDays } = useProductionNeeds();
@@ -54,9 +58,9 @@ export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight })
     return (
       <div className="flex-1 flex items-center justify-center p-8 text-center">
         <div className="max-w-sm space-y-2">
-          <p className="text-sm font-bold">No production days yet</p>
-          <p className={`text-xs ${mutedCls}`}>Add shooting days on the Schedule tab and drop scenes, setups or shots on them; this page then lists who and what each day needs.</p>
-          <button onClick={() => setActiveRightTab('schedule')} className="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-500 text-white text-xs font-bold">Open schedule</button>
+          <p className="text-sm font-bold">{t('budget.noProductionDays')}</p>
+          <p className={`text-xs ${mutedCls}`}>{t('budget.noProductionDaysHint')}</p>
+          <button onClick={() => setActiveRightTab('schedule')} className="px-3 py-1.5 rounded-lg bg-cyan-700 hover:bg-cyan-500 text-white text-xs font-bold">{t('overview.openSchedule')}</button>
         </div>
       </div>
     );
@@ -66,16 +70,16 @@ export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight })
     <tr>
       <th className={`${headCls} text-left px-2 py-1.5 min-w-[160px]`}>&nbsp;</th>
       {needs.map((day) => (
-        <th key={day.dayId} className={`${headCls} px-1.5 py-1.5 text-center min-w-[64px] align-top`} title={`${day.dayName} · ${DAY_KIND_LABEL[day.kind]} · scenes ${day.sceneNumbers.join(', ') || '—'}`}>
+        <th key={day.dayId} className={`${headCls} px-1.5 py-1.5 text-center min-w-[64px] align-top`} title={t('budget.dayHeaderTitle', { name: day.dayName, kind: t(`budget.dayKind.${day.kind}` as I18nKey), scenes: day.sceneNumbers.join(', ') || '—' })}>
           <div className="truncate max-w-[90px]">{day.dayName}</div>
-          <div className="font-mono font-normal normal-case">{day.date ? shortDate(day.date) : '—'}</div>
-          {day.kind !== 'shoot' && <div className="font-normal normal-case text-amber-600">{DAY_KIND_LABEL[day.kind]}</div>}
+          <div className="font-mono font-normal normal-case">{day.date ? shortDate(day.date, lang) : '—'}</div>
+          {day.kind !== 'shoot' && <div className="font-normal normal-case text-amber-600">{t(`budget.dayKind.${day.kind}` as I18nKey)}</div>}
         </th>
       ))}
     </tr>
   );
   const dot = (key: string, on: boolean, label?: string) => (
-    <td key={key} className={`px-1.5 py-1 text-center ${on ? '' : 'opacity-20'}`} aria-label={on ? 'needed' : 'not needed'}>
+    <td key={key} className={`px-1.5 py-1 text-center ${on ? '' : 'opacity-20'}`} aria-label={on ? t('budget.needed') : t('budget.notNeeded')}>
       {on ? <span className="inline-block min-w-[18px] px-1 rounded bg-emerald-500 text-white text-[10px] font-black">{label ?? '●'}</span> : '·'}
     </td>
   );
@@ -83,7 +87,7 @@ export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight })
   return (
     <div className="flex-1 overflow-auto custom-scrollbar p-4 space-y-4">
       <p className={`text-[10px] ${mutedCls}`}>
-        {shootDays} shooting day{shootDays === 1 ? '' : 's'}. Cast follows the scenes, setups and shots scheduled on each day; crew are assumed on every shooting day; gear is whatever the day's setups put on the plan, at the most any single setup needs at once.
+        {t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })}.{t('budget.dayNeedsIntro')}
       </p>
 
       {/* Per-day summary cards: the at-a-glance version. */}
@@ -92,23 +96,23 @@ export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight })
           <section key={day.dayId} className={`${cardCls} p-3 text-xs space-y-1`}>
             <div className="flex items-baseline justify-between gap-2">
               <b className="truncate">{day.dayName}</b>
-              <span className={`font-mono text-[10px] ${mutedCls}`}>{day.date ? shortDate(day.date) : 'undated'} · {DAY_KIND_LABEL[day.kind]}</span>
+              <span className={`font-mono text-[10px] ${mutedCls}`}>{day.date ? shortDate(day.date, lang) : t('budget.undated')} · {t(`budget.dayKind.${day.kind}` as I18nKey)}</span>
             </div>
-            <div><span className={mutedCls}>Scenes: </span>{day.sceneNumbers.length ? day.sceneNumbers.join(', ') : '—'}</div>
-            <div><span className={mutedCls}>Cast ({day.castPersonIds.length}): </span>{day.castPersonIds.map((id) => people.find((p) => p.id === id)?.displayName ?? '?').join(', ') || '—'}</div>
-            <div><span className={mutedCls}>Crew: </span>{day.crewPersonIds.length}</div>
-            <div><span className={mutedCls}>Gear ({day.equipment.length}): </span>{day.equipment.slice(0, 6).map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${item.label}`).join(', ')}{day.equipment.length > 6 ? ` +${day.equipment.length - 6} more` : ''}{day.equipment.length === 0 ? '—' : ''}</div>
+            <div><span className={mutedCls}>{t('budget.scenesLabel')}</span>{day.sceneNumbers.length ? day.sceneNumbers.join(', ') : '—'}</div>
+            <div><span className={mutedCls}>{t('budget.castCountLabel', { count: day.castPersonIds.length })}</span>{day.castPersonIds.map((id) => people.find((p) => p.id === id)?.displayName ?? '?').join(', ') || '—'}</div>
+            <div><span className={mutedCls}>{t('budget.crewLabel')}</span>{day.crewPersonIds.length}</div>
+            <div><span className={mutedCls}>{t('budget.gearCountLabel', { count: day.equipment.length })}</span>{day.equipment.slice(0, 6).map((item) => `${item.quantity > 1 ? `${item.quantity}× ` : ''}${catalogNameByEnglish(t, lang, item.label)}`).join(', ')}{day.equipment.length > 6 ? t('budget.plusMore', { count: day.equipment.length - 6 }) : ''}{day.equipment.length === 0 ? '—' : ''}</div>
           </section>
         ))}
       </div>
 
       <section className={cardCls}>
-        <h3 className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>People × days</h3>
+        <h3 className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t('budget.peopleByDays')}</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>{dayHeader}</thead>
             <tbody>
-              {cast.length > 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-1 text-[10px] font-black uppercase bg-warn-soft text-warn`}>Cast</td></tr>}
+              {cast.length > 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-1 text-[10px] font-black uppercase bg-warn-soft text-warn`}>{t('budget.cast')}</td></tr>}
               {cast.map((person) => (
                 <tr key={person.id} className={`border-t ${rowBorder}`}>
                   <td className="px-2 py-1 truncate"><b>{person.displayName}</b>{person.role && <span className={`ml-1 ${mutedCls}`}>{person.role}</span>}</td>
@@ -126,25 +130,25 @@ export const DayNeedsView: React.FC<DayNeedsViewProps> = ({ isLight: _isLight })
                   ))}
                 </React.Fragment>
               ))}
-              {people.length === 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-3 text-center ${mutedCls}`}>No crew or cast yet — add them on the Crew tab.</td></tr>}
+              {people.length === 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-3 text-center ${mutedCls}`}>{t('budget.noCrewOrCast')}</td></tr>}
             </tbody>
           </table>
         </div>
       </section>
 
       <section className={cardCls}>
-        <h3 className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>Equipment × days</h3>
+        <h3 className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t('budget.equipmentByDays')}</h3>
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>{dayHeader}</thead>
             <tbody>
               {gear.map((item) => (
                 <tr key={item.key} className={`border-t ${rowBorder}`}>
-                  <td className="px-2 py-1 truncate"><b>{item.label}</b><span className={`ml-1 ${mutedCls}`}>{item.category}</span></td>
+                  <td className="px-2 py-1 truncate"><b>{catalogNameByEnglish(t, lang, item.label)}</b><span className={`ml-1 ${mutedCls}`}>{equipmentCategoryText(t, lang, item.category)}</span></td>
                   {item.perDay.map((quantity, index) => dot(needs[index].dayId, quantity > 0, quantity > 1 ? `×${quantity}` : undefined))}
                 </tr>
               ))}
-              {gear.length === 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-3 text-center ${mutedCls}`}>No gear resolves to a scheduled day yet. Schedule setups or shots — a scene strip finds its setup through the scene number.</td></tr>}
+              {gear.length === 0 && <tr><td colSpan={needs.length + 1} className={`px-2 py-3 text-center ${mutedCls}`}>{t('budget.noGearScheduled')}</td></tr>}
             </tbody>
           </table>
         </div>

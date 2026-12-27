@@ -15,6 +15,8 @@ import { useDialogs } from '../dialog/DialogProvider';
 import { ActorCard } from './ActorCard';
 import { button, control, Field, heading, primaryButton } from './fields';
 import { useBibleWrites } from './useBibleWrites';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { characterNameErrorDisplay } from './displayLabels';
 
 interface Props {
   character: Character;
@@ -28,6 +30,7 @@ interface Props {
 const imageFiles = (files: FileList) => Array.from(files).filter((file) => file.type.startsWith('image/'));
 
 export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearances, speeches, words, onBack }) => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { setActiveRightTab } = useWorkspaceUI();
   const { prompt, notice } = useDialogs();
@@ -61,7 +64,7 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
       for (const file of files) stored.push((await storeImageAsset(file, { source: 'character reference' })).assetId);
       save((current) => ({ imageIds: [...new Set([...(current?.imageIds ?? []), ...stored])] }), 'references');
     } catch (error) {
-      await notice({ title: 'Image not added', message: error instanceof Error ? error.message : 'The image could not be read.' });
+      await notice({ title: t('bible.imageNotAdded'), message: error instanceof Error ? error.message : t('bible.imageUnreadable') });
     } finally {
       setBusy(false);
     }
@@ -69,16 +72,16 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
 
   const rename = async () => {
     const next = await prompt({
-      title: `Rename ${name}`,
-      message: 'Script text is not changed. Cues under the old name stay linked to this character.',
-      label: 'Character name',
+      title: t('bible.renameCharacter', { name }),
+      message: t('bible.renameMessage'),
+      label: t('bible.characterName'),
       defaultValue: name,
-      confirmLabel: 'Rename',
+      confirmLabel: t('common.rename'),
     });
     if (next === null || next.trim().toUpperCase() === name) return;
     const error = characterNameError(catalog, next, character.id);
     if (error) {
-      await notice({ title: 'Not renamed', message: error });
+      await notice({ title: t('bible.notRenamed'), message: characterNameErrorDisplay(t, error) });
       return;
     }
     runCommand(renameCharacterCommand, { catalog, characterId: character.id, name: next }, { domain: 'project' });
@@ -103,27 +106,27 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
       }}
     >
       <header className="flex flex-wrap items-center gap-3">
-        <button type="button" className={`${button} @2xl:hidden`} onClick={onBack}><ArrowLeft className="size-3.5" /> All characters</button>
+        <button type="button" className={`${button} @2xl:hidden`} onClick={onBack}><ArrowLeft className="size-3.5" /> {t('bible.allCharacters')}</button>
         <h3 className="min-w-0 flex-1 text-xl font-semibold tracking-tight text-ink wrap-anywhere">{name}</h3>
-        <button type="button" className={button} onClick={() => void rename()}><Pencil className="size-3.5" /> Rename</button>
+        <button type="button" className={button} onClick={() => void rename()}><Pencil className="size-3.5" /> {t('common.rename')}</button>
       </header>
 
       <div className="grid gap-3 @lg:grid-cols-[minmax(0,1fr)_6rem_5rem]">
         <label className="block min-w-0">
-          <span className={heading}>Actor</span>
+          <span className={heading}>{t('bible.actor')}</span>
           <select
             value={assignment?.personId ?? ''}
             onChange={(event) => runCommand(assignCastCommand, { characterId: character.id, personId: event.target.value, characters: catalog }, { domain: 'people' })}
             className={`${control} mt-1`}
           >
-            <option value="">Not cast</option>
+            <option value="">{t('bible.notCast')}</option>
             {people.map((person) => <option key={person.id} value={person.id}>{person.displayName}</option>)}
           </select>
         </label>
-        <Field label="Character age" value={profile?.age} onCommit={(age) => edit({ age }, 'age')} />
+        <Field label={t('bible.characterAge')} value={profile?.age} onCommit={(age) => edit({ age }, 'age')} />
         {assignment && (
           <Field
-            label="Cast no."
+            label={t('bible.castNumber')}
             value={String(assignment.castNumber ?? '')}
             onCommit={(value) => {
               const castNumber = Number(value);
@@ -136,35 +139,35 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
       {actor ? (
         <ActorCard key={actor.id} person={actor} />
       ) : newActor ? (
-        <form aria-label="New actor" onSubmit={castNewActor} className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface-sunken p-3">
+        <form aria-label={t('bible.newActor')} onSubmit={castNewActor} className="flex flex-wrap items-end gap-2 rounded-xl border border-line bg-surface-sunken p-3">
           <label className="min-w-0 flex-1">
-            <span className={heading}>Actor name</span>
+            <span className={heading}>{t('bible.actorName')}</span>
             <input autoFocus required value={newActor.name} onChange={(event) => setNewActor({ ...newActor, name: event.target.value })} className={`${control} mt-1`} />
           </label>
           <label className="w-24">
-            <span className={heading}>Actor age</span>
+            <span className={heading}>{t('contacts.actorAge')}</span>
             <input value={newActor.age} onChange={(event) => setNewActor({ ...newActor, age: event.target.value })} className={`${control} mt-1`} />
           </label>
-          <button type="submit" className={primaryButton}>Add and cast</button>
-          <button type="button" className={button} onClick={() => setNewActor(null)}>Cancel</button>
+          <button type="submit" className={primaryButton}>{t('bible.addAndCast')}</button>
+          <button type="button" className={button} onClick={() => setNewActor(null)}>{t('common.cancel')}</button>
         </form>
       ) : (
-        <button type="button" className={button} onClick={() => setNewActor({ name: '', age: '' })}><UserPlus className="size-3.5" /> New actor</button>
+        <button type="button" className={button} onClick={() => setNewActor({ name: '', age: '' })}><UserPlus className="size-3.5" /> {t('bible.newActor')}</button>
       )}
 
       <div className="grid gap-5 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-3">
-          <Field label="Description" rows={3} value={profile?.description} placeholder="Look, manner, wardrobe" onCommit={(description) => edit({ description }, 'description')} />
-          <Field label="Backstory" rows={4} value={profile?.backstory} placeholder="What happened before page one" onCommit={(backstory) => edit({ backstory }, 'backstory')} />
-          <Field label="Character arc" rows={3} value={profile?.arc} placeholder="How they change" onCommit={(arc) => edit({ arc }, 'arc')} />
+          <Field label={t('bible.description')} rows={3} value={profile?.description} placeholder={t('bible.descriptionPlaceholder')} onCommit={(description) => edit({ description }, 'description')} />
+          <Field label={t('bible.backstory')} rows={4} value={profile?.backstory} placeholder={t('bible.backstoryPlaceholder')} onCommit={(backstory) => edit({ backstory }, 'backstory')} />
+          <Field label={t('bible.characterArc')} rows={3} value={profile?.arc} placeholder={t('bible.arcPlaceholder')} onCommit={(arc) => edit({ arc }, 'arc')} />
         </div>
 
         <div className="min-w-0 space-y-5">
-          <section aria-label="Reference images">
-            <h4 className={heading}>Reference images</h4>
+          <section aria-label={t('bible.referenceImages')}>
+            <h4 className={heading}>{t('bible.referenceImages')}</h4>
             <div
               role="group"
-              aria-label="Drop or paste images"
+              aria-label={t('bible.dropOrPasteImages')}
               tabIndex={0}
               onDragOver={(event) => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); setDragOver(true); } }}
               onDragLeave={() => setDragOver(false)}
@@ -173,15 +176,15 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
             >
               {images.map((imageId, index) => (
                 <figure key={imageId} className="relative aspect-square overflow-hidden rounded-lg bg-surface-sunken">
-                  <ProjectImage imageRef={imageId} alt={`${name} reference ${index + 1}`} className="size-full object-cover" />
-                  <button type="button" aria-label={`Remove reference ${index + 1}`} onClick={() => edit({ imageIds: images.filter((id) => id !== imageId) }, 'references')} className="absolute right-1 top-1 rounded-md border border-line bg-surface p-1 text-ink"><X className="size-3" /></button>
+                  <ProjectImage imageRef={imageId} alt={t('bible.referenceAlt', { name, index: index + 1 })} className="size-full object-cover" />
+                  <button type="button" aria-label={t('bible.removeReference', { index: index + 1 })} onClick={() => edit({ imageIds: images.filter((id) => id !== imageId) }, 'references')} className="absolute right-1 top-1 rounded-md border border-line bg-surface p-1 text-ink"><X className="size-3" /></button>
                   {index > 0 && (
-                    <button type="button" aria-label={`Use reference ${index + 1} as portrait`} title="Use as portrait" onClick={() => edit({ imageIds: [imageId, ...images.filter((id) => id !== imageId)] }, 'portrait')} className="absolute bottom-1 right-1 rounded-md border border-line bg-surface p-1 text-ink"><Star className="size-3" /></button>
+                    <button type="button" aria-label={t('bible.useReferenceAsPortrait', { index: index + 1 })} title={t('bible.useAsPortrait')} onClick={() => edit({ imageIds: [imageId, ...images.filter((id) => id !== imageId)] }, 'portrait')} className="absolute bottom-1 right-1 rounded-md border border-line bg-surface p-1 text-ink"><Star className="size-3" /></button>
                   )}
                 </figure>
               ))}
               <button type="button" disabled={busy} onClick={() => fileInput.current?.click()} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-lg text-xs text-ink-muted hover:bg-surface-hover">
-                <ImagePlus className="size-5" /> {busy ? 'Adding…' : 'Add image'}
+                <ImagePlus className="size-5" /> {busy ? t('bible.adding') : t('bible.addImage')}
               </button>
               <input
                 ref={fileInput}
@@ -192,39 +195,39 @@ export const CharacterDetail: React.FC<Props> = ({ character, catalog, appearanc
                 onChange={(event) => { if (event.target.files) void addImages(imageFiles(event.target.files)); event.target.value = ''; }}
               />
             </div>
-            <p className="mt-1 text-[11px] text-ink-muted">Drop files here, or paste with Ctrl/⌘ V. The first image is the portrait.</p>
+            <p className="mt-1 text-[11px] text-ink-muted">{t('bible.imagesHint')}</p>
           </section>
 
-          <section aria-label="In the script">
-            <h4 className={heading}>In the script</h4>
+          <section aria-label={t('bible.inScript')}>
+            <h4 className={heading}>{t('bible.inScript')}</h4>
             <p className="mt-1 text-sm text-ink">
-              {speeches} {speeches === 1 ? 'speech' : 'speeches'} · {lineCount} {lineCount === 1 ? 'line' : 'lines'} · {words} {words === 1 ? 'word' : 'words'}
+              {t('bible.scriptStats', { speeches, speechWord: t(speeches === 1 ? 'bible.speech' : 'bible.speeches'), lines: lineCount, lineWord: t(lineCount === 1 ? 'bible.line' : 'bible.lines'), words, wordWord: t(words === 1 ? 'bible.word' : 'bible.words') })}
             </p>
             <ul className="mt-1 divide-y divide-line">
               {appearances.map((scene) => (
                 <li key={scene.sceneId} className="flex items-baseline gap-2 py-1.5 text-xs">
                   <span className="w-7 shrink-0 text-right tabular-nums text-ink-muted">{scene.sceneNumber}</span>
                   <span className="min-w-0 flex-1 font-mono text-ink wrap-anywhere">{scene.heading}</span>
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] ${scene.speaks ? 'border-accent text-accent-ink' : 'border-line-strong text-ink-muted'}`}>{scene.speaks ? 'speaks' : 'appears'}</span>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] ${scene.speaks ? 'border-accent text-accent-ink' : 'border-line-strong text-ink-muted'}`}>{scene.speaks ? t('bible.speaks') : t('bible.appears')}</span>
                 </li>
               ))}
             </ul>
-            {appearances.length === 0 && <p className="text-xs text-ink-muted">Not in any scene yet.</p>}
+            {appearances.length === 0 && <p className="text-xs text-ink-muted">{t('bible.notInAnyScene')}</p>}
           </section>
 
-          <section aria-label="On the story board">
-            <h4 className={heading}>On the story board</h4>
+          <section aria-label={t('bible.onStoryBoard')}>
+            <h4 className={heading}>{t('bible.onStoryBoard')}</h4>
             <ul className="mt-1 space-y-1">
               {beats.map((beat) => (
                 <li key={beat.id}>
                   <button type="button" onClick={() => setActiveRightTab('story')} className="w-full rounded-lg border border-line px-2.5 py-1.5 text-left text-xs text-ink hover:bg-surface-hover">
-                    <span className="font-semibold">{beat.title || 'Untitled beat'}</span>
+                    <span className="font-semibold">{beat.title || t('story.untitledBeat')}</span>
                     <span className="ml-2 text-ink-muted">{board && actOfBeat(board, beat)?.title}</span>
                   </button>
                 </li>
               ))}
             </ul>
-            {beats.length === 0 && <p className="mt-1 text-xs text-ink-muted">No story beat includes {name} yet.</p>}
+            {beats.length === 0 && <p className="mt-1 text-xs text-ink-muted">{t('bible.noBeatIncludes', { name })}</p>}
           </section>
         </div>
       </div>

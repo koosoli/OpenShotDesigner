@@ -8,11 +8,30 @@ import {
 } from '../../utils/geometry';
 import { LIGHT_FIXTURES, LIGHT_ROLES } from '../../constants/presets';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
-import { FlagFixtureIcon, flagLabel, getFlagSelectionRadius, isFlagFixture } from './FlagFixtureIcon';
+import { FlagFixtureIcon, localizedFlagLabel, getFlagSelectionRadius, isFlagFixture } from './FlagFixtureIcon';
 import { FixtureGlyph } from './FixtureGlyph';
 import { FixtureModifierGlyph } from './FixtureModifierGlyph';
 import { buildPhotometricMarkers, deriveEffectiveLightAppearance } from '../../domain/lighting';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { catalogName } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
 import { resolveBeamAim } from '../../domain/lighting/beamAim';
+
+/** Light role labels live in constants; only their display is translated here. */
+const ROLE_LABEL_KEYS: Record<string, I18nKey> = {
+  'Key Light': 'inspector.keyLight',
+  'Fill Light': 'inspector.fillLight',
+  'Negative Fill / Floppy': 'inspector.negativeFillFloppy',
+  'Kicker / Side Light': 'inspector.kickerSideLight',
+  'Backlight / Rim Light': 'inspector.backlightRimLight',
+  'Background / Set Light': 'inspector.backgroundSetLight',
+  'Hair Light': 'inspector.hairLight',
+  'Eye Light / Catchlight': 'inspector.eyeLightCatchlight',
+  'Accent / Top Light': 'inspector.accentTopLight',
+  'Practical Light': 'inspector.practicalLight',
+  'Bounce / Ambient': 'inspector.bounceAmbient',
+  'Unassigned': 'inspector.unassigned',
+};
 
 interface LightingLayerProps {
   lights: LightElement[];
@@ -40,6 +59,7 @@ const LightingLayerImpl: React.FC<LightingLayerProps> = ({
   onWaypointDragStart,
   onWaypointRotateStart,
 }) => {
+  const { t, lang } = useLanguage();
   const showLightLabel = displaySettings.showLabels && displaySettings.showLightLabels;
   const showBeams = displaySettings.showLightBeams;
 
@@ -257,11 +277,11 @@ const LightingLayerImpl: React.FC<LightingLayerProps> = ({
               const roleObj = LIGHT_ROLES.find((r) => r.value === light.lightRole);
               const hasRole = !!roleObj && roleObj.value !== 'unassigned';
               const showRole = (displaySettings.showLightRoleLabels !== false) && hasRole;
-              const roleLabel = hasRole ? roleObj.label : null;
+              const roleLabel = hasRole ? (ROLE_LABEL_KEYS[roleObj.label] ? t(ROLE_LABEL_KEYS[roleObj.label]) : roleObj.label) : null;
               const fixObj = LIGHT_FIXTURES.find((f) => f.type === light.fixtureType);
-              const fixName = fixObj?.name || 'Light';
+              const fixName = fixObj ? catalogName(t, lang, 'fixture', fixObj.type, fixObj.name) : t('canvasShot.light');
               const fullTitle = isFlag
-                ? flagLabel(light)
+                ? localizedFlagLabel(light, t)
                 : (light.name || (light.brand ? `${light.brand} ${light.fixtureModel || fixName}` : (light.fixtureModel || fixName)));
               const showName = displaySettings.showLightNameLabels !== false;
 
@@ -459,7 +479,7 @@ const LightingLayerImpl: React.FC<LightingLayerProps> = ({
                   onAddWaypoint(light.id);
                 }}
               >
-                <title>Add movement waypoint</title>
+                <title>{t('canvasShot.addMovementWaypoint')}</title>
                 <circle cx={0} cy={0} r={11} fill="#22c55e" stroke="#0f172a" strokeWidth={1.5} className="drop-shadow-md" />
                 <text x={0} y={4.5} fill="#ffffff" fontSize="14" fontWeight="bold" textAnchor="middle" className="select-none">
                   +

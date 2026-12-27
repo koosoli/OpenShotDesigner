@@ -22,6 +22,7 @@ import { useDialogs } from '../dialog/DialogProvider';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { restackElement } from '../../domain/plan/stacking';
 import type { StackMove } from '../../domain/plan/stacking';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export interface ElementContextMenuState {
   /** Viewport (client) coordinates of the pointer that opened the menu. */
@@ -49,6 +50,7 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
   const { activeSetup, selectedElementIds, selectElement, updateMultipleElements, deleteSelectedElements, duplicateSelected, copySelectedElements, pasteElements, updateSetupMeta, groupSelection, ungroupSelection, addElement } = useFloorPlan();
   const { setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const { prompt } = useDialogs();
+  const { t } = useLanguage();
 
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -171,7 +173,7 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
         <>
           <button onClick={openInInspector} className={itemClass}>
             <span className="flex items-center gap-2">
-              <Sliders className="w-3.5 h-3.5 text-accent-ink" /> Open in Inspector
+              <Sliders className="w-3.5 h-3.5 text-accent-ink" /> {t('canvasShot.openInInspector')}
             </span>
           </button>
           <button onClick={toggleLock} className={itemClass}>
@@ -181,12 +183,12 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
               ) : (
                 <Lock className="w-3.5 h-3.5 text-warn" />
               )}
-              {anyLocked ? 'Unlock' : 'Lock'}
+              {anyLocked ? t('script.unlock') : t('inspector.lock')}
             </span>
           </button>
           <button onClick={run(duplicateSelected)} className={itemClass}>
             <span className="flex items-center gap-2">
-              <Copy className="w-3.5 h-3.5" /> Duplicate
+              <Copy className="w-3.5 h-3.5" /> {t('common.duplicate')}
             </span>
           </button>
           {state.elementId && (
@@ -196,47 +198,47 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
                 setActiveRightTab('inspector');
                 setRightPanelOpen(true);
               })}
-              title="Add a callout note with a leader line to this element"
+              title={t('canvasShot.calloutNoteTitle')}
               className={itemClass}
             >
               <span className="flex items-center gap-2">
-                <MessageSquarePlus className="w-3.5 h-3.5 text-warn" /> Add Annotation
+                <MessageSquarePlus className="w-3.5 h-3.5 text-warn" /> {t('inspector.addAnnotation')}
               </span>
             </button>
           )}
           {canGroup && (
             <button onClick={run(groupSelection)} className={itemClass}>
               <span className="flex items-center gap-2">
-                <Link2 className="w-3.5 h-3.5 text-accent-ink" /> Group
+                <Link2 className="w-3.5 h-3.5 text-accent-ink" /> {t('canvasShot.groupElements')}
               </span>
             </button>
           )}
           {canUngroup && (
             <button onClick={run(ungroupSelection)} className={itemClass}>
               <span className="flex items-center gap-2">
-                <Unlink className="w-3.5 h-3.5 text-warn" /> Ungroup
+                <Unlink className="w-3.5 h-3.5 text-warn" /> {t('canvasShot.ungroupElements')}
               </span>
             </button>
           )}
           <div className={`my-1 border-t border-line`} />
           <button onClick={reorder('forward')} className={itemClass}>
             <span className="flex items-center gap-2">
-              <ChevronUp className="w-3.5 h-3.5" /> Bring Forward
+              <ChevronUp className="w-3.5 h-3.5" /> {t('canvasShot.bringForward')}
             </span>
           </button>
           <button onClick={reorder('backward')} className={itemClass}>
             <span className="flex items-center gap-2">
-              <ChevronDown className="w-3.5 h-3.5" /> Send Backward
+              <ChevronDown className="w-3.5 h-3.5" /> {t('canvasShot.sendBackward')}
             </span>
           </button>
           <button onClick={reorder('front')} className={itemClass}>
             <span className="flex items-center gap-2">
-              <ChevronsUp className="w-3.5 h-3.5" /> Bring to Front
+              <ChevronsUp className="w-3.5 h-3.5" /> {t('canvasShot.bringToFront')}
             </span>
           </button>
           <button onClick={reorder('back')} className={itemClass}>
             <span className="flex items-center gap-2">
-              <ChevronsDown className="w-3.5 h-3.5" /> Send to Back
+              <ChevronsDown className="w-3.5 h-3.5" /> {t('canvasShot.sendToBack')}
             </span>
           </button>
           <div className={`my-1 border-t border-line`} />
@@ -250,7 +252,7 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
           className={`${itemClass} disabled:opacity-40`}
         >
           <span className="flex items-center gap-2">
-            <Copy className="w-3.5 h-3.5" /> Copy
+            <Copy className="w-3.5 h-3.5" /> {t('canvasShot.copy')}
           </span>
         </button>
       )}
@@ -258,23 +260,23 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
         <button
           onClick={cut}
           disabled={anyLocked}
-          title={anyLocked ? 'Unlock before cutting' : 'Copy and delete'}
+          title={anyLocked ? t('canvasShot.unlockBeforeCutting') : t('canvasShot.copyAndDelete')}
           className={`${itemClass} disabled:opacity-40`}
         >
           <span className="flex items-center gap-2">
-            <Scissors className="w-3.5 h-3.5" /> Cut
+            <Scissors className="w-3.5 h-3.5" /> {t('canvasShot.cut')}
           </span>
         </button>
       )}
       <button onClick={run(pasteElements)} className={itemClass}>
         <span className="flex items-center gap-2">
-          <ClipboardPaste className="w-3.5 h-3.5" /> Paste
+          <ClipboardPaste className="w-3.5 h-3.5" /> {t('script.paste')}
         </span>
       </button>
       {element && (
         <button onClick={saveAsAssembly} className={itemClass}>
           <span className="flex items-center gap-2">
-            <Package className="w-3.5 h-3.5 text-ok" /> Save as Assembly
+            <Package className="w-3.5 h-3.5 text-ok" /> {t('canvasShot.saveAsAssembly')}
           </span>
         </button>
       )}
@@ -285,11 +287,11 @@ export const ElementContextMenu: React.FC<ElementContextMenuProps> = ({ state, o
           <button
             onClick={run(deleteSelectedElements)}
             disabled={anyLocked}
-            title={anyLocked ? 'Unlock before deleting' : undefined}
+            title={anyLocked ? t('canvasShot.unlockBeforeDeleting') : undefined}
             className={`${itemClass} !text-red-500 hover:!bg-red-500/10 disabled:opacity-40`}
           >
             <span className="flex items-center gap-2">
-              <Trash2 className="w-3.5 h-3.5" /> Delete
+              <Trash2 className="w-3.5 h-3.5" /> {t('common.delete')}
             </span>
           </button>
         </>

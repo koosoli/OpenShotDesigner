@@ -29,6 +29,10 @@ import { useProductionNeeds } from './useProductionNeeds';
 import { DayNeedsView } from './DayNeedsView';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import { budgetDetailText, budgetLabelText, budgetWarningText, equipmentCategoryText } from './displayText';
 
 /** The budget CSV keeps its BOM: Excel guesses wrong on the euro signs without one. */
 const downloadText = (filename: string, text: string) =>
@@ -44,6 +48,7 @@ const downloadText = (filename: string, text: string) =>
  * follow the schedule as it changes.
  */
 export const BudgetPanel: React.FC = () => {
+  const { t, lang } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -131,15 +136,15 @@ export const BudgetPanel: React.FC = () => {
   const entryRow = (entry: BudgetEntry) => (
     <tr key={entry.id} className={`border-t border-line ${entry.quantity === 0 ? 'opacity-60' : ''}`}>
       <td className="py-1.5 pr-2">
-        <div className={`font-semibold ${entry.quantity === 0 ? 'line-through' : ''}`}>{entry.label}</div>
-        {entry.quantity === 0 && <div className={`text-[10px] ${mutedCls}`}>Struck — quantity 0, not counted in the totals</div>}
-        {entry.detail && <div className={`text-[10px] ${mutedCls}`}>{entry.detail}</div>}
+        <div className={`font-semibold ${entry.quantity === 0 ? 'line-through' : ''}`}>{catalogNameByEnglish(t, lang, budgetLabelText(t, entry.label))}</div>
+        {entry.quantity === 0 && <div className={`text-[10px] ${mutedCls}`}>{t('budget.struckNote')}</div>}
+        {entry.detail && <div className={`text-[10px] ${mutedCls}`}>{budgetDetailText(t, lang, entry.detail)}</div>}
         {entry.warning && (
-          <div className="text-[10px] text-amber-600 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{entry.warning}</div>
+          <div className="text-[10px] text-amber-600 flex items-center gap-1"><AlertTriangle className="w-3 h-3" />{budgetWarningText(t, entry.warning)}</div>
         )}
       </td>
       <td className={`py-1.5 pr-2 text-right font-mono whitespace-nowrap ${mutedCls}`}>
-        {money(entry.rate)} {RATE_BASIS_LABELS[entry.basis]}
+        {money(entry.rate)} {t(`budget.rateBasis.${entry.basis}` as I18nKey)}
       </td>
       <td className="py-1.5 pr-2 text-right font-mono">{entry.basis === 'flat' ? '' : `${entry.units} d`}{entry.quantity === 1 ? '' : ` ×${entry.quantity}`}</td>
       <td className="py-1.5 pr-2 text-right font-mono">{money(entry.net)}</td>
@@ -164,10 +169,10 @@ export const BudgetPanel: React.FC = () => {
       <div key={person.id} className={`grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_auto] gap-2 items-start rounded-lg border p-2 border-line`}>
         <div className="min-w-0">
           <div className="text-xs font-semibold truncate">{person.displayName}</div>
-          <div className={`text-[10px] ${mutedCls}`}>{[person.role, person.department, person.kind === 'crew' ? undefined : person.kind].filter(Boolean).join(' · ') || '—'} · {days} day{days === 1 ? '' : 's'}</div>
+          <div className={`text-[10px] ${mutedCls}`}>{[person.role, person.department, person.kind === 'crew' ? undefined : t(`budget.personKind.${person.kind}` as I18nKey)].filter(Boolean).join(' · ') || '—'} · {t(days === 1 ? 'budget.daysCountOne' : 'budget.daysCountMany', { count: days })}</div>
           <label className={`mt-1 inline-flex items-center gap-1 text-[10px] ${mutedCls}`}>
             <input type="checkbox" checked={above} onChange={(e) => patchPerson(person.id, { aboveTheLine: e.target.checked })} className="accent-emerald-600" />
-            Above the line
+            {t('budget.category.above_the_line')}
           </label>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -176,12 +181,12 @@ export const BudgetPanel: React.FC = () => {
         <div className="text-right font-mono text-xs min-w-[110px]">
           {entry ? (
             <>
-              <div className={mutedCls}>net {money(entry.net)}</div>
+              <div className={mutedCls}>{t('budget.netAmount', { amount: money(entry.net) })}</div>
               <div className="font-bold">{money(entry.gross)}</div>
-              {entry.warning && <div className="text-[10px] text-amber-600 font-sans">{entry.warning}</div>}
+              {entry.warning && <div className="text-[10px] text-amber-600 font-sans">{budgetWarningText(t, entry.warning)}</div>}
             </>
           ) : (
-            <div className="text-[10px] text-amber-600 font-sans">No rate yet</div>
+            <div className="text-[10px] text-amber-600 font-sans">{t('budget.noRateYet')}</div>
           )}
         </div>
       </div>
@@ -211,7 +216,7 @@ export const BudgetPanel: React.FC = () => {
         id,
         category,
         label: person.displayName,
-        detail: [person.role, person.department, 'No planned rate'].filter(Boolean).join(' · '),
+        detail: [person.role, person.department, t('budget.noPlannedRate')].filter(Boolean).join(' · '),
       });
     }
     for (const item of equipment) {
@@ -221,34 +226,34 @@ export const BudgetPanel: React.FC = () => {
         id,
         category: 'equipment',
         label: item.label,
-        detail: `${item.category}${item.quantity > 1 ? ` · ×${item.quantity}` : ''} · No planned rate`,
+        detail: `${item.category}${item.quantity > 1 ? ` · ×${item.quantity}` : ''} · ${t('budget.noPlannedRate')}`,
       });
     }
     return [...lines.values()];
-  }, [equipment, people, summary.entries]);
+  }, [equipment, people, summary.entries, t]);
 
   return (
     <div className={`h-full flex flex-col ${isLight ? 'bg-[#f3f5f7] text-slate-900' : 'bg-slate-950 text-slate-100'}`}>
       <header className={`shrink-0 border-b px-4 py-2 min-h-12 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-surface border-line`}>
         <PanelTitle
           icon={<Coins />}
-          title={view === 'budget' ? 'Budget' : view === 'topsheet' ? 'Top sheet' : view === 'actuals' ? 'Actuals' : 'Day needs'}
-          subtitle={<>{shootDays} shooting day{shootDays === 1 ? '' : 's'} · {view === 'actuals' ? `${actualsLines.length} budget line${actualsLines.length === 1 ? '' : 's'}` : `${summary.entries.length} priced line${summary.entries.length === 1 ? '' : 's'}`} · total {money(summary.total)}</>}
+          title={view === 'budget' ? t('workspace.budget') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
+          subtitle={<>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>}
         />
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <ViewSwitcher
-            label="Budget view"
+            label={t('budget.viewLabel')}
             value={view}
             onChange={setView}
             items={[
-              { id: 'budget', icon: Coins, label: 'Budget' },
-              { id: 'topsheet', icon: FileSpreadsheet, label: 'Top sheet' },
-              { id: 'actuals', icon: ClipboardCheck, label: 'Actuals' },
-              { id: 'needs', icon: CalendarRange, label: 'Day needs' },
+              { id: 'budget', icon: Coins, label: t('workspace.budget') },
+              { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
+              { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
+              { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
             ]}
           />
           {view === 'budget' && (
-            <PdfExportButton onClick={() => setPrinting(true)} title="Download the budget as a PDF" />
+            <PdfExportButton onClick={() => setPrinting(true)} title={t('budget.downloadPdfTitle')} />
           )}
           {view === 'budget' && (
             <button onClick={exportCsv} className={`h-8 px-2.5 rounded-md border text-[10px] font-black flex items-center gap-1.5 bg-field border-line-strong hover:border-emerald-500`}>
@@ -287,54 +292,54 @@ export const BudgetPanel: React.FC = () => {
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
           {/* Settings: currency, the VAT that applies unless a rate says otherwise, the paid week. */}
           <section className={cardCls}>
-            <h3 className={`text-[10px] font-black uppercase tracking-wider mb-2 ${mutedCls}`}>Settings</h3>
+            <h3 className={`text-[10px] font-black uppercase tracking-wider mb-2 ${mutedCls}`}>{t('common.settings')}</h3>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               <label className="block space-y-1">
-                <span className={labelCls}>Currency</span>
+                <span className={labelCls}>{t('budget.currency')}</span>
                 <input value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value.toUpperCase().slice(0, 3) || 'EUR' })} className={`${inputCls} font-mono uppercase`} maxLength={3} />
               </label>
               <div className="block space-y-1">
-                <label htmlFor="budget-default-vat" className={`block ${labelCls}`}>Default VAT</label>
+                <label htmlFor="budget-default-vat" className={`block ${labelCls}`}>{t('budget.defaultVat')}</label>
                 <VatSelect
                   id="budget-default-vat"
                   value={budget.settings.defaultVatPercent}
                   defaultPercent={VAT_PRESETS[0].rates[0].percent}
                   onChange={(percent) => patchSettings({ defaultVatPercent: percent ?? VAT_PRESETS[0].rates[0].percent })}
                   className={inputCls}
-                  ariaLabel="Default VAT rate"
+                  ariaLabel={t('budget.defaultVatRate')}
                 />
               </div>
               <label className="block space-y-1">
-                <span className={labelCls}>Days per paid week</span>
+                <span className={labelCls}>{t('budget.daysPerPaidWeek')}</span>
                 <input type="number" min={1} max={7} value={budget.settings.weekDays} onChange={(e) => patchSettings({ weekDays: Math.max(1, Math.min(7, Math.round(Number(e.target.value)) || 5)) })} className={inputCls} />
               </label>
               <label className="block space-y-1">
-                <span className={labelCls}>Contingency %</span>
+                <span className={labelCls}>{t('budget.contingencyPercent')}</span>
                 <input type="number" min={0} step={0.5} value={budget.settings.contingencyPercent ?? ''} placeholder="0" onChange={(e) => patchSettings({ contingencyPercent: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} className={inputCls} />
               </label>
             </div>
             <p className={`mt-2 text-[10px] ${mutedCls}`}>
-              Rates are net; VAT is added per line at the rate's own percentage, or this default. Weekly rates are pro-rated by the day over the paid week — a production that pays full weeks regardless should enter a flat fee.
-              {shootDays === 0 && ' No shooting days are scheduled yet, so day and week rates price at zero until the schedule has days.'}
+              {t('budget.settingsNote')}
+              {shootDays === 0 && t('budget.noShootDaysNote')}
             </p>
           </section>
 
           {/* Totals first: the figure the reader came for. */}
           <section className={`${cardCls} budget-summary`}>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
-              {[['Net', summary.net], ['VAT', summary.vat], ['Gross', summary.gross], ['Total incl. contingency', summary.total]].map(([label, value]) => (
-                <div key={label as string}>
-                  <div className={labelCls}>{label as string}</div>
-                  <div className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere">{money(value as number)}</div>
+              {([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).map(([labelKey, value]) => (
+                <div key={labelKey}>
+                  <div className={labelCls}>{t(labelKey)}</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere">{money(value)}</div>
                 </div>
               ))}
             </div>
             <div className={`mt-2 text-[10px] ${mutedCls}`}>
-              Above the line {money(summary.aboveTheLine.gross)} · below the line {money(summary.belowTheLine.gross)} (gross)
+              {t('budget.aboveBelowGross', { above: money(summary.aboveTheLine.gross), below: money(summary.belowTheLine.gross) })}
             </div>
             {summary.vatByRate.length > 1 && (
               <div className={`mt-2 text-[10px] ${mutedCls}`}>
-                VAT by rate: {summary.vatByRate.map((bucket) => `${bucket.percent}% on ${money(bucket.net)} = ${money(bucket.vat)}`).join(' · ')}
+                {t('budget.vatByRate', { rows: summary.vatByRate.map((bucket) => t('budget.vatByRateRow', { percent: bucket.percent, net: money(bucket.net), vat: money(bucket.vat) })).join(' · ') })}
               </div>
             )}
           </section>
@@ -342,33 +347,36 @@ export const BudgetPanel: React.FC = () => {
           {/* Every crew and cast member, priced or not, with the rate right
               here: a budget that only lists the people who already have one
               reads as "no cast and crew" to anyone opening it fresh. */}
-          {[['Above the line', aboveLine, 'Producers, director, writers and principal cast. Untick to move someone below the line.'], ['Below the line — crew & cast', belowLine, 'Everyone else on the unit. Cast and crew without a rate are listed but not counted.']].map(([title, list, hint]) => (
-            <details key={title as string} className={`${cardCls} group`}>
+          {([
+            { titleKey: 'budget.category.above_the_line', list: aboveLine, hintKey: 'budget.aboveLineHint', above: true },
+            { titleKey: 'budget.belowLineTitle', list: belowLine, hintKey: 'budget.belowLineHint', above: false },
+          ] as Array<{ titleKey: I18nKey; list: Person[]; hintKey: I18nKey; above: boolean }>).map(({ titleKey, list, hintKey, above }) => (
+            <details key={titleKey} className={`${cardCls} group`}>
               <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
-                <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{title as string}</h3>
-                <div className="text-xs font-mono flex items-center gap-2"><b>{money((title === 'Above the line' ? summary.aboveTheLine : summary.categories.filter((c) => c.category === 'crew' || c.category === 'cast').reduce((acc, c) => ({ gross: acc.gross + c.gross }), { gross: 0 })).gross)}</b><span className="transition-transform group-open:rotate-90">›</span></div>
+                <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t(titleKey)}</h3>
+                <div className="text-xs font-mono flex items-center gap-2"><b>{money((above ? summary.aboveTheLine : summary.categories.filter((c) => c.category === 'crew' || c.category === 'cast').reduce((acc, c) => ({ gross: acc.gross + c.gross }), { gross: 0 })).gross)}</b><span className="transition-transform group-open:rotate-90">›</span></div>
               </summary>
-              <p className={`text-[10px] mb-2 ${mutedCls}`}>{hint as string}</p>
-              {(list as Person[]).length === 0 && <p className={`text-[10px] ${mutedCls}`}>Nobody here yet — add people on the Crew tab.</p>}
-              <div className="space-y-1.5">{(list as Person[]).map(personRow)}</div>
+              <p className={`text-[10px] mb-2 ${mutedCls}`}>{t(hintKey)}</p>
+              {list.length === 0 && <p className={`text-[10px] ${mutedCls}`}>{t('budget.nobodyHere')}</p>}
+              <div className="space-y-1.5">{list.map(personRow)}</div>
             </details>
           ))}
 
           {summary.categories.filter((category) => !['above_the_line', 'crew', 'cast'].includes(category.category)).map((category) => (
             <details key={category.category} className={`${cardCls} group`}>
               <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
-                <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{category.label}</h3>
-                <div className="text-xs font-mono flex items-center gap-2"><span className={mutedCls}>net {money(category.net)} · </span><b>{money(category.gross)}</b><span className="transition-transform group-open:rotate-90">›</span></div>
+                <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t(`budget.category.${category.category}` as I18nKey)}</h3>
+                <div className="text-xs font-mono flex items-center gap-2"><span className={mutedCls}>{t('budget.netAmount', { amount: money(category.net) })} · </span><b>{money(category.gross)}</b><span className="transition-transform group-open:rotate-90">›</span></div>
               </summary>
               <table className="w-full text-xs">
                 <thead>
                   <tr className={`text-[10px] uppercase ${mutedCls}`}>
-                    <th className="text-left font-bold py-1">Item</th>
-                    <th className="text-right font-bold py-1">Rate</th>
-                    <th className="text-right font-bold py-1">Days</th>
-                    <th className="text-right font-bold py-1">Net</th>
-                    <th className="text-right font-bold py-1">VAT</th>
-                    <th className="text-right font-bold py-1">Gross</th>
+                    <th className="text-left font-bold py-1">{t('budget.item')}</th>
+                    <th className="text-right font-bold py-1">{t('budget.rate')}</th>
+                    <th className="text-right font-bold py-1">{t('budget.days')}</th>
+                    <th className="text-right font-bold py-1">{t('budget.net')}</th>
+                    <th className="text-right font-bold py-1">{t('budget.vat')}</th>
+                    <th className="text-right font-bold py-1">{t('budget.gross')}</th>
                   </tr>
                 </thead>
                 <tbody>{category.entries.map(entryRow)}</tbody>
@@ -378,10 +386,10 @@ export const BudgetPanel: React.FC = () => {
 
           {/* Equipment rates: every item on any plan, priced or not. */}
           <section className={cardCls}>
-            <h3 className={`text-[10px] font-black uppercase tracking-wider mb-1 ${mutedCls}`}>Equipment rates</h3>
+            <h3 className={`text-[10px] font-black uppercase tracking-wider mb-1 ${mutedCls}`}>{t('budget.equipmentRates')}</h3>
             <p className={`text-[10px] mb-2 ${mutedCls}`}>
-              Gear comes from the plans; a rate here prices every day a setup using it is scheduled, at the most any single setup needs at once.
-              {equipment.length === 0 && ' No equipment is on any plan yet.'}
+              {t('budget.equipmentRatesNote')}
+              {equipment.length === 0 && t('budget.noEquipmentOnPlan')}
             </p>
             <div className="space-y-1.5">
               {equipment.map((item) => {
@@ -389,8 +397,8 @@ export const BudgetPanel: React.FC = () => {
                 return (
                   <div key={item.key} className={`grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-2 items-start rounded-lg border p-2 border-line`}>
                     <div className="min-w-0">
-                      <div className="text-xs font-semibold truncate">{item.label}</div>
-                      <div className={`text-[10px] ${mutedCls}`}>{item.category} · ×{item.quantity} · {item.days} day{item.days === 1 ? '' : 's'} on set · {item.setupNames.join(', ')}</div>
+                      <div className="text-xs font-semibold truncate">{catalogNameByEnglish(t, lang, item.label)}</div>
+                      <div className={`text-[10px] ${mutedCls}`}>{equipmentCategoryText(t, lang, item.category)} · ×{item.quantity} · {t(item.days === 1 ? 'budget.daysOnSetOne' : 'budget.daysOnSetMany', { count: item.days })} · {item.setupNames.join(', ')}</div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                       <RateCardFields
@@ -411,52 +419,52 @@ export const BudgetPanel: React.FC = () => {
           {/* Hand lines: everything with no other home. */}
           <section className={cardCls}>
             <div className="flex items-center justify-between gap-2 mb-2">
-              <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>Other costs</h3>
-              <button onClick={() => addLine()} className="h-7 px-2 rounded-md bg-emerald-700 hover:bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1"><Plus className="w-3 h-3" /> Add line</button>
+              <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t('budget.otherCosts')}</h3>
+              <button onClick={() => addLine()} className="h-7 px-2 rounded-md bg-emerald-700 hover:bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1"><Plus className="w-3 h-3" /> {t('budget.addLine')}</button>
             </div>
-            {budget.lines.length === 0 && <p className={`text-[10px] ${mutedCls}`}>Location fees, catering, travel, insurance, post — anything the crew list and the plans do not already carry.</p>}
+            {budget.lines.length === 0 && <p className={`text-[10px] ${mutedCls}`}>{t('budget.otherCostsHint')}</p>}
             <div className="space-y-2">
               {budget.lines.map((line) => (
                 <div key={line.id} className={`rounded-lg border p-2 grid grid-cols-2 sm:grid-cols-[minmax(0,1.4fr)_auto_auto_auto_auto] gap-2 items-end border-line`}>
                   <label className="block space-y-1 col-span-2 sm:col-span-1">
-                    <span className={labelCls}>Item</span>
-                    <input value={line.label} onChange={(e) => patchLine(line.id, { label: e.target.value })} placeholder="Warehouse hire, lunch, insurance…" className={inputCls} />
+                    <span className={labelCls}>{t('budget.item')}</span>
+                    <input value={line.label} onChange={(e) => patchLine(line.id, { label: e.target.value })} placeholder={t('budget.linePlaceholder')} className={inputCls} />
                   </label>
                   <label className="block space-y-1">
-                    <span className={labelCls}>Category</span>
+                    <span className={labelCls}>{t('budget.categoryLabel')}</span>
                     <select value={line.category} onChange={(e) => patchLine(line.id, { category: e.target.value as BudgetCategory })} className={`${inputCls} !w-auto`}>
-                      {BUDGET_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{category.label}</option>)}
+                      {BUDGET_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{t(`budget.category.${category.key}` as I18nKey)}</option>)}
                     </select>
                   </label>
                   <label className="block space-y-1">
-                    <span className={labelCls}>Amount ({currency})</span>
+                    <span className={labelCls}>{t('budget.amountCurrency', { currency })}</span>
                     <div className="flex gap-1">
                       <input type="number" min={0} value={line.amount} onChange={(e) => patchLine(line.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-24`} />
-                      <select value={line.basis} aria-label="Basis" onChange={(e) => patchLine(line.id, { basis: e.target.value as RateBasis })} className={`${inputCls} !w-auto`}>
-                        {(Object.keys(RATE_BASIS_LABELS) as RateBasis[]).map((key) => <option key={key} value={key}>{RATE_BASIS_LABELS[key]}</option>)}
+                      <select value={line.basis} aria-label={t('budget.basis')} onChange={(e) => patchLine(line.id, { basis: e.target.value as RateBasis })} className={`${inputCls} !w-auto`}>
+                        {(Object.keys(RATE_BASIS_LABELS) as RateBasis[]).map((key) => <option key={key} value={key}>{t(`budget.rateBasis.${key}` as I18nKey)}</option>)}
                       </select>
                     </div>
                   </label>
                   <label className="block space-y-1">
-                    <span className={labelCls}>{line.basis === 'flat' ? 'Qty' : 'Days × qty'}</span>
+                    <span className={labelCls}>{line.basis === 'flat' ? t('budget.qty') : t('budget.daysTimesQty')}</span>
                     <div className="flex gap-1">
                       {line.basis !== 'flat' && (
-                        <input type="number" min={0} value={line.units ?? ''} placeholder={String(shootDays)} aria-label="Blank = every shooting day" title="Blank = every shooting day" onChange={(e) => patchLine(line.id, { units: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} className={`${inputCls} !w-16`} />
+                        <input type="number" min={0} value={line.units ?? ''} placeholder={String(shootDays)} aria-label={t('budget.blankEveryDay')} title={t('budget.blankEveryDay')} onChange={(e) => patchLine(line.id, { units: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value)) })} className={`${inputCls} !w-16`} />
                       )}
                       {/* Zero is allowed, and means it: a line struck for this
                           version of the budget prices as nothing rather than
                           being silently put back at one. Negatives are not a
                           quantity, and a cleared field is "unspecified", which
                           the domain reads as one. */}
-                      <input type="number" min={0} value={line.quantity ?? 1} aria-label="Quantity — 0 strikes the line from the totals" title="Quantity — 0 strikes the line from the totals" onChange={(e) => patchLine(line.id, { quantity: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-14`} />
+                      <input type="number" min={0} value={line.quantity ?? 1} aria-label={t('budget.quantityStrikeTitle')} title={t('budget.quantityStrikeTitle')} onChange={(e) => patchLine(line.id, { quantity: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-14`} />
                     </div>
                   </label>
                   <div className="flex items-end gap-1">
                     <div className="block space-y-1">
-                      <label htmlFor={`vat-${line.id}`} className={`block ${labelCls}`}>VAT</label>
+                      <label htmlFor={`vat-${line.id}`} className={`block ${labelCls}`}>{t('budget.vat')}</label>
                       <VatSelect id={`vat-${line.id}`} value={line.vatPercent} defaultPercent={defaultVatPercent} onChange={(percent) => patchLine(line.id, { vatPercent: percent })} className={`${inputCls} !w-auto`} />
                     </div>
-                    <button onClick={() => removeLine(line.id)} title="Remove line" aria-label={`Remove ${line.label || 'line'}`} className="h-[30px] w-8 rounded-md text-slate-400 hover:text-rose-500 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
+                    <button onClick={() => removeLine(line.id)} title={t('budget.removeLine')} aria-label={t('budget.removeNamed', { name: line.label || t('budget.lineFallback') })} className="h-[30px] w-8 rounded-md text-slate-400 hover:text-rose-500 flex items-center justify-center"><Trash2 className="w-3.5 h-3.5" /></button>
                   </div>
                 </div>
               ))}
@@ -465,15 +473,15 @@ export const BudgetPanel: React.FC = () => {
 
           {(unpricedPeople.length > 0 || unpricedEquipment.length > 0) && (
             <section className={`rounded-xl border p-3 border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20`}>
-              <h3 className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Not yet priced</h3>
+              <h3 className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> {t('budget.notYetPriced')}</h3>
               {unpricedPeople.length > 0 && (
                 <p className="text-[11px] mt-1">
-                  {unpricedPeople.length} crew or cast without a rate: {unpricedPeople.map((item) => item.label).join(', ')}.{' '}
-                  <button onClick={() => setActiveRightTab('contacts')} className="underline font-semibold">Add rates on the Crew tab</button>.
+                  {t('budget.unpricedPeople', { count: unpricedPeople.length, names: unpricedPeople.map((item) => item.label).join(', ') })}
+                  <button onClick={() => setActiveRightTab('contacts')} className="underline font-semibold">{t('budget.addRatesOnCrewTab')}</button>
                 </p>
               )}
               {unpricedEquipment.length > 0 && (
-                <p className="text-[11px] mt-1">{unpricedEquipment.length} equipment item{unpricedEquipment.length === 1 ? '' : 's'} without a rate, listed above.</p>
+                <p className="text-[11px] mt-1">{t(unpricedEquipment.length === 1 ? 'budget.unpricedEquipmentOne' : 'budget.unpricedEquipmentMany', { count: unpricedEquipment.length })}</p>
               )}
             </section>
           )}

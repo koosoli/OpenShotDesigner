@@ -8,6 +8,7 @@ import { buildLightBlockers, buildPreviewLights, previewLightSummary } from '../
 import { aimFromDirection, directionFromScreen, lightAimTargets, projectOrthographic, type LightAimTarget } from '../../domain/plan/lightAim';
 import { buildScenePreviewMesh, litLimitNote, sceneOrbitPose, sceneFallbackViewBox } from '../../domain/plan/scenePreviewMesh';
 import { createViewfinderRenderer } from '../viewfinder/viewfinderWebGL';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 type Vec3 = [number, number, number];
 const NO_IDS: readonly string[] = [];
@@ -23,6 +24,7 @@ interface Props {
   onAimCommit?: () => void;
 }
 export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selectedIds = NO_IDS, onAimLive, onAimCommit }: Props) {
+  const { t, lang } = useLanguage();
   const { elements, layers, gridSettings } = setup;
   const [available, setAvailable] = useState(true);
   // The SVG fallback draws one node per triangle, so it takes the lightest people.
@@ -118,17 +120,28 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
     onAimCommit?.();
   };
 
+  // Domain summaries are English templates; rebuild them for display only,
+  // falling back to the original text when a template does not match.
+  const summaryMatch = /^(\d+) emitting lights? · relative brightness, not calibrated lux$/.exec(previewLightSummary(lights));
+  const lightSummary = lang === 'zh' && summaryMatch
+    ? t(lights.length === 1 ? 'canvasShot.emittingLightOne' : 'canvasShot.emittingLightsMany', { count: lights.length })
+    : previewLightSummary(lights);
+  const rawLimitNote = litLimitNote(mesh.lit, tiledSupported);
+  const limitMatch = /^ · preview limit: first (\d+) lights, up to (\d+) shadow casters$/.exec(rawLimitNote);
+  const limitNote = lang === 'zh' && limitMatch
+    ? t('canvasShot.previewLimitNote', { lights: limitMatch[1], blockers: limitMatch[2] })
+    : rawLimitNote;
   return <div className="relative size-full overflow-hidden bg-slate-950">
-    <canvas ref={canvas} width={width} height={height} role="img" aria-label="3D scene preview"
+    <canvas ref={canvas} width={width} height={height} role="img" aria-label={t('canvasShot.scene3dPreview')}
       className={`size-full object-contain ${available ? '' : 'hidden'}`} />
     {!available && fallback && <svg ref={svg} xmlns="http://www.w3.org/2000/svg" width={width} height={height}
-      role="img" aria-label="3D scene fallback" viewBox={sceneFallbackViewBox(fallback.viewBox, view, width / height)} className="size-full">
+      role="img" aria-label={t('canvasShot.scene3dFallback')} viewBox={sceneFallbackViewBox(fallback.viewBox, view, width / height)} className="size-full">
       <rect x="-10000000" y="-10000000" width="20000000" height="20000000" fill="#0f172a" />
       {fallback.faces.map(face => <g key={face.key}><polygon points={face.points} fill={face.color}
         stroke={face.seam ? face.color : undefined} strokeWidth={face.seam ? 1.5 : undefined} />
         {face.shade > 0 && <polygon points={face.points} fill="black" fillOpacity={face.shade} />}</g>)}
     </svg>}
-    {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label="Beam aim handles"
+    {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label={t('canvasShot.beamAimHandles')}
       className="pointer-events-none absolute inset-0 size-full print:hidden">
       {handles.map(handle => <g key={handle.id}>
         <line x1={handle.from[0]} y1={handle.from[1]} x2={handle.to[0]} y2={handle.to[1]}
@@ -136,14 +149,14 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
         <circle cx={handle.from[0]} cy={handle.from[1]} r={3} fill="#fbbf24" />
         <circle cx={handle.to[0]} cy={handle.to[1]} r={9} fill="#fbbf24" stroke="#0f172a" strokeWidth={2}
           className="pointer-events-auto cursor-grab touch-none" data-aim-handle={handle.id}
-          aria-label="Aim light beam"
+          aria-label={t('canvasShot.aimLightBeam')}
           onPointerDown={event => startAim(handle, event)} onPointerMove={moveAim}
           onPointerUp={endAim} onLostPointerCapture={endAim} />
       </g>)}
     </svg>}
     {view.lighting && <p className="absolute bottom-1 left-2 rounded bg-slate-950/80 px-2 text-[10px] text-slate-200 print:hidden">
-      {available ? `${previewLightSummary(lights)}${litLimitNote(mesh.lit, tiledSupported)}${handles.length > 0 ? ' · drag the amber handle to aim' : ''}`
-        : 'WebGL unavailable — lighting preview is disabled'}
+      {available ? `${lightSummary}${limitNote}${handles.length > 0 ? t('canvasShot.dragAmberHandle') : ''}`
+        : t('canvasShot.webglUnavailable')}
     </p>}
   </div>;
 }

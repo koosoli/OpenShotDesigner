@@ -3,6 +3,7 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { Eye, EyeOff, Lock, Unlock } from 'lucide-react';
 import type { PlanLayer } from '../../types';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * Compact layer stack editor (plan §6.1). Lists the active setup's layers in
@@ -14,6 +15,7 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 export const LayersPanel: React.FC = () => {
   const { activeSetup, updateSetupMeta } = useFloorPlan();
   const { theme } = useWorkspaceUI();
+  const { t } = useLanguage();
   const isLight = theme === 'light';
 
   const layers = [...(activeSetup.layers || [])].sort((a, b) => a.order - b.order);
@@ -29,7 +31,7 @@ export const LayersPanel: React.FC = () => {
   if (layers.length === 0) {
     return (
       <p className={`text-[11px] italic text-ink-subtle`}>
-        This scene has no layers yet — every element is unlayered and always visible.
+        {t('canvasShot.noLayers')}
       </p>
     );
   }
@@ -53,14 +55,14 @@ export const LayersPanel: React.FC = () => {
           <div className="flex items-center gap-1">
             <button
               onClick={() => updateLayer(layer.id, { visible: !layer.visible })}
-              title={layer.visible ? 'Hide layer' : 'Show layer'}
+              title={layer.visible ? t('canvasShot.hideLayer') : t('canvasShot.showLayer')}
               className={iconBtnClass(layer.visible)}
             >
               {layer.visible ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
             </button>
             <button
               onClick={() => updateLayer(layer.id, { locked: !layer.locked })}
-              title={layer.locked ? 'Unlock layer' : 'Lock layer'}
+              title={layer.locked ? t('canvasShot.unlockLayer') : t('canvasShot.lockLayer')}
               className={iconBtnClass(layer.locked)}
             >
               {layer.locked ? (
@@ -90,15 +92,14 @@ export const LayersPanel: React.FC = () => {
               step={5}
               value={Math.round((layer.opacity ?? 1) * 100)}
               onChange={(e) => updateLayer(layer.id, { opacity: Number(e.target.value) / 100 })}
-              aria-label="Layer opacity" title="Layer opacity"
+              aria-label={t('canvasShot.layerOpacity')} title={t('canvasShot.layerOpacity')}
               className="w-full h-1.5 accent-sky-500 cursor-pointer"
             />
           </div>
         </div>
       ))}
       <p className={`text-[10px] italic pt-1 text-ink-subtle`}>
-        Hidden layers are not rendered or exported to screen; locked layers cannot be selected or
-        dragged. Unlayered elements always show.
+        {t('canvasShot.hiddenLayersNote')}
       </p>
     </div>
   );

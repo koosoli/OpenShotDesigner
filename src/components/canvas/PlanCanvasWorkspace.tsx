@@ -13,9 +13,11 @@ import { Scene3DCanvas } from './Scene3DCanvas';
 import { SceneLightingControls } from './SceneLightingControls';
 import { useSceneView } from './useSceneView';
 import { readSceneView, updateSceneView } from '../../utils/sceneViewSession';
+import { useLanguage } from '../../i18n/LanguageContext';
 const NO_SOLIDS: ReturnType<typeof buildAssetPreview> = [];
 
 function LiveWallView({ size }: { size: number }) {
+  const { t } = useLanguage();
   const { activeSetup, project, selectedElementIds, updateElement, commitCurrentState, playback } = useFloorPlan();
   const viewKey = project.id + ':' + activeSetup.id;
   const view = useSceneView(viewKey);
@@ -103,16 +105,16 @@ function LiveWallView({ size }: { size: number }) {
   const webgl = view.lighting || !hasNativeFrame;
 
   return (
-    <section aria-label="Live 3D view"
+    <section aria-label={t('canvasShot.live3dView')}
       className={`flex min-h-0 min-w-0 shrink-0 flex-col bg-slate-950 text-slate-100 ${fullscreen ? 'fixed inset-0 z-[100]' : ''}`}
       style={fullscreen ? undefined : { flexBasis: `${size}%` }}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 text-xs">
-        <span className="font-semibold">Live 3D · {nativeFrame ? 'ConstructCAD' : 'Scene'}</span>
+        <span className="font-semibold">{nativeFrame ? t('canvasShot.live3dConstructCad') : t('canvasShot.live3dScene')}</span>
         <label className="flex items-center gap-2">
-          Rotate
+          {t('canvasShot.rotate')}
           <input type="range" min={0} max={360} value={angle} onChange={(event) => updateSceneView(viewKey, { angle: event.currentTarget.valueAsNumber })} className="w-24 accent-sky-400" />
         </label>
-        <button type="button" aria-label={fullscreen ? 'Exit fullscreen' : 'Fullscreen Live 3D'}
+        <button type="button" aria-label={fullscreen ? t('canvasShot.exitFullscreen') : t('canvasShot.fullscreenLive3d')}
           aria-pressed={fullscreen} onClick={() => setFullscreen(value => !value)}
           className="rounded p-1.5 hover:bg-slate-700">
           {fullscreen ? <Minimize className="size-4" aria-hidden="true" /> : <Maximize className="size-4" aria-hidden="true" />}
@@ -191,23 +193,24 @@ function LiveWallView({ size }: { size: number }) {
           <canvas
             ref={nativeCanvas}
             role="img"
-            aria-label="ConstructCAD live scene"
+            aria-label={t('canvasShot.constructCadLiveScene')}
             width={nativeFrame.width}
             height={nativeFrame.height}
             className="pointer-events-none h-full w-full object-contain"
             style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})` }}
           />
         ) : (
-          <p className="grid h-full place-items-center px-3 text-center text-xs text-slate-300">Draw a wall or place an asset to preview it here.</p>
+          <p className="grid h-full place-items-center px-3 text-center text-xs text-slate-300">{t('canvasShot.drawWallPreview')}</p>
         )}
       </div>
       <SceneLightingControls viewKey={viewKey} view={view} />
-      <p className="px-3 py-1.5 text-[10px] text-slate-400">Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom · Double-click to reset</p>
+      <p className="px-3 py-1.5 text-[10px] text-slate-400">{t('canvasShot.orbitHint')}</p>
     </section>
   );
 }
 
 export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boolean; onToggleFocus: () => void }) {
+  const { t } = useLanguage();
   const [showLive3D, setShowLive3D] = useState(false);
   const [panelSize, setPanelSize] = useState(40);
   const workspace = useRef<HTMLDivElement>(null);
@@ -233,20 +236,20 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
             className="flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-100 shadow-md hover:bg-slate-700 aria-pressed:border-sky-400"
           >
             <Box className="size-3.5" aria-hidden="true" />
-            Live 3D
+            {t('canvasShot.live3d')}
           </button>
           <button type="button" className="studio-focus-toggle" onClick={onToggleFocus}
-            aria-pressed={focused} aria-label="Focus floor plan"
-            title={focused ? 'Restore workspace panels' : 'Focus floor plan · hide side panels'}>
+            aria-pressed={focused} aria-label={t('canvasShot.focusFloorPlan')}
+            title={focused ? t('canvasShot.restoreWorkspacePanels') : t('canvasShot.focusFloorPlanHidePanels')}>
             {focused ? <Minimize size={16} /> : <Maximize size={16} />}
-            <span className="hidden @3xl/plan:inline">{focused ? 'Restore' : 'Focus'}</span>
+            <span className="hidden @3xl/plan:inline">{focused ? t('common.restore') : t('canvasShot.focus')}</span>
           </button>
         </div>
       </div>
       {showLive3D && <>
         {/* A movable WAI-ARIA window separator is a keyboard-operated range widget. */}
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-        <div role="separator" tabIndex={0} aria-label="Resize Live 3D panel"
+        <div role="separator" tabIndex={0} aria-label={t('canvasShot.resizeLive3dPanel')}
           aria-orientation={sideBySide ? 'vertical' : 'horizontal'}
           aria-valuemin={25} aria-valuemax={75} aria-valuenow={panelSize}
           className="h-2 shrink-0 cursor-row-resize touch-none bg-slate-700 hover:bg-sky-500 focus-visible:bg-sky-500 md:h-auto md:w-2 md:cursor-col-resize"

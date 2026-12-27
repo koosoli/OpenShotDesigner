@@ -4,6 +4,7 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { charactersPlayedBy } from '../../domain/people/castLinks';
 import { primaryButton } from './fields';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface Entry { id: string; title: string; detail: string; onOpen?: () => void }
 
@@ -30,13 +31,14 @@ const Directory: React.FC<{ entries: Entry[]; empty: string; action: string; ico
 );
 
 export const LocationsTab: React.FC = () => {
+  const { t } = useLanguage();
   const { project } = useFloorPlan();
   const { setActiveRightTab } = useWorkspaceUI();
   return (
     <Directory
       entries={(project.locations ?? []).map((location) => ({ id: location.id, title: location.name, detail: location.address ?? '' }))}
-      empty="No locations yet."
-      action="Open locations"
+      empty={t('bible.noLocationsYet')}
+      action={t('bible.openLocations')}
       icon={<MapPin className="size-4" />}
       onOpen={() => setActiveRightTab('locations')}
     />
@@ -44,6 +46,7 @@ export const LocationsTab: React.FC = () => {
 };
 
 export const PeopleTab: React.FC = () => {
+  const { t } = useLanguage();
   const { project } = useFloorPlan();
   const { setActiveRightTab, openRecord } = useWorkspaceUI();
   return (
@@ -54,13 +57,13 @@ export const PeopleTab: React.FC = () => {
         detail: [
           person.role,
           person.department,
-          person.age && `Actor age ${person.age}`,
-          ...charactersPlayedBy(project, person.id).map(({ character }) => `Plays ${character.canonicalName}`),
+          person.age && t('contacts.actorAgeValue', { age: person.age }),
+          ...charactersPlayedBy(project, person.id).map(({ character }) => t('contacts.playsCharacter', { name: character.canonicalName })),
         ].filter(Boolean).join(' · '),
         onOpen: () => openRecord({ kind: 'person', id: person.id }),
       }))}
-      empty="No people yet."
-      action="Open contacts"
+      empty={t('bible.noPeopleYet')}
+      action={t('bible.openContacts')}
       icon={<Users className="size-4" />}
       onOpen={() => setActiveRightTab('contacts')}
     />

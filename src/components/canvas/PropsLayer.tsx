@@ -3,6 +3,7 @@ import { ArrowElement, MeasurementElement, PropElement, TextElement, TrackElemen
 import { getDistance, getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../utils/geometry';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
 import { ArrowGlyph } from './ArrowGlyph';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface PropsLayerProps {
   propsList: PropElement[];
@@ -40,6 +41,7 @@ const PropsLayerImpl: React.FC<PropsLayerProps> = ({
   onWaypointDragStart,
   onWaypointRotateStart,
 }) => {
+  const { t } = useLanguage();
   const [editingTextId, setEditingTextId] = useState<string | null>(null);
   const [editTextValue, setEditTextValue] = useState<string>('');
 
@@ -151,7 +153,7 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
                 <g transform={`translate(${ctrlX}, ${ctrlY - 14}) scale(${trackLabelScale})`} opacity={trackLabelOpacity}>
                   <rect x={-45} y={-9} width={90} height={18} rx={3} fill="#0f172a" stroke="#38bdf8" strokeWidth={1} />
                   <text x={0} y={3.5} fill={displaySettings.trackLabelColor ?? '#38bdf8'} fontSize="9" fontWeight="bold" textAnchor="middle" className="select-none font-mono">
-                    CURVED TRACK
+                    {t('canvasShot.curvedTrack')}
                   </text>
                 </g>
               )}

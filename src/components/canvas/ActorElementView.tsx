@@ -4,6 +4,7 @@ import { getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../u
 import type { DisplaySettings } from '../../context/FloorPlanContext';
 import { speechCueAtBeat, wrapSpeechText } from '../../domain/plan';
 import { ACTOR_MARKER_HALF_SHOULDERS, ACTOR_MARKER_SHOULDER_RADIUS } from '../../domain/plan/actorMarker';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface ActorElementViewProps {
   actor: ActorElement;
@@ -32,6 +33,7 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
   onWaypointRotateStart,
   displaySettings,
 }) => {
+  const { t } = useLanguage();
   // Interpolate position based on waypoints whenever the timeline is scrubbed or playing
   const hasWaypoints = (actor.path || []).length > 0;
   const dynamicState =
@@ -192,7 +194,7 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
           <g transform={`rotate(${-rotation}) translate(-14, -14)`}>
             <rect x={-8} y={-5} width={16} height={10} rx={2} fill="#f59e0b" stroke="#0f172a" strokeWidth={1} />
             <text x={0} y={3} fill="#0f172a" fontSize="7" fontWeight="bold" textAnchor="middle" className="select-none font-mono">
-              SIT
+              {t('canvasShot.sit')}
             </text>
           </g>
         )}
@@ -253,7 +255,7 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
               e.stopPropagation();
             }}
           >
-            <title>Add Actor Waypoint</title>
+            <title>{t('canvasShot.addActorWaypoint')}</title>
             {/* Expanded invisible hit area */}
             <circle cx={0} cy={0} r={18} fill="transparent" />
             <circle cx={0} cy={0} r={11} fill="#10b981" stroke="#ffffff" strokeWidth={2} className="drop-shadow-md" />

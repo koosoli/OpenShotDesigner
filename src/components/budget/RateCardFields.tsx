@@ -1,6 +1,18 @@
 import React, { useId, useState } from 'react';
 import { RATE_BASIS_LABELS, VAT_PRESETS } from '../../domain/budget';
 import type { RateBasis, RateCard } from '../../domain/budget';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for the domain's VAT preset wording; unknown labels pass through. */
+const VAT_RATE_LABEL_KEYS: Record<string, I18nKey> = {
+  Standard: 'budget.vatRateLabel.standard',
+  Intermediate: 'budget.vatRateLabel.intermediate',
+  Reduced: 'budget.vatRateLabel.reduced',
+  'Super-reduced': 'budget.vatRateLabel.superReduced',
+  Accommodation: 'budget.vatRateLabel.accommodation',
+  'No VAT': 'budget.vatRateLabel.noVat',
+};
 
 interface VatSelectProps {
   /** Absent = the production default. */
@@ -23,6 +35,7 @@ const DEFAULT = '__default__';
  * changes every rate that did not pin its own.
  */
 export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onChange, className, ariaLabel, id }) => {
+  const { t } = useLanguage();
   const known = VAT_PRESETS.some((preset) => preset.rates.some((rate) => rate.percent === value));
   const [custom, setCustom] = useState(value !== undefined && !known);
   const selected = value === undefined ? DEFAULT : custom || !known ? CUSTOM : String(value);
@@ -31,7 +44,7 @@ export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onC
       <select
         id={id}
         value={selected}
-        aria-label={ariaLabel ?? 'VAT rate'}
+        aria-label={ariaLabel ?? t('budget.vatRate')}
         onChange={(event) => {
           const next = event.target.value;
           if (next === DEFAULT) {
@@ -47,17 +60,17 @@ export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onC
         }}
         className={className}
       >
-        <option value={DEFAULT}>Default ({defaultPercent}%)</option>
+        <option value={DEFAULT}>{t('budget.vatDefault', { percent: defaultPercent })}</option>
         {VAT_PRESETS.map((preset) => (
-          <optgroup key={preset.code} label={preset.country}>
+          <optgroup key={preset.code} label={t(`budget.vatCountry.${preset.code === '—' ? 'exempt' : preset.code.toLowerCase()}` as I18nKey)}>
             {preset.rates.map((rate) => (
               <option key={`${preset.code}-${rate.percent}-${rate.label}`} value={String(rate.percent)}>
-                {rate.percent}% · {rate.label}
+                {rate.percent}% · {VAT_RATE_LABEL_KEYS[rate.label] ? t(VAT_RATE_LABEL_KEYS[rate.label]) : rate.label}
               </option>
             ))}
           </optgroup>
         ))}
-        <option value={CUSTOM}>Other…</option>
+        <option value={CUSTOM}>{t('budget.otherEllipsis')}</option>
       </select>
       {selected === CUSTOM && (
         <input
@@ -66,7 +79,7 @@ export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onC
           max={100}
           step={0.1}
           value={value ?? ''}
-          aria-label="Custom VAT percentage"
+          aria-label={t('budget.customVatPercent')}
           onChange={(event) => onChange(event.target.value === '' ? 0 : Math.max(0, Number(event.target.value)))}
           className={`${className} !w-16`}
         />
@@ -97,8 +110,9 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
   defaultVatPercent,
   inputCls,
   labelCls,
-  label = 'Rate',
+  label,
 }) => {
+  const { t } = useLanguage();
   const basis: RateBasis = value?.basis ?? 'day';
   const vatId = useId();
   const patch = (updates: Partial<RateCard>, amount = value?.amount) => {
@@ -114,7 +128,7 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
   return (
     <div className="grid grid-cols-[1fr_auto] gap-2 col-span-2">
       <label className="block space-y-1">
-        <span className={labelCls}>{label} ({currency}, net)</span>
+        <span className={labelCls}>{t('budget.rateNetLabel', { label: label ?? t('budget.rate'), currency })}</span>
         <div className="flex items-center gap-1">
           <input
             type="number"
@@ -128,18 +142,18 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
           />
           <select
             value={basis}
-            aria-label="Rate basis"
+            aria-label={t('budget.rateBasisLabel')}
             onChange={(event) => patch({ basis: event.target.value as RateBasis })}
             className={`${inputCls} !w-auto`}
           >
             {(Object.keys(RATE_BASIS_LABELS) as RateBasis[]).map((key) => (
-              <option key={key} value={key}>{RATE_BASIS_LABELS[key]}</option>
+              <option key={key} value={key}>{t(`budget.rateBasis.${key}` as I18nKey)}</option>
             ))}
           </select>
         </div>
       </label>
       <div className="block space-y-1">
-        <label htmlFor={vatId} className={`block ${labelCls}`}>VAT</label>
+        <label htmlFor={vatId} className={`block ${labelCls}`}>{t('budget.vat')}</label>
         <VatSelect
           id={vatId}
           value={value?.vatPercent}

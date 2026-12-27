@@ -4,6 +4,7 @@ import { getDistance } from '../../utils/geometry';
 import { CABLE_TYPES } from '../../constants/presets';
 import { cableRunLength } from '../../domain/cable';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CableLayerProps {
   cables: CableElement[];
@@ -69,6 +70,7 @@ const CableLayerImpl: React.FC<CableLayerProps> = ({
   onWaypointDragStart,
   onAddWaypoint,
 }) => {
+  const { t } = useLanguage();
   const showCableLabel = displaySettings.showLabels && displaySettings.showCableLabels !== false;
   const labelScale = (displaySettings.labelScale ?? 1) * (displaySettings.labelCategoryScale?.cables ?? 1);
   const masterLabelOpacity = displaySettings.labelOpacity ?? 1;
@@ -179,7 +181,7 @@ const CableLayerImpl: React.FC<CableLayerProps> = ({
                       fill="#f97316"
                       className="select-none pointer-events-none"
                     >
-                      drag to route
+                      {t('canvasShot.dragToRoute')}
                     </text>
                   )}
                 </g>
@@ -238,7 +240,7 @@ const CableLayerImpl: React.FC<CableLayerProps> = ({
                   fontWeight="bold"
                   className="select-none font-mono"
                 >
-                  {cableInfo?.shortLabel || 'CABLE'} · {lengthM}m{showsReach ? ` (${reachM}m moving)` : ''}
+                  {cableInfo?.shortLabel || t('canvasShot.cableFallback')} · {lengthM}m{showsReach ? t('canvasShot.cableMoving', { reach: reachM }) : ''}
                 </text>
                 <text x={0} y={10} fill="#cbd5e1" fontSize="8.5" textAnchor="middle" className="select-none">
                   {cable.fromLabel && cable.toLabel ? `${cable.fromLabel} → ${cable.toLabel}` : ''}

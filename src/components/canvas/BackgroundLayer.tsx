@@ -1,6 +1,7 @@
 import React from 'react';
 import { BackgroundImage, IdentifiedBackgroundImage } from '../../types';
 import { useImageRefSrc } from '../../utils/assetImages';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface BackgroundLayerProps {
   backgroundImages: IdentifiedBackgroundImage[];
@@ -36,6 +37,7 @@ const DraggableReferenceImage: React.FC<ImageDragProps> = ({
   onDelete,
   onDropToCamera,
 }) => {
+  const { t } = useLanguage();
   const { x, y, width, height } = img;
   const locked = !!img.locked;
   const resolvedUrl = useImageRefSrc(img.url);
@@ -185,7 +187,7 @@ const DraggableReferenceImage: React.FC<ImageDragProps> = ({
                   onUpdate({ locked: true });
                 }}
               >
-                <title>Click to Lock image (prevent accidental moves) [L]</title>
+                <title>{t('canvasShot.lockReferenceImage')}</title>
                 <rect
                   x={0}
                   y={-9 / canvasScale}
@@ -218,7 +220,7 @@ const DraggableReferenceImage: React.FC<ImageDragProps> = ({
                   onDelete();
                 }}
               >
-                <title>Delete reference image (Del)</title>
+                <title>{t('canvasShot.deleteReferenceImage')}</title>
                 <circle cx={0} cy={0} r={9 / canvasScale} fill="#ef4444" stroke="#0f172a" strokeWidth={1.5 / canvasScale} />
                 <path
                   d={`M ${-3 / canvasScale} ${-3 / canvasScale} L ${3 / canvasScale} ${3 / canvasScale} M ${3 / canvasScale} ${-3 / canvasScale} L ${-3 / canvasScale} ${3 / canvasScale}`}
@@ -244,7 +246,7 @@ const DraggableReferenceImage: React.FC<ImageDragProps> = ({
             onUpdate({ locked: false });
           }}
         >
-          <title>Click to Unlock image (or press L)</title>
+          <title>{t('canvasShot.unlockReferenceImage')}</title>
           <rect
             x={0}
             y={-9 / canvasScale}
@@ -282,6 +284,7 @@ const BackgroundLayerImpl: React.FC<BackgroundLayerProps> = ({
   onDelete,
   onDropToCamera,
 }) => {
+  const { t } = useLanguage();
   return (
     <g className="background-reference-layer">
       {/* All reference images (earliest = deepest). Hidden ones only vanish in
@@ -302,7 +305,7 @@ const BackgroundLayerImpl: React.FC<BackgroundLayerProps> = ({
               }}
               onPointerDown={(e) => e.stopPropagation()}
             >
-              <title>Hidden reference image — click to select &amp; show it again</title>
+              <title>{t('canvasShot.hiddenReferenceImage')}</title>
               <rect
                 x={img.x}
                 y={img.y}
@@ -334,7 +337,7 @@ const BackgroundLayerImpl: React.FC<BackgroundLayerProps> = ({
                   fontWeight="bold"
                   fontFamily="sans-serif"
                 >
-                  👁 Hidden
+                  {t('canvasShot.hiddenBadge')}
                 </text>
               </g>
             </g>

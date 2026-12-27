@@ -5,6 +5,7 @@ import {
   annotationLineDasharray,
   annotationLineStyleOf,
 } from '../../domain/plan/annotations';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface AnnotationLayerProps {
   annotations: AnnotationElement[];
@@ -40,6 +41,7 @@ const AnnotationLayerImpl: React.FC<AnnotationLayerProps> = ({
   onUpdateText,
   isLight = false,
 }) => {
+  const { t } = useLanguage();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editValue, setEditValue] = useState<string>('');
 
@@ -115,7 +117,7 @@ const AnnotationLayerImpl: React.FC<AnnotationLayerProps> = ({
                   strokeDasharray={!leader ? '5 3' : '3 3'}
                   rx={8}
                 >
-                  {!leader && <title>Detached annotation — its target element is gone</title>}
+                  {!leader && <title>{t('canvasShot.detachedAnnotation')}</title>}
                 </rect>
               )}
 

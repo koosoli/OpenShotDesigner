@@ -2,6 +2,7 @@ import React from 'react';
 import type { StrokeElement, StrokePoint } from '../../types';
 import { getFreehandStrokeAppearance } from '../../domain/plan';
 import { boundsCenterOfPoints } from '../../utils/geometry';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface FreehandStrokeLayerProps {
   strokes: StrokeElement[];
@@ -28,13 +29,14 @@ const FreehandStrokeLayerImpl: React.FC<FreehandStrokeLayerProps> = ({
   liveWidth = 3,
   liveOpacity = 1,
   liveToolStyle = 'pen',
-  ariaLabel = 'Freehand annotations',
+  ariaLabel,
   onStrokePointerDown,
   selectedStrokeIds,
 }) => {
+  const { t } = useLanguage();
   const selectedSet = new Set(selectedStrokeIds ?? []);
   return (
-    <g className={onStrokePointerDown ? undefined : 'pointer-events-none'} role="group" aria-label={ariaLabel}>
+    <g className={onStrokePointerDown ? undefined : 'pointer-events-none'} role="group" aria-label={ariaLabel ?? t('canvasShot.freehandAnnotations')}>
       {strokes
         .filter((stroke) => stroke.visible !== false)
         .map((stroke) => {

@@ -6,10 +6,12 @@ import { buildConstructCadMacro } from '../../domain/plan/constructCadExport';
 import { downloadText, safeFileName } from '../../utils/download';
 import { PREVIEW_DIMENSIONS_MM } from '../../domain/plan/planArchitecture';
 import { buildWallPreview, projectWallPreview } from '../../domain/plan/wallPreview';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const INITIAL_ANGLE = 35;
 
 export function PlanPreviewButton() {
+  const { t } = useLanguage();
   const { activeSetup } = useFloorPlan();
   const { theme } = useWorkspaceUI();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -30,7 +32,7 @@ export function PlanPreviewButton() {
     <>
       <button
         type="button"
-        title="3D floor plan preview"
+        title={t('canvasShot.floorPlan3dPreview')}
         onClick={() => {
           dialogRef.current?.showModal();
           setOpen(true);
@@ -40,7 +42,7 @@ export function PlanPreviewButton() {
           : 'border-slate-700 bg-slate-800 text-sky-300 hover:bg-slate-700'}`}
       >
         <Box className="size-3.5" aria-hidden="true" />
-        CAD preview
+        {t('canvasShot.cadPreview')}
       </button>
       <dialog
         ref={dialogRef}
@@ -52,12 +54,12 @@ export function PlanPreviewButton() {
       >
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <div>
-            <h2 id={titleId} className="font-semibold">3D floor plan preview</h2>
+            <h2 id={titleId} className="font-semibold">{t('canvasShot.floorPlan3dPreview')}</h2>
             <p className="text-xs opacity-70">{activeSetup?.name}</p>
           </div>
           <button
             type="button"
-            aria-label="Close 3D floor plan preview"
+            aria-label={t('canvasShot.closeFloorPlan3dPreview')}
             onClick={() => dialogRef.current?.close()}
             className="grid size-10 place-items-center rounded-lg hover:bg-slate-500/20"
           >
@@ -68,7 +70,7 @@ export function PlanPreviewButton() {
           {preview ? (
             <svg
               role="img"
-              aria-label="Three-dimensional view of walls and openings"
+              aria-label={t('canvasShot.wallsOpenings3dView')}
               viewBox={preview.viewBox}
               className="h-full w-full min-h-0"
             >
@@ -80,13 +82,13 @@ export function PlanPreviewButton() {
               ))}
             </svg>
           ) : (
-            <p className="px-4 text-center text-sm opacity-75">Draw visible walls and set a valid plan scale to preview them here.</p>
+            <p className="px-4 text-center text-sm opacity-75">{t('canvasShot.drawWallsPreview')}</p>
           )}
         </div>
         <footer className="space-y-2 px-4 py-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex min-w-44 flex-1 items-center gap-2 text-sm">
-              Rotate
+              {t('canvasShot.rotate')}
               <input
                 type="range"
                 min={0}
@@ -104,7 +106,7 @@ export function PlanPreviewButton() {
               disabled={!preview}
               className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-slate-500/20 disabled:opacity-50"
             >
-              <RotateCcw className="size-3.5" aria-hidden="true" /> Reset
+              <RotateCcw className="size-3.5" aria-hidden="true" /> {t('equipment.reset')}
             </button>
           </div>
           {cadExport && activeSetup && (
@@ -116,15 +118,15 @@ export function PlanPreviewButton() {
                 })}
                 className="inline-flex min-h-9 items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-slate-500/20"
               >
-                <Download className="size-4" aria-hidden="true" /> Export for ConstructCAD
+                <Download className="size-4" aria-hidden="true" /> {t('canvasShot.exportConstructCad')}
               </button>
               {cadExport.skippedOpenings > 0 && (
-                <span className="text-xs opacity-75">{cadExport.skippedOpenings} openings omitted because their host was missing, ambiguous, or had insufficient clearance.</span>
+                <span className="text-xs opacity-75">{t('canvasShot.openingsOmitted', { count: cadExport.skippedOpenings })}</span>
               )}
             </div>
           )}
           <p className="text-xs opacity-75">
-            Default wall height is {wallHeight} mm. Doors are up to {doorHeight} mm tall and windows start at {windowSill} mm and extend up to {windowHead} mm above the floor.
+            {t('canvasShot.defaultDimensionsNote', { wallHeight, doorHeight, windowSill, windowHead })}
           </p>
         </footer>
       </dialog>

@@ -13,6 +13,10 @@ import { actualsByCategory, BUDGET_CATEGORIES,
   type BudgetEntry,
   type ProjectBudget,
 } from '../../domain/budget';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import { budgetDetailText, budgetLabelText } from './displayText';
 
 /**
  * Actuals — money that actually left the account, logged as it is paid.
@@ -62,6 +66,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
   categoryTotals,
   isLight,
 }) => {
+  const { t, lang } = useLanguage();
   const actuals = budget.actuals ?? [];
   const [draftLabel, setDraftLabel] = useState('');
   const [draftAmount, setDraftAmount] = useState('');
@@ -134,7 +139,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
     .reverse()
     .filter((entry) => !entry.id.startsWith('person:'));
   const attachLabel = (entryId: string | undefined): string => {
-    if (!entryId) return 'Not attached';
+    if (!entryId) return t('budget.notAttached');
     const person = personOptions.find((candidate) => `person:${candidate.id}` === entryId);
     if (person) return person.displayName;
     const found = (entries ?? []).find((entry) => entry.id === entryId);
@@ -143,25 +148,25 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
   return (
     <section className={cardCls}>
       <div className="flex items-center justify-between gap-2 mb-2">
-        <h3 className={`text-[10px] font-black uppercase tracking-wider ${labelCls}`}>Actuals</h3>
-        <span className={`text-[10px] ${labelCls}`}>What was really spent</span>
+        <h3 className={`text-[10px] font-black uppercase tracking-wider ${labelCls}`}>{t('budget.actuals')}</h3>
+        <span className={`text-[10px] ${labelCls}`}>{t('budget.actualsSubtitle')}</span>
       </div>
 
       {exactActualLines.length > 0 && (
         <div className={`mb-3 rounded-lg border overflow-hidden border-line bg-white dark:bg-slate-950/40`}>
           <div className={`px-3 py-2 border-b ${isLight ? 'border-slate-200 bg-white' : 'border-slate-700'}`}>
-            <div className="text-[11px] font-black">Set the exact actual cost</div>
+            <div className="text-[11px] font-black">{t('budget.setExactActual')}</div>
             <p className={`text-[10px] ${labelCls}`}>
-              Find the existing budget line below and type its final total. The difference updates immediately—no name or category re-entry.
+              {t('budget.setExactActualHint')}
             </p>
           </div>
           <table className="w-full text-[11px]">
             <thead>
               <tr className={labelCls}>
-                <th className="text-left px-3 py-1.5">Existing line</th>
-                <th className="text-right px-2 py-1.5">Planned</th>
-                <th className="text-right px-2 py-1.5">Exact actual</th>
-                <th className="text-right px-3 py-1.5">Difference</th>
+                <th className="text-left px-3 py-1.5">{t('budget.existingLine')}</th>
+                <th className="text-right px-2 py-1.5">{t('budget.planned')}</th>
+                <th className="text-right px-2 py-1.5">{t('budget.exactActual')}</th>
+                <th className="text-right px-3 py-1.5">{t('budget.difference')}</th>
               </tr>
             </thead>
             <tbody>
@@ -175,18 +180,18 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
                 return (
                   <tr key={estimate.id} className={`border-t border-line`}>
                     <td className="px-3 py-1.5 min-w-0">
-                      <div className="font-semibold truncate">{estimate.label}</div>
-                      <div className={`text-[10px] truncate ${labelCls}`}>{estimate.detail ?? estimate.category}</div>
+                      <div className="font-semibold truncate">{catalogNameByEnglish(t, lang, budgetLabelText(t, estimate.label))}</div>
+                      <div className={`text-[10px] truncate ${labelCls}`}>{estimate.detail ? budgetDetailText(t, lang, estimate.detail) : t(`budget.category.${estimate.category}` as I18nKey)}</div>
                     </td>
-                    <td className="px-2 py-1.5 text-right font-mono">{estimate.plannedNet === undefined ? 'Not priced' : formatMoney(estimate.plannedNet, currency)}</td>
+                    <td className="px-2 py-1.5 text-right font-mono">{estimate.plannedNet === undefined ? t('budget.notPriced') : formatMoney(estimate.plannedNet, currency)}</td>
                     <td className="px-2 py-1.5">
                       <input
                         type="number"
                         min={0}
                         step="0.01"
                         value={hasActual ? spent : ''}
-                        aria-label={`Exact actual for ${estimate.label}`}
-                        placeholder="Enter total"
+                        aria-label={t('budget.exactActualFor', { name: estimate.label })}
+                        placeholder={t('budget.enterTotal')}
                         onChange={(event) => {
                           const amount = event.target.value === '' ? undefined : Number(event.target.value);
                           const next = setEntryActual(actuals, estimate.id, amount, {
@@ -215,14 +220,13 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
 
       <details className={`rounded-lg border p-2 border-line bg-white/70 dark:bg-slate-950/30`}>
         <summary className="cursor-pointer text-[10px] font-black uppercase tracking-wider">
-          Additional receipts, unplanned costs &amp; reports
+          {t('budget.additionalReceipts')}
         </summary>
         <div className="pt-2">
 
       {actuals.length === 0 && (
         <p className={`text-[10px] mb-2 ${labelCls}`}>
-          Log spend as it happens — the wrap report compares it with the estimate above. Nothing
-          logged yet says nothing, not “on budget”.
+          {t('budget.actualsEmptyNote')}
         </p>
       )}
 
@@ -232,7 +236,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
             <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_1fr_auto] gap-1.5 items-center">
             <select
               value={entry.category}
-              aria-label={`Category for ${entry.label}`}
+              aria-label={t('budget.categoryFor', { name: entry.label })}
               onChange={(e) =>
                 patchActuals(
                   actuals.map((existing) =>
@@ -246,13 +250,13 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
             >
               {BUDGET_CATEGORIES.map((category) => (
                 <option key={category.key} value={category.key}>
-                  {category.label}
+                  {t(`budget.category.${category.key}` as I18nKey)}
                 </option>
               ))}
             </select>
             <input
               value={entry.label}
-              aria-label={`Label for actual ${entry.label}`}
+              aria-label={t('budget.labelForActual', { name: entry.label })}
               onChange={(e) =>
                 patchActuals(
                   actuals.map((existing) =>
@@ -260,7 +264,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
                   ),
                 )
               }
-              placeholder="What it was"
+              placeholder={t('budget.whatItWas')}
               className={inputCls}
             />
             <input
@@ -268,7 +272,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
               min={0}
               step="0.01"
               value={entry.amount}
-              aria-label={`Amount for ${entry.label}`}
+              aria-label={t('budget.amountFor', { name: entry.label })}
               onChange={(e) =>
                 patchActuals(
                   actuals.map((existing) =>
@@ -283,7 +287,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
             <input
               type="date"
               value={entry.date ?? ''}
-              aria-label={`Date paid for ${entry.label}`}
+              aria-label={t('budget.datePaidFor', { name: entry.label })}
               onChange={(e) =>
                 patchActuals(
                   actuals.map((existing) =>
@@ -298,8 +302,8 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
             <button
               type="button"
               onClick={() => patchActuals(actuals.filter((existing) => existing.id !== entry.id))}
-              title="Remove entry"
-              aria-label={`Remove ${entry.label}`}
+              title={t('budget.removeEntry')}
+              aria-label={t('budget.removeNamed', { name: entry.label })}
               className="p-1.5 rounded-md text-slate-400 hover:text-rose-500"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -309,7 +313,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
               turns "Alex wants more" into a number on Alex's row. */}
           <select
             value={entry.entryId ?? ''}
-            aria-label={`Attach ${entry.label} to an estimated line`}
+            aria-label={t('budget.attachToLine', { name: entry.label })}
             onChange={(e) =>
               patchActuals(
                 actuals.map((existing) =>
@@ -321,9 +325,9 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
             }
             className={`${inputCls} !w-auto max-w-full`}
           >
-            <option value="">Not attached</option>
+            <option value="">{t('budget.notAttached')}</option>
             {personOptions.length > 0 && (
-              <optgroup label="Cast & crew">
+              <optgroup label={t('budget.castAndCrew')}>
                 {personOptions.map((person) => (
                   <option key={person.id} value={`person:${person.id}`}>
                     {person.displayName}
@@ -332,10 +336,10 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
               </optgroup>
             )}
             {entryOptions.length > 0 && (
-              <optgroup label="Other estimate lines">
+              <optgroup label={t('budget.otherEstimateLines')}>
                 {entryOptions.map((estimate) => (
                   <option key={estimate.id} value={estimate.id}>
-                    {estimate.label}
+                    {catalogNameByEnglish(t, lang, budgetLabelText(t, estimate.label))}
                   </option>
                 ))}
               </optgroup>
@@ -348,21 +352,21 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
       {actuals.length > 0 && (
         <div className={`mt-2 pt-2 border-t space-y-1 border-line`}>
           <div className={`text-[10px] font-black uppercase tracking-wider ${labelCls}`}>
-            Cost report — estimate vs actual, per category
+            {t('budget.costReportTitle')}
           </div>
           <table className="w-full text-[11px]">
             <thead>
               <tr className={labelCls}>
-                <th className="text-left font-bold">Category</th>
-                <th className="text-right font-bold">Estimate</th>
-                <th className="text-right font-bold">Actual</th>
-                <th className="text-right font-bold">Diff</th>
+                <th className="text-left font-bold">{t('budget.categoryLabel')}</th>
+                <th className="text-right font-bold">{t('budget.estimate')}</th>
+                <th className="text-right font-bold">{t('budget.actual')}</th>
+                <th className="text-right font-bold">{t('budget.diff')}</th>
               </tr>
             </thead>
             <tbody>
               {categorySheet.map((row) => (
                 <tr key={row.category}>
-                  <td className="truncate">{row.label}</td>
+                  <td className="truncate">{t(`budget.category.${row.category}` as I18nKey)}</td>
                   <td className="text-right font-mono">{row.estimate === null ? '—' : formatMoney(row.estimate, currency)}</td>
                   <td className="text-right font-mono">{formatMoney(row.spent, currency)}</td>
                   <td className={`text-right font-mono font-semibold ${
@@ -376,7 +380,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
               ))}
               {estimatedNet !== undefined && (
                 <tr className={`border-t border-line font-bold`}>
-                  <td>Total</td>
+                  <td>{t('budget.total')}</td>
                   <td className="text-right font-mono">{formatMoney(estimatedNet, currency)}</td>
                   <td className="text-right font-mono">{formatMoney(total, currency)}</td>
                   {variance && (
@@ -396,7 +400,7 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
           "Alex wants more money" is a number on Alex's row, not a mood. */}
       {lineVariances.length > 0 && (
         <div className={`mt-2 pt-2 border-t space-y-0.5 border-line`}>
-          <div className={`text-[10px] font-black uppercase tracking-wider ${labelCls}`}>By line</div>
+          <div className={`text-[10px] font-black uppercase tracking-wider ${labelCls}`}>{t('budget.byLine')}</div>
           {lineVariances.map((row) => (
             <div key={row.entryId} className="flex items-center justify-between gap-3 text-[11px]">
               <span className="truncate">{attachLabel(row.entryId)}</span>
@@ -420,13 +424,13 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-1.5 mt-2">
         <select
           value={draftCategory}
-          aria-label="New entry category"
+          aria-label={t('budget.newEntryCategory')}
           onChange={(e) => setDraftCategory(e.target.value as BudgetCategory)}
           className={`${inputCls} !w-auto`}
         >
           {BUDGET_CATEGORIES.map((category) => (
             <option key={category.key} value={category.key}>
-              {category.label}
+              {t(`budget.category.${category.key}` as I18nKey)}
             </option>
           ))}
         </select>
@@ -434,8 +438,8 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
           value={draftLabel}
           onChange={(e) => setDraftLabel(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addEntry()}
-          placeholder="What was paid for…"
-          aria-label="New entry label"
+          placeholder={t('budget.whatWasPaidFor')}
+          aria-label={t('budget.newEntryLabel')}
           className={inputCls}
         />
         <input
@@ -446,16 +450,16 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
           onChange={(e) => setDraftAmount(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addEntry()}
           placeholder={`${currency}`}
-          aria-label="New entry amount"
+          aria-label={t('budget.newEntryAmount')}
           className={`${inputCls} !w-24`}
         />
         <button
           type="button"
           onClick={addEntry}
-          title="Log spend"
+          title={t('budget.logSpend')}
           className="h-[30px] px-2 rounded-md bg-emerald-700 hover:bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1"
         >
-          <Plus className="w-3 h-3" /> Log
+          <Plus className="w-3 h-3" /> {t('budget.log')}
         </button>
       </div>
 
@@ -464,13 +468,14 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
           'border-line'
         }`}>
           <span className={labelCls}>
-            Spent <span className="font-mono">{formatMoney(total, currency)}</span>
+            {t('budget.spent')} <span className="font-mono">{formatMoney(total, currency)}</span>
           </span>
           {variance && estimatedNet !== undefined && (
             <span className={variance.over > 0 ? 'text-warn' : 'text-ok'}>
-              {formatMoney(Math.abs(variance.over), currency)}{' '}
-              {variance.over > 0 ? 'over' : 'under'} the{' '}
-              {formatMoney(estimatedNet, currency)} estimate
+              {t(variance.over > 0 ? 'budget.overEstimate' : 'budget.underEstimate', {
+                amount: formatMoney(Math.abs(variance.over), currency),
+                estimate: formatMoney(estimatedNet, currency),
+              })}
             </span>
           )}
         </div>

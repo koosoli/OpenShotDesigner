@@ -37,6 +37,8 @@ import {
   WindowElement,
 } from '../../types';
 import { WallChainControls } from './WallChainControls';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 import { planUnitsPerMm } from '../../domain/plan/straightWallJoins';
 import { snapWallJunction } from '../../domain/plan/wallDimensions';
 import { snapOpeningToWall } from '../../domain/plan/editWallOpenings';
@@ -151,6 +153,7 @@ const MAX_FIT_SCALE = 1.5;
 export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = false, onToggleSplit, fitRequested = false, onFitted, fitOnSceneChange = true, pendingPress = null, onPendingPressHandled }) => {
   const { activeSetup, project, selectedElementIds, selectedShotId, highlightedElementId, activeTool, activeShapeType, activeCableType, playback, selectElement, selectElements, clearSelection, addElement, updateElement, updateShot, updateSetupMeta, updateMultipleElements, deleteSelectedElements, updateBackgroundImage, removeBackgroundImage, runCommand, backgroundImages, selectedBackgroundId, setSelectedBackgroundId, calibratingBackgroundId, cancelBackgroundCalibration, undo, redo, setTool, setCanvasOffset, setCanvasTransform, zoomIn, zoomOut, resetZoom, openViewfinder, displaySettings, updateDisplaySettings, setGridSettings, duplicateSelected, copySelectedElements, pasteElements, commitCurrentState, setCanvasViewport } = useFloorPlan();
   const { theme, setActiveRightTab, setRightPanelOpen, setViewfinderFrame } = useWorkspaceUI();
+  const { t, lang } = useLanguage();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -812,7 +815,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
       const unplaced = run.x === 0 && run.y === 0;
       return {
         id: run.id,
-        label: run.label?.trim() || `Truss ${index + 1}`,
+        label: run.label?.trim() || t('canvasShot.trussNumbered', { n: index + 1 }),
         x: unplaced ? 140 : run.x,
         y: unplaced ? 140 + index * 70 : run.y,
         rotation: run.rotation,
@@ -828,7 +831,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
           .map((item) => item.positionMm as number),
       };
     });
-  }, [project.trussElements, project.trussProfiles, project.riggingItems]);
+  }, [project.trussElements, project.trussProfiles, project.riggingItems, t]);
 
   /**
    * `record` is false while the pointer is down and true once on release, so a
@@ -839,22 +842,22 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
     (id: string, position: { x: number; y: number }, record: boolean) => {
       runCommand(
         updateTrussElementsCommand,
-        { update: (runs) => runs.map((run) => (run.id === id ? { ...run, ...position } : run)), description: 'Move truss' },
+        { update: (runs) => runs.map((run) => (run.id === id ? { ...run, ...position } : run)), description: t('canvasShot.moveTruss') },
         { domain: 'project', record },
       );
     },
-    [runCommand],
+    [runCommand, t],
   );
 
   const rotateTrussRun = useCallback(
     (id: string, rotation: number, record: boolean) => {
       runCommand(
         updateTrussElementsCommand,
-        { update: (runs) => runs.map((run) => (run.id === id ? { ...run, rotation } : run)), description: 'Rotate truss' },
+        { update: (runs) => runs.map((run) => (run.id === id ? { ...run, rotation } : run)), description: t('canvasShot.rotateTruss') },
         { domain: 'project', record },
       );
     },
-    [runCommand],
+    [runCommand, t],
   );
 
   const [selectedTrussId, setSelectedTrussId] = useState<string | null>(null);
@@ -1033,7 +1036,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         canvasPos.x >= image.x && canvasPos.x <= image.x + image.width &&
         canvasPos.y >= image.y && canvasPos.y <= image.y + image.height;
       if (!insideImage) {
-        setCalibrationError('Place both marks on the selected reference image.');
+        setCalibrationError(t('canvasShot.calibrationMarksError'));
         return;
       }
       setCalibrationError(null);
@@ -1335,6 +1338,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
     selectElement,
     selectedElementIds,
     setTool,
+    t,
     updateElement,
     wallChainFirstPoint,
     walls,
@@ -2780,7 +2784,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
   const planSummaryLabel = useMemo(() => {
     const visible = (activeSetup?.elements ?? []).filter((element) => !isElementHidden(element));
     if (visible.length === 0) {
-      return `Floor plan for ${activeSetup?.name || 'this scene'} — empty`;
+      return t('canvasShot.planSummaryEmpty', { name: activeSetup?.name || t('canvasShot.thisScene') });
     }
     const counts = new Map<string, number>();
     for (const element of visible) {
@@ -2788,16 +2792,20 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
     }
     const parts = [...counts.entries()]
       .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .map(([type, count]) => `${count} ${type}${count === 1 ? '' : 's'}`);
-    return `Floor plan for ${activeSetup?.name || 'this scene'} — ${parts.join(', ')}`;
-  }, [activeSetup?.elements, activeSetup?.name, isElementHidden]);
+      .map(([type, count]) => {
+        const typeKey = `inspector.${type}` as I18nKey;
+        const typeName = lang === 'en' ? `${type}${count === 1 ? '' : 's'}` : t(typeKey);
+        return t('canvasShot.elementCount', { count, type: typeName === typeKey ? type : typeName });
+      });
+    return t('canvasShot.planSummary', { name: activeSetup?.name || t('canvasShot.thisScene'), parts: parts.join(', ') });
+  }, [activeSetup?.elements, activeSetup?.name, isElementHidden, lang, t]);
 
   const applyBackgroundCalibration = () => {
     if (!calibratingBackgroundId || calibrationPoints.length !== 2) return;
     const image = backgroundImages.find((background) => background.id === calibratingBackgroundId);
     const realLength = Number(calibrationLength);
     if (!image || !Number.isFinite(realLength) || realLength <= 0) {
-      setCalibrationError('Enter a real length greater than zero.');
+      setCalibrationError(t('canvasShot.calibrationLengthError'));
       return;
     }
     const result = calibrateBackgroundImage(
@@ -2810,7 +2818,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
       new Date().toISOString(),
     );
     if (!result) {
-      setCalibrationError('The two marks are too close together. Mark a longer scale line.');
+      setCalibrationError(t('canvasShot.calibrationTooCloseError'));
       return;
     }
     updateBackgroundImage(
@@ -3263,7 +3271,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
                     className="cursor-grab active:cursor-grabbing"
                     onPointerDown={(e) => handleGroupWaypointDragStart(wp.id, e)}
                   >
-                    <title>{`Group keyframe — beat ${wp.beat}, ${Math.round(wp.rotation ?? 0)}deg. Drag to move the whole group.`}</title>
+                    <title>{t('canvasShot.groupKeyframeTitle', { beat: wp.beat, deg: Math.round(wp.rotation ?? 0) })}</title>
                     {/* Touch-sized invisible grab area around the dot. */}
                     <circle r={16 / canvasScale} fill="transparent" />
                     <circle
@@ -3299,7 +3307,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
             if (!pivot) return null;
             return (
               <g transform={`translate(${pivot.x}, ${pivot.y})`}>
-                <title>Rotate whole group</title>
+                <title>{t('canvasShot.rotateWholeGroup')}</title>
                 <line x1={0} y1={0} x2={26} y2={-26} stroke="#38bdf8" strokeWidth={1.5} strokeDasharray="3 3" className="pointer-events-none" />
                 {/* Pivot marker only - NOT a rotate hit target. It sits on top
                     of the group's own contents, so making it grabbable turned
@@ -3383,7 +3391,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
           />
 
           {calibratingBackgroundId && calibrationPoints.length > 0 && (
-            <g className="pointer-events-none" aria-label="Scale calibration marks">
+            <g className="pointer-events-none" aria-label={t('canvasShot.scaleCalibrationMarks')}>
               {calibrationPoints.length === 2 && (
                 <line
                   x1={calibrationPoints[0].x}
@@ -3446,7 +3454,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
 
       {calibratingBackgroundId && (
         <section
-          aria-label="Floor plan scale calibration"
+          aria-label={t('canvasShot.floorPlanScaleCalibration')}
           onPointerDown={(event) => event.stopPropagation()}
           className={`absolute top-3 left-1/2 -translate-x-1/2 z-40 w-[min(680px,calc(100%-24px))] rounded-xl border shadow-2xl backdrop-blur-md p-3 ${
             isLightMode ? 'bg-white/95 border-orange-200 text-slate-800' : 'bg-slate-900/95 border-orange-700 text-slate-100'
@@ -3454,17 +3462,17 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         >
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-[190px] flex-1">
-              <div className="text-xs font-bold text-orange-500">Calibrate floor-plan scale</div>
+              <div className="text-xs font-bold text-orange-500">{t('canvasShot.calibrateFloorPlanScale')}</div>
               <p className="text-[11px] opacity-70 mt-0.5">
                 {calibrationPoints.length === 0
-                  ? 'Click the first end of a known scale line on the image.'
+                  ? t('canvasShot.calibrationFirstEnd')
                   : calibrationPoints.length === 1
-                    ? 'Click the other end of that same scale line.'
-                    : 'Enter the real distance represented by the marked line.'}
+                    ? t('canvasShot.calibrationOtherEnd')
+                    : t('canvasShot.calibrationEnterDistance')}
               </p>
             </div>
             <label className="flex items-center gap-1.5 text-[11px] font-semibold">
-              Distance
+              {t('canvasShot.distance')}
               <input
                 type="number"
                 min="0.01"
@@ -3474,13 +3482,13 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
                 className={`w-20 rounded-md border px-2 py-1.5 ${isLightMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'}`}
               />
               <select
-                aria-label="Calibration unit"
+                aria-label={t('canvasShot.calibrationUnit')}
                 value={calibrationUnit}
                 onChange={(event) => setCalibrationUnit(event.target.value as 'm' | 'ft')}
                 className={`rounded-md border px-2 py-1.5 ${isLightMode ? 'bg-white border-slate-300' : 'bg-slate-950 border-slate-700'}`}
               >
-                <option value="m">metres</option>
-                <option value="ft">feet</option>
+                <option value="m">{t('canvasShot.metres')}</option>
+                <option value="ft">{t('canvasShot.feet')}</option>
               </select>
             </label>
             <button
@@ -3489,7 +3497,7 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
               onClick={applyBackgroundCalibration}
               className="px-3 py-1.5 rounded-md bg-orange-500 hover:bg-orange-400 disabled:opacity-35 disabled:cursor-not-allowed text-slate-950 text-[11px] font-bold"
             >
-              Apply scale
+              {t('canvasShot.applyScale')}
             </button>
             <button
               type="button"
@@ -3499,14 +3507,14 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
               }}
               className={`px-2 py-1.5 rounded-md text-[11px] font-semibold ${isLightMode ? 'hover:bg-slate-100' : 'hover:bg-slate-800'}`}
             >
-              Restart
+              {t('canvasShot.restart')}
             </button>
             <button
               type="button"
               onClick={cancelBackgroundCalibration}
               className={`px-2 py-1.5 rounded-md text-[11px] font-semibold ${isLightMode ? 'hover:bg-slate-100' : 'hover:bg-slate-800'}`}
             >
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
           {calibrationError && <p className="text-[11px] text-red-500 font-semibold mt-2">{calibrationError}</p>}
@@ -3518,8 +3526,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         <button
           id="btn-zoom-out"
           onClick={zoomOut}
-          title="Zoom Out (Mouse Wheel Down or Ctrl -)"
-          aria-label="Zoom out"
+          title={t('canvasShot.zoomOutTitle')}
+          aria-label={t('conn.zoomOut')}
           className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
         >
           <ZoomOut className="w-4 h-4" />
@@ -3528,8 +3536,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         <button
           id="btn-zoom-reset"
           onClick={resetZoom}
-          title="Reset Zoom & Pan"
-          aria-label="Reset zoom and pan"
+          title={t('canvasShot.resetZoomPanTitle')}
+          aria-label={t('canvasShot.resetZoomPan')}
           className="px-2.5 py-1 text-xs font-mono text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
         >
           {Math.round(canvasScale * 100)}%
@@ -3538,8 +3546,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         <button
           id="btn-zoom-in"
           onClick={zoomIn}
-          title="Zoom In (Mouse Wheel Up or Ctrl +)"
-          aria-label="Zoom in"
+          title={t('canvasShot.zoomInTitle')}
+          aria-label={t('conn.zoomIn')}
           className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
         >
           <ZoomIn className="w-4 h-4" />
@@ -3550,8 +3558,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         <button
           id="btn-pan-toggle"
           onClick={() => setTool(activeTool === 'pan' ? 'select' : 'pan')}
-          title="Pan Mode (Hold Spacebar or Middle Click to Drag)"
-          aria-label="Pan mode"
+          title={t('canvasShot.panModeTitle')}
+          aria-label={t('canvasShot.panMode')}
           aria-pressed={activeTool === 'pan'}
           className={`p-2 rounded-lg transition-colors ${
             activeTool === 'pan' ? 'bg-accent text-white' : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -3565,8 +3573,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
         <button
           id="btn-center-view"
           onClick={fitToContent}
-          title="Center View (Fit Floor Plan to Screen)"
-          aria-label="Centre the view on the floor plan"
+          title={t('canvasShot.centerViewTitle')}
+          aria-label={t('canvasShot.centreView')}
           className="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
         >
           <Scan className="w-4 h-4" />
@@ -3585,8 +3593,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
                 updateDisplaySettings({ showGrid: next });
                 setGridSettings({ showGrid: next });
               }}
-              title={`Toggle Viewing Grid Overlay (${isGridOn ? 'ON' : 'OFF'})`}
-              aria-label="Viewing grid overlay"
+              title={t(isGridOn ? 'canvasShot.gridOverlayTitleOn' : 'canvasShot.gridOverlayTitleOff')}
+              aria-label={t('canvasShot.viewingGridOverlay')}
               aria-pressed={isGridOn}
               className={`p-2 rounded-lg transition-colors ${
                 isGridOn
@@ -3605,8 +3613,8 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
             <button
               id="btn-split-view"
               onClick={onToggleSplit}
-              title={splitOpen ? 'Close split screen' : 'Split screen: show another scene beside this one (drag objects between them)'}
-              aria-label="Split screen"
+              title={splitOpen ? t('canvasShot.closeSplitScreen') : t('canvasShot.splitScreenTitle')}
+              aria-label={t('canvasShot.splitScreen')}
               aria-pressed={splitOpen}
               className={`p-2 rounded-lg transition-colors ${
                 splitOpen ? 'bg-accent text-white shadow-sm' : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -3635,19 +3643,19 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
       {connectedCableStart && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-sky-950/95 border border-sky-500 text-sky-100 text-xs px-4 py-2 rounded-xl shadow-2xl backdrop-blur-md flex items-center gap-3 z-30">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
-          <span>Click to add cable corner • Double-click / Enter / Esc to finish</span>
+          <span>{t('canvasShot.cableCornerHint')}</span>
           <button
             onClick={finishConnectedCable}
             className="flex items-center gap-1 px-2.5 py-1 bg-emerald-700 hover:bg-emerald-500 text-white font-semibold rounded-lg shadow-sm"
           >
             <Check className="w-3.5 h-3.5" />
-            <span>Finish (Enter)</span>
+            <span>{t('canvasShot.finishEnter')}</span>
           </button>
           <button
             onClick={finishConnectedCable}
             className="p-1 hover:bg-sky-900 rounded text-slate-400 hover:text-white"
-            title="Cancel"
-            aria-label="Finish the cable run"
+            title={t('common.cancel')}
+            aria-label={t('canvasShot.finishCableRun')}
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -3660,19 +3668,19 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
           <span className="w-2 h-2 rounded-full bg-sky-400 animate-ping" />
           <span>
             {activeTool === 'door' || activeTool === 'window' ? (
-              <>Click a <strong>wall</strong> to place the {activeTool}. Alt-click for free placement.</>
+              t('canvasShot.placeOpeningHint', { tool: t(`inspector.${activeTool}` as I18nKey) })
             ) : activeTool === 'wall' ? (
-              <>Click the <strong>start point</strong>, then click the next corner</>
+              t('canvasShot.wallStartHint')
             ) : activeTool === 'measure' ? (
-              <><strong>Click and drag</strong> between two points to measure distance (Esc to cancel)</>
+              t('canvasShot.measureHint')
             ) : activeTool === 'arrow' ? (
-              <><strong>Click and drag</strong> to draw an arrow (Esc to cancel)</>
+              t('canvasShot.arrowHint')
             ) : activeTool === 'cable' ? (
-              <>Click &amp; drag to start a cable run, then <strong>click to add corners</strong> (double-click / Enter to finish)</>
+              t('canvasShot.cableHint')
             ) : activeTool === 'stroke' ? (
-              <><strong>Draw</strong> freehand annotations with mouse or stylus • two fingers still pinch/zoom (Esc to cancel)</>
+              t('canvasShot.strokeHint')
             ) : (
-              <>Click on canvas to place <strong>{activeTool.toUpperCase()}</strong> (Press Esc to cancel)</>
+              t('canvasShot.placeToolHint', { tool: t(`canvasShot.tool.${activeTool}` as I18nKey) })
             )}
           </span>
         </div>

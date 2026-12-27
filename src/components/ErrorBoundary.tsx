@@ -1,5 +1,6 @@
 import React, { ErrorInfo, ReactNode } from 'react';
 import { AlertTriangle, RefreshCw, Trash2 } from 'lucide-react';
+import { detectLanguage, translate } from '../i18n/dictionary';
 
 interface Props {
   children: ReactNode;
@@ -57,6 +58,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
   };
 
   public render() {
+    const t = (key: Parameters<typeof translate>[1]) => translate(detectLanguage(), key);
     if (this.state.hasError) {
       return (
         <div className="min-h-screen w-full bg-slate-950 text-slate-100 flex items-center justify-center p-6 select-text">
@@ -66,8 +68,8 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 <AlertTriangle className="w-6 h-6 text-red-400" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-slate-100">Application Error</h2>
-                <p className="text-xs text-slate-400">An unexpected error occurred during rendering</p>
+                <h2 className="text-lg font-bold text-slate-100">{t('shell.error.title')}</h2>
+                <p className="text-xs text-slate-400">{t('shell.error.subtitle')}</p>
               </div>
             </div>
 
@@ -88,7 +90,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-xl transition-colors shadow-lg shadow-sky-600/20"
               >
                 <RefreshCw className="w-4 h-4" />
-                <span>Reload Page</span>
+                <span>{t('shell.error.reload')}</span>
               </button>
               {this.state.confirmingReset ? (
                 <div
@@ -99,25 +101,23 @@ export class ErrorBoundary extends React.Component<Props, State> {
                   className="flex-1 rounded-xl border border-red-800/80 bg-red-950/40 p-3 space-y-2"
                 >
                   <p id="error-reset-title" className="text-xs font-bold text-red-300">
-                    Clear cached local settings and restart?
+                    {t('shell.error.clearTitle')}
                   </p>
                   <p id="error-reset-message" className="text-[11px] leading-relaxed text-slate-400">
-                    If your projects are stored in this browser&apos;s local storage (older
-                    browsers / private mode), they will be deleted too. Export your project
-                    file first if in doubt.
+                    {t('shell.error.clearMessage')}
                   </p>
                   <div className="flex items-center gap-2">
                     <button
                       onClick={this.handleReset}
                       className="flex-1 px-3 py-2 bg-red-600 hover:bg-red-500 text-white text-xs font-bold rounded-lg transition-colors"
                     >
-                      Clear &amp; restart
+                      {t('shell.error.clearRestart')}
                     </button>
                     <button
                       onClick={this.handleCancelReset}
                       className="flex-1 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-lg border border-slate-700 transition-colors"
                     >
-                      Keep data
+                      {t('shell.error.keepData')}
                     </button>
                   </div>
                 </div>
@@ -125,10 +125,10 @@ export class ErrorBoundary extends React.Component<Props, State> {
                 <button
                   onClick={this.handleReset}
                   className="flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold rounded-xl border border-slate-700 transition-colors"
-                  title="Clear cached local storage and restart fresh"
+                  title={t('shell.error.clearCacheTitle')}
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Clear Cache & Reset</span>
+                  <span>{t('shell.error.clearCacheReset')}</span>
                 </button>
               )}
             </div>

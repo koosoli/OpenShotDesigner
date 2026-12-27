@@ -13,11 +13,25 @@ import { ProjectImage } from '../common/ProjectImage';
 import { useDialogs } from '../dialog/DialogProvider';
 import { CharacterDetail } from './CharacterDetail';
 import { control, primaryButton } from './fields';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { characterNameErrorDisplay } from './displayLabels';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for domain character-gap names. */
+const GAP_LABEL_KEYS: Record<string, I18nKey> = {
+  actor: 'bible.gap.actor',
+  'character age': 'bible.gap.characterAge',
+  description: 'bible.gap.description',
+  backstory: 'bible.gap.backstory',
+  arc: 'bible.gap.arc',
+  'reference image': 'bible.gap.referenceImage',
+};
 
 const NO_LINES: ScriptLine[] = [];
 const NO_PAGES: ReadonlyMap<string, string> = new Map();
 
 export const CharactersTab: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { prompt, notice } = useDialogs();
   const { recordFocus, clearRecordFocus } = useWorkspaceUI();
@@ -42,11 +56,11 @@ export const CharactersTab: React.FC = () => {
   }, [lines, characters, scenes]);
 
   const add = async () => {
-    const name = await prompt({ title: 'Add character', label: 'Character name', confirmLabel: 'Add' });
+    const name = await prompt({ title: t('bible.addCharacter'), label: t('bible.characterName'), confirmLabel: t('bible.add') });
     if (name === null) return;
     const error = characterNameError(characters, name);
     if (error) {
-      await notice({ title: 'Character not added', message: error });
+      await notice({ title: t('bible.characterNotAdded'), message: characterNameErrorDisplay(t, error) });
       return;
     }
     const characterId = createId('char');
@@ -58,8 +72,8 @@ export const CharactersTab: React.FC = () => {
   if (rows.length === 0) {
     return (
       <div className="p-4">
-        <EmptyState icon={<Users className="size-6" />} title="No characters yet" offerExamples={false} action={{ label: 'Add character', onClick: () => void add() }}>
-          Characters who speak in the script appear here by themselves. You can also add the ones who never say a word.
+        <EmptyState icon={<Users className="size-6" />} title={t('bible.noCharactersYet')} offerExamples={false} action={{ label: t('bible.addCharacter'), onClick: () => void add() }}>
+          {t('bible.charactersEmptyHint')}
         </EmptyState>
       </div>
     );
@@ -72,10 +86,10 @@ export const CharactersTab: React.FC = () => {
 
   return (
     <div className="flex h-full min-h-0">
-      <aside aria-label="Characters" className={`min-h-0 w-full flex-col border-line @2xl:flex @2xl:w-64 @2xl:shrink-0 @2xl:border-r ${selected ? 'hidden' : 'flex'}`}>
+      <aside aria-label={t('bible.characters')} className={`min-h-0 w-full flex-col border-line @2xl:flex @2xl:w-64 @2xl:shrink-0 @2xl:border-r ${selected ? 'hidden' : 'flex'}`}>
         <div className="flex items-center gap-2 border-b border-line p-2">
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Find character" placeholder={`Find in ${rows.length}`} className={control} />
-          <button type="button" className={`${primaryButton} shrink-0`} onClick={() => void add()}><Plus className="size-3.5" /> Add</button>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t('bible.findCharacter')} placeholder={t('bible.findInCount', { count: rows.length })} className={control} />
+          <button type="button" className={`${primaryButton} shrink-0`} onClick={() => void add()}><Plus className="size-3.5" /> {t('bible.add')}</button>
         </div>
         <ul className="min-h-0 flex-1 overflow-auto p-1.5">
           {visible.map(({ character, speeches, scenes: appearances }) => {
@@ -103,21 +117,21 @@ export const CharactersTab: React.FC = () => {
                       {character.canonicalName}
                     </span>
                     <span className="block truncate text-xs text-ink-muted">
-                      {actor ? actor.displayName : 'Not cast'} · {count ? `${speeches} ${speeches === 1 ? 'speech' : 'speeches'}, ${count} ${count === 1 ? 'scene' : 'scenes'}` : 'Not in script'}
+                      {actor ? actor.displayName : t('bible.notCast')} · {count ? t('bible.speechesScenes', { speeches, speechWord: t(speeches === 1 ? 'bible.speech' : 'bible.speeches'), scenes: count, sceneWord: t(count === 1 ? 'bible.scene' : 'bible.scenes') }) : t('bible.notInScript')}
                     </span>
                   </span>
                   <span
-                    title={gaps.length ? `Missing: ${gaps.join(', ')}` : 'Complete'}
+                    title={gaps.length ? t('bible.missingGaps', { gaps: gaps.map((gap) => GAP_LABEL_KEYS[gap] ? t(GAP_LABEL_KEYS[gap]) : gap).join(', ') }) : t('bible.complete')}
                     className={`shrink-0 text-[10px] tabular-nums ${gaps.length ? 'text-ink-muted' : 'font-bold text-emerald-600 dark:text-emerald-400'}`}
                   >
                     {done}/{CHARACTER_FIELD_COUNT}
-                    <span className="sr-only">{gaps.length ? ` filled, missing ${gaps.join(', ')}` : ' complete'}</span>
+                    <span className="sr-only">{gaps.length ? t('bible.filledMissing', { gaps: gaps.map((gap) => GAP_LABEL_KEYS[gap] ? t(GAP_LABEL_KEYS[gap]) : gap).join(', ') }) : t('bible.completeSuffix')}</span>
                   </span>
                 </button>
               </li>
             );
           })}
-          {visible.length === 0 && <li className="p-2 text-xs text-ink-muted">No character matches.</li>}
+          {visible.length === 0 && <li className="p-2 text-xs text-ink-muted">{t('bible.noCharacterMatches')}</li>}
         </ul>
       </aside>
       <div className={`min-h-0 min-w-0 flex-1 overflow-auto @2xl:block ${selected ? 'block' : 'hidden'}`}>

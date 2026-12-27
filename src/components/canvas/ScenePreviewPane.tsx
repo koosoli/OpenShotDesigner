@@ -13,6 +13,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { setSetupViewCommand } from '../../domain/commands';
 import { elementsBounds, padBounds } from '../../domain/plan/elementBounds';
 import { canRaiseAboveWalls } from '../../domain/plan/stacking';
@@ -97,6 +98,7 @@ interface ScenePreviewPaneProps {
 export const ScenePreviewPane: React.FC<ScenePreviewPaneProps> = ({ setupId, onActivate, fitRequested = false, onFitted }) => {
   const { project, displaySettings, runCommand } = useFloorPlan();
   const { theme } = useWorkspaceUI();
+  const { t } = useLanguage();
   const isLight = theme === 'light';
   const setup = project.setups.find((candidate) => candidate.id === setupId) ?? null;
 
@@ -227,7 +229,7 @@ export const ScenePreviewPane: React.FC<ScenePreviewPaneProps> = ({ setupId, onA
       <svg
         className="w-full h-full block"
         role="img"
-        aria-label={`Floor plan of ${setup.name} — press to edit`}
+        aria-label={t('canvasShot.floorPlanPressEdit', { name: setup.name })}
         {...scenePaneAttributes(setupId, view.scale, view.offset)}
       >
         <g transform={`translate(${view.offset.x}, ${view.offset.y}) scale(${view.scale})`}>
@@ -314,7 +316,7 @@ export const ScenePreviewPane: React.FC<ScenePreviewPaneProps> = ({ setupId, onA
       </svg>
       {elements.length === 0 && (
         <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-4 text-center text-xs text-slate-500">
-          Nothing on this plan yet — click to draw here, or drag objects in from another scene.
+          {t('canvasShot.nothingOnPlan')}
         </p>
       )}
     </div>

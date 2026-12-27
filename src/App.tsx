@@ -105,9 +105,10 @@ const ScriptPanel = lazyWithRetry(() =>
 );
 
 /** Quiet placeholder while a panel chunk arrives; never a layout jump. */
-const PanelFallback: React.FC = () => (
-  <div className="h-full flex items-center justify-center text-xs opacity-50">Loading…</div>
-);
+const PanelFallback: React.FC = () => {
+  const { t } = useLanguage();
+  return <div className="h-full flex items-center justify-center text-xs opacity-50">{t('common.loading')}</div>;
+};
 import { ProductionReadiness } from './components/dashboard/ProductionReadiness';
 import { ReviewNotes } from './components/dashboard/ReviewNotes';
 import { useBreakpoint, useMediaQuery } from './utils/useMediaQuery';
@@ -117,7 +118,7 @@ import { WorkspacePageBar } from './components/workspace/WorkspacePageBar';
 import { useWorkspaceLayout } from './components/workspace/useWorkspaceLayout';
 import { AlertTriangle, Film, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { LanguageProvider } from './i18n/LanguageContext';
+import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { deriveSceneEquipment } from './utils/equipmentList';
 import { useWorkspaceUI, WorkspaceUIProvider } from './context/WorkspaceUIContext';
 import { loadLibrary } from './utils/projectLibrary';
@@ -134,6 +135,7 @@ const MainLayout: React.FC = () => {
   useScriptSetupSync();
   const { activeRightTab, theme, isExportModalOpen, isRightPanelOpen, setRightPanelOpen, isDashboardOpen } = useWorkspaceUI();
   const { notice } = useDialogs();
+  const { t } = useLanguage();
 
 
   // Pull the bundled fixture snapshot in after first paint. It is a dynamic
@@ -153,13 +155,13 @@ const MainLayout: React.FC = () => {
       event.preventDefault();
       void saveNativeProjectFile(project).catch((error) => {
         if ((error as Error)?.name !== 'AbortError') {
-          void notice({ title: 'Project save failed', message: `Project save failed: ${error instanceof Error ? error.message : 'unknown error'}` });
+          void notice({ title: t('app.projectSaveFailed'), message: t('app.projectSaveFailedDetail', { message: error instanceof Error ? error.message : t('common.unknownError') }) });
         }
       });
     };
     window.addEventListener('keydown', saveShortcut);
     return () => window.removeEventListener('keydown', saveShortcut);
-  }, [project, notice]);
+  }, [project, notice, t]);
   // The floor plan's own companion stays beside it; every other workspace is a
   // full page unless the person asked to keep it beside the plan.
   const [besidePlan, setBesidePlan] = useState(readBesidePlanWorkspaces);
@@ -295,7 +297,7 @@ const MainLayout: React.FC = () => {
         href={isSidebarFullscreen ? "#right-sidebar" : "#floor-plan-region"}
         className="sr-only focus:not-sr-only focus:absolute focus:z-[200] focus:top-2 focus:left-2 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-sky-600 focus:text-white focus:text-xs focus:font-bold"
       >
-        {isSidebarFullscreen ? 'Skip to workspace' : 'Skip to the floor plan'}
+        {isSidebarFullscreen ? t('app.skipWorkspace') : t('app.skipFloorPlan')}
       </a>
 
       {/*
@@ -338,7 +340,7 @@ const MainLayout: React.FC = () => {
           // room above it, so fitting and the canvas controls stay in view.
           style={{ paddingBottom: 'var(--plan-inset, 0px)' }}
           id="floor-plan-region"
-          aria-label="Floor plan"
+          aria-label={t('workspace.floorPlan')}
           tabIndex={-1}
           className={`flex-1 flex flex-col h-full overflow-hidden relative outline-none ${isSidebarFullscreen ? 'invisible' : ''}`}
         >
@@ -366,27 +368,27 @@ const MainLayout: React.FC = () => {
               <>
                 <button
                   onClick={() => window.location.reload()}
-                  title="Reload to load the newer version saved by the other tab"
+                  title={t('app.reloadNewer')}
                   className={`px-2 py-1 rounded-lg text-[11px] font-bold flex-shrink-0 ${
                     isLight ? 'bg-amber-600 text-white hover:bg-amber-500' : 'bg-amber-500 text-black hover:bg-amber-400'
                   }`}
                 >
-                  Reload
+                  {t('conflict.reload')}
                 </button>
                 <button
                   onClick={keepThisTabsVersion}
-                  title="Save what is in this tab over the other tab's save"
+                  title={t('app.keepThisTab')}
                   className={`px-2 py-1 rounded-lg text-[11px] font-semibold flex-shrink-0 border ${
                     isLight ? 'border-amber-400 text-amber-900 hover:bg-amber-100' : 'border-amber-600 text-amber-200 hover:bg-amber-900/60'
                   }`}
                 >
-                  Keep this tab's version
+                  {t('app.keepThisTabButton')}
                 </button>
               </>
             )}
             <button
               onClick={dismissStorageWarning}
-              title="Dismiss"
+              title={t('common.dismiss')}
               className={`p-1 rounded transition-colors flex-shrink-0 ${
                 isLight ? 'text-amber-700 hover:bg-amber-200/60' : 'text-amber-300 hover:bg-amber-900/60'
               }`}
@@ -402,7 +404,7 @@ const MainLayout: React.FC = () => {
             role={isSidebarFullscreen ? 'main' : 'complementary'}
             tabIndex={-1}
             id="right-sidebar"
-            aria-label="Workspace panels"
+            aria-label={t('app.workspacePanels')}
             style={
               ({
                     '--sidebar-width': `${sidebarWidth}px`,
@@ -419,7 +421,7 @@ const MainLayout: React.FC = () => {
               <div
                 onPointerDown={handleResizePointerDown}
                 onDoubleClick={toggleSidebarWidth}
-                title="Drag to resize panel (Double-click to toggle Wide / UltraWide / Standard)"
+                title={t('app.resizePanel')}
                 hidden={isSidebarFullscreen}
                 className={`workspace-resize-edge absolute -left-1.5 top-0 bottom-0 w-3 cursor-col-resize z-30 group flex items-center justify-center`}
               >
@@ -505,7 +507,7 @@ const MainLayout: React.FC = () => {
               setRightPanelOpen(true);
               if (isMobile) setSheetSize('half');
             }}
-            title="Open workspace panels"
+            title={t('app.openWorkspacePanels')}
             data-reopen-panel
             className={
               isMobile
@@ -519,7 +521,7 @@ const MainLayout: React.FC = () => {
           >
             {isMobile ? <ChevronUp className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
             <Film className="w-3.5 h-3.5 text-sky-500" />
-            {isMobile && <span>Workspaces</span>}
+            {isMobile && <span>{t('workspace.workspaces')}</span>}
           </button>
         )}
       </div>

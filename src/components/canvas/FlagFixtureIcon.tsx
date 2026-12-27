@@ -1,6 +1,7 @@
 import React from 'react';
 import { FlagNetValue, LightElement } from '../../types';
 import { FLAG_SIZE_PRESETS, getFlagPanelDims } from '../../constants/presets';
+import type { I18nKey, I18nParams } from '../../i18n/dictionary';
 
 /** True for any light that is a C-stand flag (does not emit light). */
 export function isFlagFixture(fixtureType: string): boolean {
@@ -41,6 +42,27 @@ export function flagLabel(light: LightElement): string {
     case 'flag_solid':
     default:
       return `Solid ${sizeLabel}`;
+  }
+}
+
+/** Display label for a flag; `flagLabel` above keeps the English original. */
+export function localizedFlagLabel(
+  light: LightElement,
+  t: (key: I18nKey, params?: I18nParams) => string,
+): string {
+  const size = FLAG_SIZE_PRESETS.find((s) => s.value === (light.flagSize || '24x36'));
+  const sizeLabel = light.fixtureType === 'flag_cutter' ? 'Cutter' : size ? size.label : '24×36"';
+  switch (light.fixtureType) {
+    case 'c_stand_flag': return t('canvasShot.flagCStandArm');
+    case 'tripod': return t('canvasShot.flagTripodStand');
+    case 'flag_silk': return t('canvasShot.flagSilk', { size: sizeLabel });
+    case 'flag_net': return t(light.netValue === 'double' ? 'canvasShot.flagNetDouble' : 'canvasShot.flagNetSingle', { size: sizeLabel });
+    case 'flag_cutter': return t('canvasShot.flagCutter');
+    case 'flag_cucoloris': return t('canvasShot.flagCucoloris', { size: sizeLabel });
+    case 'flag_branchaloris': return t('canvasShot.flagBranchaloris');
+    case 'flag_shutter': return t('canvasShot.flagBarnDoors');
+    case 'flag_solid':
+    default: return t('canvasShot.flagSolid', { size: sizeLabel });
   }
 }
 

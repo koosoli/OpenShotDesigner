@@ -3,6 +3,7 @@ import React from 'react';
 import { CameraElement, Shot, Vector2D } from '../../types';
 import { getCameraFovPolygon, getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../utils/geometry';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CameraElementViewProps {
   camera: CameraElement;
@@ -35,6 +36,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
   displaySettings,
   shot,
 }) => {
+  const { t } = useLanguage();
   // Interpolate position based on waypoints whenever the timeline is scrubbed or playing
   const hasWaypoints = (camera.path || []).length > 0;
   const dynamicState =
@@ -130,7 +132,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
                 transform={`translate(${wp.x}, ${wp.y}) rotate(${wpRot})`}
                 opacity={0.62}
               >
-                <title>{`Camera keyframe B${wp.beat} — facing ${shownRotation('camera', wpRot)}°`}</title>
+                <title>{t('canvasShot.cameraKeyframeTitle', { beat: wp.beat, deg: shownRotation('camera', wpRot) })}</title>
                 {displaySettings.showFovCones && (
                   <path
                     d={wpFov.pathString}
@@ -392,7 +394,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
               e.stopPropagation();
             }}
           >
-            <title>Add Camera Waypoint</title>
+            <title>{t('canvasShot.addCameraWaypoint')}</title>
             {/* Expanded invisible hit area */}
             <circle cx={0} cy={0} r={18} fill="transparent" />
             <circle cx={0} cy={0} r={12} fill="#0284c7" stroke="#ffffff" strokeWidth={2} className="drop-shadow-md" />
