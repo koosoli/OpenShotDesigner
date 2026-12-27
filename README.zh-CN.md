@@ -10,7 +10,7 @@
 
 [试用在线应用](https://koosoli.github.io/OpenShotDesigner/) · [功能参考](docs/feature-reference.zh-CN.md) · [更新日志](CHANGELOG.md)
 
-[![Version](https://img.shields.io/badge/version-1.29.1-5252cc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.29.2-5252cc)](CHANGELOG.md)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-Try_it_now-00C853)](https://koosoli.github.io/OpenShotDesigner/)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-support-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/koosoli)

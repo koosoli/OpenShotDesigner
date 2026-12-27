@@ -4,6 +4,13 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.29.2] - 2026-12-27
+
+### Fixed
+
+- Restore English readiness destination labels and prefer exact workspace
+  matches in the command center, including Call sheets.
+
 ## [1.29.1] - 2026-12-27
 
 ### Fixed

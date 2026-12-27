@@ -511,11 +511,15 @@ export const QuickAssetSearch: React.FC = () => {
       // The workspace being named comes first, ahead of commands that only mention it.
       const names = (item: { key: string; label: string; keywords: string }) =>
         item.key.startsWith('page-') && (compact(item.label).includes(compact(q)) || compact(item.keywords).includes(compact(q)));
+      // Prefer the page whose name is exactly the query over a broader page
+      // whose translated label merely mentions it (e.g. Schedule / Call sheets).
+      const exactName = (item: { key: string; label: string }) =>
+        item.key.startsWith('page-') && compact(item.label) === compact(t('search.openNamed', { name: q }));
       commandItems
         .filter((item): item is Extract<ResultItem, { kind: 'command' }> => item.kind === 'command')
         .filter((item) => normalizeText(`${item.label} ${item.detail} ${item.keywords}`).includes(normalizedQuery)
           || compact(item.label).includes(compact(q)))
-        .sort((a, b) => Number(names(b)) - Number(names(a)))
+        .sort((a, b) => Number(exactName(b)) - Number(exactName(a)) || Number(names(b)) - Number(names(a)))
         .slice(0, 18)
         .forEach((item) => items.push(item));
     }
@@ -532,7 +536,7 @@ export const QuickAssetSearch: React.FC = () => {
     items.push(...symbols.filter((item) => !seenNames.has(normalizeText(item.symbol.name))));
 
     return items;
-  }, [query, activeCategory, commandItems]);
+  }, [query, activeCategory, commandItems, t]);
 
   useEffect(() => {
     setSelectedIndex(0);

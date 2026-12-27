@@ -179,7 +179,7 @@ export const ProductionReadiness: React.FC<{ inline?: boolean }> = ({ inline = f
                       <button onClick={() => navigate(item.tab)} className="flex-1 min-w-0 text-left p-3 flex gap-3">
                         <AlertTriangle className={`w-4 h-4 mt-0.5 shrink-0 ${item.severity === 'blocker' ? 'text-rose-500' : 'text-warn'}`} />
                         <span className="flex-1"><span className="block text-xs font-bold">{localiseReadinessText(t, lang, item.label)}</span><span className="block text-[10px] opacity-60 mt-0.5">{localiseReadinessText(t, lang, item.detail)}</span></span>
-                        <span className="text-[10px] uppercase font-bold opacity-50">{t('readiness.openTab', { tab: moduleLabel(t, item.tab, item.tab) })}</span>
+                        <span className="text-[10px] uppercase font-bold opacity-50">{t('readiness.openTab', { tab: lang === 'en' ? item.tab : moduleLabel(t, item.tab, item.tab) })}</span>
                       </button>
                       <button onClick={() => dismiss(item)} aria-label={t('readiness.dismiss', { label: localiseReadinessText(t, lang, item.label) })} title={t('readiness.dismissUntil')} className="px-3 border-l border-inherit opacity-55 hover:opacity-100"><EyeOff className="w-4 h-4" /></button>
                     </div>
