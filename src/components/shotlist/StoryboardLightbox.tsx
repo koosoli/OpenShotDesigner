@@ -5,6 +5,7 @@ import type { Shot } from '../../types';
 import { SHOT_SIZES } from '../../constants/presets';
 import { keyFrameImage } from '../../utils/storyboardFrames';
 import { ProjectImage } from '../common/ProjectImage';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface StoryboardLightboxProps {
   /** Shots that have a board, in list order. */
@@ -20,6 +21,7 @@ interface StoryboardLightboxProps {
  * essentials underneath. Arrow keys step through the boards; Escape closes.
  */
 export const StoryboardLightbox: React.FC<StoryboardLightboxProps> = ({ shots, index, onIndexChange, onClose, aspectRatio }) => {
+  const { t } = useLanguage();
   const shot = shots[index];
   const count = shots.length;
 
@@ -42,14 +44,14 @@ export const StoryboardLightbox: React.FC<StoryboardLightboxProps> = ({ shots, i
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Storyboard for shot ${shot.shotNumber}`}
+      aria-label={t('storyboard.lightboxLabel', { number: shot.shotNumber })}
       className="fixed inset-0 z-[120] bg-black/85 flex flex-col items-center justify-center p-4 sm:p-8"
       onClick={onClose}
     >
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close"
+        aria-label={t('common.close')}
         className="absolute top-3 right-3 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10"
       >
         <X className="w-5 h-5" />
@@ -59,7 +61,7 @@ export const StoryboardLightbox: React.FC<StoryboardLightboxProps> = ({ shots, i
           <button
             type="button"
             onClick={() => onIndexChange((index - 1 + count) % count)}
-            aria-label="Previous board"
+            aria-label={t('storyboard.previousBoard')}
             className="shrink-0 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10"
           >
             <ChevronLeft className="w-6 h-6" />
@@ -72,7 +74,7 @@ export const StoryboardLightbox: React.FC<StoryboardLightboxProps> = ({ shots, i
           >
             <ProjectImage
               imageRef={keyFrameImage(shot)}
-              alt={`Storyboard ${shot.shotNumber}`}
+              alt={t('storyboard.boardAlt', { number: shot.shotNumber })}
               className="w-full h-full block"
               style={{
                 // The large view always shows the whole frame.
@@ -85,14 +87,14 @@ export const StoryboardLightbox: React.FC<StoryboardLightboxProps> = ({ shots, i
             {size && <span className="ml-2 text-xs font-semibold text-white/70">{size.code}</span>}
             {shot.lensMm ? <span className="ml-2 text-xs text-white/70">{shot.lensMm}mm</span> : null}
             {shot.framingDescription && <p className="mt-1 text-sm text-white/85 max-w-3xl mx-auto">{shot.framingDescription}</p>}
-            <p className="mt-1 text-[11px] text-white/50">{index + 1} / {count} · ← → to step · Esc to close</p>
+            <p className="mt-1 text-[11px] text-white/50">{t('storyboard.lightboxHint', { index: index + 1, count })}</p>
           </div>
         </div>
         {count > 1 && (
           <button
             type="button"
             onClick={() => onIndexChange((index + 1) % count)}
-            aria-label="Next board"
+            aria-label={t('storyboard.nextBoard')}
             className="shrink-0 p-2 rounded-full text-white/80 hover:text-white hover:bg-white/10"
           >
             <ChevronRight className="w-6 h-6" />

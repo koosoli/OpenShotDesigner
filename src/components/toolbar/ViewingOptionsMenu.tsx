@@ -3,22 +3,25 @@ import { ChevronDown, Eye } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { CategoryOpacitySettings } from '../../context/FloorPlanContext';
 import { useDismiss } from '../common/useDismiss';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /**
  * The element categories with an opacity slider, keyed to the settings object
  * so a renamed field fails here rather than writing an opacity nothing reads.
  */
-const OPACITY_CATEGORIES: Array<{ key: keyof CategoryOpacitySettings; label: string }> = [
-  { key: 'actors', label: 'Actors & Talent' },
-  { key: 'cameras', label: 'Cameras & Cones' },
-  { key: 'lights', label: 'Lights & Beams' },
-  { key: 'props', label: 'Props' },
-  { key: 'architecture', label: 'Walls & Doors' },
-  { key: 'shapes', label: 'Basic Shapes' },
+const OPACITY_CATEGORIES: Array<{ key: keyof CategoryOpacitySettings; labelKey: I18nKey }> = [
+  { key: 'actors', labelKey: 'view.opacity.actors' },
+  { key: 'cameras', labelKey: 'view.opacity.cameras' },
+  { key: 'lights', labelKey: 'view.opacity.lights' },
+  { key: 'props', labelKey: 'view.opacity.props' },
+  { key: 'architecture', labelKey: 'view.opacity.architecture' },
+  { key: 'shapes', labelKey: 'view.opacity.shapes' },
 ];
 /** What the plan and the panels show: display toggles and opacity. */
 export function ViewingOptionsMenu() {
   const { activeSetup, setGridSettings, displaySettings, updateDisplaySettings } = useFloorPlan();
+  const { t } = useLanguage();
   const [isViewingOptionsOpen, setIsViewingOptionsOpen] = useState(false);
   const viewingMenuRef = useRef<HTMLDivElement>(null);
   useDismiss(isViewingOptionsOpen, useCallback(() => setIsViewingOptionsOpen(false), []), viewingMenuRef);
@@ -29,14 +32,14 @@ export function ViewingOptionsMenu() {
               <button
                 onClick={() => setIsViewingOptionsOpen(!isViewingOptionsOpen)}
                 aria-expanded={isViewingOptionsOpen}
-                aria-label="Viewing Options"
-                title="Viewing options & category opacity"
+                aria-label={t('view.options')}
+                title={t('view.optionsTitle')}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors ${
                   'border-transparent hover:bg-surface-hover text-ink-soft'
                 }`}
               >
                 <Eye className="w-3.5 h-3.5 text-sky-400" />
-                <span className="whitespace-nowrap">View</span>
+                <span className="whitespace-nowrap">{t('view.view')}</span>
                 <ChevronDown className="w-3 h-3 opacity-60" />
               </button>
 
@@ -48,12 +51,12 @@ export function ViewingOptionsMenu() {
                 >
                   <div className="flex items-center justify-between border-b pb-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-accent-ink">
-                      Viewing & Opacity Controls
+                      {t('view.controls')}
                     </span>
                     <button
                       onClick={() => setIsViewingOptionsOpen(false)}
-                      title="Close viewing & opacity controls"
-                      aria-label="Close viewing & opacity controls"
+                      title={t('view.closeControls')}
+                      aria-label={t('view.closeControls')}
                       className="text-slate-400 hover:text-slate-200"
                     >
                       ✕
@@ -64,7 +67,7 @@ export function ViewingOptionsMenu() {
                   <div className="space-y-2 text-xs">
                     {/* Grid toggle */}
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Canvas Grid</span>
+                      <span className="font-semibold">{t('view.showGrid')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showGrid}
@@ -79,7 +82,7 @@ export function ViewingOptionsMenu() {
 
                     {/* Snap to grid */}
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Snap Objects to Grid</span>
+                      <span className="font-semibold">{t('view.snapObjects')}</span>
                       <input
                         type="checkbox"
                         checked={gridSettings.snap}
@@ -90,7 +93,7 @@ export function ViewingOptionsMenu() {
 
                     {/* Derived planning warnings — off unless asked for */}
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Planning Warnings</span>
+                      <span className="font-semibold">{t('view.showWarnings')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showPlanningWarnings === true}
@@ -99,11 +102,11 @@ export function ViewingOptionsMenu() {
                       />
                     </label>
                     <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Coverage gaps on the shot list and schedule health on the stripboard.
+                      {t('view.warningsDesc')}
                     </p>
 
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Production Readiness</span>
+                      <span className="font-semibold">{t('view.showReadiness')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showProductionReadiness === true}
@@ -112,11 +115,11 @@ export function ViewingOptionsMenu() {
                       />
                     </label>
                     <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Floating blocker and warning summary across production departments.
+                      {t('view.readinessDesc')}
                     </p>
 
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Review Notes</span>
+                      <span className="font-semibold">{t('view.showReviewNotes')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showReviewNotes === true}
@@ -125,11 +128,11 @@ export function ViewingOptionsMenu() {
                       />
                     </label>
                     <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Floating review-threads button over the floor plan.
+                      {t('view.reviewNotesDesc')}
                     </p>
 
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Panel Explanations</span>
+                      <span className="font-semibold">{t('view.showPanelExplanations')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showPanelIntros === true}
@@ -138,12 +141,12 @@ export function ViewingOptionsMenu() {
                       />
                     </label>
                     <p className={`text-[10px] -mt-1 mb-1 text-ink-muted`}>
-                      Per-tab intro strips explaining what each panel is for.
+                      {t('view.panelExplanationsDesc')}
                     </p>
 
                     {/* Waypoint dialogue/action cues */}
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Waypoint Cues / Dialogue</span>
+                      <span className="font-semibold">{t('view.showWaypointCues')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showWaypointCues === true}
@@ -153,7 +156,7 @@ export function ViewingOptionsMenu() {
                     </label>
 
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Actor Speech Bubbles</span>
+                      <span className="font-semibold">{t('view.showSpeechBubbles')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showSpeechBubbles === true}
@@ -164,7 +167,7 @@ export function ViewingOptionsMenu() {
 
                     {/* Lined script shot types (WS, CU...) */}
                     <label className="flex items-center justify-between cursor-pointer">
-                      <span className="font-semibold">Show Shot Types (WS, CU...) in Script</span>
+                      <span className="font-semibold">{t('view.showShotTypes')}</span>
                       <input
                         type="checkbox"
                         checked={displaySettings.showShotSizeInScript !== false}
@@ -176,10 +179,10 @@ export function ViewingOptionsMenu() {
                     {/* Light Label Details Section */}
                     <div className="border-t pt-2 space-y-1.5">
                       <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                        Light Label Elements
+                        {t('view.lightLabelElements')}
                       </div>
                       <label className="flex items-center justify-between cursor-pointer">
-                        <span>Light Function / Role (Key, Fill...)</span>
+                        <span>{t('view.lightRole')}</span>
                         <input
                           type="checkbox"
                           checked={displaySettings.showLightRoleLabels !== false}
@@ -188,7 +191,7 @@ export function ViewingOptionsMenu() {
                         />
                       </label>
                       <label className="flex items-center justify-between cursor-pointer">
-                        <span>Fixture Name / Model</span>
+                        <span>{t('view.fixtureName')}</span>
                         <input
                           type="checkbox"
                           checked={displaySettings.showLightNameLabels !== false}
@@ -197,7 +200,7 @@ export function ViewingOptionsMenu() {
                         />
                       </label>
                       <label className="flex items-center justify-between cursor-pointer">
-                        <span>Color Temp (Kelvin)</span>
+                        <span>{t('view.colorTemp')}</span>
                         <input
                           type="checkbox"
                           checked={displaySettings.showLightKelvinLabels === true}
@@ -206,7 +209,7 @@ export function ViewingOptionsMenu() {
                         />
                       </label>
                       <label className="flex items-center justify-between cursor-pointer">
-                        <span>Dim Level (%)</span>
+                        <span>{t('view.dimLevel')}</span>
                         <input
                           type="checkbox"
                           checked={displaySettings.showLightIntensityLabels === true}
@@ -217,20 +220,20 @@ export function ViewingOptionsMenu() {
                     </div>
                   </div>
 
-                  {/* Category Opacity Sliders */}
+                  {/* {t('view.opacitySliders')} */}
                   <div className="border-t pt-2.5 space-y-2.5">
                     <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                       Category Opacity Sliders
                     </div>
 
-                    {OPACITY_CATEGORIES.map(({ key, label }) => {
+                    {OPACITY_CATEGORIES.map(({ key, labelKey }) => {
                       const currentVal = Math.round(
                         (displaySettings.categoryOpacity?.[key] ?? 1.0) * 100
                       );
                       return (
                         <div key={key} className="space-y-1">
                           <div className="flex justify-between text-[11px] font-medium">
-                            <span>{label}</span>
+                            <span>{t(labelKey)}</span>
                             <span className="font-mono text-sky-400">{currentVal}%</span>
                           </div>
                           <input

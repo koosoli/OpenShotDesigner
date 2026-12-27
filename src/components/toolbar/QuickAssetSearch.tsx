@@ -31,6 +31,9 @@ import {
   Mic2,
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { catalogName, catalogNameByEnglish, symbolCategoryName } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
 
 const ArchitecturalWindowIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4 text-accent-ink' }) => (
   <svg
@@ -49,15 +52,15 @@ const ArchitecturalWindowIcon: React.FC<{ className?: string }> = ({ className =
   </svg>
 );
 
-const SHAPE_ASSETS: { value: ShapeType; label: string; keywords: string }[] = [
-  { value: 'rectangle', label: 'Rectangle Zone', keywords: 'square box block rect zone area stage boundary' },
-  { value: 'circle', label: 'Circle Zone', keywords: 'round dot pool zone area arena ring' },
-  { value: 'ellipse', label: 'Ellipse Zone', keywords: 'oval round zone curved area pool' },
-  { value: 'triangle', label: 'Triangle Marker', keywords: 'wedge cone marker danger point arrow' },
-  { value: 'diamond', label: 'Diamond Marker', keywords: 'rhombus marker point target focus' },
-  { value: 'pentagon', label: 'Pentagon Zone', keywords: 'polygon five sided geometric area' },
-  { value: 'hexagon', label: 'Hexagon Zone', keywords: 'polygon six sided honeycomb area' },
-  { value: 'star', label: 'Star Callout', keywords: 'marker highlight favorite hero callout focus' },
+const SHAPE_ASSETS: { value: ShapeType; label: string; labelKey: I18nKey; keywords: string }[] = [
+  { value: 'rectangle', label: 'Rectangle Zone', labelKey: 'search.rectangleZone', keywords: 'square box block rect zone area stage boundary' },
+  { value: 'circle', label: 'Circle Zone', labelKey: 'search.circleZone', keywords: 'round dot pool zone area arena ring' },
+  { value: 'ellipse', label: 'Ellipse Zone', labelKey: 'search.ellipseZone', keywords: 'oval round zone curved area pool' },
+  { value: 'triangle', label: 'Triangle Marker', labelKey: 'search.triangleMarker', keywords: 'wedge cone marker danger point arrow' },
+  { value: 'diamond', label: 'Diamond Marker', labelKey: 'search.diamondMarker', keywords: 'rhombus marker point target focus' },
+  { value: 'pentagon', label: 'Pentagon Zone', labelKey: 'search.pentagonZone', keywords: 'polygon five sided geometric area' },
+  { value: 'hexagon', label: 'Hexagon Zone', labelKey: 'search.hexagonZone', keywords: 'polygon six sided honeycomb area' },
+  { value: 'star', label: 'Star Callout', labelKey: 'search.starCallout', keywords: 'marker highlight favorite hero callout focus' },
 ];
 
 
@@ -79,6 +82,13 @@ const RIG_KEYWORDS: Partial<Record<CameraRigType, string>> = {
 interface QuickAsset {
   id: string;
   label: string;
+  /** Catalog entry behind the label, for display-only name localisation. */
+  catalog?: { kind: 'prop' | 'fixture' | 'cable'; id: string };
+  /** Dictionary key for the display label, when the label is interface text. */
+  labelKey?: I18nKey;
+  labelParams?: Record<string, string | number>;
+  dimensionsKey?: I18nKey;
+  dimensionsParams?: Record<string, string | number>;
   categoryTag:
     | 'all'
     | 'props'
@@ -96,6 +106,28 @@ interface QuickAsset {
   icon: React.ReactNode;
   buildPartial: () => Partial<FloorPlanElement> & { type: FloorPlanElement['type'] };
 }
+
+/** Asset group headings are interface text; the English group stays the
+ *  grouping/search key and only its display is translated. */
+const GROUP_KEYS: Record<string, I18nKey> = {
+  'Props & Set Dressing': 'search.group.propsSetDressing',
+  'Studio & Grip Equipment': 'search.group.gripEquipment',
+  'Concert & Live Event': 'search.group.concertLive',
+  'Broadcast & Production': 'search.group.broadcast',
+  'Vehicles & Transport': 'search.group.vehiclesTransport',
+  'Weapons & Explosives': 'search.group.weapons',
+  'Documents & Hand Props': 'search.group.documentsHandProps',
+  'Architecture & Fixtures': 'search.group.architecture',
+  'Landscape & Scenic': 'search.group.landscapeScenic',
+  'Generic Props': 'search.group.genericProps',
+  'Light Control & Flags': 'search.group.lightControl',
+  'Light Fixtures': 'search.group.lightFixtures',
+  'Cameras & Rigs': 'search.group.camerasRigs',
+  'Shapes & Zones': 'search.group.shapesZones',
+  'Power Cables': 'search.group.powerCables',
+  'Signal & Patch Cables': 'search.group.signalCables',
+  'Core Scene Elements': 'search.group.coreElements',
+};
 
 const ACTOR_ICON = <User className="w-4 h-4 text-ok" />;
 const CAMERA_ICON = <MovieCameraIcon className="w-4 h-4 text-accent-ink" />;
@@ -152,6 +184,7 @@ function buildAssetList(): QuickAsset[] {
     assets.push({
       id: `prop-${p.type}`,
       label: p.name,
+      catalog: { kind: 'prop', id: p.type },
       categoryTag,
       keywords: `${p.name} ${p.category} ${p.type} prop ${specificKw}`,
       group: groupName,
@@ -188,10 +221,13 @@ function buildAssetList(): QuickAsset[] {
     assets.push({
       id: `light-${f.type}`,
       label: f.name,
+      catalog: { kind: 'fixture', id: f.type },
       categoryTag: 'lighting',
       keywords: `${f.name} ${f.type} light lighting lamp fixture ${specificKw}`,
       group: f.isFlag ? 'Light Control & Flags' : 'Light Fixtures',
       dimensions: f.defaultBeam ? `${f.defaultBeam}° beam` : undefined,
+      dimensionsKey: f.defaultBeam ? 'search.beam' : undefined,
+      dimensionsParams: f.defaultBeam ? { degrees: f.defaultBeam } : undefined,
       icon: f.isFlag ? FLAG_ICON : LIGHT_ICON,
       buildPartial: () => ({ type: 'light', fixtureType: f.type } as Partial<FloorPlanElement> & { type: FloorPlanElement['type'] }),
     });
@@ -203,6 +239,8 @@ function buildAssetList(): QuickAsset[] {
     assets.push({
       id: `camera-${rig.value}`,
       label: `Camera — ${rig.label}`,
+      labelKey: 'search.cameraRig',
+      labelParams: { rig: rig.label },
       categoryTag: 'cameras',
       keywords: `camera cam shot angle ${rig.label} ${rig.value} rig ${specificKw}`,
       group: 'Cameras & Rigs',
@@ -215,7 +253,8 @@ function buildAssetList(): QuickAsset[] {
   SHAPE_ASSETS.forEach((shape) => {
     assets.push({
       id: `shape-${shape.value}`,
-      label: `${shape.label}`,
+      label: shape.label,
+      labelKey: shape.labelKey,
       categoryTag: 'shapes',
       keywords: `${shape.label} shape zone area geometry ${shape.keywords} outline fill`,
       group: 'Shapes & Zones',
@@ -230,6 +269,9 @@ function buildAssetList(): QuickAsset[] {
     assets.push({
       id: `cable-${ct.type}`,
       label: `${ct.name} Run`,
+      catalog: { kind: 'cable', id: ct.type },
+      labelKey: 'search.cableRun',
+      labelParams: { name: ct.name },
       categoryTag: 'cables',
       keywords: `cable patch wiring signal power ${ct.name} ${ct.shortLabel} ${ct.connector} ${ct.rating || ''} run`,
       group: ct.isPower ? 'Power Cables' : 'Signal & Patch Cables',
@@ -245,6 +287,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'actor',
       label: 'Actor / Talent',
+      labelKey: 'tool.actor',
       categoryTag: 'elements',
       keywords: 'actor talent character person performer subject cast extra blocking',
       group: 'Core Scene Elements',
@@ -254,6 +297,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'wall',
       label: 'Wall / Room Partition',
+      labelKey: 'search.wallPartition',
       categoryTag: 'elements',
       keywords: 'wall room partition architecture set build boundary dry wall brick',
       group: 'Core Scene Elements',
@@ -263,6 +307,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'door',
       label: 'Door (Single / Swing)',
+      labelKey: 'search.doorSwing',
       categoryTag: 'elements',
       keywords: 'door entrance doorway entry exit threshold swing door',
       group: 'Core Scene Elements',
@@ -272,6 +317,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'window',
       label: 'Architectural Window (Glazed)',
+      labelKey: 'search.windowGlazed',
       categoryTag: 'elements',
       keywords: 'window glass opening glazing natural light daylight mullion pane window frame',
       group: 'Core Scene Elements',
@@ -281,6 +327,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'track',
       label: 'Dolly Track / Rails',
+      labelKey: 'search.dollyRails',
       categoryTag: 'elements',
       keywords: 'dolly track camera movement rail sliding rail track path move',
       group: 'Core Scene Elements',
@@ -290,6 +337,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'road',
       label: 'Street / Road / Path',
+      labelKey: 'search.streetPath',
       categoryTag: 'elements',
       keywords: 'street road highway lane avenue boulevard driveway path pavement sidewalk kerb curb asphalt cobblestone gravel dirt track rail tram crossing crosswalk zebra exterior location carriageway road street',
       group: 'Core Scene Elements',
@@ -299,6 +347,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'measure',
       label: 'Tape Measure / Dimension',
+      labelKey: 'search.tapeDimension',
       categoryTag: 'elements',
       keywords: 'measure distance tape measurement ruler dimension scale meter foot',
       group: 'Core Scene Elements',
@@ -308,6 +357,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'text',
       label: 'Text Annotation',
+      labelKey: 'tool.text',
       categoryTag: 'elements',
       keywords: 'text note label annotation comment text box title callout note',
       group: 'Core Scene Elements',
@@ -317,6 +367,7 @@ function buildAssetList(): QuickAsset[] {
     {
       id: 'arrow',
       label: 'Arrow / Flow Direction',
+      labelKey: 'search.arrowFlow',
       categoryTag: 'elements',
       keywords: 'arrow direction movement blocking flow annotation vector pointer',
       group: 'Core Scene Elements',
@@ -358,17 +409,17 @@ function scoreAsset(asset: QuickAsset, rawQuery: string): number {
   return score;
 }
 
-const CATEGORY_TABS: { id: 'all' | QuickAsset['categoryTag']; label: string; icon: string }[] = [
-  { id: 'all', label: 'All', icon: '✨' },
-  { id: 'props', label: 'Props', icon: '🛋️' },
-  { id: 'staging', label: 'Staging & Live', icon: '🎤' },
-  { id: 'grip', label: 'Studio & Grip', icon: '🎬' },
-  { id: 'lighting', label: 'Lighting & Flags', icon: '💡' },
-  { id: 'cameras', label: 'Cameras & Rigs', icon: '🎥' },
-  { id: 'vehicles', label: 'Vehicles & Action', icon: '🚗' },
-  { id: 'elements', label: 'Architecture & Fixtures', icon: '🚪' },
-  { id: 'cables', label: 'Cables & Power', icon: '🔌' },
-  { id: 'shapes', label: 'Zones & Shapes', icon: '📐' },
+const CATEGORY_TABS: { id: 'all' | QuickAsset['categoryTag']; labelKey: I18nKey; icon: string }[] = [
+  { id: 'all', labelKey: 'search.all', icon: '✨' },
+  { id: 'props', labelKey: 'tool.props', icon: '🛋️' },
+  { id: 'staging', labelKey: 'tool.staging', icon: '🎤' },
+  { id: 'grip', labelKey: 'tool.grip', icon: '🎬' },
+  { id: 'lighting', labelKey: 'search.lightingFlags', icon: '💡' },
+  { id: 'cameras', labelKey: 'search.camerasRigs', icon: '🎥' },
+  { id: 'vehicles', labelKey: 'search.vehiclesAction', icon: '🚗' },
+  { id: 'elements', labelKey: 'tool.architecture', icon: '🚪' },
+  { id: 'cables', labelKey: 'search.cablesPower', icon: '🔌' },
+  { id: 'shapes', labelKey: 'search.zonesShapes', icon: '📐' },
 ];
 
 const SYMBOL_RESULT_LIMIT = 8;
@@ -403,6 +454,7 @@ type ResultItem =
   | QuickSearchCommand;
 
 export const QuickAssetSearch: React.FC = () => {
+  const { t, lang } = useLanguage();
   const { activeSetup, quickAddElement } = useFloorPlan();
   const {
     quickSearchOpen,
@@ -421,6 +473,21 @@ export const QuickAssetSearch: React.FC = () => {
   const isLight = theme === 'light';
 
   const commandItems = useQuickSearchCommands(CAMERA_ICON);
+
+  // Display-only localisation: the English label stays the search/grouping
+  // key and the placed element keeps its English catalog name.
+  const assetDisplayLabel = (asset: QuickAsset): string => {
+    if (asset.labelKey) {
+      const params = { ...asset.labelParams };
+      if (asset.catalog && typeof params.name === 'string')
+        params.name = catalogName(t, lang, asset.catalog.kind, asset.catalog.id, params.name);
+      if (typeof params.rig === 'string') params.rig = catalogNameByEnglish(t, lang, params.rig);
+      return t(asset.labelKey, params);
+    }
+    return asset.catalog
+      ? catalogName(t, lang, asset.catalog.kind, asset.catalog.id, asset.label)
+      : asset.label;
+  };
 
   const filtered = useMemo((): ResultItem[] => {
     const q = query.trim();
@@ -442,8 +509,8 @@ export const QuickAssetSearch: React.FC = () => {
       // Spaces are ignored for workspace names, so "floorplan" and "shotlist" find them.
       const compact = (value: string) => normalizeText(value).replace(/\s+/g, '');
       // The workspace being named comes first, ahead of commands that only mention it.
-      const names = (item: { label: string; detail: string }) =>
-        item.detail === 'Workspace page' && compact(item.label.replace(/^Open /, '')).startsWith(compact(q));
+      const names = (item: { key: string; label: string; keywords: string }) =>
+        item.key.startsWith('page-') && (compact(item.label).includes(compact(q)) || compact(item.keywords).includes(compact(q)));
       commandItems
         .filter((item): item is Extract<ResultItem, { kind: 'command' }> => item.kind === 'command')
         .filter((item) => normalizeText(`${item.label} ${item.detail} ${item.keywords}`).includes(normalizedQuery)
@@ -586,7 +653,7 @@ export const QuickAssetSearch: React.FC = () => {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="Global command center"
+        aria-label={t('search.globalCenter')}
         tabIndex={-1}
         onPointerDown={(e) => e.stopPropagation()}
         className={`relative mt-16 sm:mt-20 w-[540px] max-w-[94vw] rounded-2xl border shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 outline-hidden ${
@@ -602,7 +669,7 @@ export const QuickAssetSearch: React.FC = () => {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search shots, scenes, people, days, locations, tasks, pages, commands and assets…"
+            placeholder={t('search.placeholder')}
             className={`flex-1 bg-transparent outline-none text-sm font-medium placeholder:opacity-45 ${
               'text-ink placeholder:text-ink-subtle'
             }`}
@@ -617,8 +684,8 @@ export const QuickAssetSearch: React.FC = () => {
               setQuickSearchOpen(false);
               setQuery('');
             }}
-            title="Close quick search"
-            aria-label="Close quick search"
+            title={t('search.close')}
+            aria-label={t('search.close')}
             className={`p-1 rounded-md flex-shrink-0 transition-colors ${
               'text-ink-subtle hover:text-ink-soft hover:bg-surface-hover'
             }`}
@@ -645,7 +712,7 @@ export const QuickAssetSearch: React.FC = () => {
               }`}
             >
               <span className="text-[10px]">{tab.icon}</span>
-              <span>{tab.label}</span>
+              <span>{t(tab.labelKey)}</span>
             </button>
           ))}
         </div>
@@ -657,8 +724,8 @@ export const QuickAssetSearch: React.FC = () => {
         >
           {filtered.length === 0 ? (
             <div className={`px-4 py-12 text-center text-sm text-ink-muted`}>
-              <p className="font-semibold text-slate-300">No assets match “{query}”</p>
-              <p className="text-xs opacity-60 mt-1">Try searching for moving head, LED PAR, DJ booth, or wall.</p>
+              <p className="font-semibold text-slate-300">{t('search.noMatch', { query })}</p>
+              <p className="text-xs opacity-60 mt-1">{t('search.tryHint')}</p>
             </div>
           ) : (
             filtered.map((item, idx) => {
@@ -679,21 +746,21 @@ export const QuickAssetSearch: React.FC = () => {
                     <div className={`sticky top-0 z-10 px-4 py-1 text-[10px] font-bold uppercase tracking-wider ${
                       isLight ? 'bg-violet-50 text-violet-700 border-b border-violet-100' : 'bg-violet-950/50 text-violet-300 border-b border-violet-900'
                     }`}>
-                      Commands &amp; project results
+                      {t('search.commandsResults')}
                     </div>
                   )}
                   {showSymbolHeader && (
                     <div className={`sticky top-0 z-10 px-4 py-1 text-[10px] font-bold uppercase tracking-wider ${
                       'bg-surface-sunken text-ink-muted border-b border-line'
                     }`}>
-                      Production Symbols
+                      {t('search.productionSymbols')}
                     </div>
                   )}
                   {showGroup && item.kind === 'asset' && (
                     <div className={`sticky top-0 z-10 px-4 py-1 text-[10px] font-bold uppercase tracking-wider ${
                       'bg-surface-sunken text-ink-muted border-b border-line'
                     }`}>
-                      {item.asset.group}
+                      {GROUP_KEYS[item.asset.group] ? t(GROUP_KEYS[item.asset.group]) : item.asset.group}
                     </div>
                   )}
                   <button
@@ -730,22 +797,22 @@ export const QuickAssetSearch: React.FC = () => {
                     )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate">{item.kind === 'command' ? item.label : item.kind === 'asset' ? item.asset.label : item.symbol.name}</span>
+                        <span className="truncate">{item.kind === 'command' ? item.label : item.kind === 'asset' ? assetDisplayLabel(item.asset) : catalogName(t, lang, 'symbol', item.symbol.id, item.symbol.name)}</span>
                         {item.kind === 'asset' && item.asset.dimensions && (
-                          <span className="text-[10px] font-mono opacity-50 flex-shrink-0">{item.asset.dimensions}</span>
+                          <span className="text-[10px] font-mono opacity-50 flex-shrink-0">{item.asset.dimensionsKey ? t(item.asset.dimensionsKey, item.asset.dimensionsParams) : item.asset.dimensions}</span>
                         )}
                       </div>
                       <div className="text-[10px] opacity-45 truncate font-normal">
-                        {item.kind === 'command' ? item.detail : item.kind === 'asset' ? item.asset.group : (
+                        {item.kind === 'command' ? item.detail : item.kind === 'asset' ? (GROUP_KEYS[item.asset.group] ? t(GROUP_KEYS[item.asset.group]) : item.asset.group) : (
                           <span className={`inline-block mt-0.5 px-1.5 py-px rounded-full border uppercase tracking-wide ${
                             'border-line bg-surface-muted text-ink-muted'
                           }`}>
-                            {item.symbol.category}
+                            {symbolCategoryName(t, lang, item.symbol.category)}
                           </span>
                         )}
                       </div>
                     </div>
-                    {active && <span className="text-[10px] font-mono opacity-70 px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 flex-shrink-0">{item.kind === 'command' && item.action !== 'place' ? 'Open ↵' : 'Place ↵'}</span>}
+                    {active && <span className="text-[10px] font-mono opacity-70 px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 flex-shrink-0">{item.kind === 'command' && item.action !== 'place' ? t('search.openAction') : t('search.placeAction')}</span>}
                   </button>
                 </div>
               );
@@ -757,8 +824,8 @@ export const QuickAssetSearch: React.FC = () => {
         <div className={`px-4 py-2 border-t text-[10px] flex items-center justify-between ${
           'border-line bg-surface-sunken text-ink-muted'
         }`}>
-          <span>Press <strong>↵ Enter</strong> to open a result or place an asset.</span>
-          <span className="font-mono">{filtered.length} results</span>
+          <span>{t('search.pressEnter')}</span>
+          <span className="font-mono">{t('search.results', { count: filtered.length })}</span>
         </div>
       </div>
     </div>

@@ -53,7 +53,6 @@ import {
 } from '../../domain/script/logic';
 import {
   avRowNumber,
-  breakdownCategoryLabel,
   breakdownCategoryTint,
   breakdownItemsForLines,
   compareScriptRevisions,
@@ -94,6 +93,9 @@ import { lockPages, pageLabels } from '../../domain/script/pageLock';
 import { locationForSetName } from '../../domain/locations';
 import { parseFdxDocument } from '../../domain/script/fdxDocument';
 import { ENTER_EMPTY_CHANGES, ENTER_NEW, SHIFT_TAB_CHANGES, TAB_CHANGES, TAB_NEW, startsSceneHeading } from '../../domain/script/elementFlow';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { breakdownCategoryDisplay, revisionColorDisplay, sceneRevisionLabelDisplay, shotSizeDisplay } from './displayLabels';
+import type { I18nKey } from '../../i18n/dictionary';
 import { REVISION_COLORS, currentRevisionColor, markRevisedLines, revisionColorAt } from '../../domain/script/revisionColors';
 import { readUiPref, writeUiPref } from '../../utils/uiPrefs';
 import { setupForScriptScene } from '../../utils/setupFromScene';
@@ -131,16 +133,16 @@ import { decodeImportedText } from '../../utils/decodeText';
 type ScriptWorkspaceView = ScriptFormatMode | 'reports' | 'title_page';
 
 
-const ELEMENT_STYLES: Record<ScriptElementType, { label: string; shortcut: string; color: string; indentClass: string }> = {
-  scene: { label: 'Scene Heading', shortcut: 'INT/EXT', color: 'text-amber-700 dark:text-amber-400 border-amber-500/40 bg-amber-50 dark:bg-amber-950/20', indentClass: 'font-bold uppercase text-slate-900 dark:text-slate-100' },
-  action: { label: 'Action', shortcut: 'Act', color: 'text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600/40 bg-slate-100 dark:bg-slate-800/20', indentClass: 'text-slate-800 dark:text-slate-200' },
-  character: { label: 'Character', shortcut: 'Char', color: 'text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/20', indentClass: 'font-bold uppercase text-emerald-800 dark:text-emerald-300' },
-  parenthetical: { label: 'Parenthetical (Tab)', shortcut: '(Tab)', color: 'text-sky-700 dark:text-sky-400 border-sky-500/40 bg-sky-50 dark:bg-sky-950/20', indentClass: 'italic text-sky-800 dark:text-sky-300' },
-  dialogue: { label: 'Dialogue', shortcut: 'Dia', color: 'text-violet-700 dark:text-violet-300 border-violet-500/40 bg-violet-50 dark:bg-violet-950/20', indentClass: 'text-slate-900 dark:text-slate-100' },
-  transition: { label: 'Transition', shortcut: 'Trans', color: 'text-rose-700 dark:text-rose-400 border-rose-500/40 bg-rose-50 dark:bg-rose-950/20', indentClass: 'font-bold uppercase text-rose-800 dark:text-rose-300' },
-  shot: { label: 'Shot Angle', shortcut: 'Shot', color: 'text-yellow-700 dark:text-yellow-400 border-yellow-500/40 bg-yellow-50 dark:bg-yellow-950/20', indentClass: 'font-bold uppercase text-yellow-800 dark:text-yellow-200' },
-  note: { label: 'Note', shortcut: '[[ ]]', color: 'text-slate-400 border-slate-300 dark:border-slate-700/40 bg-slate-50 dark:bg-slate-900/40', indentClass: 'italic text-slate-400' },
-  'page-break': { label: 'Page Break', shortcut: '===', color: 'text-slate-500 border-slate-300 dark:border-slate-700/40', indentClass: 'text-center opacity-40 text-xs py-2' },
+const ELEMENT_STYLES: Record<ScriptElementType, { labelKey: I18nKey; shortcut: string; shortcutKey?: I18nKey; color: string; indentClass: string }> = {
+  scene: { labelKey: 'script.sceneHeading', shortcut: 'INT/EXT', shortcutKey: 'scheduleScript.element.sceneBadge', color: 'text-amber-700 dark:text-amber-400 border-amber-500/40 bg-amber-50 dark:bg-amber-950/20', indentClass: 'font-bold uppercase text-slate-900 dark:text-slate-100' },
+  action: { labelKey: 'script.action', shortcut: 'Act', shortcutKey: 'scheduleScript.element.actionBadge', color: 'text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-600/40 bg-slate-100 dark:bg-slate-800/20', indentClass: 'text-slate-800 dark:text-slate-200' },
+  character: { labelKey: 'script.character', shortcut: 'Char', shortcutKey: 'scheduleScript.element.characterBadge', color: 'text-emerald-700 dark:text-emerald-400 border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/20', indentClass: 'font-bold uppercase text-emerald-800 dark:text-emerald-300' },
+  parenthetical: { labelKey: 'script.parentheticalTab', shortcut: '(Tab)', color: 'text-sky-700 dark:text-sky-400 border-sky-500/40 bg-sky-50 dark:bg-sky-950/20', indentClass: 'italic text-sky-800 dark:text-sky-300' },
+  dialogue: { labelKey: 'script.dialogue', shortcut: 'Dia', shortcutKey: 'scheduleScript.element.dialogueBadge', color: 'text-violet-700 dark:text-violet-300 border-violet-500/40 bg-violet-50 dark:bg-violet-950/20', indentClass: 'text-slate-900 dark:text-slate-100' },
+  transition: { labelKey: 'script.transition', shortcut: 'Trans', shortcutKey: 'scheduleScript.element.transitionBadge', color: 'text-rose-700 dark:text-rose-400 border-rose-500/40 bg-rose-50 dark:bg-rose-950/20', indentClass: 'font-bold uppercase text-rose-800 dark:text-rose-300' },
+  shot: { labelKey: 'script.shotAngle', shortcut: 'Shot', shortcutKey: 'scheduleScript.element.shotBadge', color: 'text-yellow-700 dark:text-yellow-400 border-yellow-500/40 bg-yellow-50 dark:bg-yellow-950/20', indentClass: 'font-bold uppercase text-yellow-800 dark:text-yellow-200' },
+  note: { labelKey: 'top.note', shortcut: '[[ ]]', color: 'text-slate-400 border-slate-300 dark:border-slate-700/40 bg-slate-50 dark:bg-slate-900/40', indentClass: 'italic text-slate-400' },
+  'page-break': { labelKey: 'script.pageBreak', shortcut: '===', color: 'text-slate-500 border-slate-300 dark:border-slate-700/40', indentClass: 'text-center opacity-40 text-xs py-2' },
 };
 
 /**
@@ -161,24 +163,25 @@ interface LineSuggestions {
 const SCRIPT_FILE = /\.(pdf|docx|celtx|html?|fdx|fountain|spmd|txt)$/i;
 
 /** Final Draft's element list, offered by Enter on an empty line (1–7 pick one). */
-const ELEMENT_MENU: Array<{ type: ScriptElementType; label: string }> = [
-  { type: 'scene', label: 'Scene Heading' },
-  { type: 'action', label: 'Action' },
-  { type: 'character', label: 'Character' },
-  { type: 'parenthetical', label: 'Parenthetical' },
-  { type: 'dialogue', label: 'Dialogue' },
-  { type: 'transition', label: 'Transition' },
-  { type: 'shot', label: 'Shot' },
+const ELEMENT_MENU: Array<{ type: ScriptElementType; labelKey: I18nKey }> = [
+  { type: 'scene', labelKey: 'script.sceneHeading' },
+  { type: 'action', labelKey: 'script.action' },
+  { type: 'character', labelKey: 'script.character' },
+  { type: 'parenthetical', labelKey: 'script.parenthetical' },
+  { type: 'dialogue', labelKey: 'script.dialogue' },
+  { type: 'transition', labelKey: 'script.transition' },
+  { type: 'shot', labelKey: 'search.detail.shot' },
 ];
 
 /** Preset lists offered on transition, shot and parenthetical lines. */
-const LINE_PRESETS: Partial<Record<ScriptElementType, { presets: readonly string[]; label: string; tone: LineSuggestions['tone'] }>> = {
-  transition: { presets: TRANSITIONS, label: 'Transitions', tone: 'slate' },
-  shot: { presets: SHOT_CALLS, label: 'Shot calls', tone: 'slate' },
-  parenthetical: { presets: PARENTHETICALS, label: 'Parentheticals', tone: 'sky' },
+const LINE_PRESETS: Partial<Record<ScriptElementType, { presets: readonly string[]; labelKey: I18nKey; tone: LineSuggestions['tone'] }>> = {
+  transition: { presets: TRANSITIONS, labelKey: 'script.transitions', tone: 'slate' },
+  shot: { presets: SHOT_CALLS, labelKey: 'script.shotCalls', tone: 'slate' },
+  parenthetical: { presets: PARENTHETICALS, labelKey: 'script.parentheticals', tone: 'sky' },
 };
 
 export const ScriptPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { activeSetup, scriptLines, scriptTitle, allScriptMarks, allShots, setupIdForMark, setActiveSetupId, selectedShotId, selectShot, createShotFromScriptRange, linkShotToScriptRange, scriptLinkShotId, cancelScriptLinking, updateScriptMark, setLiningDescription, deleteScriptMark, setScriptLines, setSceneNumbersLocked, avScriptRows, setAVScriptRows, scriptFormatMode, setScriptFormatMode, displaySettings, project, runCommand } = useFloorPlan();
   const { openExportModal, theme } = useWorkspaceUI();
   const { confirm, notice } = useDialogs();
@@ -296,24 +299,24 @@ export const ScriptPanel: React.FC = () => {
       const extensionQuery = cueExtensionQuery(text);
       list = extensionQuery !== null
         ? {
-            lineId: line.id, label: 'Cue extensions', tone: 'emerald', uppercase: true,
+            lineId: line.id, label: t('script.cueExtensions'), tone: 'emerald', uppercase: true,
             items: matchingPresets(CUE_EXTENSIONS, extensionQuery).map((extension) => ({
               key: extension, label: `(${extension})`, apply: completeCueExtension(text, extension),
             })),
           }
         : {
-            lineId: line.id, label: 'Characters', tone: 'emerald', uppercase: true,
+            lineId: line.id, label: t('script.characters'), tone: 'emerald', uppercase: true,
             items: suggestCharacters(buildCharacterCatalog(lines.filter(({ id }) => id !== line.id)), text)
               .filter((c) => c.canonicalName !== text.trim().toUpperCase())
               .map((c) => ({
                 key: c.id, label: c.canonicalName, apply: c.canonicalName,
-                ...((c.aliases?.length ?? 0) > 0 ? { hint: `aka ${c.aliases?.[0]}` } : {}),
+                ...((c.aliases?.length ?? 0) > 0 ? { hint: t('script.akaAlias', { alias: c.aliases?.[0] }) } : {}),
               })),
           };
     } else if (suggest.kind === 'location') {
       const query = sceneHeadingLocationQuery(text);
       list = {
-        lineId: line.id, label: 'Locations', tone: 'amber', uppercase: true,
+        lineId: line.id, label: t('workspace.short.locations'), tone: 'amber', uppercase: true,
         items: suggestLocations(locationCatalog, query)
           .filter((l) => l.name.toLowerCase() !== query.trim().toLowerCase())
           .map((l) => ({ key: l.name, label: l.name, apply: withHeadingLocation(text, l.name) })),
@@ -322,12 +325,12 @@ export const ScriptPanel: React.FC = () => {
       const presets = LINE_PRESETS[line.type || 'action'];
       if (!presets) return null;
       list = {
-        lineId: line.id, label: presets.label, tone: presets.tone, uppercase: line.type !== 'parenthetical',
+        lineId: line.id, label: t(presets.labelKey), tone: presets.tone, uppercase: line.type !== 'parenthetical',
         items: matchingPresets(presets.presets, text).map((preset) => ({ key: preset, label: preset, apply: preset })),
       };
     }
     return list.items.length > 0 ? list : null;
-  }, [suggest, activeEditingLineId, lines, locationCatalog]);
+  }, [suggest, activeEditingLineId, lines, locationCatalog, t]);
 
   /*
    * Enter on an empty line opens the element list, as in Final Draft: ↑ ↓ or
@@ -398,10 +401,10 @@ export const ScriptPanel: React.FC = () => {
   const renderSuggestions = (line: ScriptLine) =>
     elementMenu && elementMenu.lineId === line.id ? (
       <SuggestionList
-        label="Element (1–7)"
+        label={t('script.element17')}
         tone="slate"
         uppercase={false}
-        items={ELEMENT_MENU.map((entry, index) => ({ key: entry.type, label: `${index + 1}  ${entry.label}` }))}
+        items={ELEMENT_MENU.map((entry, index) => ({ key: entry.type, label: `${index + 1}  ${t(entry.labelKey)}` }))}
         highlight={elementMenu.index}
         onPick={(item) => {
           setElementMenu(null);
@@ -540,19 +543,19 @@ export const ScriptPanel: React.FC = () => {
             const damaged = converted.damagedPages ?? [];
             if (damaged.length > 0) {
               void notice({
-                title: 'Some pages could not be read in full',
-                message: `The PDF is damaged on page${damaged.length === 1 ? '' : 's'} ${damaged.join(', ')}: part of the text there could not be read. The rest of the screenplay is imported — check those pages against the PDF.`,
+                title: t('script.somePagesCouldNotBeReadIn'),
+                message: t('script.thePDFIsDamagedOnPagesPages', { pages: damaged.join(', ') }),
               });
             }
           }
-          else void notice({ title: 'No screenplay found', message: `${file.name} has no screenplay text this app can read. A scanned PDF holds pictures of pages, not text.` });
+          else void notice({ title: t('script.noScreenplayFound'), message: t('script.nameHasNoScreenplayTextThisApp', { name: file.name }) });
         })
-        .catch(() => notice({ title: 'Could not read the file', message: `${file.name} could not be opened as a screenplay.` }));
+        .catch(() => notice({ title: t('script.couldNotReadTheFile'), message: t('script.nameCouldNotBeOpenedAsA', { name: file.name }) }));
       return;
     }
     void file.arrayBuffer()
       .then((buffer) => stageImport(decodeImportedText(new Uint8Array(buffer)), file.name))
-      .catch(() => notice({ title: 'Could not read the file', message: `${file.name} could not be opened as a screenplay.` }));
+      .catch(() => notice({ title: t('script.couldNotReadTheFile'), message: t('script.nameCouldNotBeOpenedAsA', { name: file.name }) }));
   };
 
   const applyPendingRevision = () => {
@@ -620,9 +623,9 @@ export const ScriptPanel: React.FC = () => {
 
   const handleClearScreenplay = () => {
     void confirm({
-      title: 'Clear screenplay?',
-      message: 'Are you sure you want to clear this entire screenplay? This will remove all script lines.',
-      confirmLabel: 'Clear',
+      title: t('script.clearScreenplay'),
+      message: t('script.areYouSureYouWantToClear'),
+      confirmLabel: t('script.clear2'),
       danger: true,
     }).then((confirmed) => {
       if (!confirmed) return;
@@ -635,9 +638,9 @@ export const ScriptPanel: React.FC = () => {
 
   const handleClearAVScript = () => {
     void confirm({
-      title: 'Clear AV script?',
-      message: 'Are you sure you want to clear all rows from the AV script?',
-      confirmLabel: 'Clear',
+      title: t('script.clearAVScript'),
+      message: t('script.areYouSureYouWantToClear2'),
+      confirmLabel: t('script.clear2'),
       danger: true,
     }).then((confirmed) => {
       if (!confirmed) return;
@@ -1089,7 +1092,7 @@ export const ScriptPanel: React.FC = () => {
       try {
         const next = toggleTextStyle(line, offset + (e.currentTarget.selectionStart ?? 0), offset + (e.currentTarget.selectionEnd ?? 0), flag);
         if (next !== line) setScriptLines(lines.map((l) => l.id === line.id ? next : l));
-      } catch (error) { void notice({ title: 'Formatting limit', message: error instanceof Error ? error.message : 'Formatting could not be applied.' }); }
+      } catch (error) { void notice({ title: t('script.formattingLimit'), message: error instanceof Error ? error.message : t('script.formattingCouldNotBeApplied') }); }
       return;
     }
     // ↑ ↓ move between lines, keeping the caret's column; omitted headings
@@ -1506,27 +1509,27 @@ export const ScriptPanel: React.FC = () => {
         if (!event.dataTransfer.files.length) return;
         event.preventDefault();
         if (file) loadScript(file);
-        else void notice({ title: 'Not a screenplay file', message: 'Drop a PDF, Final Draft, Fountain, Word, Celtx or plain-text screenplay.' });
+        else void notice({ title: t('script.notAScreenplayFile'), message: t('script.dropAPDFFinalDraftFountainWord') });
       }}
     >
       {isFileDragOver && (
         <div className="pointer-events-none absolute inset-2 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-accent bg-surface/85 text-sm font-semibold text-ink">
-          Drop to import the screenplay
+          {t('script.dropToImportTheScreenplay')}
         </div>
       )}
       <div className={`p-2 sm:p-2.5 border-b flex flex-col gap-2 border-line bg-slate-50/80 dark:bg-slate-950/60`}>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <ViewSwitcher
             className="basis-full"
-            label="Script view"
+            label={t('script.scriptView')}
             value={activeTab}
             onChange={(tab) => (tab === 'title_page' || tab === 'reports' ? setActiveTab(tab) : handleTabSwitch(tab))}
             items={[
-              { id: 'lined_coverage', icon: Layers, label: 'Lined script' },
-              { id: 'screenplay', icon: PenTool, label: 'Screenplay' },
-              { id: 'av_script', icon: Tv, label: 'A/V script' },
-              { id: 'title_page', icon: FileText, label: 'Title page' },
-              { id: 'reports', icon: BarChart3, label: 'Reports' },
+              { id: 'lined_coverage', icon: Layers, label: t('script.linedScript') },
+              { id: 'screenplay', icon: PenTool, label: t('script.screenplay') },
+              { id: 'av_script', icon: Tv, label: t('script.aVScript') },
+              { id: 'title_page', icon: FileText, label: t('script.titlePage') },
+              { id: 'reports', icon: BarChart3, label: t('script.reports') },
             ]}
           />
 
@@ -1539,22 +1542,22 @@ export const ScriptPanel: React.FC = () => {
                   if (!navOpen) setNavFocus((count) => count + 1);
                 }}
                 aria-expanded={navOpen}
-                title="Scene list: jump and filter (Ctrl/⌘+G)"
+                title={t('script.sceneListJumpAndFilterCtrlG')}
                 className={headerButton}
               >
-                <PanelLeft className="w-3.5 h-3.5" /> Scenes ({scenes.length})
+                <PanelLeft className="w-3.5 h-3.5" /> {t('script.scenesCount', { count: scenes.length })}
               </button>
             )}
             <button
               type="button"
               onClick={() => setFocusMode((current) => !current)}
               aria-pressed={focusMode}
-              title={focusMode ? 'Leave focus mode (Esc)' : 'Focus mode: the script fills the window'}
+              title={focusMode ? t('script.leaveFocusModeEsc') : t('script.focusModeTheScriptFillsTheWindow')}
               className={headerButton}
             >
-              {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />} Focus
+              {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />} {t('script.focus')}
             </button>
-            {activeTab === 'screenplay' && <button className={headerButton} aria-expanded={writingToolsOpen} onClick={() => setWritingToolsOpen((open) => !open)}>Writing tools</button>}
+            {activeTab === 'screenplay' && <button className={headerButton} aria-expanded={writingToolsOpen} onClick={() => setWritingToolsOpen((open) => !open)}>{t('script.writingTools')}</button>}
             <input
               ref={fileRef}
               className="hidden"
@@ -1575,9 +1578,9 @@ export const ScriptPanel: React.FC = () => {
                   className={`px-2.5 py-1 text-[11px] font-semibold rounded-l-md ${
                     fountainViewMode === 'page' ? 'bg-accent text-white' : 'text-ink-muted hover:text-ink'
                   }`}
-                  title="Hollywood Standard 12pt Courier Page View"
+                  title={t('script.hollywoodStandard12ptCourierPageView')}
                 >
-                  Page View
+                  {t('script.pageView')}
                 </button>
                 <button
                   onClick={() => setFountainViewMode('raw')}
@@ -1585,9 +1588,9 @@ export const ScriptPanel: React.FC = () => {
                   className={`px-2.5 py-1 text-[11px] font-semibold rounded-r-md flex items-center gap-1 ${
                     fountainViewMode === 'raw' ? 'bg-accent text-white' : 'text-ink-muted hover:text-ink'
                   }`}
-                  title="Raw Fountain Syntax Markdown Code"
+                  title={t('script.rawFountainSyntaxMarkdownCode')}
                 >
-                  <Code2 className="w-3 h-3" /> Fountain Code
+                  <Code2 className="w-3 h-3" /> {t('script.fountainCode')}
                 </button>
               </div>
             )}
@@ -1595,18 +1598,18 @@ export const ScriptPanel: React.FC = () => {
             <button
               onClick={() => fileRef.current?.click()}
               className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold flex items-center gap-1 shadow-sm"
-              title="Import a screenplay: PDF, Final Draft (.fdx), Fountain, Word, Celtx or plain text"
+              title={t('script.importAScreenplayPDFFinalDraftFdx')}
             >
-              <Upload className="w-3.5 h-3.5" /> Import
+              <Upload className="w-3.5 h-3.5" /> {t('script.import')}
             </button>
 
             {activeTab === 'screenplay' && (
-              <button onClick={exportFountainFile} className={headerButton} title="Download .fountain file">
+              <button onClick={exportFountainFile} className={headerButton} title={t('script.downloadFountainFile')}>
                 <Download className="w-3.5 h-3.5" /> Fountain
               </button>
             )}
             {activeTab === 'screenplay' && lines.length > 0 && (
-              <button onClick={exportFdxFile} className={headerButton} title="Download a Final Draft (.fdx) file">
+              <button onClick={exportFdxFile} className={headerButton} title={t('script.downloadAFinalDraftFdxFile')}>
                 <Download className="w-3.5 h-3.5" /> Final Draft
               </button>
             )}
@@ -1615,13 +1618,13 @@ export const ScriptPanel: React.FC = () => {
             {activeTab === 'screenplay' && lines.length > 0 && (
               <PdfExportButton
                 onClick={() => openExportModal('linedscript')}
-                title="Skript als PDF exportieren"
+                title={t('script.skriptAlsPDFExportieren')}
               />
             )}
 
             {activeTab === 'av_script' && (
-              <button onClick={exportAVScriptCSV} className={headerButton} title="Export AV script to CSV">
-                <Download className="w-3.5 h-3.5" /> Export CSV
+              <button onClick={exportAVScriptCSV} className={headerButton} title={t('script.exportAVScriptToCSV')}>
+                <Download className="w-3.5 h-3.5" /> {t('script.exportCSV')}
               </button>
             )}
 
@@ -1629,9 +1632,9 @@ export const ScriptPanel: React.FC = () => {
               <button
                 onClick={() => handleTabSwitch('screenplay')}
                 className={headerButton}
-                title="Switch to the Screenplay view to write and edit scenes"
+                title={t('script.switchToTheScreenplayViewToWrite')}
               >
-                <PenTool className="w-3.5 h-3.5 text-violet-400" /> Edit Screenplay
+                <PenTool className="w-3.5 h-3.5 text-violet-400" /> {t('script.editScreenplay')}
               </button>
             )}
 
@@ -1639,24 +1642,24 @@ export const ScriptPanel: React.FC = () => {
               <button
                 onClick={() => handleTabSwitch('lined_coverage')}
                 className={headerButton}
-                title="Switch to Lined Coverage to draw camera coverage marks"
+                title={t('script.switchToLinedCoverageToDrawCamera')}
               >
-                <Layers className="w-3.5 h-3.5 text-violet-400" /> Line Coverage
+                <Layers className="w-3.5 h-3.5 text-violet-400" /> {t('script.lineCoverage')}
               </button>
             )}
 
-            <button onClick={() => setPasteOpen((open) => !open)} className={headerButton} title="Paste screenplay or AV script text" aria-expanded={pasteOpen}>
-              <ClipboardPaste className="w-3.5 h-3.5" /> Paste
+            <button onClick={() => setPasteOpen((open) => !open)} className={headerButton} title={t('script.pasteScreenplayOrAVScriptText')} aria-expanded={pasteOpen}>
+              <ClipboardPaste className="w-3.5 h-3.5" /> {t('script.paste')}
             </button>
 
             {activeTab === 'reports' && lines.length > 0 && (
-              <PdfExportButton onClick={() => openExportModal('scriptreports')} title="Download the script reports as a PDF" />
+              <PdfExportButton onClick={() => openExportModal('scriptreports')} title={t('script.downloadTheScriptReportsAsAPDF')} />
             )}
 
             {activeTab !== 'reports' && activeTab !== 'title_page' && activeTab !== 'screenplay' && lines.length > 0 && (
               <PdfExportButton
                 onClick={() => openExportModal(activeTab === 'av_script' ? 'avscript' : 'linedscript')}
-                title={activeTab === 'av_script' ? 'Download the AV script as a PDF' : 'Download the script as a PDF'}
+                title={activeTab === 'av_script' ? t('script.downloadTheAVScriptAsAPDF') : t('script.downloadTheScriptAsAPDF')}
               />
             )}
 
@@ -1664,9 +1667,9 @@ export const ScriptPanel: React.FC = () => {
               <button
                 onClick={() => openExportModal('sides')}
                 className={headerButton}
-                title="Generate script sides: pick scenes (or a shooting day) and optionally one character"
+                title={t('script.generateScriptSidesPickScenesOrA')}
               >
-                <Scissors className="w-3.5 h-3.5" /> Sides
+                <Scissors className="w-3.5 h-3.5" /> {t('script.sides')}
               </button>
             )}
 
@@ -1674,9 +1677,9 @@ export const ScriptPanel: React.FC = () => {
               <button
                 onClick={activeTab === 'av_script' ? handleClearAVScript : handleClearScreenplay}
                 className="px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 transition-colors border-transparent text-ink-muted hover:text-danger hover:bg-danger-soft"
-                title={activeTab === 'av_script' ? 'Clear AV script' : 'Clear screenplay'}
+                title={activeTab === 'av_script' ? t('script.clearAVScript2') : t('script.clearScreenplay2')}
               >
-                <Trash2 className="w-3.5 h-3.5" /> Clear
+                <Trash2 className="w-3.5 h-3.5" /> {t('script.clear2')}
               </button>
             )}
 
@@ -1691,17 +1694,17 @@ export const ScriptPanel: React.FC = () => {
                     return;
                   }
                   void confirm({
-                    title: 'Unlock scene numbers?',
-                    message: 'Unlock scene numbers? Every scene is renumbered by position (1, 2, 3 …), so any breakdown, strip or call sheet that quotes a number may no longer match.',
-                    confirmLabel: 'Unlock',
+                    title: t('script.unlockSceneNumbers'),
+                    message: t('script.unlockSceneNumbersEverySceneIsRenumbered'),
+                    confirmLabel: t('script.unlock'),
                     danger: true,
                   }).then((confirmed) => {
                     if (confirmed) setSceneNumbersLocked(false);
                   });
                 }}
                 title={sceneNumbersLocked
-                  ? 'Scene numbers are LOCKED production numbers: a scene added between 3 and 4 becomes 3A, an omitted scene keeps its number, a removed one leaves a gap. Click to unlock and renumber by position.'
-                  : 'Scene numbers follow position and shift when scenes are added or removed. Lock them before breakdown and scheduling so every department refers to the same numbers.'}
+                  ? t('script.sceneNumbersAreLOCKEDProductionNumbersA')
+                  : t('script.sceneNumbersFollowPositionAndShiftWhen')}
                 className={`h-7 px-2 rounded-lg border text-[10px] font-semibold flex items-center gap-1 ${
                   sceneNumbersLocked
                     ? 'border-amber-400 dark:border-amber-600/60 bg-warn-soft text-warn'
@@ -1709,22 +1712,22 @@ export const ScriptPanel: React.FC = () => {
                 }`}
               >
                 {sceneNumbersLocked ? <Lock className="w-3 h-3" /> : <LockOpen className="w-3 h-3" />}
-                {sceneNumbersLocked ? 'Numbers locked' : 'Lock scene numbers'}
+                {sceneNumbersLocked ? t('script.numbersLocked') : t('script.lockSceneNumbers')}
               </button>
             )}
 
             {activeTab !== 'reports' && activeTab !== 'title_page' && <div className={`flex items-center rounded-lg border border-line-strong`}>
-              <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} className="px-1.5 py-1.5" title="Smaller font" aria-label="Smaller font">
+              <button onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} className="px-1.5 py-1.5" title={t('script.smallerFont')} aria-label={t('script.smallerFont')}>
                 <Minus className="w-3 h-3" />
               </button>
               <button
                 onClick={() => setZoom(1)}
-                title="Click to reset zoom to Fit Window (100%)"
+                title={t('script.clickToResetZoomToFitWindow')}
                 className="text-[10px] font-mono px-1 text-center hover:text-violet-400 opacity-80"
               >
                 {Math.round(zoom * 100)}%
               </button>
-              <button onClick={() => setZoom((z) => Math.min(2.0, +(z + 0.1).toFixed(2)))} className="px-1.5 py-1.5" title="Larger font" aria-label="Larger font">
+              <button onClick={() => setZoom((z) => Math.min(2.0, +(z + 0.1).toFixed(2)))} className="px-1.5 py-1.5" title={t('script.largerFont')} aria-label={t('script.largerFont')}>
                 <Plus className="w-3 h-3" />
               </button>
             </div>}
@@ -1733,7 +1736,7 @@ export const ScriptPanel: React.FC = () => {
 
         {activeTab === 'screenplay' && fountainViewMode === 'page' && (
           <div className="flex items-center gap-1 overflow-x-auto py-1 border-t border-slate-700/30 text-[11px]">
-            <span className="text-[10px] font-mono opacity-50 uppercase mr-1 flex-shrink-0">Format (Tab):</span>
+            <span className="text-[10px] font-mono opacity-50 uppercase mr-1 flex-shrink-0">{t('script.formatTab')}</span>
             {(['scene', 'action', 'character', 'parenthetical', 'dialogue', 'transition'] as ScriptElementType[]).map((type) => {
               const info = ELEMENT_STYLES[type];
               const isCurrent = activeEditingLineId && lines.find((l) => l.id === activeEditingLineId)?.type === type;
@@ -1753,7 +1756,7 @@ export const ScriptPanel: React.FC = () => {
                       : info.color
                   }`}
                 >
-                  <span>{info.label}</span>
+                  <span>{t(info.labelKey)}</span>
                   {type === 'parenthetical' && <span className="opacity-70 text-[10px]">[Tab]</span>}
                 </button>
               );
@@ -1762,7 +1765,7 @@ export const ScriptPanel: React.FC = () => {
               onClick={() => addBlankLineAtBottom('scene')}
               className="ml-auto px-2 py-0.8 rounded bg-emerald-600/80 hover:bg-emerald-500 text-white font-semibold text-[10px] flex items-center gap-1"
             >
-              <Plus className="w-3 h-3" /> Add Scene
+              <Plus className="w-3 h-3" /> {t('script.addScene')}
             </button>
           </div>
         )}
@@ -1797,10 +1800,10 @@ export const ScriptPanel: React.FC = () => {
                 }}
                 className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold"
               >
-                Apply Script
+                {t('script.applyScript')}
               </button>
               <button onClick={() => setPasteOpen(false)} className={headerButton}>
-                Cancel
+                {t('common.cancel')}
               </button>
             </div>
           </div>
@@ -1859,8 +1862,8 @@ export const ScriptPanel: React.FC = () => {
           {fountainViewMode === 'raw' ? (
             <div className="max-w-3xl mx-auto space-y-2">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-mono text-[11px]">Fountain Syntax Editor (Plain text markdown)</span>
-                <span className="text-[10px]">Auto-formats scene headings (INT/EXT), character cues, parentheticals `(beat)`</span>
+                <span className="font-mono text-[11px]">{t('script.fountainSyntaxEditorPlainTextMarkdown')}</span>
+                <span className="text-[10px]">{t('script.autoFormatsSceneHeadingsINTEXTCharacter')}</span>
               </div>
               <textarea
                 value={rawFountainText}
@@ -1884,17 +1887,17 @@ export const ScriptPanel: React.FC = () => {
               style={{ fontFamily: '"Courier Badi", "Courier Prime", "Courier New", Courier, monospace', containerType: 'inline-size' }}
             >
               <div className="border-b border-slate-200 dark:border-slate-800 pb-4 mb-6 flex items-center justify-between text-xs opacity-60">
-                <span className="uppercase tracking-wider font-bold">{scriptTitle || 'UNTITLED SCREENPLAY'}</span>
-                <span>HOLLYWOOD STANDARD COURIER 12PT</span>
+                <span className="uppercase tracking-wider font-bold">{scriptTitle || t('scheduleScript.script.untitledUpper')}</span>
+                <span>{t('script.hollywoodSTANDARDCOURIER12PT')}</span>
               </div>
 
               {lines.length === 0 ? (
                 <div className="text-center py-16 space-y-4">
                   <Clapperboard className="w-10 h-10 mx-auto text-slate-500" />
                   <div>
-                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">Screenplay is Empty</p>
+                    <p className="text-sm font-bold text-slate-800 dark:text-slate-200">{t('script.screenplayIsEmpty')}</p>
                     <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1">
-                      Write your scenes with standard Hollywood 12pt Courier formatting or import an existing file.
+                      {t('script.writeYourScenesWithStandardHollywood12pt')}
                     </p>
                   </div>
                   <div className="flex items-center justify-center gap-2 flex-wrap pt-2">
@@ -1902,19 +1905,19 @@ export const ScriptPanel: React.FC = () => {
                       onClick={handleStartBlankScreenplay}
                       className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold shadow-sm"
                     >
-                      + Write First Scene Heading
+                      {t('script.writeFirstSceneHeading')}
                     </button>
                     <button
                       onClick={() => fileRef.current?.click()}
                       className={headerButton}
                     >
-                      <Upload className="w-3.5 h-3.5" /> Import File
+                      <Upload className="w-3.5 h-3.5" /> {t('script.importFile')}
                     </button>
                     <button
                       onClick={() => setPasteOpen(true)}
                       className={headerButton}
                     >
-                      <ClipboardPaste className="w-3.5 h-3.5" /> Paste Text
+                      <ClipboardPaste className="w-3.5 h-3.5" /> {t('script.pasteText')}
                     </button>
                   </div>
                 </div>
@@ -1936,7 +1939,7 @@ export const ScriptPanel: React.FC = () => {
                         {...(line.type === 'scene' ? { 'data-scene-row': line.id } : {})}
                         onClick={() => setActiveEditingLineId(line.id)}
                         onFocus={() => setActiveEditingLineId(line.id)}
-                        {...(dualSide ? { title: `Dual dialogue — ${dualSide} column` } : {})}
+                        {...(dualSide ? { title: t(dualSide === 'left' ? 'script.dualDialogueLeftColumn' : 'script.dualDialogueRightColumn') } : {})}
                         className={`group relative flex items-center gap-2 rounded py-0.5 transition-colors ${
                           isSelected ? 'bg-violet-100 dark:bg-violet-950/40 ring-1 ring-violet-500/40' : 'hover:bg-slate-100 dark:hover:bg-slate-800/30'
                         } ${dualSide === 'left' ? 'pl-2 pr-0' : dualSide === 'right' ? 'pl-0 pr-2' : 'px-2'}`}
@@ -1976,7 +1979,7 @@ export const ScriptPanel: React.FC = () => {
                                     selectMark(mark);
                                   }}
                                   aria-pressed={selectedShotId === mark.shotId}
-                                  aria-label={`Select shot ${label}`}
+                                  aria-label={t('script.selectShotLabel', { label })}
                                   className={`px-1 rounded-full border bg-white dark:bg-slate-900 text-[9px] font-bold leading-tight ${selectedShotId === mark.shotId ? 'ring-2 ring-accent' : ''}`}
                                   style={{ borderColor: mark.color, color: mark.color }}
                                 >
@@ -1995,10 +1998,10 @@ export const ScriptPanel: React.FC = () => {
                               e.stopPropagation();
                               toggleParentheticalOnLine(line.id);
                             }}
-                            title="Click or press Tab to toggle parenthetical delivery"
+                            title={t('script.clickOrPressTabToToggleParenthetical')}
                             className="text-[10px] px-1 py-0.5 rounded border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-sky-800 dark:hover:text-sky-300"
                           >
-                            {line.type === 'parenthetical' ? '(Delivery)' : style.shortcut}
+                            {line.type === 'parenthetical' ? t('script.delivery') : style.shortcutKey ? t(style.shortcutKey) : style.shortcut}
                           </button>
                         </div>
                         )}
@@ -2025,7 +2028,7 @@ export const ScriptPanel: React.FC = () => {
                                 {omittedSceneLabel(line.sceneNumber)}
                               </span>
                               <span className="text-[10px] font-normal normal-case tracking-normal text-slate-500 truncate" title={line.text}>
-                                was: {line.text}{line.omittedBody?.length ? ` · ${line.omittedBody.length} lines parked` : ''}
+                                {t('script.was')} {line.text}{line.omittedBody?.length ? t('script.countLinesParked', { count: line.omittedBody.length }) : ''}
                               </span>
                               <span className="flex items-center gap-1 flex-shrink-0">
                                 <button
@@ -2034,9 +2037,9 @@ export const ScriptPanel: React.FC = () => {
                                     setScriptLines(restoreScene(lines, line.id));
                                   }}
                                   className="text-[10px] px-1.5 py-0.5 rounded border border-emerald-600/50 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-900/40 normal-case tracking-normal"
-                                  title={`Restore this scene with its ${line.omittedBody?.length ?? 0} parked line(s)`}
+                                  title={t('script.restoreThisSceneWithItsCountParked', { count: line.omittedBody?.length ?? 0 })}
                                 >
-                                  Restore
+                                  {t('common.restore')}
                                 </button>
                                 {/* An omitted heading has no input to press Enter
                                     in, so it carries its own way to start the
@@ -2047,9 +2050,9 @@ export const ScriptPanel: React.FC = () => {
                                     insertLineAfter(line.id, 'scene');
                                   }}
                                   className="text-[10px] px-1.5 py-0.5 rounded border border-amber-600/50 text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/40 normal-case tracking-normal"
-                                  title="Add a new scene directly after this omitted one"
+                                  title={t('script.addANewSceneDirectlyAfterThis')}
                                 >
-                                  + Scene
+                                  {t('script.scene2')}
                                 </button>
                               </span>
                             </div>
@@ -2101,12 +2104,12 @@ export const ScriptPanel: React.FC = () => {
                                 <input
                                   value={line.sceneNumber ?? ''}
                                   onChange={(e) => setScriptLines(lines.map((l) => (l.id === line.id ? { ...l, sceneNumber: e.target.value.toUpperCase() } : l)))}
-                                  aria-label="Production scene number"
-                                  title="Production scene number — locked, so it never shifts; edit it by hand here"
+                                  aria-label={t('script.productionSceneNumber')}
+                                  title={t('script.productionSceneNumberLockedSoItNever')}
                                   className={`w-12 ml-2 text-[10px] text-center font-mono rounded border outline-none border-amber-300 dark:border-amber-700/60 bg-warn-soft text-warn`}
                                 />
                               ) : line.sceneNumber ? (
-                                <span className="text-[10px] text-warn font-mono ml-2 opacity-70" title="Numbered by position; lock the numbers before scheduling">
+                                <span className="text-[10px] text-warn font-mono ml-2 opacity-70" title={t('script.numberedByPositionLockTheNumbersBefore')}>
                                   #{line.sceneNumber}#
                                 </span>
                               ) : null}
@@ -2117,7 +2120,7 @@ export const ScriptPanel: React.FC = () => {
                                 lineId={line.id}
                                 styles={line.styles}
                                 autoFocus={isSelected}
-                                ariaLabel="Parenthetical"
+                                ariaLabel={t('script.parenthetical')}
                                 underlay={inkFor(line)}
                                 onClick={(e) => selectAtCaret(e.currentTarget, line.id)}
                                 value={line.text}
@@ -2146,7 +2149,7 @@ export const ScriptPanel: React.FC = () => {
                               <input
                                 autoFocus={isSelected}
                                 data-line-input={line.id}
-                                aria-label="Character cue"
+                                aria-label={t('script.characterCue')}
                                 value={line.text}
                                 onChange={(e) => {
                                   updateLine(line.id, e.target.value);
@@ -2166,7 +2169,7 @@ export const ScriptPanel: React.FC = () => {
                               />
                               </span>
                               <select
-                                aria-label="Add or remove a cue extension"
+                                aria-label={t('script.addOrRemoveACueExtension')}
                                 title="V.O., O.S., CONT'D…"
                                 value=""
                                 onChange={(e) => {
@@ -2184,7 +2187,7 @@ export const ScriptPanel: React.FC = () => {
                               {autoContdIds.has(line.id) && (
                                 <span
                                   className="shrink-0 text-[10px] font-bold text-emerald-800/50 dark:text-emerald-300/50"
-                                  title="Printed automatically: the same character spoke last in this scene"
+                                  title={t('script.printedAutomaticallyTheSameCharacterSpokeLast')}
                                 >
                                   (CONT'D)
                                 </span>
@@ -2197,15 +2200,15 @@ export const ScriptPanel: React.FC = () => {
                                     toggleDualDialogue(line.id);
                                   }}
                                   aria-pressed={!!line.dual}
-                                  aria-label="Dual dialogue"
-                                  title="Dual dialogue: print this speech beside the one above (Ctrl+D)"
+                                  aria-label={t('script.dualDialogue')}
+                                  title={t('script.dualDialoguePrintThisSpeechBesideThe')}
                                   className={`shrink-0 text-[10px] font-bold px-1 rounded border ${
                                     line.dual
                                       ? 'border-emerald-600/70 dark:border-emerald-400/70 bg-emerald-100 dark:bg-emerald-900/50 text-emerald-900 dark:text-emerald-200'
                                       : 'border-transparent text-emerald-800/40 dark:text-emerald-300/40 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:border-emerald-500/40'
                                   }`}
                                 >
-                                  ⇉ Dual
+                                  {t('script.dual')}
                                 </button>
                               )}
                               {renderSuggestions(line)}
@@ -2218,7 +2221,7 @@ export const ScriptPanel: React.FC = () => {
                               autoFocus={isSelected}
                               underlay={inkFor(line)}
                               onClick={(e) => selectAtCaret(e.currentTarget, line.id)}
-                              ariaLabel={line.type === 'dialogue' ? 'Dialogue' : line.type === 'transition' ? 'Transition' : line.type === 'shot' ? 'Shot' : 'Action'}
+                              ariaLabel={line.type === 'dialogue' ? t('script.dialogue') : line.type === 'transition' ? t('script.transition') : line.type === 'shot' ? t('search.detail.shot') : t('script.action')}
                               value={line.text}
                               width={columns.width}
                               right={columns.right}
@@ -2236,7 +2239,7 @@ export const ScriptPanel: React.FC = () => {
                                 handleLineKeyDown(e, line, idx);
                               }}
                               className={`focus:bg-slate-50 dark:focus:bg-slate-800/40 ${line.type === 'dialogue' ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}
-                              placeholder={line.type === 'dialogue' ? 'Spoken dialogue…' : line.type === 'transition' ? 'CUT TO:' : line.type === 'shot' ? 'ANGLE ON…' : 'Action description…'}
+                              placeholder={line.type === 'dialogue' ? t('script.spokenDialogue') : line.type === 'transition' ? 'CUT TO:' : line.type === 'shot' ? 'ANGLE ON…' : t('script.actionDescription')}
                             />
                             {renderSuggestions(line)}
                             </div>
@@ -2252,16 +2255,16 @@ export const ScriptPanel: React.FC = () => {
                           title={
                             line.type === 'scene'
                               ? line.omitted
-                                ? 'Delete the omitted scene permanently'
-                                : 'Omit scene (keeps the number as OMITTED; delete again to remove)'
-                              : 'Delete line'
+                                ? t('script.deleteTheOmittedScenePermanently')
+                                : t('script.omitSceneKeepsTheNumberAsOMITTED')
+                              : t('script.deleteLine')
                           }
                           aria-label={
                             line.type === 'scene'
                               ? line.omitted
-                                ? 'Delete the omitted scene permanently'
-                                : 'Omit scene (keeps the number as OMITTED; delete again to remove)'
-                              : 'Delete line'
+                                ? t('script.deleteTheOmittedScenePermanently')
+                                : t('script.omitSceneKeepsTheNumberAsOMITTED')
+                              : t('script.deleteLine')
                           }
                         >
                           <Trash2 className="w-3 h-3" />
@@ -2290,7 +2293,7 @@ export const ScriptPanel: React.FC = () => {
                       {pageLabel && (
                         <div
                           role="separator"
-                          aria-label={`Page ${pageLabel}`}
+                          aria-label={t('script.pagePage', { page: pageLabel })}
                           className="flex items-center gap-2 py-1 text-[10px] font-sans font-semibold text-slate-500 select-none"
                         >
                           <span className="flex-1 border-t border-dashed border-slate-300 dark:border-slate-700" />
@@ -2328,41 +2331,41 @@ export const ScriptPanel: React.FC = () => {
               <div className="px-2.5 py-1 border-b border-line flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
                 <span className="w-3.5 h-3.5 rounded-sm border border-line-strong" style={{ background: revision.hex }} aria-hidden />
                 <label className="flex items-center gap-1 font-semibold">
-                  Revision
+                  {t('script.revision')}
                   <select
                     value={revision.index}
                     onChange={(event) => runCommand(setScriptRevisionColorCommand, { index: Number(event.target.value) }, { domain: 'script' })}
-                    aria-label="Script revision colour"
-                    title="The colour this draft goes out on. Importing a revised draft moves to the next colour automatically."
+                    aria-label={t('script.scriptRevisionColour')}
+                    title={t('script.theColourThisDraftGoesOutOn')}
                     className="rounded border border-line-strong bg-field text-ink px-1 py-0.5 text-[11px]"
                   >
                     {Array.from({ length: Math.max(REVISION_COLORS.length, revision.index + 2) }, (_, index) => revisionColorAt(index)).map((color) => (
-                      <option key={color.index} value={color.index}>{color.label}</option>
+                      <option key={color.index} value={color.index}>{revisionColorDisplay(t, color)}</option>
                     ))}
                   </select>
                 </label>
-                {revision.index > 0 && <span className="text-ink-muted">{changed} line{changed === 1 ? '' : 's'} marked * in this revision</span>}
-                <label className="ml-auto flex items-center gap-1 font-semibold" title="The paper the screenplay is set on: US Letter holds 54 lines a page, A4 58. Page counts, eighths and the printed script follow it.">
-                  Paper
+                {revision.index > 0 && <span className="text-ink-muted">{t('script.countLinesMarkedInThisRevision', { count: changed })}</span>}
+                <label className="ml-auto flex items-center gap-1 font-semibold" title={t('script.thePaperTheScreenplayIsSetOn')}>
+                  {t('script.paper')}
                   <select
                     value={pageLayout.paper}
                     onChange={(event) => runCommand(setScreenplayLayoutCommand, { layout: { paper: event.target.value === 'a4' ? 'a4' : undefined } }, { domain: 'script' })}
-                    aria-label="Screenplay paper"
+                    aria-label={t('script.screenplayPaper')}
                     className="rounded border border-line-strong bg-field text-ink px-1 py-0.5 text-[11px]"
                   >
-                    <option value="letter">US Letter</option>
+                    <option value="letter">{t('scheduleScript.script.usLetter')}</option>
                     <option value="a4">A4</option>
                   </select>
                 </label>
-                <label className="flex items-center gap-1" title="Print (CONT'D) on a cue when the same character speaks again after action in the same scene, as Final Draft does.">
+                <label className="flex items-center gap-1" title={t('script.printCONTDOnACueWhen')}>
                   <input
                     type="checkbox"
                     checked={pageLayout.autoContd}
                     onChange={(event) => runCommand(setScreenplayLayoutCommand, { layout: { autoContd: event.target.checked ? undefined : false } }, { domain: 'script' })}
                   />
-                  Auto (CONT'D)
+                  {t('script.autoCONTD')}
                 </label>
-                <label className="flex items-center gap-1" title="Print (CONTINUED) at the foot of a page and CONTINUED: at the top of the next where a scene runs over, as production drafts do.">
+                <label className="flex items-center gap-1" title={t('script.printCONTINUEDAtTheFootOfA')}>
                   <input
                     type="checkbox"
                     checked={pageLayout.sceneContinued}
@@ -2370,31 +2373,31 @@ export const ScriptPanel: React.FC = () => {
                   />
                   CONTINUED
                 </label>
-                <label className="flex items-center gap-1 font-semibold" title="Multi-camera (sitcom) format: dialogue double-spaced, action in capitals, every scene on a new page — page counts and eighths follow it.">
-                  Format
+                <label className="flex items-center gap-1 font-semibold" title={t('script.multiCameraSitcomFormatDialogueDoubleSpaced')}>
+                  {t('script.format')}
                   <select
                     value={pageLayout.multicam ? 'multicam' : 'feature'}
                     onChange={(event) => runCommand(setScreenplayLayoutCommand, { layout: { format: event.target.value === 'multicam' ? 'multicam' : undefined } }, { domain: 'script' })}
-                    aria-label="Screenplay format"
+                    aria-label={t('script.screenplayFormat')}
                     className="rounded border border-line-strong bg-field text-ink px-1 py-0.5 text-[11px]"
                   >
-                    <option value="feature">Feature / single-cam</option>
-                    <option value="multicam">Multi-camera</option>
+                    <option value="feature">{t('script.featureSingleCam')}</option>
+                    <option value="multicam">{t('script.multiCamera')}</option>
                   </select>
                 </label>
                 <span className="text-ink-muted">
                   {locked
-                    ? `Pages locked${pageInfo.addedPages ? ` · ${pageInfo.addedPages} A-page${pageInfo.addedPages === 1 ? '' : 's'}` : ''}${pageInfo.omitted.length ? ` · p. ${pageInfo.omitted.join(', ')} omitted` : ''}`
-                    : `${pageInfo.starts.length} page${pageInfo.starts.length === 1 ? '' : 's'}`}
+                    ? t('script.pagesLockedAddedOmitted', { added: pageInfo.addedPages ? t('script.countAPages', { count: pageInfo.addedPages }) : '', omitted: pageInfo.omitted.length ? t('script.pPagesOmitted', { pages: pageInfo.omitted.join(', ') }) : '' })
+                    : t('script.countPages', { count: pageInfo.starts.length })}
                 </span>
                 <button
                   type="button"
                   onClick={() => runCommand(setScriptPageLockCommand, { lock: locked ? undefined : lockPages(lines, pageLayout) }, { domain: 'script' })}
-                  title={locked ? 'Unlock pages: number pages freshly again' : 'Lock pages: keep every page number from now on; new text goes onto A-pages'}
+                  title={locked ? t('script.unlockPagesNumberPagesFreshlyAgain') : t('script.lockPagesKeepEveryPageNumberFrom')}
                   aria-pressed={locked}
                   className={`px-2 py-0.5 rounded border text-[11px] font-semibold ${locked ? 'bg-accent text-white border-transparent' : 'border-line-strong hover:bg-surface-hover'}`}
                 >
-                  {locked ? 'Pages locked' : 'Lock pages'}
+                  {locked ? t('script.pagesLocked') : t('script.lockPages')}
                 </button>
               </div>
             );
@@ -2417,8 +2420,7 @@ export const ScriptPanel: React.FC = () => {
               }`}
             >
               <p className="text-[11px] leading-snug">
-                <span className="font-bold">Shot {pendingLinkShot.shotNumber}</span> — highlight the part of the screenplay
-                it covers{effectiveRange ? ', then press Line here.' : '.'}
+                <span className="font-bold">{t('script.shotShotHighlightThePartOfThe', { shot: pendingLinkShot.shotNumber })}</span>{effectiveRange ? t('script.thenPressLineHere') : '.'}
               </p>
               <div className="flex items-center gap-1.5 flex-shrink-0">
                 {effectiveRange && (
@@ -2427,13 +2429,13 @@ export const ScriptPanel: React.FC = () => {
                     onClick={() => linkExistingShot(pendingLinkShot.id)}
                     className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold"
                   >
-                    Line here
+                    {t('script.lineHere')}
                   </button>
                 )}
                 <button
                   onClick={cancelScriptLinking}
-                  title="Cancel"
-                  aria-label="Cancel"
+                  title={t('common.cancel')}
+                  aria-label={t('common.cancel')}
                   className="p-1 rounded opacity-70 hover:opacity-100"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -2446,9 +2448,9 @@ export const ScriptPanel: React.FC = () => {
             {lines.length === 0 ? (
               <div className={`m-4 p-8 text-center border border-dashed rounded-xl border-line-strong bg-white dark:bg-slate-900/60`}>
                 <FileText className="w-10 h-10 mx-auto mb-3 text-slate-500" />
-                <p className="text-sm font-bold text-slate-200">No Screenplay Loaded</p>
+                <p className="text-sm font-bold text-slate-200">{t('script.noScreenplayLoaded')}</p>
                 <p className="text-xs text-slate-400 max-w-md mx-auto mt-1 mb-4">
-                  Import an existing screenplay (PDF, Final Draft, Fountain, Word, Celtx or plain text) or write scenes directly. It will be rendered in Hollywood format for visual coverage lining.
+                  {t('script.importAnExistingScreenplayPDFFinalDraft')}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   <button
@@ -2456,19 +2458,19 @@ export const ScriptPanel: React.FC = () => {
                     className="px-3.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
                   >
                     <PenTool className="w-3.5 h-3.5" />
-                    <span>Write Blank Screenplay</span>
+                    <span>{t('script.writeBlankScreenplay')}</span>
                   </button>
                   <button
                     onClick={() => fileRef.current?.click()}
                     className={headerButton}
                   >
-                    <Upload className="w-3.5 h-3.5" /> Import File
+                    <Upload className="w-3.5 h-3.5" /> {t('script.importFile')}
                   </button>
                   <button
                     onClick={() => setPasteOpen(true)}
                     className={headerButton}
                   >
-                    <ClipboardPaste className="w-3.5 h-3.5" /> Paste Text
+                    <ClipboardPaste className="w-3.5 h-3.5" /> {t('script.pasteText')}
                   </button>
                 </div>
               </div>
@@ -2523,35 +2525,35 @@ export const ScriptPanel: React.FC = () => {
                 <input
                   value={selectedShot?.framingDescription ?? selectedMark.description ?? ''}
                   onChange={(event) => setLiningDescription(selectedMark.id, event.target.value)}
-                  placeholder="Description shown on the lining (e.g. CU Jenna)"
+                  placeholder={t('script.descriptionShownOnTheLiningEG')}
                   className={`flex-1 min-w-[10rem] rounded-lg border px-2 py-1.5 text-[11px] ${
                     'bg-surface border-line-strong'
                   }`}
                 />
                 <button
                   onClick={() => deleteScriptMark(selectedMark.id, { deleteShot: false })}
-                  title="Remove the lining but keep the shot"
+                  title={t('script.removeTheLiningButKeepTheShot')}
                   className={barButton}
                 >
-                  <Trash2 className="w-3 h-3" /> Unline
+                  <Trash2 className="w-3 h-3" /> {t('script.unline')}
                 </button>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 <button
                   onClick={() => updateScriptMark(selectedMark.id, { continuesNext: !selectedMark.continuesNext })}
-                  title="Arrowhead: the shot carries on past the bottom of the page"
+                  title={t('script.arrowheadTheShotCarriesOnPastThe')}
                   className={`${barButton} ${selectedMark.continuesNext ? 'bg-accent text-white border-sky-500' : ''}`}
                 >
-                  <ArrowDown className="w-3 h-3" /> Continues next page
+                  <ArrowDown className="w-3 h-3" /> {t('script.continuesNextPage')}
                 </button>
                 <button
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={setSquiggleFromSelection}
                   disabled={!effectiveRange}
-                  title="Draw the highlighted stretch as a squiggle (subject out of frame)"
+                  title={t('script.drawTheHighlightedStretchAsASquiggle')}
                   className={`${barButton} ${effectiveRange ? '' : 'opacity-40 cursor-not-allowed'}`}
                 >
-                  <Waves className="w-3 h-3" /> Squiggle selection
+                  <Waves className="w-3 h-3" /> {t('script.squiggleSelection')}
                 </button>
                 {(selectedMark.wavyStartLineId || selectedMark.wavyEndLineId) && (
                   <button
@@ -2564,21 +2566,21 @@ export const ScriptPanel: React.FC = () => {
                       })
                     }
                     className={barButton}
-                    title="Remove the squiggle"
+                    title={t('script.removeTheSquiggle')}
                   >
-                    <X className="w-3 h-3" /> Clear squiggle
+                    <X className="w-3 h-3" /> {t('script.clearSquiggle')}
                   </button>
                 )}
                 <button
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={extendSelectedMarkToSelection}
                   disabled={!effectiveRange}
-                  title="Extend this lining so it also covers the highlighted text"
+                  title={t('script.extendThisLiningSoItAlsoCovers')}
                   className={`${barButton} ${effectiveRange ? '' : 'opacity-40 cursor-not-allowed'}`}
                 >
-                  <Scissors className="w-3 h-3" /> Extend to selection
+                  <Scissors className="w-3 h-3" /> {t('script.extendToSelection')}
                 </button>
-                <span className="text-[10px] opacity-55">or drag the round handles on the line</span>
+                <span className="text-[10px] opacity-55">{t('script.orDragTheRoundHandlesOnThe')}</span>
               </div>
             </div>
           )}
@@ -2593,17 +2595,15 @@ export const ScriptPanel: React.FC = () => {
                       ? `“${effectiveRange.text.replace(/\s+/g, ' ').trim().slice(0, 42)}${
                           effectiveRange.text.trim().length > 42 ? '…' : ''
                         }”`
-                      : `${effectiveRange.to - effectiveRange.from + 1} line${
-                          effectiveRange.to === effectiveRange.from ? '' : 's'
-                        } selected`}
+                      : t('script.countLinesSelected', { count: effectiveRange.to - effectiveRange.from + 1 })}
                   </span>
                   {selectedSceneNumber && (
                     <span className="px-1.5 py-0.5 rounded bg-violet-500/15 text-violet-500 text-[10px] font-mono">
-                      Scene {selectedSceneNumber}
+                      {t('script.scene')} {selectedSceneNumber}
                     </span>
                   )}
                 </p>
-                <button onClick={clearSelection} className="p-1 rounded opacity-60 hover:opacity-100" title="Clear selection" aria-label="Clear selection">
+                <button onClick={clearSelection} className="p-1 rounded opacity-60 hover:opacity-100" title={t('script.clearSelection')} aria-label={t('script.clearSelection')}>
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -2611,7 +2611,7 @@ export const ScriptPanel: React.FC = () => {
                 <input
                   value={description}
                   onChange={(event) => setDescription(event.target.value)}
-                  placeholder="Description (e.g. CU Jenna)"
+                  placeholder={t('script.descriptionEGCUJenna')}
                   className={`flex-1 min-w-[9rem] rounded-lg border px-2 py-1.5 text-[11px] ${
                     'bg-surface border-line-strong'
                   }`}
@@ -2625,29 +2625,29 @@ export const ScriptPanel: React.FC = () => {
                 >
                   {SHOT_SIZES.map((size) => (
                     <option key={size} value={size}>
-                      {size}
+                      {shotSizeDisplay(t, size)}
                     </option>
                   ))}
                 </select>
                 <button
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={createShotFromSelection}
-                  title="Create a new shot (with its own camera) covering the highlighted text"
+                  title={t('script.createANewShotWithItsOwn')}
                   className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold flex items-center gap-1"
                 >
-                  <Video className="w-3.5 h-3.5" /> Make Shot
+                  <Video className="w-3.5 h-3.5" /> {t('script.makeShot')}
                 </button>
                 {unlinedShots.length > 0 && (
                   <select
                     value=""
                     onMouseDown={(event) => event.stopPropagation()}
                     onChange={(event) => linkExistingShot(event.target.value)}
-                    aria-label="Line a shot that already exists in the shot list over the highlighted text" title="Line a shot that already exists in the shot list over the highlighted text"
+                    aria-label={t('script.lineAShotThatAlreadyExistsIn')} title={t('script.lineAShotThatAlreadyExistsIn')}
                     className={`rounded-lg border px-2 py-1.5 text-[11px] font-semibold ${
                       'bg-surface border-line-strong text-ink-soft'
                     }`}
                   >
-                    <option value="">Line existing shot…</option>
+                    <option value="">{t('script.lineExistingShot')}</option>
                     {unlinedShots.map((shot) => (
                       <option key={shot.id} value={shot.id}>
                         {shot.shotNumber} — {(shot.name || '').slice(0, 40)}
@@ -2671,12 +2671,12 @@ export const ScriptPanel: React.FC = () => {
               {taggedInSelection.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1">
                   <span className={`text-[10px] uppercase tracking-wider font-semibold text-ink-muted`}>
-                    Tagged here
+                    {t('script.taggedHere')}
                   </span>
                   {taggedInSelection.map((item) => (
                     <span
                       key={item.id}
-                      title={`${breakdownCategoryLabel(item.category)} — click the cross to untag these lines`}
+                      title={t('script.categoryClickTheCrossToUntagThese', { category: breakdownCategoryDisplay(t, item.category) })}
                       onMouseEnter={() => setHighlightedBreakdownItemId(item.id)}
                       onMouseLeave={() => setHighlightedBreakdownItemId(null)}
                       className={`inline-flex items-center gap-1 pl-1.5 pr-1 py-0.5 rounded-full border text-[10px] font-semibold ${
@@ -2688,8 +2688,8 @@ export const ScriptPanel: React.FC = () => {
                       <button
                         onMouseDown={(event) => event.preventDefault()}
                         onClick={() => untagFromSelection(item.id)}
-                        title={`Untag “${item.name}” from the highlighted lines (the element itself stays)`}
-                        aria-label={`Untag ${item.name}`}
+                        title={t('script.untagNameFromTheHighlightedLinesThe', { name: item.name })}
+                        aria-label={t('script.untagName', { name: item.name })}
                         className="p-0.5 rounded-full opacity-70 hover:opacity-100 hover:bg-rose-500/20"
                       >
                         <X className="w-2.5 h-2.5" />
@@ -2706,7 +2706,7 @@ export const ScriptPanel: React.FC = () => {
               'border-line text-ink-muted'
             }`}>
               <span>
-                {lines.length} lines · {marks.length} lined shot{marks.length === 1 ? '' : 's'}
+                {t('script.linesLinesShotsLinedShots', { lines: lines.length, shots: marks.length })}
               </span>
               {marks.length > 0 && (
                 <button
@@ -2717,7 +2717,7 @@ export const ScriptPanel: React.FC = () => {
                   }}
                   className="hover:underline"
                 >
-                  Jump to last lining
+                  {t('script.jumpToLastLining')}
                 </button>
               )}
             </div>
@@ -2734,21 +2734,21 @@ export const ScriptPanel: React.FC = () => {
           <div className={`relative w-full max-w-2xl max-h-[80vh] overflow-hidden rounded-2xl border shadow-2xl bg-surface border-line-strong text-ink`} role="dialog" aria-modal="true" aria-labelledby="script-revision-title">
             <div className="p-4 border-b border-inherit flex items-start justify-between gap-3">
               <div>
-                <h2 id="script-revision-title" className="text-sm font-black flex items-center gap-2"><GitCompareArrows className="w-4 h-4 text-violet-500" /> Review revised screenplay</h2>
-                <p className="mt-1 text-[11px] opacity-60">{pendingRevision.name} will replace the working draft. The current draft is retained in revision history.</p>
+                <h2 id="script-revision-title" className="text-sm font-black flex items-center gap-2"><GitCompareArrows className="w-4 h-4 text-violet-500" /> {t('script.reviewRevisedScreenplay')}</h2>
+                <p className="mt-1 text-[11px] opacity-60">{t('script.nameWillReplaceTheWorkingDraftThe', { name: pendingRevision.name })}</p>
               </div>
-              <button onClick={() => setPendingRevision(null)} aria-label="Cancel screenplay import" className="p-1.5"><X className="w-4 h-4" /></button>
+              <button onClick={() => setPendingRevision(null)} aria-label={t('script.cancelScreenplayImport')} className="p-1.5"><X className="w-4 h-4" /></button>
             </div>
             <div className="p-4 overflow-y-auto max-h-[58vh]">
               <div className="grid grid-cols-4 gap-2">
-                {[
-                  ['Added', pendingRevision.comparison.added, 'text-ok'],
-                  ['Removed', pendingRevision.comparison.removed, 'text-rose-500'],
-                  ['Changed', pendingRevision.comparison.changed, 'text-warn'],
-                  ['Unchanged', pendingRevision.comparison.unchanged, 'text-slate-500'],
-                ].map(([label, count, tone]) => (
+                {([
+                  ['script.addedLabel', pendingRevision.comparison.added, 'text-ok'],
+                  ['script.removedLabel', pendingRevision.comparison.removed, 'text-rose-500'],
+                  ['script.changedLabel', pendingRevision.comparison.changed, 'text-warn'],
+                  ['script.unchanged', pendingRevision.comparison.unchanged, 'text-slate-500'],
+                ] as Array<[I18nKey, number, string]>).map(([label, count, tone]) => (
                   <div key={String(label)} className={`rounded-xl border p-3 border-line bg-surface-sunken`}>
-                    <div className="text-[10px] font-bold uppercase opacity-60">{label}</div>
+                    <div className="text-[10px] font-bold uppercase opacity-60">{t(label)}</div>
                     <div className={`text-xl font-mono font-black ${tone}`}>{count}</div>
                   </div>
                 ))}
@@ -2758,17 +2758,17 @@ export const ScriptPanel: React.FC = () => {
                   .filter((scene) => scene.kind !== 'unchanged')
                   .map((scene) => (
                     <li key={scene.key} className={`rounded-lg border px-3 py-2 text-[11px] flex items-center gap-2 border-line`}>
-                      <span className={`w-16 font-black uppercase text-[10px] ${scene.kind === 'added' ? 'text-ok' : scene.kind === 'removed' ? 'text-rose-500' : 'text-warn'}`}>{scene.kind}</span>
-                      <span className="truncate">{scene.label}</span>
+                      <span className={`w-16 font-black uppercase text-[10px] ${scene.kind === 'added' ? 'text-ok' : scene.kind === 'removed' ? 'text-rose-500' : 'text-warn'}`}>{t(scene.kind === 'added' ? 'script.diffAdded' : scene.kind === 'removed' ? 'script.diffRemoved' : 'script.diffChanged')}</span>
+                      <span className="truncate">{sceneRevisionLabelDisplay(t, scene.label)}</span>
                     </li>
                   ))}
               </ul>
-              <h3 className="mt-4 mb-1.5 text-[11px] font-black uppercase tracking-wider opacity-70">Line by line</h3>
+              <h3 className="mt-4 mb-1.5 text-[11px] font-black uppercase tracking-wider opacity-70">{t('script.lineByLine')}</h3>
               <DraftDiffList comparison={pendingRevision.lineDiff} />
             </div>
             <div className="p-4 border-t border-inherit flex justify-end gap-2">
-              <button onClick={() => setPendingRevision(null)} className={headerButton}>Cancel</button>
-              <button onClick={applyPendingRevision} className="px-3 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold">Import revised draft</button>
+              <button onClick={() => setPendingRevision(null)} className={headerButton}>{t('common.cancel')}</button>
+              <button onClick={applyPendingRevision} className="px-3 py-2 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold">{t('script.importRevisedDraft')}</button>
             </div>
           </div>
         </div>

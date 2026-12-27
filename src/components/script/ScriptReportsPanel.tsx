@@ -23,6 +23,8 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { SetLocationLink } from '../locations/SetLocationLink';
 import { BreakdownElementsPanel } from './BreakdownElementsPanel';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 interface ScriptReportsPanelProps {
   lines: ScriptLine[];
@@ -30,6 +32,7 @@ interface ScriptReportsPanelProps {
 }
 
 export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, isLight }) => {
+  const { t } = useLanguage();
   const { project, runCommand, setActiveSetupId, activeSetup, allShots, avScriptRows } = useFloorPlan();
   const [exporting, setExporting] = useState(false);
 
@@ -126,8 +129,8 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
       <div className={`flex-1 grid place-items-center p-8 bg-surface-sunken`}>
         <div className="max-w-md text-center">
           <Clapperboard className="w-10 h-10 mx-auto mb-3 text-violet-400" />
-          <h3 className="font-semibold">No scene breakdown yet</h3>
-          <p className={`text-sm mt-1 ${muted}`}>Add screenplay scene headings and character cues. Reports update live while you write.</p>
+          <h3 className="font-semibold">{t('script.noSceneBreakdownYet')}</h3>
+          <p className={`text-sm mt-1 ${muted}`}>{t('script.addScreenplaySceneHeadingsAndCharacterCues')}</p>
         </div>
       </div>
     );
@@ -140,34 +143,34 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
           <div>
             <PanelTitle
               icon={<BreakdownIcon />}
-              title="Breakdown reports"
-              subtitle={`${breakdown.scenes.length} scenes · ${formatPageEighths(totalEighths)} pages · ${characterReports.length} speaking characters · ${breakdown.locations.length} locations`}
+              title={t('script.breakdownReports')}
+              subtitle={t('script.scenesScenesPagesPagesCharactersSpeakingCharacters', { scenes: breakdown.scenes.length, pages: formatPageEighths(totalEighths), characters: characterReports.length, locations: breakdown.locations.length })}
             />
           </div>
           <div className="flex items-center gap-2 flex-wrap">
           {(report === 'scenes' || report === 'characters' || report === 'locations' || report === 'elements') && (
-            <PdfExportButton onClick={() => { void exportCurrentReport(); }} disabled={exporting} title="Download only this report as a PDF" />
+            <PdfExportButton onClick={() => { void exportCurrentReport(); }} disabled={exporting} title={t('script.downloadOnlyThisReportAsAPDF')} />
           )}
           <div className={`flex flex-wrap p-1 rounded-xl border border-line bg-surface`}>
-            <button onClick={() => setReport('scenes')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'scenes' ? 'bg-accent text-white' : muted}`} title="Every scene with its length in eighths of a page">
-              <ListOrdered className="w-3.5 h-3.5" /> Scenes
+            <button onClick={() => setReport('scenes')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'scenes' ? 'bg-accent text-white' : muted}`} title={t('script.everySceneWithItsLengthInEighths')}>
+              <ListOrdered className="w-3.5 h-3.5" /> {t('script.scenes')}
             </button>
-            <button onClick={() => setReport('sheets')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'sheets' ? 'bg-accent text-white' : muted}`} title="One breakdown sheet per scene, coloured like its strip">
-              <BreakdownIcon className="w-3.5 h-3.5" /> Sheets
+            <button onClick={() => setReport('sheets')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'sheets' ? 'bg-accent text-white' : muted}`} title={t('script.oneBreakdownSheetPerSceneColouredLike')}>
+              <BreakdownIcon className="w-3.5 h-3.5" /> {t('script.sheets')}
             </button>
             <button onClick={() => setReport('characters')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'characters' ? 'bg-accent text-white' : muted}`}>
-              <Users className="w-3.5 h-3.5" /> Characters
+              <Users className="w-3.5 h-3.5" /> {t('script.characters')}
             </button>
             <button onClick={() => setReport('locations')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'locations' ? 'bg-accent text-white' : muted}`}>
-              <MapPin className="w-3.5 h-3.5" /> Locations
+              <MapPin className="w-3.5 h-3.5" /> {t('workspace.short.locations')}
             </button>
-            <button onClick={() => setReport('elements')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'elements' ? 'bg-accent text-white' : muted}`} title="Props, wardrobe, vehicles and effects tagged in the script">
-              <BreakdownIcon className="w-3.5 h-3.5" /> Elements
+            <button onClick={() => setReport('elements')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'elements' ? 'bg-accent text-white' : muted}`} title={t('script.propsWardrobeVehiclesAndEffectsTaggedIn')}>
+              <BreakdownIcon className="w-3.5 h-3.5" /> {t('script.elements')}
             </button>
-            <button onClick={() => setReport('props')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'props' ? 'bg-accent text-white' : muted}`} title="Props (or any department) with scenes, shoot days and characters">
-              <Package className="w-3.5 h-3.5" /> Props
+            <button onClick={() => setReport('props')} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${report === 'props' ? 'bg-accent text-white' : muted}`} title={t('script.propsOrAnyDepartmentWithScenesShoot')}>
+              <Package className="w-3.5 h-3.5" /> {t('tool.props')}
             </button>
-            <button onClick={() => { requestScheduleView('dood'); setActiveRightTab('schedule'); }} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${muted}`} title="Day out of days — part of the Schedule, since it is worked out from the shooting days">
+            <button onClick={() => { requestScheduleView('dood'); setActiveRightTab('schedule'); }} className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex gap-1.5 items-center ${muted}`} title={t('script.dayOutOfDaysPartOfThe')}>
               <DoodIcon className="w-3.5 h-3.5" /> DOOD <ArrowRight className="w-3 h-3 opacity-60" aria-hidden />
             </button>
           </div>
@@ -192,12 +195,12 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                       <label
                         className="relative w-9 h-9 rounded-xl grid place-items-center cursor-pointer shrink-0 text-white font-bold text-sm"
                         style={{ backgroundColor: characterColor(entry.character.id, breakdown.characters) }}
-                        title="Highlighter colour on the script page — click to change"
+                        title={t('script.highlighterColourOnTheScriptPageClick')}
                       >
                         {entry.character.canonicalName.slice(0, 1)}
                         <input
                           type="color"
-                          aria-label={`Highlighter colour for ${entry.character.canonicalName}`}
+                          aria-label={t('script.highlighterColourForName', { name: entry.character.canonicalName })}
                           value={characterColor(entry.character.id, breakdown.characters)}
                           onChange={(event) => setCharacterColor(entry.character!.id, event.target.value)}
                           className="absolute inset-0 opacity-0 cursor-pointer"
@@ -206,15 +209,15 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                     )}
                     <div>
                       <h3 className="text-sm font-bold">{entry.character?.canonicalName}</h3>
-                      <p className={`text-[11px] ${muted}`}>{entry.castPerson?.displayName || 'Cast not assigned'}</p>
+                      <p className={`text-[11px] ${muted}`}>{entry.castPerson?.displayName || t('script.castNotAssigned')}</p>
                     </div>
                   </div>
-                  <span className="text-xs font-bold text-emerald-400">{entry.scenes.length} scenes</span>
+                  <span className="text-xs font-bold text-emerald-400">{t('script.countScenes', { count: entry.scenes.length })}</span>
                 </div>
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {entry.scenes.map((scene) => (
-                    <span key={scene.id} title={scene.omitted ? `${scene.heading} (omitted)` : scene.heading} className={`px-2 py-1 rounded-md border text-[10px] font-mono ${scene.omitted ? 'line-through opacity-50' : ''} border-line-strong bg-surface-sunken`}>
-                      SC {scene.sceneNumber}
+                    <span key={scene.id} title={scene.omitted ? t('script.headingOmitted', { heading: scene.heading }) : scene.heading} className={`px-2 py-1 rounded-md border text-[10px] font-mono ${scene.omitted ? 'line-through opacity-50' : ''} border-line-strong bg-surface-sunken`}>
+                      {t('script.sc')} {scene.sceneNumber}
                     </span>
                   ))}
                 </div>
@@ -222,21 +225,21 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                   const stats = entry.character ? characterStats.get(entry.character.id) : undefined;
                   return stats ? (
                     <dl className="mt-3 grid grid-cols-4 gap-1 text-center">
-                      {[
-                        ['Speeches', String(stats.speeches)],
-                        ['Words', String(stats.words)],
-                        ['Pages', formatPageEighths(stats.eighths)],
-                        ['First p.', stats.firstPage ?? '—'],
-                      ].map(([label, value]) => (
+                      {([
+                        ['script.speeches', String(stats.speeches)],
+                        ['script.words', String(stats.words)],
+                        ['script.pages', formatPageEighths(stats.eighths)],
+                        ['script.firstP', stats.firstPage ?? '—'],
+                      ] as Array<[I18nKey, string]>).map(([label, value]) => (
                         <div key={label} className="rounded-md border border-line bg-surface-sunken px-1 py-1">
-                          <dt className={`text-[9px] uppercase tracking-wider ${muted}`}>{label}</dt>
+                          <dt className={`text-[9px] uppercase tracking-wider ${muted}`}>{t(label)}</dt>
                           <dd className="text-xs font-bold font-mono">{value}</dd>
                         </div>
                       ))}
                     </dl>
                   ) : null;
                 })()}
-                <p className={`mt-3 text-[10px] ${muted}`}>First {entry.firstSceneNumber} · Last {entry.lastSceneNumber}</p>
+                <p className={`mt-3 text-[10px] ${muted}`}>{t('script.firstFirstLastLast', { first: entry.firstSceneNumber ?? '', last: entry.lastSceneNumber ?? '' })}</p>
               </article>
             ))}
           </div>
@@ -256,10 +259,10 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="font-bold">{location.name}</h3>
                           <span className={`text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded ${location.locationId ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-400'}`}>
-                            {location.locationId ? 'Project location' : 'Script only'}
+                            {location.locationId ? t('script.projectLocation') : t('script.scriptOnly')}
                           </span>
                         </div>
-                        <p className={`text-[11px] mt-0.5 ${muted}`}>{location.scenes.length} scenes · {intCount} INT · {extCount} EXT</p>
+                        <p className={`text-[11px] mt-0.5 ${muted}`}>{t('script.countScenesIntINTExtEXT', { count: location.scenes.length, int: intCount, ext: extCount })}</p>
                         {(() => {
                           // Places scouted for this set, with where they stand.
                           const names = new Set([location.name, ...parsedScenes.map(({ parsed }) => parsed.location ?? '')].map((name) => name.trim().toLowerCase()).filter(Boolean));
@@ -268,13 +271,13 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                           if (candidates.length === 0) return null;
                           return (
                             <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                              <span className={`text-[10px] ${muted}`}>Candidates:</span>
+                              <span className={`text-[10px] ${muted}`}>{t('script.candidates')}</span>
                               {candidates.map((candidate) => (
                                 <button
                                   key={candidate.id}
                                   type="button"
                                   onClick={() => setActiveRightTab('locations')}
-                                  title={`${candidate.scout?.status ?? 'unscouted'}${candidate.scout?.rating ? ` · ${candidate.scout.rating}/5` : ''} — open in Locations`}
+                                  title={t('script.statusOpenInLocations', { status: `${candidate.scout?.status ?? t('script.unscouted')}${candidate.scout?.rating ? ` · ${candidate.scout.rating}/5` : ''}` })}
                                   className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${candidate.scout?.status ? SCOUT_STATUS[candidate.scout.status].className : 'bg-surface-muted text-ink-soft'}`}
                                 >
                                   {candidate.name}{candidate.scout?.rating ? ` ${'★'.repeat(candidate.scout.rating)}` : ''}
@@ -288,11 +291,11 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                     <div className="flex gap-2 flex-wrap">
                       <SetLocationLink setName={location.name} isLight={isLight} />
                       {location.locationId && (
-                        <button onClick={() => setActiveRightTab('locations')} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold border-line-strong`}>Open location</button>
+                        <button onClick={() => setActiveRightTab('locations')} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold border-line-strong`}>{t('script.openLocation')}</button>
                       )}
                       {missingCount > 0 && (
                         <button onClick={() => createMissingSetups(location.scenes, location.locationId)} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-semibold flex items-center gap-1.5">
-                          <Clapperboard className="w-3.5 h-3.5" /> Create {missingCount} scene{missingCount === 1 ? '' : 's'}
+                          <Clapperboard className="w-3.5 h-3.5" /> {t('script.createCountScenes', { count: missingCount })}
                         </button>
                       )}
                     </div>
@@ -303,14 +306,14 @@ export const ScriptReportsPanel: React.FC<ScriptReportsPanelProps> = ({ lines, i
                       return (
                         <div key={scene.id} className="py-2.5 flex items-center justify-between gap-3">
                           <div className="min-w-0">
-                            <span className="text-[10px] font-bold text-violet-400 mr-2">SC {scene.sceneNumber}</span>
+                            <span className="text-[10px] font-bold text-violet-400 mr-2">{t('script.sc')} {scene.sceneNumber}</span>
                             <span className={`text-xs font-medium truncate ${scene.omitted ? 'line-through opacity-50' : ''}`}>{scene.heading}</span>
                             {scene.omitted && (
-                              <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-rose-400">Omitted</span>
+                              <span className="ml-2 text-[10px] font-bold uppercase tracking-wider text-rose-400">{t('script.omitted2')}</span>
                             )}
                           </div>
                           <button onClick={() => createOrOpenSetup(scene, location.locationId)} className={`shrink-0 px-2.5 py-1 rounded-lg border text-[10px] font-semibold flex items-center gap-1 border-line-strong`}>
-                            {existing ? 'Open scene' : 'Create scene'} <ArrowRight className="w-3 h-3" />
+                            {existing ? t('script.openScene') : t('script.createScene')} <ArrowRight className="w-3 h-3" />
                           </button>
                         </div>
                       );

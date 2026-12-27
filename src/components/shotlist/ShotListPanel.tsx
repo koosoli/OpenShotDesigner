@@ -50,6 +50,29 @@ import {
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { shotScriptExcerpt } from '../../domain/script/shotExcerpt';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const STATUS_KEYS: Record<ShotStatus, I18nKey> = {
+  planned: 'shotlist.status.planned', rehearsed: 'shotlist.status.rehearsed', ready: 'shotlist.status.ready',
+  taken: 'shotlist.status.taken', omitted: 'shotlist.status.omitted',
+};
+const STATUS_FILTER_KEYS: Record<ShotStatus, I18nKey> = {
+  planned: 'shotlist.statusFilter.planned', rehearsed: 'shotlist.statusFilter.rehearsed',
+  ready: 'shotlist.statusFilter.ready', taken: 'shotlist.statusFilter.taken', omitted: 'shotlist.statusFilter.omitted',
+};
+const MOVEMENT_KEYS: Record<string, I18nKey> = {
+  Static: 'shotlist.movement.static', Pan: 'shotlist.movement.pan', Tilt: 'shotlist.movement.tilt',
+  'Dolly In': 'shotlist.movement.dollyIn', 'Dolly Out': 'shotlist.movement.dollyOut',
+  Tracking: 'shotlist.movement.tracking', Pedestal: 'shotlist.movement.pedestal',
+  'Boom / Crane': 'shotlist.movement.boomCrane', Handheld: 'shotlist.movement.handheld',
+  Steadicam: 'shotlist.movement.steadicam', 'Whip Pan': 'shotlist.movement.whipPan', Zoom: 'shotlist.movement.zoom',
+};
+const ANGLE_KEYS: Record<string, I18nKey> = {
+  'Eye Level': 'shotlist.angle.eyeLevel', 'Low Angle': 'shotlist.angle.low', 'High Angle': 'shotlist.angle.highAngle',
+  Ground: 'shotlist.angle.ground', Knee: 'shotlist.angle.knee', Waist: 'shotlist.angle.waist', High: 'shotlist.angle.high',
+  "Bird's Eye": 'shotlist.angle.birdsEye', "Worm's Eye": 'shotlist.angle.wormsEye', 'Dutch Angle': 'shotlist.angle.dutch',
+};
 
 interface CamPickerOption {
   id: string;
@@ -72,28 +95,29 @@ interface CamPickerProps {
  * shot to that camera; an occupied camera is copied to preserve its owner's path.
  */
 const CamPicker: React.FC<CamPickerProps> = ({ value, isLight: _isLight, options, nextLetter, onPick, compact }) => {
+  const { t } = useLanguage();
   return (
     <div className="relative" onClick={(e) => e.stopPropagation()}>
       <select
-        aria-label="Camera for this shot"
+        aria-label={t('shotlist.cameraForShot')}
         value={value || ''}
         onChange={(e) => {
           onPick(e.target.value || null);
         }}
-        title="Link a camera to this shot — several shots can share the same camera"
+        title={t('shotlist.linkCameraTitle')}
         className={`appearance-none text-[11px] font-mono font-semibold py-0.5 pl-1.5 pr-6 rounded border cursor-pointer ${
           value
             ? 'bg-surface-muted text-ink border-line-strong'
             : 'bg-amber-500/15 text-amber-600 border-amber-500/30'
         } ${compact ? 'w-24' : 'w-full'}`}
       >
-        <option value="">— No Camera —</option>
+        <option value="">{t('shotlist.noCamera')}</option>
         {options.map((o) => (
           <option key={o.id} value={o.id}>
             {o.label}
           </option>
         ))}
-        <option value="__new__">+ New camera ({nextLetter})</option>
+        <option value="__new__">{t('shotlist.newCamera', { letter: nextLetter })}</option>
       </select>
       <ChevronDown className={`pointer-events-none absolute right-1 top-1/2 -translate-y-1/2 w-3 h-3 ${value ? 'opacity-60' : ''}`} />
     </div>
@@ -106,21 +130,22 @@ const SHOT_STATUSES: ShotStatus[] = ['planned', 'rehearsed', 'ready', 'taken', '
 /** Optional columns of the production table. Shot # and name are never hidden. */
 type ShotColumnKey = 'script' | 'cam' | 'size' | 'lens' | 'move' | 'angle' | 'takes' | 'status';
 
-const SHOT_COLUMNS: Array<{ key: ShotColumnKey; label: string }> = [
-  { key: 'script', label: 'Script' },
-  { key: 'cam', label: 'Cam' },
-  { key: 'size', label: 'Size' },
-  { key: 'lens', label: 'Lens' },
-  { key: 'move', label: 'Move' },
-  { key: 'angle', label: 'Angle' },
-  { key: 'takes', label: 'Takes' },
-  { key: 'status', label: 'Status' },
+const SHOT_COLUMNS: Array<{ key: ShotColumnKey; labelKey: I18nKey }> = [
+  { key: 'script', labelKey: 'workspace.script' },
+  { key: 'cam', labelKey: 'shotlist.column.cam' },
+  { key: 'size', labelKey: 'shotlist.column.size' },
+  { key: 'lens', labelKey: 'shotlist.column.lens' },
+  { key: 'move', labelKey: 'shotlist.column.move' },
+  { key: 'angle', labelKey: 'shotlist.column.angle' },
+  { key: 'takes', labelKey: 'shotlist.column.takes' },
+  { key: 'status', labelKey: 'shotlist.column.status' },
 ];
 
 /** Device preference (rule 38): which columns this browser hides. */
 const SHOT_COLUMNS_KEY = 'osd.shotlist.hiddenColumns';
 
 export const ShotListPanel: React.FC = () => {
+  const { t } = useLanguage();
   // Prefix for pairing each caption with its control (`htmlFor`/`id`). From
   // `useId` so two instances of this panel on screen cannot collide — the
   // captions used to be plain siblings with no `htmlFor`, which meant screen
@@ -498,8 +523,8 @@ export const ShotListPanel: React.FC = () => {
         const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
         setInsertMenu({ shotId: shot.id, x: rect.right, y: rect.bottom });
       }}
-      title="Insert a shot directly after this shot"
-      aria-label="Insert a shot directly after this shot"
+      title={t('shotlist.insertAfter')}
+      aria-label={t('shotlist.insertAfter')}
       className="p-1 text-accent-ink hover:text-sky-600 hover:bg-sky-500/10 rounded"
     >
       <Plus className="w-3.5 h-3.5" />
@@ -528,8 +553,8 @@ export const ShotListPanel: React.FC = () => {
             }}
             className="w-full px-2.5 py-2 rounded-lg hover:bg-sky-500 hover:text-white text-[11px]"
           >
-            <strong>Insert as letter (default)</strong>
-            <span className="block opacity-70 mt-0.5">Between 1 and 2 becomes 1A; shot 2 stays 2.</span>
+            <strong>{t('shotlist.insertAsLetter')}</strong>
+            <span className="block opacity-70 mt-0.5">{t('shotlist.insertAsLetterHint')}</span>
           </button>
           <button
             onClick={() => {
@@ -538,8 +563,8 @@ export const ShotListPanel: React.FC = () => {
             }}
             className="w-full px-2.5 py-2 rounded-lg hover:bg-violet-500 hover:text-white text-[11px]"
           >
-            <strong>Insert and renumber</strong>
-            <span className="block opacity-70 mt-0.5">New shot becomes 2; old shot 2 and following shots shift up.</span>
+            <strong>{t('shotlist.insertAndRenumber')}</strong>
+            <span className="block opacity-70 mt-0.5">{t('shotlist.insertAndRenumberHint')}</span>
           </button>
         </div>
       </>,
@@ -572,9 +597,9 @@ export const ShotListPanel: React.FC = () => {
         <div className="flex flex-wrap gap-2 items-center justify-between">
           <PanelTitle
             icon={<Film />}
-            title="Shot list"
+            title={t('workspace.shots')}
             count={filteredShots.length}
-            subtitle={showAllScenes ? `All scenes · ${sourceShots.length} shots` : `Scene ${activeSetup.sceneNumber} · ${formatTime(totalSeconds)}`}
+            subtitle={showAllScenes ? t('shotlist.allScenesSubtitle', { count: sourceShots.length }) : t('shotlist.sceneSubtitle', { number: activeSetup.sceneNumber ?? '', time: formatTime(totalSeconds) })}
           />
 
           <div className="flex items-center gap-1">
@@ -582,18 +607,18 @@ export const ShotListPanel: React.FC = () => {
             <button
               id="btn-add-camera-shot"
               onClick={() => createCameraAndShot()}
-              title="Add a new Camera on Floor Plan & Shot in List"
+              title={t('shotlist.addCamShotTitle')}
               className="flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-accent hover:bg-accent-hover text-white rounded-lg transition-colors shadow-sm"
             >
               <Camera className="w-3.5 h-3.5" />
-              <span>+ Cam & Shot</span>
+              <span>{t('shotlist.addCamShot')}</span>
             </button>
 
             {/* Export CSV / Excel */}
             <button
               onClick={() => exportShotListToCsv(activeSetup, project.title, scriptSource)}
-              title="Export Shot List to Excel / CSV spreadsheet"
-              aria-label="Export Shot List to Excel / CSV spreadsheet"
+              title={t('shotlist.exportCsvTitle')}
+              aria-label={t('shotlist.exportCsvTitle')}
               className={`p-1.5 rounded-lg border text-xs transition-colors ${
                 'bg-surface-muted hover:bg-surface-hover text-ink-soft border-line-strong'
               }`}
@@ -620,7 +645,7 @@ export const ShotListPanel: React.FC = () => {
                   );
                 })();
               }}
-              title="Download the shot list as a PDF"
+              title={t('shotlist.downloadPdfTitle')}
             />
           </div>
         </div>
@@ -632,19 +657,19 @@ export const ShotListPanel: React.FC = () => {
             <div className="flex items-center gap-1">
               <ArrowUpDown className="w-3 h-3 opacity-60 flex-shrink-0" />
               <select
-                aria-label="Sort shots"
+                aria-label={t('shotlist.sortShots')}
                 onChange={(e) => sortShotsBy(parseOption(SHOT_SORT_VALUES, e.target.value, 'custom'))}
                 className={`text-[11px] border rounded px-1.5 py-0.5 focus:outline-none focus:border-sky-500 ${
                   'bg-raised text-ink-soft border-line-strong'
                 }`}
-                title="Sort Shots"
+                title={t('shotlist.sortShotsTitle')}
               >
-                <option value="custom">Sort: Manual Order</option>
-                <option value="shotNumber">Sort: Shot Number</option>
-                <option value="scriptOrder">Sort: Script Order</option>
-                <option value="camera">Sort: Camera (A-Z)</option>
-                <option value="lens">Sort: Focal Length</option>
-                <option value="status">Sort: Status</option>
+                <option value="custom">{t('shotlist.sort.custom')}</option>
+                <option value="shotNumber">{t('shotlist.sort.shotNumber')}</option>
+                <option value="scriptOrder">{t('shotlist.sort.scriptOrder')}</option>
+                <option value="camera">{t('shotlist.sort.camera')}</option>
+                <option value="lens">{t('shotlist.sort.lens')}</option>
+                <option value="status">{t('shotlist.sort.status')}</option>
               </select>
             </div>
 
@@ -652,14 +677,14 @@ export const ShotListPanel: React.FC = () => {
             <div className="relative" ref={renumberMenuRef}>
               <button
                 onClick={() => setIsRenumberMenuOpen((prev) => !prev)}
-                title="Auto-Renumber All Shots in Scene"
+                title={t('shotlist.renumberTitle')}
                 aria-expanded={isRenumberMenuOpen}
                 className={`flex items-center gap-1 px-1.5 py-0.5 border rounded text-[11px] font-medium transition-colors ${
                   'bg-raised hover:bg-slate-100 dark:hover:bg-slate-700 text-ink-soft border-line-strong'
                 }`}
               >
                 <Hash className="w-3 h-3 text-accent-ink" />
-                <span>Renumber</span>
+                <span>{t('shotlist.renumber')}</span>
                 <ChevronDown className="w-2.5 h-2.5 opacity-60" />
               </button>
 
@@ -674,28 +699,28 @@ export const ShotListPanel: React.FC = () => {
                     onClick={() => renumberAllShots('scene_slash_number')}
                     className={`w-full text-left px-2 py-1.5 rounded hover:bg-sky-500 hover:text-white transition-colors flex items-center justify-between font-medium`}
                   >
-                    <span>Scene / Shot (Default)</span>
+                    <span>{t('shotlist.renumber.sceneSlash')}</span>
                     <span className="font-mono text-[10px] opacity-75">1/1, 1/2, 1/3</span>
                   </button>
                   <button
                     onClick={() => renumberAllShots('scene_alphabetic')}
                     className={`w-full text-left px-2 py-1.5 rounded hover:bg-sky-500 hover:text-white transition-colors flex items-center justify-between`}
                   >
-                    <span>Scene + Letters</span>
+                    <span>{t('shotlist.renumber.sceneLetters')}</span>
                     <span className="font-mono text-[10px] opacity-75">1A, 1B, 1C</span>
                   </button>
                   <button
                     onClick={() => renumberAllShots('numeric')}
                     className={`w-full text-left px-2 py-1.5 rounded hover:bg-sky-500 hover:text-white transition-colors flex items-center justify-between`}
                   >
-                    <span>Sequential Numbers</span>
+                    <span>{t('shotlist.renumber.sequential')}</span>
                     <span className="font-mono text-[10px] opacity-75">1, 2, 3...</span>
                   </button>
                   <button
                     onClick={() => renumberAllShots('alphabetic')}
                     className={`w-full text-left px-2 py-1.5 rounded hover:bg-sky-500 hover:text-white transition-colors flex items-center justify-between`}
                   >
-                    <span>Letters Only</span>
+                    <span>{t('shotlist.renumber.lettersOnly')}</span>
                     <span className="font-mono text-[10px] opacity-75">A, B, C...</span>
                   </button>
                 </PanelMenu>
@@ -710,7 +735,7 @@ export const ShotListPanel: React.FC = () => {
               preferences, so neither touches project data. */}
           <button
             onClick={() => setShowFilters((prev) => !prev)}
-            title="Filter shots and choose which columns to show"
+            title={t('shotlist.filterTitle')}
             aria-pressed={showFilters}
             className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
               showFilters || filterCamera !== 'all' || filterStatus !== 'all' || hiddenColumns.size > 0
@@ -720,14 +745,9 @@ export const ShotListPanel: React.FC = () => {
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">
-              Filter
               {filterCamera !== 'all' || filterStatus !== 'all' || hiddenColumns.size > 0
-                ? ` (${
-                    (filterCamera !== 'all' ? 1 : 0) +
-                    (filterStatus !== 'all' ? 1 : 0) +
-                    (hiddenColumns.size > 0 ? 1 : 0)
-                  })`
-                : ''}
+                ? t('shotlist.filterCount', { count: (filterCamera !== 'all' ? 1 : 0) + (filterStatus !== 'all' ? 1 : 0) + (hiddenColumns.size > 0 ? 1 : 0) })
+                : t('shotlist.filter')}
             </span>
           </button>
 
@@ -736,8 +756,8 @@ export const ShotListPanel: React.FC = () => {
             onClick={() => setShowAllScenes((prev) => !prev)}
             title={
               showAllScenes
-                ? 'Showing shots from every scene — click to show this scene only'
-                : 'Show shots from all scenes in this project'
+                ? t('shotlist.showingAllScenesTitle')
+                : t('shotlist.showAllScenesTitle')
             }
             aria-pressed={showAllScenes}
             className={`flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold transition-colors ${
@@ -747,7 +767,7 @@ export const ShotListPanel: React.FC = () => {
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            <span>All scenes</span>
+            <span>{t('shotlist.allScenes')}</span>
           </button>
 
           {/* View Toggle: Cards vs Table List */}
@@ -756,8 +776,8 @@ export const ShotListPanel: React.FC = () => {
               onClick={() => setShowStoryboards((v) => !v)}
               title={
                 showStoryboards
-                  ? 'Hide storyboard thumbnails from the shot list'
-                  : 'Show storyboard thumbnails in the shot list (like the print export)'
+                  ? t('shotlist.hideThumbsTitle')
+                  : t('shotlist.showThumbsTitle')
               }
               aria-pressed={showStoryboards}
               className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold transition-colors ${
@@ -767,14 +787,14 @@ export const ShotListPanel: React.FC = () => {
               }`}
             >
               <Image className="w-3.5 h-3.5" />
-              <span>Story</span>
+              <span>{t('shotlist.story')}</span>
             </button>
             {showStoryboards && (
               <select
                 value={boardSize}
                 onChange={(e) => setBoardSize(e.target.value as BoardSize)}
-                title="Storyboard thumbnail size"
-                aria-label="Storyboard thumbnail size"
+                title={t('shotlist.thumbSize')}
+                aria-label={t('shotlist.thumbSize')}
                 className={`px-1 py-0.5 rounded text-xs font-semibold border-0 focus:outline-none focus:ring-1 focus:ring-amber-500 ${
                   'bg-transparent text-ink-soft'
                 }`}
@@ -786,7 +806,7 @@ export const ShotListPanel: React.FC = () => {
             )}
             <button
               onClick={() => setViewMode('cards')}
-              title="Storyboard / Coverage Cards View"
+              title={t('shotlist.cardsViewTitle')}
               aria-pressed={viewMode === 'cards'}
               className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold transition-colors ${
                 viewMode === 'cards'
@@ -795,11 +815,11 @@ export const ShotListPanel: React.FC = () => {
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
-              <span>Cards</span>
+              <span>{t('shotlist.cards')}</span>
             </button>
             <button
               onClick={() => setViewMode('table')}
-              title="Production Table / Spreadsheet List View"
+              title={t('shotlist.tableViewTitle')}
               aria-pressed={viewMode === 'table'}
               className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold transition-colors ${
                 viewMode === 'table'
@@ -808,7 +828,7 @@ export const ShotListPanel: React.FC = () => {
               }`}
             >
               <Table className="w-3.5 h-3.5" />
-              <span>Table</span>
+              <span>{t('shotlist.table')}</span>
             </button>
           </div>
         </div>
@@ -823,7 +843,7 @@ export const ShotListPanel: React.FC = () => {
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="space-y-1 block">
                 <span className={`text-[10px] font-bold uppercase tracking-wider text-ink-muted`}>
-                  Camera
+                  {t('shotlist.camera')}
                 </span>
                 <select
                   value={filterCamera}
@@ -832,7 +852,7 @@ export const ShotListPanel: React.FC = () => {
                     'bg-surface border-line-strong text-ink'
                   }`}
                 >
-                  <option value="all">Every camera</option>
+                  <option value="all">{t('shotlist.everyCamera')}</option>
                   {cameras.map((camera) => (
                     <option key={camera.id} value={camera.id}>
                       {(camera as { cameraLabel?: string }).cameraLabel || camera.name}
@@ -842,7 +862,7 @@ export const ShotListPanel: React.FC = () => {
               </label>
               <label className="space-y-1 block">
                 <span className={`text-[10px] font-bold uppercase tracking-wider text-ink-muted`}>
-                  Status
+                  {t('shotlist.column.status')}
                 </span>
                 <select
                   value={filterStatus}
@@ -851,9 +871,9 @@ export const ShotListPanel: React.FC = () => {
                     'bg-surface border-line-strong text-ink'
                   }`}
                 >
-                  <option value="all">Any status</option>
+                  <option value="all">{t('shotlist.anyStatus')}</option>
                   {SHOT_STATUSES.map((status) => (
-                    <option key={status} value={status}>{status}</option>
+                    <option key={status} value={status}>{t(STATUS_FILTER_KEYS[status])}</option>
                   ))}
                 </select>
               </label>
@@ -861,7 +881,7 @@ export const ShotListPanel: React.FC = () => {
 
             <div className="space-y-1">
               <span className={`text-[10px] font-bold uppercase tracking-wider text-ink-muted`}>
-                Columns
+                {t('shotlist.columns')}
               </span>
               <div className="flex flex-wrap gap-1">
                 {SHOT_COLUMNS.map((column) => (
@@ -877,12 +897,12 @@ export const ShotListPanel: React.FC = () => {
                         : 'bg-slate-900 text-slate-500 border-slate-700 line-through'
                     }`}
                   >
-                    {column.label}
+                    {t(column.labelKey)}
                   </button>
                 ))}
               </div>
               <p className={`text-[10px] text-ink-muted`}>
-                Shot number and name always show. Column choices are remembered on this device only.
+                {t('shotlist.columnsHint')}
               </p>
             </div>
 
@@ -902,7 +922,7 @@ export const ShotListPanel: React.FC = () => {
                   'border-line-strong hover:bg-surface-hover'
                 }`}
               >
-                Reset filters &amp; columns
+                {t('shotlist.resetFilters')}
               </button>
             )}
           </div>
@@ -921,22 +941,22 @@ export const ShotListPanel: React.FC = () => {
         <CoverageWarnings scope={showAllScenes ? 'project' : 'scene'} isLight={isLight} />
         {!filteredShots.length && sourceShots.length > 0 ? (
           <div className="p-8 text-center rounded-xl border border-dashed border-line-strong">
-            <p className="text-sm font-semibold">No shots match these filters</p>
+            <p className="text-sm font-semibold">{t('shotlist.noMatchFilters')}</p>
             <button type="button" className="mt-3 text-xs font-semibold text-accent-ink underline underline-offset-4"
-              onClick={() => { setFilterCamera('all'); setFilterStatus('all'); }}>Clear filters</button>
+              onClick={() => { setFilterCamera('all'); setFilterStatus('all'); }}>{t('shotlist.clearFilters')}</button>
           </div>
         ) : filteredShots.length === 0 ? (
           <div className={`p-8 text-center border border-dashed rounded-xl my-4 border-line-strong`}>
             <Video className="w-8 h-8 mx-auto text-slate-400 mb-2" />
-            <p className={`text-xs font-semibold text-ink-soft`}>No shots planned yet</p>
+            <p className={`text-xs font-semibold text-ink-soft`}>{t('shotlist.noShotsYet')}</p>
             <p className={`text-[11px] mt-1 text-ink-muted`}>
-              Click "+ Cam & Shot" above to drop a camera on the floor plan and create its shot.
+              {t('shotlist.noShotsHint')}
             </p>
             <button
               onClick={() => createCameraAndShot()}
               className="mt-3 px-3 py-1.5 text-xs font-semibold bg-accent text-white rounded-lg hover:bg-sky-500 shadow-sm"
             >
-              + Create First Camera & Shot
+              {t('shotlist.createFirst')}
             </button>
           </div>
         ) : viewMode === 'cards' ? (
@@ -995,11 +1015,11 @@ export const ShotListPanel: React.FC = () => {
                       e.stopPropagation();
                       setLightboxShotId(shot.id);
                     }}
-                    title="Click to view large"
+                    title={t('shotlist.clickViewLarge')}
                   >
                     <ProjectImage
                       imageRef={storyboardImageFor(shot)}
-                      alt={`Storyboard ${shot.shotNumber}`}
+                      alt={t('storyboard.boardAlt', { number: shot.shotNumber })}
                       className="w-full h-full object-cover block pointer-events-none"
                       style={{
                         objectFit: keyFrameFit(shot),
@@ -1016,7 +1036,7 @@ export const ShotListPanel: React.FC = () => {
                     <div
                       draggable
                       onDragStart={(e) => handleDragStart(e, index)}
-                      title="Drag to rearrange shot order"
+                      title={t('shotlist.dragRearrange')}
                       className="cursor-grab active:cursor-grabbing p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                     >
                       <GripVertical className="w-3.5 h-3.5" />
@@ -1024,12 +1044,12 @@ export const ShotListPanel: React.FC = () => {
 
                     {/* Editable Shot Number Badge */}
                     <input
-                      aria-label="Shot number"
+                      aria-label={t('shotlist.shotNumber')}
                       type="text"
                       value={shot.shotNumber || '1A'}
                       onChange={(e) => updateShot(shot.id, { shotNumber: e.target.value })}
                       onClick={(e) => e.stopPropagation()}
-                      title="Click to edit shot number"
+                      title={t('shotlist.editShotNumberTitle')}
                       className={`w-12 text-center text-xs font-mono font-bold px-1 py-0.5 rounded border focus:outline-none focus:ring-1 focus:ring-sky-500 ${
                         'bg-surface-muted text-accent-ink border-sky-300 dark:border-sky-500/40'
                       }`}
@@ -1049,7 +1069,7 @@ export const ShotListPanel: React.FC = () => {
 
                     {/* Shot Size Pill */}
                     <select
-                      aria-label="Shot size"
+                      aria-label={t('shotlist.shotSize')}
                       value={shot.shotSize}
                       onChange={(e) => updateShot(shot.id, { shotSize: e.target.value as ShotSize })}
                       onClick={(e) => e.stopPropagation()}
@@ -1064,7 +1084,7 @@ export const ShotListPanel: React.FC = () => {
 
                     {/* Lens mm */}
                     <select
-                      aria-label="Lens"
+                      aria-label={t('shotlist.column.lens')}
                       value={shot.lensMm}
                       onChange={(e) => updateShot(shot.id, { lensMm: Number(e.target.value) })}
                       onClick={(e) => e.stopPropagation()}
@@ -1083,7 +1103,7 @@ export const ShotListPanel: React.FC = () => {
                   {/* Right: Status Dropdown + Actions */}
                   <div className="flex flex-wrap items-center gap-1">
                     <select
-                      aria-label="Status"
+                      aria-label={t('shotlist.column.status')}
                       value={shot.status}
                       onChange={(e) => updateShot(shot.id, { status: e.target.value as ShotStatus })}
                       onClick={(e) => e.stopPropagation()}
@@ -1095,11 +1115,11 @@ export const ShotListPanel: React.FC = () => {
                           : 'bg-surface text-ink-soft border-line-strong'
                       }`}
                     >
-                      <option value="planned">Planned</option>
-                      <option value="rehearsed">Rehearsed</option>
-                      <option value="ready">Ready</option>
-                      <option value="taken">Done</option>
-                      <option value="omitted">Omit</option>
+                      <option value="planned">{t(STATUS_KEYS.planned)}</option>
+                      <option value="rehearsed">{t(STATUS_KEYS.rehearsed)}</option>
+                      <option value="ready">{t(STATUS_KEYS.ready)}</option>
+                      <option value="taken">{t(STATUS_KEYS.taken)}</option>
+                      <option value="omitted">{t(STATUS_KEYS.omitted)}</option>
                     </select>
 
                     {/* Viewfinder Button */}
@@ -1108,8 +1128,8 @@ export const ShotListPanel: React.FC = () => {
                         e.stopPropagation();
                         openViewfinder(shot.cameraId);
                       }}
-                      title="Open Simulated Viewfinder for this Shot"
-                      aria-label="Open Simulated Viewfinder for this Shot"
+                      title={t('shotlist.openViewfinderTitle')}
+                      aria-label={t('shotlist.openViewfinderTitle')}
                       className={`p-1 rounded transition-colors ${
                         'text-ink-muted hover:text-accent-ink hover:bg-slate-100 dark:hover:bg-slate-700'
                       }`}
@@ -1125,13 +1145,13 @@ export const ShotListPanel: React.FC = () => {
                       }}
                       title={
                         linedShotIds.has(shot.id)
-                          ? 'Re-line this shot: highlight the screenplay it covers'
-                          : 'Line this shot: highlight the screenplay it covers'
+                          ? t('shotlist.relineTitle')
+                          : t('shotlist.lineTitle')
                       }
                       aria-label={
                         linedShotIds.has(shot.id)
-                          ? 'Re-line this shot: highlight the screenplay it covers'
-                          : 'Line this shot: highlight the screenplay it covers'
+                          ? t('shotlist.relineTitle')
+                          : t('shotlist.lineTitle')
                       }
                       className={`p-1 rounded transition-colors ${
                         linedShotIds.has(shot.id)
@@ -1151,8 +1171,8 @@ export const ShotListPanel: React.FC = () => {
                         e.stopPropagation();
                         setExpandedShotId(isExpanded ? null : shot.id);
                       }}
-                      title={isExpanded ? 'Collapse shot details' : 'Expand shot details'}
-                      aria-label={isExpanded ? 'Collapse shot details' : 'Expand shot details'}
+                      title={isExpanded ? t('shotlist.collapseDetails') : t('shotlist.expandDetails')}
+                      aria-label={isExpanded ? t('shotlist.collapseDetails') : t('shotlist.expandDetails')}
                       aria-expanded={isExpanded}
                       className={`p-1 rounded transition-colors ${
                         'text-slate-400 hover:text-ink hover:bg-surface-hover'
@@ -1166,12 +1186,12 @@ export const ShotListPanel: React.FC = () => {
                 {/* Editable Shot Name / Subject */}
                 <div className="mt-2">
                   <input
-                    aria-label="Shot name"
+                    aria-label={t('shotlist.shotName')}
                     type="text"
                     value={shot.name}
                     onChange={(e) => updateShot(shot.id, { name: e.target.value })}
                     onClick={(e) => e.stopPropagation()}
-                    placeholder="Shot Name / Action Description..."
+                    placeholder={t('shotlist.shotNamePlaceholder')}
                     className={`w-full text-xs font-semibold px-2 py-1 rounded-lg border focus:outline-none focus:border-sky-500 transition-colors ${
                       'bg-slate-50 dark:bg-slate-900/80 text-ink-soft border-line focus:bg-field'
                     }`}
@@ -1183,19 +1203,19 @@ export const ShotListPanel: React.FC = () => {
                   <div className="flex items-center gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
                     {/* Camera Movement Dropdown */}
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Move:</span>
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{t('shotlist.moveLabel')}</span>
                       <select
-                        aria-label="Camera movement"
+                        aria-label={t('shotlist.cameraMovement')}
                         value={effectiveMovement(shot, linkedCamera)}
                         onChange={(e) => updateShot(shot.id, { movement: e.target.value as CameraMovement })}
-                        title={hasCameraMove(linkedCamera) ? 'This camera has a move path — it cannot be static' : undefined}
+                        title={hasCameraMove(linkedCamera) ? t('shotlist.movePathStatic') : undefined}
                         className={`text-[10px] font-semibold py-0.5 px-1.5 rounded border cursor-pointer focus:outline-none focus:border-sky-500 ${
                           'bg-surface-sunken text-ink border-line-strong'
                         }`}
                       >
                         {CAMERA_MOVEMENTS.map((m) => (
                           <option key={m.value} value={m.value} disabled={m.value === 'Static' && hasCameraMove(linkedCamera)}>
-                            {m.label}
+                            {MOVEMENT_KEYS[m.value] ? t(MOVEMENT_KEYS[m.value]) : m.label}
                           </option>
                         ))}
                       </select>
@@ -1203,9 +1223,9 @@ export const ShotListPanel: React.FC = () => {
 
                     {/* Camera Angle Dropdown */}
                     <div className="flex items-center gap-1">
-                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Angle:</span>
+                      <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{t('shotlist.angleLabel')}</span>
                       <select
-                        aria-label="Camera angle"
+                        aria-label={t('shotlist.cameraAngle')}
                         value={shot.cameraAngle || 'Eye Level'}
                         onChange={(e) =>
                           updateShot(shot.id, {
@@ -1222,7 +1242,7 @@ export const ShotListPanel: React.FC = () => {
                       >
                         {CAMERA_ANGLES.map((a) => (
                           <option key={a} value={a}>
-                            {a}
+                            {ANGLE_KEYS[a] ? t(ANGLE_KEYS[a]) : a}
                           </option>
                         ))}
                       </select>
@@ -1231,12 +1251,12 @@ export const ShotListPanel: React.FC = () => {
 
                   {/* Takes Counter */}
                   <div className="flex items-center gap-1.5 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                    <span className="text-[10px] font-medium opacity-75">Takes:</span>
+                    <span className="text-[10px] font-medium opacity-75">{t('shotlist.takesLabel')}</span>
                     <div className={`flex items-center border rounded-lg border-line-strong bg-surface-muted`}>
                       <button
                         onClick={() => updateShot(shot.id, { takesCount: Math.max(0, (shot.takesCount || 0) - 1) })}
-                        title="One fewer take"
-                        aria-label={`One fewer take for shot ${shot.shotNumber}`}
+                        title={t('shotlist.oneFewerTake')}
+                        aria-label={t('shotlist.oneFewerTakeFor', { number: shot.shotNumber })}
                         className={`px-2 py-0.5 text-xs font-bold hover:bg-surface-muted text-ink-soft`}
                       >
                         -
@@ -1244,8 +1264,8 @@ export const ShotListPanel: React.FC = () => {
                       <span className="px-2 font-mono text-accent-ink font-bold text-xs">{shot.takesCount || 0}</span>
                       <button
                         onClick={() => updateShot(shot.id, { takesCount: (shot.takesCount || 0) + 1 })}
-                        title="One more take"
-                        aria-label={`One more take for shot ${shot.shotNumber}`}
+                        title={t('shotlist.oneMoreTake')}
+                        aria-label={t('shotlist.oneMoreTakeFor', { number: shot.shotNumber })}
                         className={`px-2 py-0.5 text-xs font-bold hover:bg-surface-muted text-ink-soft`}
                       >
                         +
@@ -1262,23 +1282,23 @@ export const ShotListPanel: React.FC = () => {
                   >
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor={`${fieldId}-movement`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">MOVEMENT</label>
+                        <label htmlFor={`${fieldId}-movement`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">{t('shotlist.movementHeading')}</label>
                         <select id={`${fieldId}-movement`}
                           value={effectiveMovement(shot, linkedCamera)}
                           onChange={(e) => updateShot(shot.id, { movement: e.target.value as CameraMovement })}
-                          title={hasCameraMove(linkedCamera) ? 'This camera has a move path — it cannot be static' : undefined}
+                          title={hasCameraMove(linkedCamera) ? t('shotlist.movePathStatic') : undefined}
                           className={`w-full text-xs border rounded-lg p-1.5 bg-surface text-ink border-line-strong`}
                         >
                           {CAMERA_MOVEMENTS.map((m) => (
                             <option key={m.value} value={m.value} disabled={m.value === 'Static' && hasCameraMove(linkedCamera)}>
-                              {m.label}
+                              {MOVEMENT_KEYS[m.value] ? t(MOVEMENT_KEYS[m.value]) : m.label}
                             </option>
                           ))}
                         </select>
                       </div>
 
                       <div>
-                        <label htmlFor={`${fieldId}-camera-angle`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">CAMERA ANGLE</label>
+                        <label htmlFor={`${fieldId}-camera-angle`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">{t('shotlist.cameraAngleHeading')}</label>
                         <select id={`${fieldId}-camera-angle`}
                           value={shot.cameraAngle}
                           onChange={(e) =>
@@ -1294,7 +1314,7 @@ export const ShotListPanel: React.FC = () => {
                         >
                           {CAMERA_ANGLES.map((a) => (
                             <option key={a} value={a}>
-                              {a}
+                              {ANGLE_KEYS[a] ? t(ANGLE_KEYS[a]) : a}
                             </option>
                           ))}
                         </select>
@@ -1310,11 +1330,11 @@ export const ShotListPanel: React.FC = () => {
 
                     {/* Framing & Action description */}
                     <div>
-                      <label htmlFor={`${fieldId}-framing-action-notes`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">FRAMING & ACTION NOTES</label>
+                      <label htmlFor={`${fieldId}-framing-action-notes`} className="text-[10px] font-bold tracking-wider uppercase opacity-60 block mb-0.5">{t('shotlist.framingNotesHeading')}</label>
                       <textarea id={`${fieldId}-framing-action-notes`}
                         value={shot.framingDescription}
                         onChange={(e) => updateShot(shot.id, { framingDescription: e.target.value })}
-                        placeholder="e.g. OTS John looking at Sarah. Camera dollies left as John stands up..."
+                        placeholder={t('shotlist.framingNotesPlaceholder')}
                         rows={2}
                         className={`w-full text-xs border rounded-lg p-2 focus:border-sky-500 focus:outline-none bg-field text-ink border-line-strong`}
                       />
@@ -1326,7 +1346,7 @@ export const ShotListPanel: React.FC = () => {
                         className="flex items-center gap-1 text-xs text-sky-600 hover:text-sky-700 font-semibold"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>+ Add Camera & Shot</span>
+                        <span>{t('shotlist.addCameraAndShot')}</span>
                       </button>
 
                       <button
@@ -1334,7 +1354,7 @@ export const ShotListPanel: React.FC = () => {
                         className="flex items-center gap-1 text-xs text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 px-2 py-1 rounded transition-colors font-medium"
                       >
                         <Trash2 className="w-3 h-3" />
-                        <span>Delete Shot</span>
+                        <span>{t('shotlist.deleteShot')}</span>
                       </button>
                     </div>
                   </div>
@@ -1353,18 +1373,18 @@ export const ShotListPanel: React.FC = () => {
                   'bg-slate-100/80 dark:bg-slate-950 text-ink-muted border-line'
                 }`}>
                   <th className="py-2.5 px-2 w-8 text-center"></th>
-                  {showStoryboards && <th className="py-2.5 px-2 w-12">Story</th>}
-                  <th className="py-2.5 px-2 w-14">Shot #</th>
-                  <th className="py-2.5 px-2">Shot Name / Action</th>
-                  {shows('script') && <th className="py-2.5 px-2 w-44">Script</th>}
-                  {shows('cam') && <th className="py-2.5 px-2 w-24">Cam</th>}
-                  {shows('size') && <th className="py-2.5 px-2 w-16">Size</th>}
-                  {shows('lens') && <th className="py-2.5 px-2 w-16">Lens</th>}
-                  {shows('move') && <th className="py-2.5 px-2 w-20">Move</th>}
-                  {shows('angle') && <th className="py-2.5 px-2 w-20">Angle</th>}
-                  {shows('takes') && <th className="py-2.5 px-2 w-16 text-center">Takes</th>}
-                  {shows('status') && <th className="py-2.5 px-2 w-20">Status</th>}
-                  <th className="py-2.5 px-2 w-16 text-right">Actions</th>
+                  {showStoryboards && <th className="py-2.5 px-2 w-12">{t('shotlist.story')}</th>}
+                  <th className="py-2.5 px-2 w-14">{t('shotlist.shotNumberHeader')}</th>
+                  <th className="py-2.5 px-2">{t('shotlist.shotNameActionHeader')}</th>
+                  {shows('script') && <th className="py-2.5 px-2 w-44">{t('workspace.script')}</th>}
+                  {shows('cam') && <th className="py-2.5 px-2 w-24">{t('shotlist.column.cam')}</th>}
+                  {shows('size') && <th className="py-2.5 px-2 w-16">{t('shotlist.column.size')}</th>}
+                  {shows('lens') && <th className="py-2.5 px-2 w-16">{t('shotlist.column.lens')}</th>}
+                  {shows('move') && <th className="py-2.5 px-2 w-20">{t('shotlist.column.move')}</th>}
+                  {shows('angle') && <th className="py-2.5 px-2 w-20">{t('shotlist.column.angle')}</th>}
+                  {shows('takes') && <th className="py-2.5 px-2 w-16 text-center">{t('shotlist.column.takes')}</th>}
+                  {shows('status') && <th className="py-2.5 px-2 w-20">{t('shotlist.column.status')}</th>}
+                  <th className="py-2.5 px-2 w-16 text-right">{t('shotlist.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
@@ -1400,7 +1420,7 @@ export const ShotListPanel: React.FC = () => {
                       <td className="py-2 px-1 text-center">
                         {showAllScenes ? (
                           <span
-                            title={`Scene ${sceneLabelBySetupId.get(setupIdByShotId.get(shot.id) || '') || ''}`}
+                            title={t('shotlist.sceneTitle', { label: sceneLabelBySetupId.get(setupIdByShotId.get(shot.id) || '') || '' })}
                             className={`text-[10px] font-mono font-bold px-1 py-0.5 rounded ${
                               foreign
                                 ? 'bg-violet-100 dark:bg-violet-500/20 text-violet-700 dark:text-violet-300'
@@ -1429,12 +1449,12 @@ export const ShotListPanel: React.FC = () => {
                               className="block overflow-hidden rounded border bg-slate-100 dark:bg-slate-950 cursor-zoom-in"
                               style={{ width: BOARD_TABLE_WIDTH[boardSize], aspectRatio: `${sceneAspectRatio} / 1` }}
                               onClick={() => setLightboxShotId(shot.id)}
-                              title="Click to view large"
-                              aria-label={`View storyboard ${shot.shotNumber} large`}
+                              title={t('shotlist.clickViewLarge')}
+                              aria-label={t('shotlist.viewBoardLarge', { number: shot.shotNumber })}
                             >
                               <ProjectImage
                                 imageRef={storyboardImageFor(shot)}
-                                alt={`Storyboard ${shot.shotNumber}`}
+                                alt={t('storyboard.boardAlt', { number: shot.shotNumber })}
                                 className="w-full h-full block"
                                 style={{
                                   objectFit: keyFrameFit(shot),
@@ -1456,7 +1476,7 @@ export const ShotListPanel: React.FC = () => {
                       {/* Editable Shot Number */}
                       <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <input
-                          aria-label="Shot number"
+                          aria-label={t('shotlist.shotNumber')}
                           type="text"
                           value={shot.shotNumber || `${activeSetup.sceneNumber || '1'}/${index + 1}`}
                           onChange={(e) => updateShot(shot.id, { shotNumber: e.target.value })}
@@ -1469,11 +1489,11 @@ export const ShotListPanel: React.FC = () => {
                       {/* Editable Shot Name */}
                       <td className="py-2 px-2" onClick={(e) => e.stopPropagation()}>
                         <input
-                          aria-label="Shot name"
+                          aria-label={t('shotlist.shotName')}
                           type="text"
                           value={shot.name}
                           onChange={(e) => updateShot(shot.id, { name: e.target.value })}
-                          placeholder="Shot description..."
+                          placeholder={t('shotlist.shotDescriptionPlaceholder')}
                           className={`w-full text-xs py-0.5 px-1.5 rounded border border-transparent hover:border-slate-300 focus:border-sky-500 focus:outline-none ${
                             'text-ink bg-transparent focus:bg-field'
                           }`}
@@ -1506,7 +1526,7 @@ export const ShotListPanel: React.FC = () => {
                       {shows('size') && (
                         <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <select
-                        aria-label="Shot size"
+                        aria-label={t('shotlist.shotSize')}
                         value={shot.shotSize}
                         onChange={(e) => updateShot(shot.id, { shotSize: e.target.value as ShotSize })}
                         className={`w-full text-[10px] font-bold py-0.5 px-1 rounded border ${
@@ -1526,7 +1546,7 @@ export const ShotListPanel: React.FC = () => {
                       {shows('lens') && (
                         <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <select
-                        aria-label="Lens"
+                        aria-label={t('shotlist.column.lens')}
                         value={shot.lensMm}
                         onChange={(e) => updateShot(shot.id, { lensMm: Number(e.target.value) })}
                         className={`w-full text-[10px] font-mono py-0.5 px-1 rounded border ${
@@ -1546,17 +1566,17 @@ export const ShotListPanel: React.FC = () => {
                       {shows('move') && (
                         <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <select
-                        aria-label="Camera movement"
+                        aria-label={t('shotlist.cameraMovement')}
                         value={effectiveMovement(shot, linkedCamera)}
                         onChange={(e) => updateShot(shot.id, { movement: e.target.value as CameraMovement })}
-                        title={hasCameraMove(linkedCamera) ? 'This camera has a move path — it cannot be static' : undefined}
+                        title={hasCameraMove(linkedCamera) ? t('shotlist.movePathStatic') : undefined}
                         className={`w-full text-[10px] py-0.5 px-1 rounded border ${
                         'bg-field text-ink border-line-strong'
                         }`}
                         >
                         {CAMERA_MOVEMENTS.map((m) => (
                         <option key={m.value} value={m.value} disabled={m.value === 'Static' && hasCameraMove(linkedCamera)}>
-                        {m.label}
+                        {MOVEMENT_KEYS[m.value] ? t(MOVEMENT_KEYS[m.value]) : m.label}
                         </option>
                         ))}
                         </select>
@@ -1567,7 +1587,7 @@ export const ShotListPanel: React.FC = () => {
                       {shows('angle') && (
                         <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <select
-                        aria-label="Camera angle"
+                        aria-label={t('shotlist.cameraAngle')}
                         value={shot.cameraAngle || 'Eye Level'}
                         onChange={(e) =>
                           updateShot(shot.id, {
@@ -1584,7 +1604,7 @@ export const ShotListPanel: React.FC = () => {
                         >
                         {CAMERA_ANGLES.map((a) => (
                         <option key={a} value={a}>
-                        {a}
+                        {ANGLE_KEYS[a] ? t(ANGLE_KEYS[a]) : a}
                         </option>
                         ))}
                         </select>
@@ -1597,8 +1617,8 @@ export const ShotListPanel: React.FC = () => {
                         <div className="flex items-center justify-center gap-1 font-mono text-xs font-bold text-accent-ink">
                         <button
                         onClick={() => updateShot(shot.id, { takesCount: Math.max(0, (shot.takesCount || 0) - 1) })}
-                        title="One fewer take"
-                        aria-label={`One fewer take for shot ${shot.shotNumber}`}
+                        title={t('shotlist.oneFewerTake')}
+                        aria-label={t('shotlist.oneFewerTakeFor', { number: shot.shotNumber })}
                         className="px-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                         >
                         -
@@ -1606,8 +1626,8 @@ export const ShotListPanel: React.FC = () => {
                         <span>{shot.takesCount || 0}</span>
                         <button
                         onClick={() => updateShot(shot.id, { takesCount: (shot.takesCount || 0) + 1 })}
-                        title="One more take"
-                        aria-label={`One more take for shot ${shot.shotNumber}`}
+                        title={t('shotlist.oneMoreTake')}
+                        aria-label={t('shotlist.oneMoreTakeFor', { number: shot.shotNumber })}
                         className="px-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                         >
                         +
@@ -1620,7 +1640,7 @@ export const ShotListPanel: React.FC = () => {
                       {shows('status') && (
                         <td className="py-2 px-1.5" onClick={(e) => e.stopPropagation()}>
                         <select
-                        aria-label="Status"
+                        aria-label={t('shotlist.column.status')}
                         value={shot.status}
                         onChange={(e) => updateShot(shot.id, { status: e.target.value as ShotStatus })}
                         className={`w-full text-[10px] font-bold py-0.5 px-1 rounded border ${
@@ -1631,10 +1651,10 @@ export const ShotListPanel: React.FC = () => {
                         : 'bg-field text-ink-soft border-line-strong'
                         }`}
                         >
-                        <option value="planned">Planned</option>
-                        <option value="ready">Ready</option>
-                        <option value="taken">Done</option>
-                        <option value="omitted">Omit</option>
+                        <option value="planned">{t(STATUS_KEYS.planned)}</option>
+                        <option value="ready">{t(STATUS_KEYS.ready)}</option>
+                        <option value="taken">{t(STATUS_KEYS.taken)}</option>
+                        <option value="omitted">{t(STATUS_KEYS.omitted)}</option>
                         </select>
                         </td>
                       )}
@@ -1644,8 +1664,8 @@ export const ShotListPanel: React.FC = () => {
                         <div className="flex items-center justify-end gap-1">
                           <button
                             onClick={() => openViewfinder(shot.cameraId)}
-                            title="Simulate Camera Viewfinder"
-                            aria-label="Simulate Camera Viewfinder"
+                            title={t('shotlist.simulateViewfinder')}
+                            aria-label={t('shotlist.simulateViewfinder')}
                             className="p-1 text-slate-400 hover:text-sky-500 rounded"
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -1654,13 +1674,13 @@ export const ShotListPanel: React.FC = () => {
                             onClick={() => startScriptLinking(shot.id)}
                             title={
                               linedShotIds.has(shot.id)
-                                ? 'Re-line this shot in the script'
-                                : 'Line this shot in the script'
+                                ? t('shotlist.relineScriptTitle')
+                                : t('shotlist.lineScriptTitle')
                             }
                             aria-label={
                               linedShotIds.has(shot.id)
-                                ? 'Re-line this shot in the script'
-                                : 'Line this shot in the script'
+                                ? t('shotlist.relineScriptTitle')
+                                : t('shotlist.lineScriptTitle')
                             }
                             className={`p-1 rounded ${
                               linedShotIds.has(shot.id) ? 'text-violet-500' : 'text-slate-400 hover:text-violet-500'
@@ -1671,8 +1691,8 @@ export const ShotListPanel: React.FC = () => {
                           {renderInsertButton(shot)}
                           <button
                             onClick={() => deleteShot(shot.id)}
-                            title="Delete Shot"
-                            aria-label="Delete Shot"
+                            title={t('shotlist.deleteShot')}
+                            aria-label={t('shotlist.deleteShot')}
                             className="p-1 text-red-400 hover:text-red-500 rounded"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1704,16 +1724,13 @@ export const ShotListPanel: React.FC = () => {
         <div className={`px-2.5 py-2 border-t flex items-center justify-between gap-2 text-[11px] ${
           'border-amber-200 dark:border-amber-900/60 bg-warn-soft text-warn'
         }`}>
-          <span>
-            Showing the first <strong>{visibleShots.length}</strong> of {filteredShots.length} shots.
-            Exports and reports always include all of them.
-          </span>
+          <span>{t('shotlist.showingFirst', { shown: visibleShots.length, total: filteredShots.length })}</span>
           <button
             type="button"
             onClick={() => setRowLimit(filteredShots.length)}
             className="shrink-0 px-2 py-1 rounded-md font-bold bg-amber-500 text-white hover:bg-amber-600 transition-colors"
           >
-            Show all {filteredShots.length}
+            {t('shotlist.showAllCount', { count: filteredShots.length })}
           </button>
         </div>
       )}
@@ -1722,14 +1739,14 @@ export const ShotListPanel: React.FC = () => {
       }`}>
         <span className="flex items-center gap-1 font-mono">
           <Layers className="w-3.5 h-3.5 text-accent-ink" />
-          Drag rows or cards to reorder
+          {t('shotlist.dragToReorder')}
         </span>
         <button
           onClick={handleAddCameraAndShot}
           className="text-accent-ink hover:text-sky-600 font-bold flex items-center gap-1"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Add Shot</span>
+          <span>{t('shotlist.addShot')}</span>
         </button>
       </div>
     </div>

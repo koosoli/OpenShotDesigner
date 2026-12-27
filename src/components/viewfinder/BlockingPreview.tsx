@@ -1,6 +1,7 @@
 import { Eye, User } from 'lucide-react';
 import { formatPlanDistance } from '../../domain/plan/gridUnits';
 import type { ActorElement, PropElement, GridSettings } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 type Framed<T, K extends string> = Record<K, T> & { normalizedX: number; distance: number };
 
@@ -12,6 +13,7 @@ interface Props {
 }
 
 export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnification, grid }: Props) {
+  const { t } = useLanguage();
   return (
     <>
       {/* Cinematic Studio Horizon & Perspective Grid */}
@@ -52,9 +54,9 @@ export function BlockingPreview({ visibleActors, visibleProps, simulatedMagnific
       {visibleActors.length === 0 && visibleProps.length === 0 ? (
         <div className="relative z-10 text-center text-slate-400 text-xs px-6 py-4 bg-slate-950/70 border border-slate-800 rounded-xl">
           <Eye className="w-6 h-6 mx-auto text-sky-500 mb-1.5" />
-          <p className="font-mono font-bold text-slate-200">NO SUBJECTS IN FIELD OF VIEW</p>
+          <p className="font-mono font-bold text-slate-200">{t('vf.noSubjects')}</p>
           <p className="text-[11px] mt-1 text-slate-400">
-            Rotate the camera or adjust actors on the floor plan to place them inside this camera's coverage cone.
+            {t('vf.noSubjectsHint')}
           </p>
         </div>
       ) : (

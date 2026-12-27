@@ -2,6 +2,8 @@ import React from 'react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { coverageIssues } from '../../domain/shots';
 import { PlanningWarnings } from '../common/PlanningWarnings';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { coverageIssueMessage } from '../../i18n/catalogDisplay';
 
 /**
  * Coverage warnings above the shot list.
@@ -43,6 +45,7 @@ export interface CoverageWarningsProps {
 }
 
 export const CoverageWarnings: React.FC<CoverageWarningsProps> = ({ scope, isLight }) => {
+  const { t, lang } = useLanguage();
   const { project, activeSetup, displaySettings } = useFloorPlan();
 
   const issues = React.useMemo(() => {
@@ -116,13 +119,9 @@ export const CoverageWarnings: React.FC<CoverageWarningsProps> = ({ scope, isLig
 
   return (
     <PlanningWarnings
-      title={scope === 'scene' ? 'Coverage — this scene' : 'Coverage — whole project'}
-      clearMessage={
-        'Checked for a wide to cut back to, more than one angle, every performer framed alone, ' +
-        'and anyone in a scene with no shot. Nothing found — which is these four questions ' +
-        'answered, not a verdict on the coverage.'
-      }
-      issues={issues}
+      title={scope === 'scene' ? t('shotlist.coverageScene') : t('shotlist.coverageProject')}
+      clearMessage={t('shotlist.coverageClear')}
+      issues={issues.map((issue) => ({ ...issue, message: coverageIssueMessage(t, lang, issue) }))}
       isLight={isLight}
     />
   );

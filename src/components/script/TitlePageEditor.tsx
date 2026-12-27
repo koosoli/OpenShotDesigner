@@ -1,6 +1,7 @@
 import React from 'react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { TitlePageView } from './TitlePageView';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface TitlePageEditorProps {
   isLight: boolean;
@@ -21,6 +22,7 @@ interface TitlePageEditorProps {
 const todayPlaceholder = (): string =>
   new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 export const TitlePageEditor: React.FC<TitlePageEditorProps> = ({ isLight }) => {
+  const { t } = useLanguage();
   const { project, setTitlePage } = useFloorPlan();
   const page = project.titlePage ?? {};
 
@@ -60,9 +62,9 @@ export const TitlePageEditor: React.FC<TitlePageEditorProps> = ({ isLight }) => 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] p-3 sm:p-5">
       <div className="space-y-2.5">
         <div>
-          <h3 className="text-sm font-black">Title page</h3>
+          <h3 className="text-sm font-black">{t('script.titlePage')}</h3>
           <p className={`text-[10px] text-ink-muted`}>
-            Fountain's standard fields, so an imported cover arrives filled in and an exported script carries it back out.
+            {t('script.fountainSStandardFieldsSoAnImported')}
           </p>
         </div>
 
@@ -73,7 +75,7 @@ export const TitlePageEditor: React.FC<TitlePageEditorProps> = ({ isLight }) => 
             onChange={(event) => setTitlePage({ enabled: event.target.checked })}
             className="accent-violet-600"
           />
-          Print a title page with the script
+          {t('script.printATitlePageWithTheScript')}
         </label>
 
         {/* Off by default: the opposite of a call sheet, where an unfinished
@@ -85,25 +87,25 @@ export const TitlePageEditor: React.FC<TitlePageEditorProps> = ({ isLight }) => 
             onChange={(event) => setTitlePage({ draft: event.target.checked || undefined })}
             className="accent-rose-600"
           />
-          Mark as a draft — DRAFT stamp on the cover
+          {t('script.markAsADraftDRAFTStampOn')}
         </label>
 
-        {field('title', 'Title', project.scriptTitle || 'Untitled Screenplay')}
-        {field('credit', 'Credit', 'Written by')}
-        {field('authors', 'Author(s)', 'One name per line', 2)}
-        {field('source', 'Source', 'Based on the novel by…')}
+        {field('title', t('script.title'), project.scriptTitle || t('script.untitledScreenplay'))}
+        {field('credit', t('script.credit'), t('script.writtenBy'))}
+        {field('authors', t('script.authorS'), t('script.oneNamePerLine'), 2)}
+        {field('source', t('script.source'), t('script.basedOnTheNovelBy'))}
         <div className="grid grid-cols-2 gap-2">
-          {field('draftLabel', 'Draft', 'First Draft')}
-          {field('date', 'Date', todayPlaceholder())}
+          {field('draftLabel', t('script.draft'), t('script.firstDraft'))}
+          {field('date', t('script.date'), todayPlaceholder())}
         </div>
-        {field('contact', 'Contact', 'Agency, address, phone', 3)}
-        {field('copyright', 'Copyright', '© 2026 Lantern Pictures')}
-        {field('notes', 'Notes', 'Anything else the cover should carry', 2)}
+        {field('contact', t('script.contact'), t('script.agencyAddressPhone'), 3)}
+        {field('copyright', t('script.copyright'), '© 2026 Lantern Pictures')}
+        {field('notes', t('script.notes'), t('script.anythingElseTheCoverShouldCarry'), 2)}
       </div>
 
       <div className={`rounded-xl border overflow-hidden border-line-strong bg-surface`}>
         <div className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-wider border-b border-line text-ink-muted`}>
-          Preview{page.enabled === true ? '' : ' — not printed until the box above is ticked'}
+          {t('script.preview')}{page.enabled === true ? '' : t('script.notPrintedUntilTheBoxAboveIs')}
         </div>
         <div className={page.enabled === true ? '' : 'opacity-50'}>
           <TitlePageView page={page} fallbackTitle={project.scriptTitle} isLight={isLight} />

@@ -45,6 +45,17 @@ import { isAssetRef } from '../../domain/media';
 import { ProjectImage } from '../common/ProjectImage';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const MOVEMENT_VALUE_KEYS: Record<string, I18nKey> = {
+  Static: 'storyboard.movementValue.static', Pan: 'storyboard.movementValue.pan', Tilt: 'storyboard.movementValue.tilt',
+  'Dolly In': 'storyboard.movementValue.dollyIn', 'Dolly Out': 'storyboard.movementValue.dollyOut',
+  Tracking: 'storyboard.movementValue.tracking', Pedestal: 'storyboard.movementValue.pedestal',
+  'Boom / Crane': 'storyboard.movementValue.boomCrane', Handheld: 'storyboard.movementValue.handheld',
+  Steadicam: 'storyboard.movementValue.steadicam', 'Whip Pan': 'storyboard.movementValue.whipPan',
+  Zoom: 'storyboard.movementValue.zoom',
+};
 
 /** A moving shot is boarded on each of its camera's keyframes. */
 export const shotHasMove = (shot: Shot): boolean =>
@@ -76,6 +87,19 @@ const ratioOf = (value?: AspectRatio): number =>
  * order and their description is editable in place.
  */
 export const StoryboardPanel: React.FC = () => {
+  const { t } = useLanguage();
+  /** Display label for a frame slot; the slot data keeps its English label. */
+  const slotLabel = (label: string): string => {
+    if (label === 'Start') return t('storyboard.slot.start');
+    if (label === 'End') return t('storyboard.slot.end');
+    if (label === 'Frame') return t('storyboard.slot.frame');
+    const beat = /^Beat (\d+)$/.exec(label);
+    return beat ? t('storyboard.slot.beat', { number: beat[1] }) : label;
+  };
+  const slotShort = (short: string): string =>
+    short === 'START' ? t('storyboard.slot.startShort') : short === 'END' ? t('storyboard.slot.endShort') : short;
+  const movementLabel = (movement?: string): string =>
+    movement && MOVEMENT_VALUE_KEYS[movement] ? t(MOVEMENT_VALUE_KEYS[movement]) : movement ?? '';
   const { activeSetup, selectedShotId, selectShot, updateShot, deleteShot, setStoryboardOrder, createCameraAndShot, openViewfinder, updateSetupMeta, displaySettings, updateDisplaySettings, project, allScriptMarks } = useFloorPlan();
   const { notice } = useDialogs();
   const { openExportModal, theme } = useWorkspaceUI();
@@ -132,7 +156,7 @@ export const StoryboardPanel: React.FC = () => {
     // Downscaled on the way in so a phone-sized photo can't blow the quota.
     loadStoryboardImageFile(file)
       .then((dataUrl) => setImage(shotId, slotKey, dataUrl))
-      .catch(() => { void notice({ title: 'Image unreadable', message: 'That image could not be read.' }); });
+      .catch(() => { void notice({ title: t('storyboard.imageUnreadableTitle'), message: t('overview.imageUnreadable') }); });
   };
 
   const pasteTarget = (): FrameRef | null => {
@@ -183,7 +207,7 @@ export const StoryboardPanel: React.FC = () => {
     void fetch(ref)
       .then((response) => response.blob())
       .then((blob) => handleImageFile(shotId, slotKey, new File([blob], 'library.jpg', { type: blob.type })))
-      .catch(() => { void notice({ title: 'Image unreadable', message: 'That image could not be read.' }); });
+      .catch(() => { void notice({ title: t('storyboard.imageUnreadableTitle'), message: t('overview.imageUnreadable') }); });
   };
 
   const moveShot = (from: number, to: number) => {
@@ -217,7 +241,7 @@ export const StoryboardPanel: React.FC = () => {
     const fit = slot.frame?.fit || 'cover';
     const isStart = slot.key === START_SLOT;
     const ref: FrameRef = { shotId: shot.id, slotKey: slot.key };
-    const name = `${slot.label} frame for shot ${shot.shotNumber}`;
+    const name = t('storyboard.frameName', { label: slotLabel(slot.label), number: shot.shotNumber });
     const browse = () => {
       setUploadTarget(ref);
       fileInputRef.current?.click();
@@ -269,14 +293,14 @@ export const StoryboardPanel: React.FC = () => {
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-1 text-[10px] text-ink-muted">
             <button type="button" onClick={stop(browse)} className="flex flex-col items-center gap-1 hover:text-ink">
               <Upload className="w-4 h-4" />
-              <span>{showLabel ? slot.label : 'Drop or click to add art'}</span>
+              <span>{showLabel ? slotLabel(slot.label) : t('storyboard.dropOrClick')}</span>
             </button>
             <div className="flex flex-wrap justify-center gap-1">
               <button type="button" onClick={stop(() => setEditing(ref))} className="min-h-7 pointer-coarse:min-h-9 px-2 rounded-md border border-line-strong flex items-center gap-1 hover:bg-surface-hover hover:text-ink">
-                <Pencil className="w-3 h-3" /> Draw
+                <Pencil className="w-3 h-3" /> {t('storyboard.draw')}
               </button>
               <button type="button" onClick={stop(() => setPicking(ref))} className="min-h-7 pointer-coarse:min-h-9 px-2 rounded-md border border-line-strong flex items-center gap-1 hover:bg-surface-hover hover:text-ink">
-                <Images className="w-3 h-3" /> Library
+                <Images className="w-3 h-3" /> {t('storyboard.library')}
               </button>
             </div>
           </div>
@@ -288,7 +312,7 @@ export const StoryboardPanel: React.FC = () => {
               slot.short === 'END' ? 'bg-amber-500 text-black' : 'bg-accent text-white'
             }`}
           >
-            {slot.short || slot.label}
+            {slotShort(slot.short) || slotLabel(slot.label)}
           </span>
         )}
 
@@ -299,40 +323,40 @@ export const StoryboardPanel: React.FC = () => {
               event.stopPropagation();
               updateShot(shot.id, setSlotOmittedPatch(shot, slot.key, true, camera, hideBlankWaypoints));
             }}
-            title="Omit this waypoint picture from storyboard"
+            title={t('storyboard.omitWaypointTitle')}
             className="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-black/60 hover:bg-black/80 text-white/90 hover:text-white text-[10px] font-semibold flex items-center gap-1 z-10"
           >
             <EyeOff className="w-2.5 h-2.5" />
-            <span>Omit</span>
+            <span>{t('storyboard.omit')}</span>
           </button>
         )}
 
         {image && (
           <div className="absolute bottom-1.5 inset-x-1.5 flex flex-wrap justify-end gap-1 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity">
-            <button type="button" onClick={stop(() => setEditing(ref))} title="Draw on this frame" aria-label="Draw on this frame" className={action}>
+            <button type="button" onClick={stop(() => setEditing(ref))} title={t('storyboard.drawOnFrame')} aria-label={t('storyboard.drawOnFrame')} className={action}>
               <Pencil className="w-3 h-3" />
             </button>
-            <button type="button" onClick={stop(() => setPicking(ref))} title="Pick from the image library" aria-label="Pick from the image library" className={action}>
+            <button type="button" onClick={stop(() => setPicking(ref))} title={t('storyboard.pickFromLibrary')} aria-label={t('storyboard.pickFromLibrary')} className={action}>
               <Images className="w-3 h-3" />
             </button>
-            <button type="button" onClick={stop(() => toggleFit(shot, slot))} title={fit === 'contain' ? 'Fill the frame' : 'Fit the whole image'} className={action}>
-              {fit === 'contain' ? 'Fit' : 'Fill'}
+            <button type="button" onClick={stop(() => toggleFit(shot, slot))} title={fit === 'contain' ? t('storyboard.fillFrame') : t('storyboard.fitWholeImage')} className={action}>
+              {fit === 'contain' ? t('storyboard.fit') : t('storyboard.fill')}
             </button>
-            <button type="button" onClick={stop(browse)} title="Replace image" aria-label="Replace image" className={action}>
+            <button type="button" onClick={stop(browse)} title={t('storyboard.replaceImage')} aria-label={t('storyboard.replaceImage')} className={action}>
               <Upload className="w-3 h-3" />
             </button>
             {!isStart && (
               <button
                 type="button"
                 onClick={stop(() => updateShot(shot.id, setSlotOmittedPatch(shot, slot.key, true, camera, hideBlankWaypoints)))}
-                title="Omit this waypoint picture from storyboard (keeps artwork safe)"
-                aria-label="Omit this waypoint picture from storyboard (keeps artwork safe)"
+                title={t('storyboard.omitWaypointSafe')}
+                aria-label={t('storyboard.omitWaypointSafe')}
                 className={action}
               >
                 <EyeOff className="w-3 h-3" />
               </button>
             )}
-            <button type="button" onClick={stop(() => setImage(shot.id, slot.key, undefined))} title="Remove image (Ctrl/⌘+Z restores it)" aria-label="Remove image" className={action}>
+            <button type="button" onClick={stop(() => setImage(shot.id, slot.key, undefined))} title={t('storyboard.removeImageTitle')} aria-label={t('storyboard.removeImage')} className={action}>
               <X className="w-3 h-3" />
             </button>
           </div>
@@ -352,12 +376,12 @@ export const StoryboardPanel: React.FC = () => {
         <PanelTitle
           className="mr-auto"
           icon={<ImageIcon />}
-          title="Storyboard"
+          title={t('workspace.storyboard')}
           count={shots.length}
-          subtitle="Drag to arrange without reordering shots. Ctrl/⌘+V pastes onto a frame."
+          subtitle={t('storyboard.subtitle')}
         />
-        <div role="group" aria-label="Frames per row" className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-sunken p-0.5">
-          <span className="px-1 text-[10px] text-ink-muted">Per row</span>
+        <div role="group" aria-label={t('storyboard.framesPerRow')} className="flex items-center gap-0.5 rounded-lg border border-line bg-surface-sunken p-0.5">
+          <span className="px-1 text-[10px] text-ink-muted">{t('storyboard.perRow')}</span>
           {PER_ROW.map((value) => (
             <button
               key={value}
@@ -377,7 +401,7 @@ export const StoryboardPanel: React.FC = () => {
         </div>
 
         {/* Aspect ratio of every frame (and of the storyboards on the plan) */}
-        <label className="flex items-center gap-1" title="Storyboard aspect ratio">
+        <label className="flex items-center gap-1" title={t('storyboard.aspectRatioTitle')}>
           <Maximize2 className="w-3.5 h-3.5 opacity-60" />
           <select
             value={ratioValue}
@@ -399,8 +423,8 @@ export const StoryboardPanel: React.FC = () => {
           }
           title={
             hideBlankWaypoints
-              ? 'Currently omitting blank waypoint frames across all shots. Click to show all unboarded keyframes.'
-              : 'Click to omit unboarded waypoint frames from the storyboard.'
+              ? t('storyboard.omittingBlankTitle')
+              : t('storyboard.omitBlankTitle')
           }
           aria-pressed={hideBlankWaypoints}
           className={`px-2 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1.5 transition-colors ${
@@ -412,7 +436,7 @@ export const StoryboardPanel: React.FC = () => {
           }`}
         >
           <Layers className="w-3.5 h-3.5" />
-          <span>{hideBlankWaypoints ? 'Blank waypoints omitted' : 'Omit blank waypoints'}</span>
+          <span>{hideBlankWaypoints ? t('storyboard.blankOmitted') : t('storyboard.omitBlank')}</span>
         </button>
 
         <button
@@ -421,17 +445,17 @@ export const StoryboardPanel: React.FC = () => {
           disabled={!project.setups.some((setup) => setup.shots.length)}
           className="px-2.5 py-1.5 rounded-lg border border-line-strong hover:bg-surface-hover text-[11px] font-semibold flex items-center gap-1 disabled:opacity-40"
         >
-          <Play className="w-3.5 h-3.5" /> Present
+          <Play className="w-3.5 h-3.5" /> {t('storyboard.present')}
         </button>
 
-        <PdfExportButton onClick={() => openExportModal('storyboard')} title="Download the storyboard as a PDF" />
+        <PdfExportButton onClick={() => openExportModal('storyboard')} title={t('storyboard.downloadPdfTitle')} />
 
         <button
           onClick={() => createCameraAndShot()}
-          title="Add a frame — also adds the shot to the list and its camera to the floor plan"
+          title={t('storyboard.addFrameTitle')}
           className="px-2.5 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold flex items-center gap-1"
         >
-          <Plus className="w-3.5 h-3.5" /> Add frame
+          <Plus className="w-3.5 h-3.5" /> {t('storyboard.addFrame')}
         </button>
       </div>
 
@@ -440,11 +464,8 @@ export const StoryboardPanel: React.FC = () => {
         {shots.length === 0 ? (
           <div className={`m-2 p-6 text-center border border-dashed rounded-xl border-line-strong`}>
             <ImageIcon className="w-8 h-8 mx-auto mb-2 opacity-40" />
-            <p className="text-xs font-semibold">No frames yet</p>
-            <p className="text-[11px] opacity-60 mt-1">
-              “Add frame” creates a shot with its camera on the floor plan. Shots added in the shot list or from the
-              script show up here too — blank until you drop artwork on them.
-            </p>
+            <p className="text-xs font-semibold">{t('storyboard.noFramesYet')}</p>
+            <p className="text-[11px] opacity-60 mt-1">{t('storyboard.noFramesHint')}</p>
           </div>
         ) : (
           <div className={`frame-grid grid items-start gap-4 ${PER_ROW_GRID[perRow]}`}>
@@ -498,12 +519,12 @@ export const StoryboardPanel: React.FC = () => {
                       <div className="flex items-center justify-between border-b pb-1.5 border-slate-200 dark:border-slate-800">
                         <div className="flex items-center gap-1.5">
                           <SlidersHorizontal className="w-3.5 h-3.5 text-violet-500" />
-                          <span className="text-[11px] font-bold uppercase tracking-wider">Framing Beats</span>
+                          <span className="text-[11px] font-bold uppercase tracking-wider">{t('storyboard.framingBeats')}</span>
                         </div>
                         <button
                           onClick={() => setOpenWaypointsShotId(null)}
-                          title="Close the framing beats panel"
-                          aria-label="Close the framing beats panel"
+                          title={t('storyboard.closeFramingBeats')}
+                          aria-label={t('storyboard.closeFramingBeats')}
                           className="p-1 rounded-md text-slate-400 hover:text-slate-200"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -514,24 +535,24 @@ export const StoryboardPanel: React.FC = () => {
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => updateShot(shot.id, setSlotsPresetPatch(shot, camera, 'all'))}
-                          title="Show all waypoint keyframes"
+                          title={t('storyboard.showAllWaypointsTitle')}
                           className="flex-1 px-1.5 py-1 rounded-md text-[10px] font-semibold border border-slate-300 dark:border-slate-700 hover:bg-violet-500/10 hover:border-violet-500 transition-colors text-center"
                         >
-                          All ({allSlots.length})
+                          {t('storyboard.allCount', { count: allSlots.length })}
                         </button>
                         <button
                           onClick={() => updateShot(shot.id, setSlotsPresetPatch(shot, camera, 'start-end'))}
-                          title="Only show the start framing and end framing (omit intermediate beats)"
+                          title={t('storyboard.startEndTitle')}
                           className="flex-1 px-1.5 py-1 rounded-md text-[10px] font-semibold border border-slate-300 dark:border-slate-700 hover:bg-violet-500/10 hover:border-violet-500 transition-colors text-center"
                         >
-                          Start & End
+                          {t('storyboard.startAndEnd')}
                         </button>
                         <button
                           onClick={() => updateShot(shot.id, setSlotsPresetPatch(shot, camera, 'omit-blank'))}
-                          title="Omit unboarded waypoint frames on this shot"
+                          title={t('storyboard.omitUnboardedTitle')}
                           className="flex-1 px-1.5 py-1 rounded-md text-[10px] font-semibold border border-slate-300 dark:border-slate-700 hover:bg-violet-500/10 hover:border-violet-500 transition-colors text-center"
                         >
-                          With Art
+                          {t('storyboard.withArt')}
                         </button>
                       </div>
 
@@ -571,20 +592,20 @@ export const StoryboardPanel: React.FC = () => {
                                   ✓
                                 </span>
                                 <span className="font-mono font-bold">
-                                  {s.short || s.label}
+                                  {slotShort(s.short) || slotLabel(s.label)}
                                 </span>
-                                <span>{s.label}</span>
+                                <span>{slotLabel(s.label)}</span>
                               </div>
 
                               <div className="flex items-center gap-1 font-mono text-[10px]">
                                 {hasArt ? (
-                                  <span className="text-ok font-semibold">Art</span>
+                                  <span className="text-ok font-semibold">{t('storyboard.art')}</span>
                                 ) : (
-                                  <span className="text-slate-500">Blank</span>
+                                  <span className="text-slate-500">{t('storyboard.blank')}</span>
                                 )}
                                 {!isStart && (
                                   <span className={isOmitted ? 'text-warn font-semibold' : 'text-slate-400'}>
-                                    {isOmitted ? 'Omitted' : 'Shown'}
+                                    {isOmitted ? t('storyboard.omitted') : t('storyboard.shown')}
                                   </span>
                                 )}
                               </div>
@@ -614,7 +635,7 @@ export const StoryboardPanel: React.FC = () => {
                       >
                         <span className="font-mono flex items-center gap-1">
                           <Layers className="w-3 h-3 text-warn" />
-                          {hiddenWaypointCount} waypoint{hiddenWaypointCount === 1 ? '' : 's'} omitted
+                          {t(hiddenWaypointCount === 1 ? 'storyboard.waypointOmitted' : 'storyboard.waypointsOmitted', { count: hiddenWaypointCount })}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -622,10 +643,10 @@ export const StoryboardPanel: React.FC = () => {
                               event.stopPropagation();
                               setOpenWaypointsShotId(shot.id);
                             }}
-                            title="Manage exactly which waypoint frames are shown"
+                            title={t('storyboard.manageWaypointsTitle')}
                             className="text-accent-ink hover:text-sky-400 font-semibold underline underline-offset-2"
                           >
-                            Manage
+                            {t('storyboard.manage')}
                           </button>
                           <span className="opacity-30">·</span>
                           <button
@@ -633,10 +654,10 @@ export const StoryboardPanel: React.FC = () => {
                               event.stopPropagation();
                               updateShot(shot.id, setSlotsPresetPatch(shot, camera, 'all'));
                             }}
-                            title="Show all waypoint frames for this shot"
+                            title={t('storyboard.showAllForShotTitle')}
                             className="text-slate-400 hover:text-slate-200 font-semibold"
                           >
-                            Show all
+                            {t('storyboard.showAll')}
                           </button>
                         </div>
                       </div>
@@ -646,7 +667,7 @@ export const StoryboardPanel: React.FC = () => {
                     {slots.length > 1 && shotHasMove(shot) && (
                       <span className="absolute top-1 left-1/2 -translate-x-1/2 z-10 px-1.5 py-0.5 rounded-full bg-black/75 text-white text-[10px] font-bold flex items-center gap-1 pointer-events-none">
                         <ArrowRight className="w-3 h-3" />
-                        {shot.movement}
+                        {movementLabel(shot.movement)}
                       </span>
                     )}
 
@@ -657,14 +678,14 @@ export const StoryboardPanel: React.FC = () => {
                     <span
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ background: camera?.color || '#0ea5e9' }}
-                      title={camera ? `Camera ${(camera.cameraLabel || 'A').toUpperCase()}` : 'No camera'}
+                      title={camera ? t('storyboard.cameraTitle', { label: (camera.cameraLabel || 'A').toUpperCase() }) : t('storyboard.noCamera')}
                     />
                     <span className="font-mono font-bold text-sm">{shot.shotNumber}</span>
                     <span className="mr-auto text-[11px] text-ink-muted">
                       {[
-                        camera ? `Cam ${(camera.cameraLabel || 'A').toUpperCase()}` : '',
+                        camera ? t('storyboard.camLabel', { label: (camera.cameraLabel || 'A').toUpperCase() }) : '',
                         sizeCode,
-                        shot.movement,
+                        movementLabel(shot.movement),
                         shot.lensMm ? `${shot.lensMm}mm` : '',
                         shot.estDurationSeconds ? `${shot.estDurationSeconds}s` : '',
                       ].filter(Boolean).join(' · ')}
@@ -676,8 +697,8 @@ export const StoryboardPanel: React.FC = () => {
                           event.stopPropagation();
                           setOpenWaypointsShotId(isWaypointsOpen ? null : shot.id);
                         }}
-                        title={`Manage waypoint frames (${slots.length}/${allSlots.length} active)`}
-                        aria-label={`Manage waypoint frames (${slots.length}/${allSlots.length} active)`}
+                        title={t('storyboard.manageWaypointsCount', { shown: slots.length, total: allSlots.length })}
+                        aria-label={t('storyboard.manageWaypointsCount', { shown: slots.length, total: allSlots.length })}
                         aria-expanded={isWaypointsOpen}
                         className={`min-h-7 px-1 rounded-md text-[10px] font-mono font-bold flex items-center gap-1 transition-colors ${
                           slots.length < allSlots.length ? 'bg-amber-500 text-black' : 'text-ink-muted hover:bg-surface-hover'
@@ -696,8 +717,8 @@ export const StoryboardPanel: React.FC = () => {
                           selectShot(shot.id, true);
                           openViewfinder(shot.cameraId);
                         }}
-                        title="Open the viewfinder for this shot — take a storyboard photo with this device's camera"
-                        aria-label="Open the viewfinder for this shot — take a storyboard photo with this device's camera"
+                        title={t('storyboard.viewfinderTitle')}
+                        aria-label={t('storyboard.viewfinderTitle')}
                         className="min-h-7 min-w-7 flex items-center justify-center rounded-md text-ink-muted hover:bg-surface-hover"
                       >
                         <Video className="w-3.5 h-3.5" />
@@ -719,8 +740,8 @@ export const StoryboardPanel: React.FC = () => {
                         moveShot(index, index + step);
                       }}
                       onClick={(event) => event.stopPropagation()}
-                      title="Drag to reorder (or use the arrow keys)"
-                      aria-label={`Reorder shot ${shot.shotNumber} with the arrow keys or by dragging`}
+                      title={t('storyboard.reorderTitle')}
+                      aria-label={t('storyboard.reorderLabel', { number: shot.shotNumber })}
                       className="min-h-7 min-w-7 flex items-center justify-center rounded-md text-ink-muted hover:bg-surface-hover cursor-grab active:cursor-grabbing"
                     >
                       <GripVertical className="w-3.5 h-3.5" />
@@ -733,7 +754,7 @@ export const StoryboardPanel: React.FC = () => {
                       value={shot.name || ''}
                       onClick={(event) => event.stopPropagation()}
                       onChange={(event) => updateShot(shot.id, { name: event.target.value })}
-                      placeholder="Shot name"
+                      placeholder={t('storyboard.shotNamePlaceholder')}
                       className={`w-full text-[11px] font-semibold bg-transparent border-b border-transparent focus:border-sky-500 focus:outline-none ${
                         'text-ink'
                       }`}
@@ -743,7 +764,7 @@ export const StoryboardPanel: React.FC = () => {
                       onClick={(event) => event.stopPropagation()}
                       onChange={(event) => updateShot(shot.id, { framingDescription: event.target.value })}
                       rows={2}
-                      placeholder="Description — framing, action, camera move…"
+                      placeholder={t('storyboard.descriptionPlaceholder')}
                       className={`w-full text-[11px] leading-snug rounded-lg border p-1.5 resize-y ${
                         'bg-surface-sunken border-line'
                       }`}
@@ -761,7 +782,7 @@ export const StoryboardPanel: React.FC = () => {
                           'bg-violet-50 dark:bg-violet-500/10 text-violet-900 dark:text-violet-200'
                         }`}
                       >
-                        <span className="font-bold uppercase tracking-wide opacity-70">From script · </span>
+                        <span className="font-bold uppercase tracking-wide opacity-70">{t('storyboard.fromScript')}</span>
                         {shot.actionScriptNotes}
                       </p>
                     )}
@@ -772,8 +793,8 @@ export const StoryboardPanel: React.FC = () => {
                           event.stopPropagation();
                           deleteShot(shot.id);
                         }}
-                        title="Delete this shot (removes it from the shot list and its camera from the plan)"
-                        aria-label="Delete this shot (removes it from the shot list and its camera from the plan)"
+                        title={t('storyboard.deleteShotTitle')}
+                        aria-label={t('storyboard.deleteShotTitle')}
                         className="p-1 rounded text-rose-500 hover:bg-rose-500/10"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -790,7 +811,7 @@ export const StoryboardPanel: React.FC = () => {
       {edited && (
         <FrameEditor
           key={`${edited.shot.id}:${edited.slot.key}`}
-          title={`Draw shot ${edited.shot.shotNumber}${edited.slot.short ? ` · ${edited.slot.label}` : ''}`}
+          title={edited.slot.short ? t('storyboard.drawShotSlotTitle', { number: edited.shot.shotNumber, label: slotLabel(edited.slot.label) }) : t('storyboard.drawShotTitle', { number: edited.shot.shotNumber })}
           ratio={ratio}
           image={edited.slot.frame?.image}
           fit={edited.slot.frame?.fit ?? 'cover'}

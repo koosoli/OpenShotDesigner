@@ -20,6 +20,7 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { CanvasTabs, MAIN_KEY, TAB_ATTRIBUTE } from './CanvasTabs';
 import { useCanvasGestures } from './useCanvasGestures';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 type Drag =
   | { kind: 'pan'; x: number; y: number }
@@ -39,6 +40,7 @@ const curve = (x1: number, y1: number, x2: number, y2: number) => {
 };
 
 export const StoryPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, setScriptLines } = useFloorPlan();
   const { openExportModal } = useWorkspaceUI();
   const { confirm, prompt } = useDialogs();
@@ -105,9 +107,9 @@ export const StoryPanel: React.FC = () => {
   const dropAct = dragged && !dropKey ? dropActAt(saved, dragged) : undefined;
   const draggedFrom = drag?.kind === 'beats' ? saved.beats.find((beat) => beat.id === drag.id) : undefined;
   const leaving = dragged && !dropKey && !dropAct && draggedFrom ? actOfBeat(saved, draggedFrom) : undefined;
-  const dragHint = dropAct ? `Drop into ${dropAct.title || 'this act'}`
-    : leaving ? `Drop to take it out of ${leaving.title || 'the act'}`
-      : dropKey && dropKey !== canvasKey ? `Drop to move to ${canvasTitle(dropKey === MAIN_KEY ? undefined : dropKey)}` : '';
+  const dragHint = dropAct ? t('story.dropIntoAct', { title: dropAct.title || t('story.thisAct') })
+    : leaving ? t('story.dropOutOfAct', { title: leaving.title || t('story.theAct') })
+      : dropKey && dropKey !== canvasKey ? t('story.dropMoveToCanvas', { title: canvasTitle(dropKey === MAIN_KEY ? undefined : dropKey) }) : '';
 
   /** Where a link attaches: the beat's card, or the collapsed act hiding it. */
   const anchor = (beat: StoryBeat) => {
@@ -322,16 +324,16 @@ export const StoryPanel: React.FC = () => {
     setSelection([]);
   };
   const rename = async (id: string | undefined) => {
-    const title = (await prompt({ title: 'Rename canvas', label: 'Canvas name', defaultValue: canvasTitle(id), confirmLabel: 'Rename' }))?.trim();
+    const title = (await prompt({ title: t('story.renameCanvas'), label: t('story.canvasName'), defaultValue: canvasTitle(id), confirmLabel: t('common.rename') }))?.trim();
     if (title && title !== canvasTitle(id)) save(renameCanvas(saved, id, title), 'Rename canvas');
   };
   const deleteCanvas = async (id: string) => {
     const content = onCanvas(saved, id);
     if (content.beats.length || content.acts.length) {
       const approved = await confirm({
-        title: `Delete ${canvasTitle(id)}?`,
-        message: `Its beats and acts move to ${canvases[0].title}.`,
-        confirmLabel: 'Delete canvas',
+        title: t('story.deleteCanvasConfirm', { title: canvasTitle(id) }),
+        message: t('story.deleteCanvasMessage', { title: canvases[0].title }),
+        confirmLabel: t('story.deleteCanvas'),
         danger: true,
       });
       if (!approved) return;
@@ -350,7 +352,7 @@ export const StoryPanel: React.FC = () => {
       onChange={(event) => onPick(event.target.value === MAIN_KEY ? undefined : event.target.value)}
       className={className}
     >
-      <option value="">Move to canvas…</option>
+      <option value="">{t('story.moveToCanvasEllipsis')}</option>
       {canvases.filter((canvas) => canvas.id !== canvasId).map((canvas) => <option key={canvas.id ?? MAIN_KEY} value={canvas.id ?? MAIN_KEY}>{canvas.title}</option>)}
     </select>
   );
@@ -369,8 +371,8 @@ export const StoryPanel: React.FC = () => {
           <button
             key={other.id}
             type="button"
-            title={`Linked to “${other.title || 'Untitled beat'}” on ${canvasTitle(other.canvasId)}`}
-            aria-label={`Go to linked beat ${other.title || 'Untitled beat'} on ${canvasTitle(other.canvasId)}`}
+            title={t('story.linkedBeatTitle', { beat: other.title || t('story.untitledBeat'), canvas: canvasTitle(other.canvasId) })}
+            aria-label={t('story.goToLinkedBeat', { beat: other.title || t('story.untitledBeat'), canvas: canvasTitle(other.canvasId) })}
             onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }}
             onClick={() => focusBeat(other)}
             className="flex max-w-24 items-center gap-0.5 rounded-full border border-accent bg-surface px-1.5 text-[10px] font-semibold text-accent-ink"
@@ -391,12 +393,12 @@ export const StoryPanel: React.FC = () => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-surface text-ink">
       <label className="block border-b border-line px-4 py-2">
-        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">Logline</span>
+        <span className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">{t('overview.logline')}</span>
         <textarea
           key={saved.logline ?? ''}
           defaultValue={saved.logline ?? ''}
           rows={2}
-          placeholder="Add a logline: the story in one sentence"
+          placeholder={t('story.loglinePlaceholder')}
           onBlur={(event) => {
             if (event.target.value !== (saved.logline ?? '')) save({ ...saved, logline: event.target.value }, 'Edit logline');
           }}
@@ -416,23 +418,23 @@ export const StoryPanel: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2">
         <button type="button" className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover" onClick={addBeatAtCentre}>
-          <Plus className="size-3.5" /> Add beat
+          <Plus className="size-3.5" /> {t('story.addBeat')}
         </button>
-        <button type="button" className={toolButton} onClick={() => save(addAct(saved, undefined, canvasId), 'Add act')}><SquareDashed className="size-3.5" /> Add act</button>
-        <button type="button" className={toolButton} disabled={!shown.beats.length} onClick={() => { const next = tidyBoard(saved, canvasId); save(next, 'Tidy up story board'); fit(next); }}><LayoutGrid className="size-3.5" /> Tidy up</button>
+        <button type="button" className={toolButton} onClick={() => save(addAct(saved, undefined, canvasId), 'Add act')}><SquareDashed className="size-3.5" /> {t('story.addAct')}</button>
+        <button type="button" className={toolButton} disabled={!shown.beats.length} onClick={() => { const next = tidyBoard(saved, canvasId); save(next, 'Tidy up story board'); fit(next); }}><LayoutGrid className="size-3.5" /> {t('story.tidyUp')}</button>
         {shown.acts.length > 0 && (
           <>
-            <button type="button" className={toolButton} disabled={shown.acts.every((act) => act.collapsed)} onClick={() => save(collapseAll(saved, canvasId), 'Collapse all acts')}><ChevronsDownUp className="size-3.5" /> Collapse all</button>
-            <button type="button" className={toolButton} disabled={!shown.acts.some((act) => act.collapsed)} onClick={() => save(expandAll(saved, canvasId), 'Expand all acts')}><ChevronsUpDown className="size-3.5" /> Expand all</button>
+            <button type="button" className={toolButton} disabled={shown.acts.every((act) => act.collapsed)} onClick={() => save(collapseAll(saved, canvasId), 'Collapse all acts')}><ChevronsDownUp className="size-3.5" /> {t('story.collapseAll')}</button>
+            <button type="button" className={toolButton} disabled={!shown.acts.some((act) => act.collapsed)} onClick={() => save(expandAll(saved, canvasId), 'Expand all acts')}><ChevronsUpDown className="size-3.5" /> {t('story.expandAll')}</button>
           </>
         )}
-        <span className="ml-auto flex items-center gap-1" title="Pinch or Ctrl + scroll to zoom, two-finger scroll to pan, mouse wheel zooms. Shift-drag selects several beats.">
-          <button type="button" className={toolButton} aria-label="Zoom out" onClick={() => zoom(0.8)}><Minus className="size-3.5" /></button>
+        <span className="ml-auto flex items-center gap-1" title={t('story.zoomHint')}>
+          <button type="button" className={toolButton} aria-label={t('story.zoomOut')} onClick={() => zoom(0.8)}><Minus className="size-3.5" /></button>
           <span className="w-10 text-center text-xs tabular-nums text-ink-muted">{Math.round(view.k * 100)}%</span>
-          <button type="button" className={toolButton} aria-label="Zoom in" onClick={() => zoom(1.25)}><Plus className="size-3.5" /></button>
-          <button type="button" className={toolButton} aria-label="Fit board to view" title="Fit board to view" onClick={() => fit()}><Maximize className="size-3.5" /></button>
-          <button type="button" className={toolButton} aria-pressed={showThreads} onClick={() => setShowThreads(!showThreads)}><Waypoints className="size-3.5" /> Open threads {threads.length}</button>
-          <PdfExportButton onClick={() => openExportModal('storybeats')} title="Print the story beats" />
+          <button type="button" className={toolButton} aria-label={t('story.zoomIn')} onClick={() => zoom(1.25)}><Plus className="size-3.5" /></button>
+          <button type="button" className={toolButton} aria-label={t('story.fitBoard')} title={t('story.fitBoard')} onClick={() => fit()}><Maximize className="size-3.5" /></button>
+          <button type="button" className={toolButton} aria-pressed={showThreads} onClick={() => setShowThreads(!showThreads)}><Waypoints className="size-3.5" /> {t('story.openThreadsCount', { count: threads.length })}</button>
+          <PdfExportButton onClick={() => openExportModal('storybeats')} title={t('story.pdfTitle')} />
         </span>
       </div>
 
@@ -460,14 +462,14 @@ export const StoryPanel: React.FC = () => {
                 <div className="flex flex-col items-center gap-2">
                   <EmptyState
                     icon={<Waypoints className="size-6" />}
-                    title="Find the story before the script"
+                    title={t('story.emptyTitle')}
                     offerExamples={false}
-                    action={{ label: 'Just add beats', onClick: addBeatAtCentre }}
+                    action={{ label: t('story.justAddBeats'), onClick: addBeatAtCentre }}
                   >
-                    Put beats on the board, then drag from a beat's right dot to the beat it causes. Anything that leads nowhere is listed as an open thread. Acts are optional: add them now or later, and drag beats in and out. Double-click the board to add a beat.
+                    {t('story.emptyHint')}
                   </EmptyState>
                   <button type="button" className={toolButton} onClick={() => save(addAct(addAct(addAct(saved, 'Act 1', canvasId), 'Act 2', canvasId), 'Act 3', canvasId), 'Add three acts')}>
-                    <SquareDashed className="size-3.5" /> Start with three acts
+                    <SquareDashed className="size-3.5" /> {t('story.startThreeActs')}
                   </button>
                 </div>
               </div>
@@ -484,8 +486,8 @@ export const StoryPanel: React.FC = () => {
                   <button
                     type="button"
                     aria-expanded={!act.collapsed}
-                    aria-label={`${act.collapsed ? 'Expand' : 'Collapse'} ${act.title}`}
-                    title={act.collapsed ? 'Expand act' : 'Collapse act'}
+                    aria-label={act.collapsed ? t('story.expandActLabel', { title: act.title }) : t('story.collapseActLabel', { title: act.title })}
+                    title={act.collapsed ? t('story.expandAct') : t('story.collapseAct')}
                     className="text-ink-muted hover:text-ink"
                     onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }}
                     onClick={() => save(act.collapsed ? expandAct(saved, act.id) : collapseAct(saved, act.id), act.collapsed ? 'Expand act' : 'Collapse act')}
@@ -493,12 +495,12 @@ export const StoryPanel: React.FC = () => {
                     {act.collapsed ? <ChevronRight className="size-4" /> : <ChevronDown className="size-4" />}
                   </button>
                 );
-                const actMove = moveSelect(`Move ${act.title} to canvas`, (to) => sendTo([], [act.id], to), 'w-5 shrink-0 rounded border border-line bg-field text-[10px] text-ink');
+                const actMove = moveSelect(t('story.moveActToCanvas', { title: act.title }), (to) => sendTo([], [act.id], to), 'w-5 shrink-0 rounded border border-line bg-field text-[10px] text-ink');
                 const title = (
                   <input
                     key={act.title}
                     defaultValue={act.title}
-                    aria-label="Act title"
+                    aria-label={t('story.actTitle')}
                     onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }}
                     onBlur={(event) => {
                       if (event.target.value !== act.title) save({ ...saved, acts: saved.acts.map((item) => (item.id === act.id ? { ...item, title: event.target.value } : item)) }, 'Rename act');
@@ -511,7 +513,7 @@ export const StoryPanel: React.FC = () => {
                     <div
                       key={act.id}
                       role="group"
-                      aria-label={`Collapsed act: ${act.title}`}
+                      aria-label={t('story.collapsedActLabel', { title: act.title })}
                       tabIndex={0}
                       onKeyDown={(event) => onActKey(event, act)}
                       onPointerDown={actDrag}
@@ -519,7 +521,7 @@ export const StoryPanel: React.FC = () => {
                       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
                     >
                       <div className="flex items-center gap-1">{collapseButton}{title}{actMove}</div>
-                      <p className="pl-5 text-[11px] text-ink-muted">{members.length} {members.length === 1 ? 'beat' : 'beats'} · {open} open {open === 1 ? 'thread' : 'threads'}</p>
+                      <p className="pl-5 text-[11px] text-ink-muted">{t(members.length === 1 ? (open === 1 ? 'story.beatsThreadsOneOne' : 'story.beatsThreadsOneMany') : (open === 1 ? 'story.beatsThreadsManyOne' : 'story.beatsThreadsManyMany'), { beats: members.length, threads: open })}</p>
                       {elsewhere(new Set(members.map((beat) => beat.id)))}
                     </div>
                   );
@@ -529,9 +531,9 @@ export const StoryPanel: React.FC = () => {
                     <div className="flex h-10 cursor-move items-center gap-2 px-3" onPointerDown={actDrag}>
                       {collapseButton}
                       {title}
-                      <span className="whitespace-nowrap text-[10px] text-ink-muted">{members.length} {members.length === 1 ? 'beat' : 'beats'}</span>
+                      <span className="whitespace-nowrap text-[10px] text-ink-muted">{t(members.length === 1 ? 'story.beatCountOne' : 'story.beatCountMany', { count: members.length })}</span>
                       {actMove}
-                      <button type="button" aria-label={`Delete ${act.title}`} title="Delete act (beats stay)" className="text-ink-muted hover:text-rose-500" onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }} onClick={() => save(removeAct(saved, act.id), 'Delete act')}><X className="size-3.5" /></button>
+                      <button type="button" aria-label={t('story.deleteActLabel', { title: act.title })} title={t('story.deleteActTitle')} className="text-ink-muted hover:text-rose-500" onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }} onClick={() => save(removeAct(saved, act.id), 'Delete act')}><X className="size-3.5" /></button>
                     </div>
                     <div aria-hidden="true" className="absolute bottom-0 right-0 size-5 cursor-nwse-resize rounded-br-2xl border-b-4 border-r-4 border-line-strong" onPointerDown={(event) => start(event, { kind: 'resize', id: act.id, x: event.clientX, y: event.clientY, dx: 0, dy: 0 })} />
                   </div>
@@ -562,7 +564,7 @@ export const StoryPanel: React.FC = () => {
                       <path d={path} data-testid="story-link" fill="none" stroke="currentColor" strokeWidth={active ? 2.5 : 1.5} strokeDasharray={rerouted ? '5 4' : undefined} markerEnd="url(#story-arrow)" className={active ? 'text-accent-ink' : rerouted ? undefined : 'group-hover:text-rose-500'} />
                       {!rerouted && (
                         <path d={path} fill="none" stroke="transparent" strokeWidth="14" className="pointer-events-auto cursor-pointer" onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }} onClick={() => save({ ...saved, links: saved.links.filter((item) => item.id !== link.id) }, 'Remove link')}>
-                          <title>Click to remove this link (undo brings it back)</title>
+                          <title>{t('story.removeLinkTitle')}</title>
                         </path>
                       )}
                     </g>
@@ -581,7 +583,7 @@ export const StoryPanel: React.FC = () => {
                   <div
                     key={beat.id}
                     role="group"
-                    aria-label={`Beat: ${beat.title || 'untitled'}`}
+                    aria-label={t('story.beatLabel', { title: beat.title || t('story.untitled') })}
                     data-selected={isSelected || undefined}
                     tabIndex={0}
                     onKeyDown={(event) => onBeatKey(event, beat)}
@@ -596,9 +598,9 @@ export const StoryPanel: React.FC = () => {
                         key={beat.title}
                         defaultValue={beat.title}
                         autoFocus={selected?.id === beat.id && !beat.title}
-                        aria-label="Beat title"
+                        aria-label={t('story.beatTitle')}
                         title={beat.title}
-                        placeholder="What happens?"
+                        placeholder={t('story.whatHappens')}
                         onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; setSelection([beat.id]); }}
                         onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
                         onBlur={(event) => { if (event.target.value !== beat.title) updateBeat(beat.id, { title: event.target.value }, 'Rename beat'); }}
@@ -607,8 +609,8 @@ export const StoryPanel: React.FC = () => {
                       <button
                         type="button"
                         aria-pressed={!!beat.endsThread}
-                        aria-label="Ends this thread"
-                        title="Ends this thread"
+                        aria-label={t('story.endsThread')}
+                        title={t('story.endsThread')}
                         onPointerDown={(event) => { event.stopPropagation(); downOnBackground.current = false; }}
                         onClick={() => updateBeat(beat.id, { endsThread: !beat.endsThread }, beat.endsThread ? 'Reopen thread' : 'End thread')}
                         className={beat.endsThread ? 'text-emerald-500' : 'text-ink-muted opacity-50 hover:opacity-100'}
@@ -618,13 +620,13 @@ export const StoryPanel: React.FC = () => {
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11px] leading-tight text-ink-muted">{beat.notes}</p>
                     <p className="mt-auto truncate text-[10px] text-ink-muted">
-                      {written.length ? `Scene ${written.map((scene) => scene.sceneNumber).join(', ')}` : 'Not written'}
+                      {written.length ? t('story.sceneNumbers', { numbers: written.map((scene) => scene.sceneNumber).join(', ') }) : t('story.notWritten')}
                       {cast.length > 0 && ` · ${cast.map((character) => character.canonicalName).join(', ')}`}
                     </p>
                     <div aria-hidden="true" className="absolute -left-1.5 top-1/2 size-3 -translate-y-1/2 rounded-full border-2 border-line-strong bg-surface" />
                     <div
                       aria-hidden="true"
-                      title="Drag to the beat this causes"
+                      title={t('story.dragToCausedBeat')}
                       onPointerDown={(event) => start(event, { kind: 'link', id: beat.id, toX: beat.x + BEAT_WIDTH, toY: beat.y + BEAT_HEIGHT / 2 })}
                       className="absolute -right-2.5 top-1/2 size-5 -translate-y-1/2 cursor-crosshair rounded-full border-2 border-accent bg-surface hover:bg-accent"
                     />
@@ -639,13 +641,13 @@ export const StoryPanel: React.FC = () => {
 
           {dragHint && <p role="status" className="pointer-events-none absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white shadow">{dragHint}</p>}
 
-          {!empty && <Minimap testId="story-minimap" label="Story board overview map" items={minimapItems} bounds={boundsOf(boxesOf(shown))} view={view} size={size} onView={setView} className="right-2 top-2 max-sm:scale-75 max-sm:origin-top-right" />}
+          {!empty && <Minimap testId="story-minimap" label={t('story.minimapLabel')} items={minimapItems} bounds={boundsOf(boxesOf(shown))} view={view} size={size} onView={setView} className="right-2 top-2 max-sm:scale-75 max-sm:origin-top-right" />}
 
           {here.length > 1 && !drag && (
             <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-xl border border-line-strong bg-surface p-2 text-xs shadow-lg">
-              <span className="font-semibold">{here.length} beats selected</span>
-              {moveSelect('Move to canvas', (to) => sendTo(here, [], to), 'rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink')}
-              <button type="button" className={toolButton} onClick={() => deleteBeats(here)}><Trash2 className="size-3.5" /> Delete</button>
+              <span className="font-semibold">{t('story.beatsSelected', { count: here.length })}</span>
+              {moveSelect(t('story.moveToCanvas'), (to) => sendTo(here, [], to), 'rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink')}
+              <button type="button" className={toolButton} onClick={() => deleteBeats(here)}><Trash2 className="size-3.5" /> {t('common.delete')}</button>
             </div>
           )}
 
@@ -654,15 +656,15 @@ export const StoryPanel: React.FC = () => {
               <textarea
                 key={`${selected.id}:${selected.notes ?? ''}`}
                 defaultValue={selected.notes ?? ''}
-                aria-label="Beat notes"
-                placeholder="Notes"
+                aria-label={t('story.beatNotes')}
+                placeholder={t('story.notesPlaceholder')}
                 rows={3}
                 onBlur={(event) => { if (event.target.value !== (selected.notes ?? '')) updateBeat(selected.id, { notes: event.target.value }, 'Edit beat notes'); }}
                 className="min-w-48 flex-1 rounded-lg border border-line bg-field p-2 text-xs text-ink"
               />
               {([
-                ['Scenes', scenes.map((scene) => ({ id: scene.id, label: `${scene.sceneNumber}. ${scene.heading}` })), 'sceneIds', 'No scenes in the script yet.'],
-                ['Characters', characters.map((character) => ({ id: character.id, label: character.canonicalName })), 'characterIds', 'No characters in the script yet.'],
+                [t('story.scenes'), scenes.map((scene) => ({ id: scene.id, label: `${scene.sceneNumber}. ${scene.heading}` })), 'sceneIds', t('story.noScenesYet')],
+                [t('story.characters'), characters.map((character) => ({ id: character.id, label: character.canonicalName })), 'characterIds', t('story.noCharactersYet')],
               ] as const).map(([title, options, field, none]) => (
                 <fieldset key={field} className="max-h-28 w-52 overflow-auto">
                   <legend className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">{title}</legend>
@@ -676,55 +678,55 @@ export const StoryPanel: React.FC = () => {
                 </fieldset>
               ))}
               <div className="flex flex-col gap-1.5">
-                <button type="button" className={toolButton} onClick={() => addBeat({ x: selected.x + BEAT_WIDTH + 72, y: selected.y }, selected)}><ArrowRight className="size-3.5" /> Add consequence</button>
+                <button type="button" className={toolButton} onClick={() => addBeat({ x: selected.x + BEAT_WIDTH + 72, y: selected.y }, selected)}><ArrowRight className="size-3.5" /> {t('story.addConsequence')}</button>
                 <select
-                  aria-label="Leads to"
+                  aria-label={t('story.leadsTo')}
                   value=""
                   onChange={(event) => save(linkBeats(saved, selected.id, event.target.value), 'Link cause and effect')}
                   className="rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink"
                 >
-                  <option value="">Leads to…</option>
+                  <option value="">{t('story.leadsToEllipsis')}</option>
                   {saved.beats.filter((beat) => canLink(saved, selected.id, beat.id)).map((beat) => (
-                    <option key={beat.id} value={beat.id}>{beat.title || 'Untitled beat'}{canvases.length > 1 ? ` (${canvasTitle(beat.canvasId)})` : ''}</option>
+                    <option key={beat.id} value={beat.id}>{canvases.length > 1 ? t('story.untitledBeatOnCanvas', { beat: beat.title || t('story.untitledBeat'), canvas: canvasTitle(beat.canvasId) }) : beat.title || t('story.untitledBeat')}</option>
                   ))}
                 </select>
                 {saved.acts.some((act) => act.collapsed && (act.canvasId ?? undefined) === canvasId) && (
                   <select
-                    aria-label="Put into collapsed act"
+                    aria-label={t('story.putIntoCollapsedAct')}
                     value=""
                     onChange={(event) => { save(addToCollapsedAct(saved, selected.id, event.target.value), 'Move beat into act'); setSelection([]); }}
                     className="rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink"
                   >
-                    <option value="">Into act…</option>
+                    <option value="">{t('story.intoActEllipsis')}</option>
                     {saved.acts.filter((act) => act.collapsed && (act.canvasId ?? undefined) === canvasId).map((act) => <option key={act.id} value={act.id}>{act.title}</option>)}
                   </select>
                 )}
-                {moveSelect('Move to canvas', (to) => sendTo([selected.id], [], to), 'rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink')}
-                <button type="button" className={toolButton} onClick={() => writeScene(selected)}><FilePlus2 className="size-3.5" /> New scene</button>
-                <button type="button" className={toolButton} onClick={() => deleteBeats([selected.id])}><Trash2 className="size-3.5" /> Delete</button>
+                {moveSelect(t('story.moveToCanvas'), (to) => sendTo([selected.id], [], to), 'rounded-lg border border-line-strong bg-field px-2 py-1.5 text-xs text-ink')}
+                <button type="button" className={toolButton} onClick={() => writeScene(selected)}><FilePlus2 className="size-3.5" /> {t('story.newScene')}</button>
+                <button type="button" className={toolButton} onClick={() => deleteBeats([selected.id])}><Trash2 className="size-3.5" /> {t('common.delete')}</button>
               </div>
             </div>
           )}
         </div>
 
         {showThreads && saved.beats.length > 0 && (
-          <aside aria-label="Open threads" className="flex w-56 shrink-0 flex-col border-l border-line max-sm:hidden">
-            <h3 className="px-3 py-2 text-sm font-semibold">Open threads <span className="text-ink-muted">{threads.length}</span></h3>
+          <aside aria-label={t('story.openThreads')} className="flex w-56 shrink-0 flex-col border-l border-line max-sm:hidden">
+            <h3 className="px-3 py-2 text-sm font-semibold">{t('story.openThreads')} <span className="text-ink-muted">{threads.length}</span></h3>
             <ul className="min-h-0 flex-1 overflow-auto">
               {threads.map((beat) => (
                 <li key={beat.id}>
                   <button type="button" onClick={() => focusBeat(beat)} className="flex w-full items-start gap-2 px-3 py-1.5 text-left text-xs hover:bg-surface-hover">
                     <span aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full bg-amber-500" />
                     <span>
-                      {beat.title || 'Untitled beat'}
+                      {beat.title || t('story.untitledBeat')}
                       {canvases.length > 1 && <span className="block text-[10px] text-ink-muted">{canvasTitle(beat.canvasId)}</span>}
                     </span>
                   </button>
                 </li>
               ))}
-              {threads.length === 0 && <li className="px-3 py-1.5 text-xs text-ink-muted">Every thread pays off.</li>}
+              {threads.length === 0 && <li className="px-3 py-1.5 text-xs text-ink-muted">{t('story.everyThreadPaysOff')}</li>}
             </ul>
-            <p className="border-t border-line p-3 text-[11px] text-ink-muted">Beats with no consequence. Flag a beat to mark where its thread ends.</p>
+            <p className="border-t border-line p-3 text-[11px] text-ink-muted">{t('story.threadsHint')}</p>
           </aside>
         )}
       </div>

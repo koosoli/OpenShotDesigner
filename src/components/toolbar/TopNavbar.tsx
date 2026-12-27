@@ -3,7 +3,6 @@ import { changeGridDisplayUnit } from '../../domain/plan/gridUnits';
 import { GettingStarted } from './GettingStarted';
 import { CollaborationMenu } from './CollaborationMenu';
 import { useDismiss } from '../common/useDismiss';
-import { LANGUAGE_SWITCHING_ENABLED } from '../../config/features';
 import { updateProductionDetailsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useBreakpoint, useMediaQuery } from '../../utils/useMediaQuery';
@@ -47,7 +46,6 @@ import { exportProjectPackageV2 } from '../../utils/projectPackageV2';
 import { recordBackup } from '../../utils/cloud/backupHistory';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { SUPPORTED_LANGUAGES } from '../../i18n/dictionary';
 
 /** On-set mode is a full-screen tool opened on the day; it loads on demand. */
 const OnSetModeOverlay = lazy(() => import('../onset/OnSetModeOverlay').then((m) => ({ default: m.OnSetModeOverlay })));
@@ -57,7 +55,7 @@ export const TopNavbar: React.FC = () => {
   const { project, activeSetup, historyIndex, historyLength, undo, redo, setActiveSetupId, addSetup, duplicateCurrentSetup, deleteSetup, runCommand, saveRevision, loadTemplateScene, loadExampleProductionData, loadProjectFromJson, setGridSettings, openViewfinder } = useFloorPlan();
   const { theme, toggleTheme, openExportModal, openDashboard } = useWorkspaceUI();
   const { confirm, notice, prompt } = useDialogs();
-  const { lang, setLang, t } = useLanguage();
+  const { t } = useLanguage();
 
   /** Transient confirmation after filling empty modules with examples. */
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
@@ -108,8 +106,8 @@ export const TopNavbar: React.FC = () => {
         recordBackup();
       } catch (err) {
         await notice({
-          title: 'Project save failed',
-          message: err instanceof Error ? err.message : 'unknown error',
+          title: t('app.projectSaveFailed'),
+          message: err instanceof Error ? err.message : t('common.unknownError'),
         });
       }
     })();
@@ -133,12 +131,12 @@ export const TopNavbar: React.FC = () => {
         const remapped = await parsed.importAssets();
         const result = loadProjectFromJson(applyAssetRemap(parsed.project, remapped));
         if (!result.ok) {
-          await notice({ title: 'Import failed', message: result.message });
+          await notice({ title: t('top.importFailed'), message: result.message });
         }
       } catch (err) {
         await notice({
-          title: 'Import failed',
-          message: err instanceof Error ? err.message : `Invalid ${BRANDING.productName} project file.`,
+          title: t('top.importFailed'),
+          message: err instanceof Error ? err.message : t('top.invalidProjectFile', { name: BRANDING.productName }),
         });
       }
     })();
@@ -158,7 +156,7 @@ export const TopNavbar: React.FC = () => {
   return (
     <header
       id="top-navbar"
-      aria-label="Project and workspace actions"
+      aria-label={t('top.actions')}
       className={`${isCompact ? 'h-12 px-2 gap-1' : 'h-14 px-4 gap-3'} border-b flex items-center justify-between select-none z-30 transition-colors ${
         'bg-surface border-line text-ink'
       }`}
@@ -183,7 +181,7 @@ export const TopNavbar: React.FC = () => {
             'text-ink-soft hover:bg-surface-hover focus:bg-field'
           }`}
           title={t('nav.rename')}
-          aria-label="Project title"
+          aria-label={t('top.projectTitle')}
         />
 
         {saveState === 'saving' && (
@@ -193,7 +191,7 @@ export const TopNavbar: React.FC = () => {
         )}
         {saveState === 'saved' && (
           <span
-            title={getBoundProjectFileName(project.id) ? 'Saved in this browser' : 'Saved in this browser only — press Ctrl+S to also save a .osd file'}
+            title={getBoundProjectFileName(project.id) ? t('top.savedBrowser') : t('top.savedBrowserOnly')}
             className={`hidden md:inline whitespace-nowrap text-[10px] font-medium px-1.5 py-0.5 rounded text-ok bg-ok-soft`}>
             {t('save.saved')}
           </span>
@@ -212,26 +210,11 @@ export const TopNavbar: React.FC = () => {
           const lastSave = getLastNativeSaveAt(project.id);
           const dirty = !lastSave || (project.updatedAt ?? '') > lastSave;
           return (
-            <span title={dirty ? `${boundFileName} — unsaved changes in browser` : `${boundFileName} — all changes saved`} className={`hidden lg:inline whitespace-nowrap max-w-[10rem] truncate text-[10px] font-medium px-1.5 py-0.5 rounded ${dirty ? ('text-warn bg-warn-soft') : ('text-ok bg-ok-soft')}`}>
+            <span title={dirty ? t('top.unsavedInBrowser', { name: boundFileName }) : t('top.allSaved', { name: boundFileName })} className={`hidden lg:inline whitespace-nowrap max-w-[10rem] truncate text-[10px] font-medium px-1.5 py-0.5 rounded ${dirty ? ('text-warn bg-warn-soft') : ('text-ok bg-ok-soft')}`}>
               {dirty ? '● ' : ''}{boundFileName}
             </span>
           );
         })()}
-        {LANGUAGE_SWITCHING_ENABLED && <select
-          value={lang}
-          onChange={(e) => setLang(e.target.value as typeof lang)}
-          title={t('nav.language')}
-          aria-label={t('nav.language')}
-          className={`hidden md:inline text-[10px] font-bold px-1.5 py-0.5 rounded border bg-transparent cursor-pointer ${
-            'border-line-strong text-ink-soft'
-          }`}
-        >
-          {SUPPORTED_LANGUAGES.map((code) => (
-            <option key={code} value={code}>
-              {code.toUpperCase()}
-            </option>
-          ))}
-        </select>}
       </div>
 
       {/* 2. Scene / Setup Switcher Dropdown */}
@@ -256,7 +239,7 @@ export const TopNavbar: React.FC = () => {
               'bg-surface border-line text-ink'
             }`}>
               <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1">
-                Scene Setups ({project.setups.length})
+                {t('top.sceneSetups', { count: project.setups.length })}
               </div>
               <div className="max-h-56 overflow-y-auto space-y-1">
                 {project.setups.map((setup) => (
@@ -286,23 +269,23 @@ export const TopNavbar: React.FC = () => {
                     </button>
                     <div className="flex items-center gap-1.5 flex-shrink-0">
                       <span className="text-[10px] opacity-90 font-mono">
-                        {setup.shots.length} shots
+                        {t('top.shotsCount', { count: setup.shots.length })}
                       </span>
                       {project.setups.length > 1 && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             void confirm({
-                              title: 'Delete scene?',
-                              message: `Delete scene "${setup.name}"? Undo (Ctrl+Z) brings it back.`,
-                              confirmLabel: 'Delete',
+                              title: t('top.deleteScene'),
+                              message: t('top.deleteSceneMessage', { name: setup.name }),
+                              confirmLabel: t('common.delete'),
                               danger: true,
                             }).then((confirmed) => {
                               if (confirmed) deleteSetup(setup.id);
                             });
                           }}
-                          title="Delete this scene setup"
-                          aria-label="Delete this scene setup"
+                          title={t('top.deleteSceneSetup')}
+                          aria-label={t('top.deleteSceneSetup')}
                           className="p-1 rounded opacity-60 hover:opacity-100 hover:bg-red-500/20 text-red-400 transition-opacity"
                         >
                           <Trash2 className="w-3 h-3" />
@@ -322,7 +305,7 @@ export const TopNavbar: React.FC = () => {
                   className="w-full text-left px-2.5 py-1 text-xs text-accent-ink hover:bg-sky-50 dark:hover:bg-slate-800 rounded flex items-center gap-1.5 font-medium"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>+ New Scene Setup</span>
+                  <span>{t('top.newSceneSetup')}</span>
                 </button>
                 <button
                   onClick={() => {
@@ -331,15 +314,15 @@ export const TopNavbar: React.FC = () => {
                   }}
                   className={`w-full text-left px-2.5 py-1 text-xs rounded text-ink-soft hover:bg-surface-hover`}
                 >
-                  Duplicate Current Setup
+                  {t('top.duplicateCurrentSetup')}
                 </button>
                 {project.setups.length > 1 && (
                   <button
                   onClick={() => {
                     void confirm({
-                      title: 'Delete scene?',
-                      message: `Delete current scene "${activeSetup.name}"?`,
-                      confirmLabel: 'Delete',
+                      title: t('top.deleteScene'),
+                      message: t('top.deleteCurrentSceneMessage', { name: activeSetup.name }),
+                      confirmLabel: t('common.delete'),
                       danger: true,
                     }).then((confirmed) => {
                       if (!confirmed) return;
@@ -350,7 +333,7 @@ export const TopNavbar: React.FC = () => {
                     className="w-full text-left px-2.5 py-1 text-xs text-red-500 hover:bg-red-500/10 rounded flex items-center gap-1.5 font-medium"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Delete Current Scene</span>
+                    <span>{t('top.deleteCurrentScene')}</span>
                   </button>
                 )}
               </div>
@@ -369,8 +352,8 @@ export const TopNavbar: React.FC = () => {
           <button
             onClick={undo}
             disabled={historyIndex <= 0}
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo (Ctrl+Z)"
+            title={t('top.undo')}
+            aria-label={t('top.undo')}
             className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
           >
             <Undo2 className="w-3.5 h-3.5" />
@@ -378,8 +361,8 @@ export const TopNavbar: React.FC = () => {
           <button
             onClick={redo}
             disabled={historyIndex >= historyLength - 1}
-            title="Redo (Ctrl+Y)"
-            aria-label="Redo (Ctrl+Y)"
+            title={t('top.redo')}
+            aria-label={t('top.redo')}
             className="p-2 rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover disabled:opacity-30 disabled:hover:bg-transparent transition-colors"
           >
             <Redo2 className="w-3.5 h-3.5" />
@@ -399,8 +382,8 @@ export const TopNavbar: React.FC = () => {
                   setIsSaveMenuOpen((open) => !open);
                 }}
                 aria-expanded={isSaveMenuOpen}
-                title="Save project file (.osd recommended)"
-                aria-label="Save project file"
+                title={t('top.saveFileRecommended')}
+                aria-label={t('top.saveFile')}
                 className="p-2 rounded-lg border border-transparent transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover"
               >
                 <Save className="w-3.5 h-3.5" />
@@ -411,7 +394,7 @@ export const TopNavbar: React.FC = () => {
                   <div className="fixed inset-0 z-40" onClick={() => setIsSaveMenuOpen(false)} />
                   <div
                     role="dialog"
-                    aria-label="Save project file format"
+                    aria-label={t('top.saveFormat')}
                     className={`absolute right-0 top-full mt-1.5 w-60 border rounded-xl shadow-2xl p-2.5 z-50 space-y-1 text-left ${
                       'bg-surface border-line text-slate-800 dark:text-slate-100'
                     }`}
@@ -425,9 +408,9 @@ export const TopNavbar: React.FC = () => {
                         className="accent-sky-600 mt-0.5"
                       />
                       <span>
-                        <strong>.osd package</strong>
+                        <strong>{t('top.osdPackage')}</strong>
                         <span className={`block text-[10px] text-ink-muted`}>
-                          Project + all images. The backup to take.
+                          {t('top.osdDesc')}
                         </span>
                       </span>
                     </label>
@@ -442,7 +425,7 @@ export const TopNavbar: React.FC = () => {
                       <span>
                         <strong>JSON</strong>
                         <span className={`block text-[10px] text-ink-muted`}>
-                          Project only, no media. For experts.
+                          {t('top.jsonDesc')}
                         </span>
                       </span>
                     </label>
@@ -451,13 +434,13 @@ export const TopNavbar: React.FC = () => {
                         onClick={runSaveMenu}
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold"
                       >
-                        Save
+                        {t('common.save')}
                       </button>
                       <button
                         onClick={() => setIsSaveMenuOpen(false)}
                         className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold border-line-strong hover:bg-surface-hover`}
                       >
-                        Cancel
+                        {t('common.cancel')}
                       </button>
                     </div>
                   </div>
@@ -483,8 +466,8 @@ export const TopNavbar: React.FC = () => {
         {!isCompact && !railNavigation && (
           <button
             onClick={() => setIsOnSetMode(true)}
-            title="Live shot tracker — on-set mode (plan §35)"
-            aria-label="Open live shot tracker"
+            title={t('top.liveTrackerTitle')}
+            aria-label={t('nav.openLiveShotTracker')}
             className={`p-2 rounded-lg border transition-colors ${
               'border-transparent text-ink-muted hover:text-ink hover:bg-surface-hover'
             }`}
@@ -497,12 +480,12 @@ export const TopNavbar: React.FC = () => {
         <button
           id="btn-open-export"
           onClick={() => openExportModal()}
-          title="Export & Print Studio"
-          aria-label="Open the export and print studio"
+          title={t('top.exportStudio')}
+          aria-label={t('top.openExportStudio')}
           className="h-8 px-2.5 inline-flex items-center justify-center gap-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-md transition-colors shadow-sm"
         >
           <FileDown className="w-3.5 h-3.5" />
-          <span className="hidden lg:inline">Export</span>
+          <span className="hidden lg:inline">{t('common.export')}</span>
         </button>
 
 
@@ -510,9 +493,9 @@ export const TopNavbar: React.FC = () => {
         <div className="relative" ref={overflowMenuRef}>
           <button
             onClick={() => setIsOverflowOpen((open) => !open)}
-            title="More: files, templates, theme and settings"
+            title={t('top.moreTitle')}
             aria-expanded={isOverflowOpen}
-            aria-label="More controls"
+            aria-label={t('top.moreControls')}
             className="p-2 rounded-lg border border-transparent transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover"
           >
             <MoreHorizontal className="w-4 h-4" />
@@ -528,7 +511,7 @@ export const TopNavbar: React.FC = () => {
                   }}
                   className={overflowItemClass}
                 >
-                  <span className="flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5" /> All projects</span>
+                  <span className="flex items-center gap-2"><LayoutGrid className="w-3.5 h-3.5" /> {t('top.allProjects')}</span>
                 </button>
               )}
               <button
@@ -538,7 +521,7 @@ export const TopNavbar: React.FC = () => {
                 }}
                 className={overflowItemClass}
               >
-                <span className="flex items-center gap-2"><FolderOpen className="w-3.5 h-3.5" /> Open project file</span>
+                <span className="flex items-center gap-2"><FolderOpen className="w-3.5 h-3.5" /> {t('top.openProjectFile')}</span>
               </button>
               <button
                 onClick={() => {
@@ -546,17 +529,17 @@ export const TopNavbar: React.FC = () => {
                   // cancelling it still saves the revision.
                   void (async () => {
                     const name = await prompt({
-                      title: 'Name this revision',
-                      label: 'Revision name',
-                      defaultValue: `Revision ${(project.revisions?.length || 0) + 1}`,
+                      title: t('top.nameRevision'),
+                      label: t('top.revisionName'),
+                      defaultValue: t('top.revisionDefault', { count: (project.revisions?.length || 0) + 1 }),
                       requireValue: true,
                     });
                     if (name === null) return;
                     const note = await prompt({
-                      title: 'Add a note',
-                      message: 'Optional — leave empty or cancel to skip.',
-                      label: 'Note',
-                      confirmLabel: 'Save revision',
+                      title: t('top.addNote'),
+                      message: t('top.noteOptional'),
+                      label: t('top.note'),
+                      confirmLabel: t('top.saveRevisionButton'),
                     });
                     saveRevision(name, note ?? undefined);
                     setIsOverflowOpen(false);
@@ -564,7 +547,7 @@ export const TopNavbar: React.FC = () => {
                 }}
                 className={overflowItemClass}
               >
-                <span className="flex items-center gap-2"><History className="w-3.5 h-3.5" /> Save revision…</span>
+                <span className="flex items-center gap-2"><History className="w-3.5 h-3.5" /> {t('top.saveRevision')}</span>
               </button>
               {isCompact && (
                 <>
@@ -575,7 +558,7 @@ export const TopNavbar: React.FC = () => {
                     }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><Save className="w-3.5 h-3.5" /> Save .osd package</span>
+                    <span className="flex items-center gap-2"><Save className="w-3.5 h-3.5" /> {t('top.saveOsd')}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -584,12 +567,12 @@ export const TopNavbar: React.FC = () => {
                     }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><Download className="w-3.5 h-3.5" /> Save JSON (experts)</span>
+                    <span className="flex items-center gap-2"><Download className="w-3.5 h-3.5" /> {t('top.saveJson')}</span>
                   </button>
                 </>
               )}
 
-              <div className={overflowHeadingClass}><Sparkles className="w-3 h-3" /> Templates &amp; examples</div>
+              <div className={overflowHeadingClass}><Sparkles className="w-3 h-3" /> {t('top.templatesExamples')}</div>
               <button
                 onClick={() => {
                   loadTemplateScene(0);
@@ -597,8 +580,8 @@ export const TopNavbar: React.FC = () => {
                 }}
                 className={overflowTemplateClass}
               >
-                <span className="font-semibold">Classic 2-Person Dialogue</span>
-                <span className="block text-[11px] text-ink-muted">Shot-reverse-shot with a master wide and key/fill lighting.</span>
+                <span className="font-semibold">{t('top.templateDialogue')}</span>
+                <span className="block text-[11px] text-ink-muted">{t('top.templateDialogueDesc')}</span>
               </button>
               <button
                 onClick={() => {
@@ -607,26 +590,26 @@ export const TopNavbar: React.FC = () => {
                 }}
                 className={overflowTemplateClass}
               >
-                <span className="font-semibold">Film Noir Interrogation</span>
-                <span className="block text-[11px] text-ink-muted">Single top light, hard rim, low and Dutch angle coverage.</span>
+                <span className="font-semibold">{t('top.templateNoir')}</span>
+                <span className="block text-[11px] text-ink-muted">{t('top.templateNoirDesc')}</span>
               </button>
               <button
                 onClick={() => {
                   const filled = loadExampleProductionData();
                   setExampleFillMessage(
                     filled.length === 0
-                      ? 'Every module already has data — nothing was changed.'
-                      : `Added example ${filled.join(', ')}.`,
+                      ? t('top.fillNone')
+                      : t('top.fillAdded', { modules: filled.join(', ') }),
                   );
                   setIsOverflowOpen(false);
                 }}
                 className={overflowTemplateClass}
               >
-                <span className="font-semibold">Fill empty modules with examples</span>
-                <span className="block text-[11px] text-ink-muted">Crew, schedule, locations, tasks and more — only where this project is still empty.</span>
+                <span className="font-semibold">{t('top.fillExamples')}</span>
+                <span className="block text-[11px] text-ink-muted">{t('top.fillExamplesDesc')}</span>
               </button>
 
-              <div className={overflowHeadingClass}>Settings</div>
+              <div className={overflowHeadingClass}>{t('common.settings')}</div>
               {isCompact && (
                 <button
                   onClick={() => {
@@ -635,8 +618,8 @@ export const TopNavbar: React.FC = () => {
                   }}
                   className={overflowItemClass}
                 >
-                  <span className="flex items-center gap-2"><Magnet className="w-3.5 h-3.5" /> Snap to grid</span>
-                  <span className="text-[10px] font-mono opacity-70">{gridSettings.snap ? 'ON' : 'OFF'}</span>
+                  <span className="flex items-center gap-2"><Magnet className="w-3.5 h-3.5" /> {t('top.snapGrid')}</span>
+                  <span className="text-[10px] font-mono opacity-70">{gridSettings.snap ? t('top.on') : t('top.off')}</span>
                 </button>
               )}
               <button
@@ -646,7 +629,7 @@ export const TopNavbar: React.FC = () => {
                 }}
                 className={overflowItemClass}
               >
-                <span>Grid units</span>
+                <span>{t('top.gridUnits')}</span>
                 <span className="text-[10px] font-mono opacity-70">{gridSettings.unit.toUpperCase()}</span>
               </button>
               <button
@@ -658,9 +641,9 @@ export const TopNavbar: React.FC = () => {
                 className={overflowItemClass}
               >
                 <span className="flex items-center gap-2">
-                  {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />} Theme
+                  {isLight ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />} {t('top.theme')}
                 </span>
-                <span className="text-[10px] opacity-70">{isLight ? 'Light' : theme === 'neutral-dark' ? 'Dark · Neutral gray' : 'Dark · Blue gray'}</span>
+                <span className="text-[10px] opacity-70">{isLight ? t('top.themeLight') : theme === 'neutral-dark' ? t('top.themeDarkNeutral') : t('top.themeDarkBlue')}</span>
               </button>
               {isCompact && (
                 <>
@@ -671,7 +654,7 @@ export const TopNavbar: React.FC = () => {
                     }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><Clapperboard className="w-3.5 h-3.5 text-ok" /> Live shot tracker</span>
+                    <span className="flex items-center gap-2"><Clapperboard className="w-3.5 h-3.5 text-ok" /> {t('nav.liveShotTracker')}</span>
                   </button>
                   <button
                     onClick={() => {
@@ -680,12 +663,12 @@ export const TopNavbar: React.FC = () => {
                     }}
                     className={overflowItemClass}
                   >
-                    <span className="flex items-center gap-2"><Eye className="w-3.5 h-3.5 text-ink-muted" /> Viewfinder</span>
+                    <span className="flex items-center gap-2"><Eye className="w-3.5 h-3.5 text-ink-muted" /> {t('top.viewfinder')}</span>
                   </button>
                 </>
               )}
 
-              <div className={overflowHeadingClass}>Support the project</div>
+              <div className={overflowHeadingClass}>{t('top.supportProject')}</div>
               <a
                 href={SPONSOR_LINKS.github}
                 target="_blank"
@@ -693,7 +676,7 @@ export const TopNavbar: React.FC = () => {
                 onClick={() => setIsOverflowOpen(false)}
                 className={overflowItemClass}
               >
-                <span className="flex items-center gap-2"><Heart className="w-3.5 h-3.5 text-pink-500" /> Sponsor on GitHub</span>
+                <span className="flex items-center gap-2"><Heart className="w-3.5 h-3.5 text-pink-500" /> {t('top.sponsorGithub')}</span>
               </a>
               <a
                 href={SPONSOR_LINKS.coffee}
@@ -702,7 +685,7 @@ export const TopNavbar: React.FC = () => {
                 onClick={() => setIsOverflowOpen(false)}
                 className={overflowItemClass}
               >
-                <span className="flex items-center gap-2"><Coffee className="w-3.5 h-3.5 text-warn" /> Buy me a coffee</span>
+                <span className="flex items-center gap-2"><Coffee className="w-3.5 h-3.5 text-warn" /> {t('top.buyCoffee')}</span>
               </a>
               <p className="px-2.5 pt-1.5 pb-1 text-[10px] font-mono text-ink-subtle">{BRANDING.productName} v{APP_VERSION}</p>
             </div>
@@ -715,7 +698,7 @@ export const TopNavbar: React.FC = () => {
               className="absolute top-full right-0 mt-1.5 w-72 text-left border rounded-xl shadow-2xl p-2.5 z-50 text-[11px] bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-800 text-emerald-900 dark:text-emerald-100"
             >
               {exampleFillMessage}
-              <span className="block mt-1 opacity-60">Click to dismiss · Ctrl+Z undoes it.</span>
+              <span className="block mt-1 opacity-60">{t('top.dismissHint')}</span>
             </button>
           )}
         </div>

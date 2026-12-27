@@ -7,6 +7,17 @@ import { buildSlides } from '../../domain/storyboard/slides';
 import type { SceneSetup, ScriptLine, ScriptMark } from '../../types';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { ProjectImage } from '../common/ProjectImage';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const MOVEMENT_VALUE_KEYS: Record<string, I18nKey> = {
+  Static: 'storyboard.movementValue.static', Pan: 'storyboard.movementValue.pan', Tilt: 'storyboard.movementValue.tilt',
+  'Dolly In': 'storyboard.movementValue.dollyIn', 'Dolly Out': 'storyboard.movementValue.dollyOut',
+  Tracking: 'storyboard.movementValue.tracking', Pedestal: 'storyboard.movementValue.pedestal',
+  'Boom / Crane': 'storyboard.movementValue.boomCrane', Handheld: 'storyboard.movementValue.handheld',
+  Steadicam: 'storyboard.movementValue.steadicam', 'Whip Pan': 'storyboard.movementValue.whipPan',
+  Zoom: 'storyboard.movementValue.zoom',
+};
 
 const SPEEDS = [0.5, 1, 1.5, 2, 4];
 const IDLE_MS = 2500;
@@ -27,6 +38,18 @@ interface PresentModeProps {
 export const PresentMode: React.FC<PresentModeProps> = ({
   setups, activeSetupId, startShotId, omitBlankWaypoints, marks, lines, ratioOf, onClose,
 }) => {
+  const { t } = useLanguage();
+  const slotLabel = (label: string): string => {
+    if (label === 'Start') return t('storyboard.slot.start');
+    if (label === 'End') return t('storyboard.slot.end');
+    if (label === 'Frame') return t('storyboard.slot.frame');
+    const beat = /^Beat (\d+)$/.exec(label);
+    return beat ? t('storyboard.slot.beat', { number: beat[1] }) : label;
+  };
+  const slotShort = (short: string): string =>
+    short === 'START' ? t('storyboard.slot.startShort') : short === 'END' ? t('storyboard.slot.endShort') : short;
+  const movementLabel = (movement?: string): string =>
+    movement && MOVEMENT_VALUE_KEYS[movement] ? t(MOVEMENT_VALUE_KEYS[movement]) : movement ?? '';
   const [scope, setScope] = useState<'scene' | 'all'>('scene');
   const slides = useMemo(
     () => buildSlides(scope === 'all' ? setups : setups.filter((setup) => setup.id === activeSetupId), omitBlankWaypoints),
@@ -129,7 +152,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({
       ref={dialogRef}
       role="dialog"
       aria-modal="true"
-      aria-label="Storyboard presentation"
+      aria-label={t('storyboard.presentation')}
       tabIndex={-1}
       onPointerMove={poke}
       className={`fixed inset-0 z-[90] bg-black text-white flex flex-col outline-none ${idle ? 'cursor-none' : ''}`}
@@ -138,20 +161,20 @@ export const PresentMode: React.FC<PresentModeProps> = ({
         <select
           value={scope}
           onChange={(event) => changeScope(event.target.value as 'scene' | 'all')}
-          aria-label="Scenes to present"
+          aria-label={t('storyboard.scenesToPresent')}
           className="min-h-9 rounded-lg bg-neutral-900 border border-white/20 text-white text-xs px-1"
         >
-          <option value="scene">Current scene</option>
-          <option value="all">All scenes</option>
+          <option value="scene">{t('storyboard.currentScene')}</option>
+          <option value="all">{t('storyboard.allScenes')}</option>
         </select>
         <button type="button" className={button} onClick={togglePlay} disabled={!slide}>
           {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-          <span className="text-xs">{playing ? 'Pause' : 'Play'}</span>
+          <span className="text-xs">{playing ? t('storyboard.pause') : t('storyboard.play')}</span>
         </button>
         <select
           value={speed}
           onChange={(event) => setSpeed(Number(event.target.value))}
-          aria-label="Playback speed"
+          aria-label={t('storyboard.playbackSpeed')}
           className="min-h-9 rounded-lg bg-neutral-900 border border-white/20 text-white text-xs px-1"
         >
           {SPEEDS.map((value) => <option key={value} value={value}>{value}×</option>)}
@@ -162,7 +185,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({
         <button
           type="button"
           className={button}
-          aria-label="Toggle full screen"
+          aria-label={t('storyboard.toggleFullScreen')}
           onClick={() => {
             if (document.fullscreenElement) void document.exitFullscreen?.();
             else void dialogRef.current?.requestFullscreen?.();
@@ -170,7 +193,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({
         >
           <Maximize className="w-4 h-4" />
         </button>
-        <button type="button" className={button} onClick={onClose} aria-label="Close presentation">
+        <button type="button" className={button} onClick={onClose} aria-label={t('storyboard.closePresentation')}>
           <X className="w-5 h-5" />
         </button>
       </div>
@@ -198,23 +221,23 @@ export const PresentMode: React.FC<PresentModeProps> = ({
               <ProjectImage
                 key={slide.id}
                 imageRef={slide.slot.frame?.image}
-                alt={`${slide.slot.label} frame for shot ${slide.shot.shotNumber}`}
+                alt={t('storyboard.slotFrameAlt', { label: slotLabel(slide.slot.label), number: slide.shot.shotNumber })}
                 className="absolute inset-0 w-full h-full"
                 style={{ objectFit: slide.slot.frame?.fit ?? 'cover' }}
               />
               {!slide.slot.frame?.image && (
-                <span className="absolute inset-0 flex items-center justify-center text-sm text-white/40">No art yet</span>
+                <span className="absolute inset-0 flex items-center justify-center text-sm text-white/40">{t('storyboard.noArtYet')}</span>
               )}
             </div>
           </div>
         ) : (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-white/60">No frames to present.</p>
+          <p className="absolute inset-0 flex items-center justify-center text-sm text-white/60">{t('storyboard.noFramesToPresent')}</p>
         )}
         {([-1, 1] as const).map((step) => (
           <button
             key={step}
             type="button"
-            aria-label={step < 0 ? 'Previous frame' : 'Next frame'}
+            aria-label={step < 0 ? t('storyboard.previousFrame') : t('storyboard.nextFrame')}
             disabled={!slides[index + step]}
             onPointerDown={(event) => event.stopPropagation()}
             onClick={() => goTo(index + step)}
@@ -227,7 +250,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({
 
       <div
         role="progressbar"
-        aria-label="Frame progress"
+        aria-label={t('storyboard.frameProgress')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progress * 100)}
@@ -242,7 +265,7 @@ export const PresentMode: React.FC<PresentModeProps> = ({
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-2xl font-mono font-bold">{shot.shotNumber}</span>
               <span className="text-sm text-white/60">
-                {[sizeInfo?.code ?? shot.shotSize, shot.movement, shot.lensMm ? `${shot.lensMm}mm` : '', slide.slot.short]
+                {[sizeInfo?.code ?? shot.shotSize, movementLabel(shot.movement), shot.lensMm ? `${shot.lensMm}mm` : '', slotShort(slide.slot.short)]
                   .filter(Boolean).join(' · ')}
               </span>
               {shot.name && <span className="text-sm font-semibold">{shot.name}</span>}

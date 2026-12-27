@@ -18,6 +18,8 @@ import { useImageRefSrc } from '../../utils/assetImages';
 import { loadStoryboardImageFile } from '../../utils/image';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { useDialogs } from '../dialog/DialogProvider';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 type UnderlayMode = 'keep' | 'trace' | 'hide';
 
@@ -36,18 +38,18 @@ const editableDrawings = new Map<string, Drawing>();
 
 const INK = ['#111827', '#6b7280', '#ffffff', '#dc2626', '#2563eb', '#16a34a', '#f59e0b'];
 
-const TOOLS: Array<{ tool: DrawTool; label: string; key: string; icon: React.ReactNode }> = [
-  { tool: 'pen', label: 'Pen', key: 'P', icon: <Pencil className="w-4 h-4" /> },
-  { tool: 'eraser', label: 'Eraser', key: 'E', icon: <Eraser className="w-4 h-4" /> },
-  { tool: 'line', label: 'Line', key: 'L', icon: <Minus className="w-4 h-4" /> },
-  { tool: 'arrow', label: 'Camera move arrow', key: 'A', icon: <MoveUpRight className="w-4 h-4" /> },
+const TOOLS: Array<{ tool: DrawTool; labelKey: I18nKey; key: string; icon: React.ReactNode }> = [
+  { tool: 'pen', labelKey: 'storyboard.tool.pen', key: 'P', icon: <Pencil className="w-4 h-4" /> },
+  { tool: 'eraser', labelKey: 'storyboard.tool.eraser', key: 'E', icon: <Eraser className="w-4 h-4" /> },
+  { tool: 'line', labelKey: 'storyboard.tool.line', key: 'L', icon: <Minus className="w-4 h-4" /> },
+  { tool: 'arrow', labelKey: 'storyboard.tool.arrow', key: 'A', icon: <MoveUpRight className="w-4 h-4" /> },
 ];
 
-const loadImg = (src: string): Promise<HTMLImageElement> =>
+const loadImg = (src: string, errorMessage: string): Promise<HTMLImageElement> =>
   new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error('The underlying image could not be read.'));
+    image.onerror = () => reject(new Error(errorMessage));
     image.src = src;
   });
 
@@ -66,6 +68,7 @@ interface FrameEditorProps {
 export const FrameEditor: React.FC<FrameEditorProps> = ({
   title, ratio, image, fit, previousImage, previousFit = 'cover', onSave, onClose,
 }) => {
+  const { t } = useLanguage();
   const { confirm, notice } = useDialogs();
   const [initial] = useState<Drawing>(
     () => (image ? editableDrawings.get(image) : undefined)
@@ -103,14 +106,14 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
 
   const close = useCallback(async () => {
     if (dirty && !(await confirm({
-      title: 'Discard drawing?',
-      message: 'Your changes to this frame have not been saved.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep drawing',
+      title: t('storyboard.discardDrawing'),
+      message: t('storyboard.discardMessage'),
+      confirmLabel: t('storyboard.discard'),
+      cancelLabel: t('storyboard.keepDrawing'),
       danger: true,
     }))) return;
     onClose();
-  }, [dirty, confirm, onClose]);
+  }, [dirty, confirm, onClose, t]);
 
   const save = useCallback(async () => {
     const layer = canvasRef.current;
@@ -121,26 +124,26 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
       out.width = size.width;
       out.height = size.height;
       const ctx = out.getContext('2d');
-      if (!ctx) throw new Error('This browser cannot process images.');
+      if (!ctx) throw new Error(t('storyboard.cannotProcessImages'));
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, out.width, out.height);
       if (underlayMode === 'keep' && underlaySrc) {
-        const underlay = await loadImg(underlaySrc);
+        const underlay = await loadImg(underlaySrc, t('storyboard.underlyingUnreadable'));
         const rect = fitRect(underlay.naturalWidth, underlay.naturalHeight, out.width, out.height, initial.underlayFit);
         ctx.drawImage(underlay, rect.x, rect.y, rect.width, rect.height);
       }
       ctx.drawImage(layer, 0, 0);
       const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
-      if (!blob) throw new Error('Could not encode the drawing.');
+      if (!blob) throw new Error(t('storyboard.couldNotEncode'));
       const assetId = await loadStoryboardImageFile(new File([blob], 'drawing.png', { type: 'image/png' }));
       editableDrawings.set(assetId, { ...initial, strokes: history.present, underlayMode });
       onSave(assetId);
       onClose();
     } catch (error) {
       setSaving(false);
-      void notice({ title: 'Drawing not saved', message: error instanceof Error ? error.message : 'Unknown error.' });
+      void notice({ title: t('storyboard.drawingNotSaved'), message: error instanceof Error ? error.message : t('storyboard.unknownError') });
     }
-  }, [canSave, size.width, size.height, underlayMode, underlaySrc, initial, history.present, onSave, onClose, notice]);
+  }, [canSave, size.width, size.height, underlayMode, underlaySrc, initial, history.present, onSave, onClose, notice, t]);
 
   // Capture phase: the plan's global undo and the app's save must not also run.
   useEffect(() => {
@@ -219,10 +222,10 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
         <div className="flex items-center gap-2 p-2 border-b border-line">
           <h2 className="mr-auto text-sm font-bold truncate">{title}</h2>
           <button type="button" className={toggled(false)} onClick={() => void close()}>
-            <X className="w-4 h-4" /> Cancel
+            <X className="w-4 h-4" /> {t('common.cancel')}
           </button>
           <button type="button" className={`${button} bg-accent hover:bg-accent-hover text-white`} disabled={!canSave} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save frame'}
+            {saving ? t('save.saving') : t('storyboard.saveFrame')}
           </button>
         </div>
 
@@ -233,19 +236,19 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
               type="button"
               className={toggled(tool === entry.tool)}
               aria-pressed={tool === entry.tool}
-              aria-label={entry.label}
-              title={`${entry.label} (${entry.key})`}
+              aria-label={t(entry.labelKey)}
+              title={t('storyboard.toolTitle', { label: t(entry.labelKey), key: entry.key })}
               onClick={() => setTool(entry.tool)}
             >
               {entry.icon}
             </button>
           ))}
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={tool === 'arrow' ? 'Arrow colour' : 'Ink colour'}>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={tool === 'arrow' ? t('storyboard.arrowColour') : t('storyboard.inkColour')}>
             {INK.map((swatch) => (
               <button
                 key={swatch}
                 type="button"
-                aria-label={`Colour ${swatch}`}
+                aria-label={t('storyboard.colourSwatch', { colour: swatch })}
                 aria-pressed={color === swatch}
                 disabled={tool === 'eraser'}
                 onClick={() => (tool === 'arrow' ? setArrowColor : setInkColor)(swatch)}
@@ -255,35 +258,35 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
             ))}
           </div>
           <label className="flex items-center gap-1 text-xs text-ink-muted">
-            Width
+            {t('storyboard.width')}
             <input type="range" min={2} max={48} value={width} onChange={(event) => setWidth(event.target.valueAsNumber)} className="w-24 h-9 accent-sky-600" />
           </label>
-          <button type="button" className={toggled(false)} aria-label="Undo" title="Undo (Ctrl/⌘+Z)" disabled={!history.past.length} onClick={() => setHistory(undoStroke)}>
+          <button type="button" className={toggled(false)} aria-label={t('storyboard.undo')} title={t('storyboard.undoTitle')} disabled={!history.past.length} onClick={() => setHistory(undoStroke)}>
             <Undo2 className="w-4 h-4" />
           </button>
-          <button type="button" className={toggled(false)} aria-label="Redo" title="Redo (Ctrl/⌘+Shift+Z)" disabled={!history.future.length} onClick={() => setHistory(redoStroke)}>
+          <button type="button" className={toggled(false)} aria-label={t('shortcut.d.redo')} title={t('storyboard.redoTitle')} disabled={!history.future.length} onClick={() => setHistory(redoStroke)}>
             <Redo2 className="w-4 h-4" />
           </button>
           <button type="button" className={toggled(false)} disabled={!history.present.length} onClick={() => setHistory(clearStrokes)}>
-            <Trash2 className="w-4 h-4" /> Clear
+            <Trash2 className="w-4 h-4" /> {t('storyboard.clear')}
           </button>
           {initial.underlayRef && (
-            <label className="flex items-center gap-1 text-xs text-ink-muted" title="Only “Keep” is part of the saved frame">
-              Existing art
+            <label className="flex items-center gap-1 text-xs text-ink-muted" title={t('storyboard.existingArtTitle')}>
+              {t('storyboard.existingArt')}
               <select
                 value={underlayMode}
                 onChange={(event) => setUnderlayMode(event.target.value as UnderlayMode)}
                 className="min-h-9 rounded-lg border border-line-strong bg-field text-ink px-1"
               >
-                <option value="keep">Keep</option>
-                <option value="trace">Trace (dimmed, not saved)</option>
-                <option value="hide">Hide (not saved)</option>
+                <option value="keep">{t('storyboard.keep')}</option>
+                <option value="trace">{t('storyboard.traceOption')}</option>
+                <option value="hide">{t('storyboard.hideOption')}</option>
               </select>
             </label>
           )}
           {previousImage && (
             <button type="button" className={toggled(onion)} aria-pressed={onion} onClick={() => setOnion(!onion)}>
-              Onion skin
+              {t('storyboard.onionSkin')}
             </button>
           )}
         </div>
@@ -297,7 +300,7 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
               {underlaySrc && (
                 <img
                   src={underlaySrc}
-                  alt="Existing frame art"
+                  alt={t('storyboard.existingFrameArt')}
                   onLoad={() => setUnderlayReady(true)}
                   className="absolute inset-0 w-full h-full pointer-events-none"
                   style={{ objectFit: initial.underlayFit, opacity: underlayMode === 'keep' ? 1 : underlayMode === 'trace' ? 0.3 : 0 }}
@@ -306,7 +309,7 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
               {onion && previousSrc && (
                 <img
                   src={previousSrc}
-                  alt="Previous frame (onion skin)"
+                  alt={t('storyboard.previousFrameOnion')}
                   className="absolute inset-0 w-full h-full pointer-events-none opacity-25 mix-blend-multiply"
                   style={{ objectFit: previousFit }}
                 />
@@ -315,7 +318,7 @@ export const FrameEditor: React.FC<FrameEditorProps> = ({
                 ref={canvasRef}
                 width={size.width}
                 height={size.height}
-                aria-label="Drawing surface"
+                aria-label={t('storyboard.drawingSurface')}
                 className="absolute inset-0 w-full h-full touch-none cursor-crosshair"
                 onPointerDown={onPointerDown}
                 onPointerMove={onPointerMove}

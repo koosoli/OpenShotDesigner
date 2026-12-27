@@ -34,6 +34,9 @@ import {
   LayoutTemplate,
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { catalogName, catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /** Toolbar sections, separated by a thin rule: how the tools are used, not what they draw. */
 type ToolGroup = 'navigate' | 'people' | 'set' | 'markup';
@@ -93,16 +96,32 @@ const STAGING_CATEGORIES = ['Concert & Stage', 'Broadcast & Production'] as cons
 const GRIP_CATEGORIES = ['Studio & Stage'] as const;
 const ARCHITECTURE_CATEGORIES = ['Architecture'] as const;
 
-const SHAPE_OPTIONS: { value: ShapeType; label: string }[] = [
-  { value: 'rectangle', label: 'Rectangle' },
-  { value: 'line', label: 'Line Segment' },
-  { value: 'circle', label: 'Circle' },
-  { value: 'ellipse', label: 'Ellipse' },
-  { value: 'triangle', label: 'Triangle' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'pentagon', label: 'Pentagon' },
-  { value: 'hexagon', label: 'Hexagon' },
-  { value: 'star', label: 'Star' },
+/** Catalogue category names are data values; only their display is translated. */
+const CATEGORY_KEYS: Record<string, I18nKey> = {
+  Living: 'category.living',
+  'Dining & Office': 'category.diningOffice',
+  Bedroom: 'category.bedroom',
+  'Weapons & Explosives': 'category.weapons',
+  'Documents & Hand Props': 'category.documentsHandProps',
+  Vehicles: 'category.vehicles',
+  Landscape: 'category.landscape',
+  Generic: 'category.generic',
+  'Concert & Stage': 'category.concertStage',
+  'Broadcast & Production': 'category.broadcastProduction',
+  'Studio & Stage': 'category.studioStage',
+  Architecture: 'category.architecture',
+};
+
+const SHAPE_OPTIONS: { value: ShapeType; labelKey: I18nKey }[] = [
+  { value: 'rectangle', labelKey: 'shape.rectangle' },
+  { value: 'line', labelKey: 'shape.line' },
+  { value: 'circle', labelKey: 'shape.circle' },
+  { value: 'ellipse', labelKey: 'shape.ellipse' },
+  { value: 'triangle', labelKey: 'shape.triangle' },
+  { value: 'diamond', labelKey: 'shape.diamond' },
+  { value: 'pentagon', labelKey: 'shape.pentagon' },
+  { value: 'hexagon', labelKey: 'shape.hexagon' },
+  { value: 'star', labelKey: 'shape.star' },
 ];
 
 /** Tools that stay on the bar when there is no room for the full palette. */
@@ -129,6 +148,7 @@ export const LeftToolbar: React.FC = () => {
   const { activeTool, setTool, activePropSubtype, setPropSubtype, activeLightFixture, setLightFixture, activeCameraRig, setCameraRig, activeShapeType, setShapeType, activeCableType, setCableType, addBackgroundImage } = useFloorPlan();
   const { notice } = useDialogs();
   const { setQuickSearchOpen, theme } = useWorkspaceUI();
+  const { t, lang } = useLanguage();
   const [openSubmenu, setOpenSubmenu] = useState<Submenu | null>(null);
   const floorplanInputRef = useRef<HTMLInputElement>(null);
   const asideRef = useRef<HTMLElement>(null);
@@ -166,7 +186,7 @@ export const LeftToolbar: React.FC = () => {
     if (!file) return;
     loadBackgroundImageFile(file)
       .then((bg) => addBackgroundImage(bg))
-      .catch(() => { void notice({ title: 'Image unreadable', message: 'Could not load the selected image file.' }); });
+      .catch(() => { void notice({ title: t('left.imageUnreadable'), message: t('left.imageLoadFailed') }); });
     if (floorplanInputRef.current) floorplanInputRef.current.value = '';
   };
 
@@ -186,28 +206,28 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'select',
       group: 'navigate',
-      label: 'Select / Move',
+      label: t('tool.select'),
       shortcut: 'V',
       icon: <MousePointer className="w-4 h-4" />,
     },
     {
       id: 'pan',
       group: 'navigate',
-      label: 'Pan Canvas',
+      label: t('tool.pan'),
       shortcut: 'H',
       icon: <Hand className="w-4 h-4" />,
     },
     {
       id: 'actor',
       group: 'people',
-      label: 'Actor / Talent',
+      label: t('tool.actor'),
       shortcut: 'A',
       icon: <PersonStanding className="w-4 h-4" />,
     },
     {
       id: 'camera',
       group: 'people',
-      label: 'Camera & Shot',
+      label: t('tool.camera'),
       shortcut: 'C',
       icon: <MovieCameraIcon className="w-4 h-4" />,
       hasSubmenu: true,
@@ -215,7 +235,7 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'light',
       group: 'people',
-      label: 'Light Fixture',
+      label: t('tool.light'),
       shortcut: 'L',
       icon: <FresnelLightIcon className="w-4 h-4" />,
       hasSubmenu: true,
@@ -223,28 +243,28 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'wall',
       group: 'set',
-      label: 'Wall Chain',
+      label: t('tool.wall'),
       shortcut: 'W',
       icon: <BrickWall className="w-4 h-4" />,
     },
     {
       id: 'door',
       group: 'set',
-      label: 'Door (Wall Snap)',
+      label: t('tool.door'),
       shortcut: 'D',
       icon: <DoorClosed className="w-4 h-4" />,
     },
     {
       id: 'window',
       group: 'set',
-      label: 'Window (Wall Snap)',
+      label: t('tool.window'),
       shortcut: 'N',
       icon: <ArchitecturalWindowIcon className="w-4 h-4" />,
     },
     {
       id: 'prop',
       group: 'set',
-      label: 'Props',
+      label: t('tool.props'),
       shortcut: 'P',
       icon: <Armchair className="w-4 h-4" />,
       hasSubmenu: true,
@@ -254,7 +274,7 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'prop',
       group: 'set',
-      label: 'Staging & Live',
+      label: t('tool.staging'),
       shortcut: 'E',
       icon: <Mic2 className="w-4 h-4" />,
       hasSubmenu: true,
@@ -264,7 +284,7 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'prop',
       group: 'set',
-      label: 'Studio & Grip',
+      label: t('tool.grip'),
       shortcut: 'U',
       icon: <CStandIcon className="w-4 h-4" />,
       hasSubmenu: true,
@@ -274,7 +294,7 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'prop',
       group: 'set',
-      label: 'Architecture & Fixtures',
+      label: t('tool.architecture'),
       shortcut: 'F',
       icon: <Building2 className="w-4 h-4" />,
       hasSubmenu: true,
@@ -284,7 +304,7 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'shape',
       group: 'set',
-      label: 'Shape (zone / area)',
+      label: t('tool.shape'),
       shortcut: 'S',
       icon: <Shapes className="w-4 h-4" />,
       hasSubmenu: true,
@@ -292,35 +312,35 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'track',
       group: 'set',
-      label: 'Dolly Track',
+      label: t('tool.track'),
       shortcut: 'T',
       icon: <DollyIcon className="w-4 h-4" />,
     },
     {
       id: 'road',
       group: 'set',
-      label: 'Street / Road',
+      label: t('tool.road'),
       shortcut: 'R',
       icon: <Route className="w-4 h-4" />,
     },
     {
       id: 'measure',
       group: 'markup',
-      label: 'Tape Measure',
+      label: t('tool.measure'),
       shortcut: 'M',
       icon: <Ruler className="w-4 h-4" />,
     },
     {
       id: 'arrow',
       group: 'markup',
-      label: 'Arrow / Direction',
+      label: t('tool.arrow'),
       shortcut: 'G',
       icon: <MoveUpRight className="w-4 h-4" />,
     },
     {
       id: 'cable',
       group: 'markup',
-      label: 'Cable / Patch Run',
+      label: t('tool.cable'),
       shortcut: 'K',
       icon: <Cable className="w-4 h-4" />,
       hasSubmenu: true,
@@ -328,14 +348,14 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'text',
       group: 'markup',
-      label: 'Text Annotation',
+      label: t('tool.text'),
       shortcut: 'X',
       icon: <Type className="w-4 h-4" />,
     },
     {
       id: 'stroke',
       group: 'markup',
-      label: 'Pen / Annotate',
+      label: t('tool.stroke'),
       shortcut: 'B',
       icon: <Pencil className="w-4 h-4" />,
     },
@@ -403,7 +423,7 @@ export const LeftToolbar: React.FC = () => {
   return (
     <aside
       id="left-toolbar"
-      aria-label="Drawing tools"
+      aria-label={t('left.drawingTools')}
       ref={asideRef}
       className={`relative ${isCompact ? 'w-12 py-1.5 gap-1' : 'w-14 py-3 gap-1.5'} border-r flex flex-col items-center select-none z-20 transition-colors ${
         'bg-surface border-line'
@@ -414,8 +434,8 @@ export const LeftToolbar: React.FC = () => {
         <button
           id="tool-btn-quick-search"
           onClick={() => setQuickSearchOpen(true)}
-          title="Quick search: shots, scenes, people, days, assets and commands (Shift+Space)"
-          aria-label="Quick search (Shift+Space)"
+          title={t('left.quickSearchTitle')}
+          aria-label={t('left.quickSearch')}
           className={`${buttonSize} rounded-xl flex items-center justify-center transition-all ring-1 ring-inset ${
             isLight
               ? 'text-slate-500 hover:text-sky-600 hover:bg-sky-50 ring-slate-200'
@@ -425,21 +445,21 @@ export const LeftToolbar: React.FC = () => {
           <Search className="w-4 h-4" />
         </button>
         <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1 bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 flex items-center gap-1.5">
-          <span className="font-medium">Quick search — shots, scenes, people, commands</span>
+          <span className="font-medium">{t('left.quickSearchLabel')}</span>
           <kbd className="px-1.5 py-0.2 text-[10px] font-mono bg-slate-800 text-slate-400 rounded border border-slate-700">
             Shift Space
           </kbd>
         </div>
       </div>
 
-      <button type="button" aria-label="Templates" title="Templates and reusable assemblies"
+      <button type="button" aria-label={t('common.templates')} title={t('left.templatesTitle')}
         aria-expanded={openSubmenu === 'templates'} aria-controls={openSubmenu === 'templates' ? 'drawing-templates' : undefined}
         onClick={() => setOpenSubmenu((current) => current === 'templates' ? null : 'templates')}
         className={`${buttonSize} flex shrink-0 items-center justify-center rounded-xl text-ink-muted hover:bg-surface-hover aria-expanded:bg-accent-soft aria-expanded:text-accent-ink`}>
         <LayoutTemplate size={17} aria-hidden="true" />
       </button>
-      {openSubmenu === 'templates' && <section id="drawing-templates" aria-label="Floor plan templates" className={`${flyoutBase} w-72`}>
-        <h2 className="px-3 py-2 text-sm font-semibold">Templates</h2>
+      {openSubmenu === 'templates' && <section id="drawing-templates" aria-label={t('left.floorPlanTemplates')} className={`${flyoutBase} w-72`}>
+        <h2 className="px-3 py-2 text-sm font-semibold">{t('common.templates')}</h2>
         <AssemblyLibrary onInsert={() => setOpenSubmenu(null)} />
       </section>}
 
@@ -501,7 +521,7 @@ export const LeftToolbar: React.FC = () => {
                       type="text"
                       value={propSearch}
                       onChange={(e) => setPropSearch(e.target.value)}
-                      placeholder="Filter props (e.g. car, gun)..."
+                      placeholder={t('left.filterProps')}
                       className={`w-full pl-8 pr-2.5 py-1 text-xs rounded-lg border placeholder:text-slate-500 focus:outline-none focus:border-sky-500 ${
                         'bg-surface-muted border-line-strong text-ink'
                       }`}
@@ -519,7 +539,7 @@ export const LeftToolbar: React.FC = () => {
                     <div key={category} className="space-y-1">
                       <div className="text-[10px] font-semibold text-slate-400 px-2 py-0.5 flex items-center gap-1.5 uppercase tracking-wider">
                         <span className="w-1.5 h-1.5 rounded-full bg-sky-500/70" />
-                        <span>{category}</span>
+                        <span>{CATEGORY_KEYS[category] ? t(CATEGORY_KEYS[category]) : category}</span>
                       </div>
                       <div className="space-y-0.5">
                         {items.map((prop) => (
@@ -535,14 +555,14 @@ export const LeftToolbar: React.FC = () => {
                               activePropSubtype === prop.type && activeTool === 'prop'
                             )}
                           >
-                            <span className="truncate">{prop.name}</span>
+                            <span className="truncate">{catalogName(t, lang, 'prop', prop.type, prop.name)}</span>
                             {prop.category === 'Weapons & Explosives' ? (
                               <span className="text-[10px] px-1.5 py-0.2 rounded bg-rose-950/60 text-rose-400 border border-rose-800/40 font-mono">
-                                {prop.type === 'bomb' ? 'Explosive' : 'Weapon'}
+                                {prop.type === 'bomb' ? t('left.explosive') : t('left.weapon')}
                               </span>
                             ) : prop.category === 'Documents & Hand Props' ? (
                               <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-950/60 text-amber-400 border border-amber-800/40 font-mono">
-                                Document
+                                {t('left.document')}
                               </span>
                             ) : (
                               <span className="text-[10px] opacity-50 font-mono">{prop.category.split(' ')[0]}</span>
@@ -565,7 +585,7 @@ export const LeftToolbar: React.FC = () => {
             {tool.id === 'light' && openSubmenu === 'light' && (
               <div className={`${flyoutBase} w-72 pb-6`}>
                 <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1 tracking-wider border-b border-slate-700/50 pb-1.5 flex items-center justify-between">
-                  <span>Lighting & Grip Fixtures</span>
+                  <span>{t('left.lightingGrip')}</span>
                   <span className="font-mono text-[10px] text-amber-400">{filteredLights.length} items</span>
                 </div>
 
@@ -577,7 +597,7 @@ export const LeftToolbar: React.FC = () => {
                       type="text"
                       value={lightSearch}
                       onChange={(e) => setLightSearch(e.target.value)}
-                      placeholder="Filter lights (e.g. softbox, tube)..."
+                      placeholder={t('left.filterLights')}
                       className={`w-full pl-8 pr-2.5 py-1 text-xs rounded-lg border placeholder:text-slate-500 focus:outline-none focus:border-amber-500 ${
                         'bg-surface-muted border-line-strong text-ink'
                       }`}
@@ -605,23 +625,23 @@ export const LeftToolbar: React.FC = () => {
                         ) : (
                           <FresnelLightIcon className="w-3.5 h-3.5 text-warn flex-shrink-0" />
                         )}
-                        <span className="truncate">{f.name}</span>
+                        <span className="truncate">{catalogName(t, lang, 'fixture', f.type, f.name)}</span>
                       </span>
                       <span className="text-[10px] font-mono flex-shrink-0 ml-1.5">
                         {f.type === 'softbox' ? (
                           <span className="px-1.5 py-0.2 rounded bg-amber-950/60 text-amber-300 border border-amber-800/40">
-                            Softbox
+                            {t('left.softbox')}
                           </span>
                         ) : f.type === 'tube_light' ? (
                           <span className="px-1.5 py-0.2 rounded bg-sky-950/60 text-sky-300 border border-sky-800/40">
-                            Tube
+                            {t('left.tube')}
                           </span>
                         ) : f.isFlag ? (
                           <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                            Flag
+                            {t('left.flag')}
                           </span>
                         ) : (
-                          <span className="opacity-50">Light</span>
+                          <span className="opacity-50">{t('left.light')}</span>
                         )}
                       </span>
                     </button>
@@ -638,7 +658,7 @@ export const LeftToolbar: React.FC = () => {
             {/* ---- SHAPE FLYOUT ---- */}
             {tool.id === 'shape' && openSubmenu === 'shape' && (
               <div className={`${flyoutBase} w-52`}>
-                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">Shapes</div>
+                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('left.shapes')}</div>
                 <div className="space-y-1">
                   {SHAPE_OPTIONS.map((option) => (
                     <button
@@ -650,7 +670,7 @@ export const LeftToolbar: React.FC = () => {
                       }}
                       className={listButtonClass(activeShapeType === option.value && activeTool === 'shape')}
                     >
-                      <span>{option.label}</span>
+                      <span>{t(option.labelKey)}</span>
                       <Circle className="w-3 h-3 opacity-40 flex-shrink-0" />
                     </button>
                   ))}
@@ -677,7 +697,7 @@ export const LeftToolbar: React.FC = () => {
                         activeCameraRig === rig.value && activeTool === 'camera'
                       )}
                     >
-                      <span>{rig.label}</span>
+                      <span>{catalogNameByEnglish(t, lang, rig.label)}</span>
                       <MovieCameraIcon className="w-3 h-3 opacity-40 flex-shrink-0" />
                     </button>
                   ))}
@@ -689,7 +709,7 @@ export const LeftToolbar: React.FC = () => {
             {tool.id === 'cable' && openSubmenu === 'cable' && (
               <div className={`${flyoutBase} w-72`}>
                 <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1 flex items-center justify-between">
-                  <span>Signal / Power Cables</span>
+                  <span>{t('left.signalPowerCables')}</span>
                   <span className="font-mono text-[10px] text-cyan-400">
                     {activeCableType}
                   </span>
@@ -712,7 +732,7 @@ export const LeftToolbar: React.FC = () => {
                           className="w-3 h-3 rounded-sm flex-shrink-0 border border-slate-700/50"
                           style={{ backgroundColor: ct.color }}
                         />
-                        <span className="truncate">{ct.name}</span>
+                        <span className="truncate">{catalogName(t, lang, 'cable', ct.type, ct.name)}</span>
                       </span>
                       <span
                         className={`text-[10px] px-1.5 py-0.2 rounded font-mono flex-shrink-0 ml-1.5 ${
@@ -740,8 +760,8 @@ export const LeftToolbar: React.FC = () => {
             id="tool-btn-more"
             onClick={() => setOpenSubmenu((prev) => (prev === 'overflow' ? null : 'overflow'))}
             aria-expanded={openSubmenu === 'overflow'}
-            title="More tools"
-            aria-label="More tools"
+            title={t('left.moreTools')}
+            aria-label={t('left.moreTools')}
             className={`${buttonSize} rounded-xl flex items-center justify-center transition-all ${
               overflowTools.some((tool) => tool.id === activeTool)
                 ? 'bg-accent text-white shadow-md shadow-sky-600/30'
@@ -755,7 +775,7 @@ export const LeftToolbar: React.FC = () => {
 
           {openSubmenu === 'overflow' && (
             <div className={`${flyoutBase} w-52`}>
-              <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">More tools</div>
+              <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('left.moreTools')}</div>
               <div className="space-y-1">
                 {overflowTools.map((tool) => (
                   <button
@@ -781,7 +801,7 @@ export const LeftToolbar: React.FC = () => {
         <input
           ref={floorplanInputRef}
           type="file"
-          aria-label="Choose floor plan image"
+          aria-label={t('left.chooseFloorPlanImage')}
           accept="image/*"
           onChange={handleFloorplanUpload}
           className="hidden"
@@ -789,8 +809,8 @@ export const LeftToolbar: React.FC = () => {
         <button
           id="tool-btn-upload-floorplan"
           onClick={() => floorplanInputRef.current?.click()}
-          title="Upload Floorplan / Screenshot"
-          aria-label="Upload Floorplan / Screenshot"
+          title={t('left.uploadFloorplan')}
+          aria-label={t('left.uploadFloorplan')}
           className={`${buttonSize} rounded-xl flex items-center justify-center transition-all border-t pt-2.5 mt-1 ${
             'text-ink-muted hover:text-ink hover:bg-surface-hover border-line'
           }`}
@@ -800,7 +820,7 @@ export const LeftToolbar: React.FC = () => {
 
         {/* Hover Tooltip */}
         <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1 bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 flex items-center gap-1.5">
-          <span className="font-medium">Upload Floorplan / Screenshot</span>
+          <span className="font-medium">{t('left.uploadFloorplan')}</span>
         </div>
       </div>
 
@@ -809,14 +829,14 @@ export const LeftToolbar: React.FC = () => {
         <button
           type="button"
           onClick={toggleShortcutSheet}
-          title="Keyboard shortcuts (?)"
-          aria-label="Keyboard shortcuts"
+          title={t('left.shortcutsTitle')}
+          aria-label={t('left.shortcuts')}
           className={`${buttonSize} rounded-xl flex items-center justify-center transition-all text-ink-muted hover:text-ink hover:bg-surface-hover`}
         >
           <Keyboard className="w-4 h-4" />
         </button>
         <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1 bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 flex items-center gap-1.5">
-          <span className="font-medium">Keyboard shortcuts</span>
+          <span className="font-medium">{t('left.shortcuts')}</span>
           <kbd className="px-1.5 py-0.2 text-[10px] font-mono bg-slate-800 text-slate-400 rounded border border-slate-700">?</kbd>
         </div>
       </div>

@@ -13,8 +13,10 @@ import {
   Minus,
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const TimelineBar: React.FC = () => {
+  const { t } = useLanguage();
   const { playback, togglePlayback, setCurrentBeat, setPlaybackSpeed, setIsLooping, addBeat, removeBeat, activeSetup, displaySettings, updateDisplaySettings } = useFloorPlan();
   const { theme } = useWorkspaceUI();
 
@@ -53,8 +55,8 @@ export const TimelineBar: React.FC = () => {
       <div className="flex items-center gap-2">
         <button
           onClick={() => setCurrentBeat(1)}
-          title="Rewind to Start (Beat 1)"
-          aria-label="Rewind to Start (Beat 1)"
+          title={t('timeline.rewind')}
+          aria-label={t('timeline.rewind')}
           className={`p-2 rounded-lg transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover`}
         >
           <RotateCcw className="w-4 h-4" />
@@ -62,8 +64,8 @@ export const TimelineBar: React.FC = () => {
 
         <button
           onClick={() => setCurrentBeat(Math.max(1, Math.floor(currentBeat - 1)))}
-          title="Previous Beat"
-          aria-label="Previous Beat"
+          title={t('timeline.prevBeat')}
+          aria-label={t('timeline.prevBeat')}
           className={`p-2 rounded-lg transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover`}
         >
           <SkipBack className="w-4 h-4" />
@@ -72,8 +74,8 @@ export const TimelineBar: React.FC = () => {
         <button
           id="btn-play-pause"
           onClick={togglePlayback}
-          title={isPlaying ? 'Pause Simulation (Space)' : 'Play Blocking Animation'}
-          aria-label={isPlaying ? 'Pause Simulation (Space)' : 'Play Blocking Animation'}
+          title={isPlaying ? t('timeline.pause') : t('timeline.play')}
+          aria-label={isPlaying ? t('timeline.pause') : t('timeline.play')}
           className="flex items-center justify-center w-10 h-10 bg-accent hover:bg-accent-hover text-white rounded-xl shadow-lg transition-transform active:scale-95"
         >
           {isPlaying ? <Pause className="w-5 h-5" /> : <Play className="w-5 h-5 fill-current ml-0.5" />}
@@ -81,8 +83,8 @@ export const TimelineBar: React.FC = () => {
 
         <button
           onClick={() => setCurrentBeat(Math.min(totalBeats, Math.floor(currentBeat + 1)))}
-          title="Next Beat"
-          aria-label="Next Beat"
+          title={t('timeline.nextBeat')}
+          aria-label={t('timeline.nextBeat')}
           className={`p-2 rounded-lg transition-colors text-ink-muted hover:text-ink hover:bg-surface-hover`}
         >
           <SkipForward className="w-4 h-4" />
@@ -99,8 +101,8 @@ export const TimelineBar: React.FC = () => {
           className={`px-2 py-1 text-xs font-mono font-bold rounded border ${
             isLight ? 'bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200' : 'bg-slate-800 text-slate-300 hover:text-white border-slate-700'
           }`}
-          title="Playback Speed"
-          aria-label={`Playback speed ${speed}x`}
+          title={t('timeline.speed')}
+          aria-label={t('timeline.speedValue', { speed })}
         >
           {speed}x
         </button>
@@ -113,8 +115,8 @@ export const TimelineBar: React.FC = () => {
               ? isLight ? 'bg-sky-100 text-sky-600 border border-sky-300' : 'bg-sky-950 text-sky-400 border border-sky-800/60'
               : 'text-ink-subtle hover:text-ink-soft'
           }`}
-          title="Loop Animation"
-          aria-label="Loop Animation"
+          title={t('timeline.loop')}
+          aria-label={t('timeline.loop')}
           aria-pressed={isLooping}
         >
           <Repeat className="w-4 h-4" />
@@ -127,8 +129,8 @@ export const TimelineBar: React.FC = () => {
               ? 'bg-emerald-100 dark:bg-emerald-950/50 text-ok border-emerald-300 dark:border-emerald-800'
               : 'text-ink-subtle border-line hover:text-ink-soft'
           }`}
-          title={displaySettings.showSpeechBubbles ? 'Hide actor speech bubbles' : 'Show actor speech bubbles'}
-          aria-label={displaySettings.showSpeechBubbles ? 'Hide actor speech bubbles' : 'Show actor speech bubbles'}
+          title={displaySettings.showSpeechBubbles ? t('timeline.hideBubbles') : t('timeline.showBubbles')}
+          aria-label={displaySettings.showSpeechBubbles ? t('timeline.hideBubbles') : t('timeline.showBubbles')}
           aria-pressed={displaySettings.showSpeechBubbles}
         >
           <MessageCircle className="w-4 h-4" />
@@ -140,7 +142,7 @@ export const TimelineBar: React.FC = () => {
         <div className="flex items-center justify-between text-[11px] font-mono mb-1">
           <span className="flex items-center gap-1.5 font-bold text-accent-ink">
             <Film className="w-3.5 h-3.5" />
-            BEAT {Math.floor(currentBeat)} / {totalBeats}
+            {t('timeline.beat', { current: Math.floor(currentBeat), total: totalBeats })}
             <span className={`text-[10px] text-ink-subtle`}>
               ({Math.round(((currentBeat - 1) / (totalBeats - 1 || 1)) * 100)}%)
             </span>
@@ -175,7 +177,7 @@ export const TimelineBar: React.FC = () => {
             min={1}
             max={totalBeats}
             step={0.01}
-            aria-label="Playback position"
+            aria-label={t('timeline.position')}
             value={currentBeat}
             onChange={(e) => setCurrentBeat(Number(e.target.value))}
             className="w-full relative z-10 opacity-0 cursor-pointer h-5"
@@ -191,7 +193,7 @@ export const TimelineBar: React.FC = () => {
               <button
                 key={beatNum}
                 onClick={() => setCurrentBeat(beatNum)}
-                aria-label={`Go to beat ${beatNum}`}
+                aria-label={t('timeline.goToBeat', { beat: beatNum })}
                 style={{ left: `${leftPercent}%` }}
                 className={`absolute -translate-x-1/2 w-4 h-4 rounded-full border-2 flex items-center justify-center text-[10px] font-bold font-mono transition-transform hover:scale-125 z-20 ${
                   Math.abs(currentBeat - beatNum) < 0.2
@@ -213,22 +215,22 @@ export const TimelineBar: React.FC = () => {
         <button
           onClick={removeBeat}
           disabled={totalBeats <= 2}
-          title="Remove last beat"
-          aria-label="Remove last beat"
+          title={t('timeline.removeBeat')}
+          aria-label={t('timeline.removeBeat')}
           className="flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg disabled:opacity-30 text-ink-muted hover:text-ink hover:bg-surface-hover transition-colors"
         >
           <Minus className="w-3.5 h-3.5" />
-          <span>Beat</span>
+          <span>{t('timeline.beatLabel')}</span>
         </button>
 
         <button
           onClick={addBeat}
-          title="Add new scene beat / choreography step"
-          aria-label="Add beat"
+          title={t('timeline.addBeatTitle')}
+          aria-label={t('timeline.addBeat')}
           className="flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg text-accent-ink hover:bg-accent-soft transition-colors"
         >
           <Plus className="w-3.5 h-3.5" />
-          <span>Beat</span>
+          <span>{t('timeline.beatLabel')}</span>
         </button>
       </div>
     </div>
