@@ -1,4 +1,5 @@
 import React from 'react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export interface TrussRunOnPlan {
   id: string;
@@ -62,6 +63,7 @@ const TrussLayerImpl: React.FC<TrussLayerProps> = ({
   canvasScale,
   isLight,
 }) => {
+  const { t } = useLanguage();
   const beam = isLight ? '#475569' : '#94a3b8';
   const overloadBeam = '#dc2626';
 
@@ -177,7 +179,7 @@ const TrussLayerImpl: React.FC<TrussLayerProps> = ({
               style={{ pointerEvents: 'none', userSelect: 'none' }}
             >
               {run.label}
-              {run.lengthMm === undefined ? ' · length unknown' : ''}
+              {run.lengthMm === undefined ? t('canvasShot.lengthUnknown') : ''}
             </text>
 
             {selected && isInteractive && (

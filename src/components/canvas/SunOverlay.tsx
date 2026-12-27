@@ -1,6 +1,8 @@
 import React from 'react';
 import type { SunPosition } from '../../domain/sun';
 import { compassPoint } from '../../domain/sun';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /**
  * Sun direction on the plan (plan §37).
@@ -37,6 +39,8 @@ const SunOverlayImpl: React.FC<SunOverlayProps> = ({
   radius,
   isLight,
 }) => {
+  const { t } = useLanguage();
+  const compass = (deg: number): string => t(`canvasShot.compass.${compassPoint(deg)}` as I18nKey);
   const isUp = sun.elevationDeg > 0;
   const sunAngle = toPlanAngle(sun.azimuthDeg, planNorthDeg);
   const shadowAngle = toPlanAngle(sun.shadowAzimuthDeg, planNorthDeg);
@@ -142,8 +146,8 @@ const SunOverlayImpl: React.FC<SunOverlayProps> = ({
         className="select-none font-sans"
       >
         {isUp
-          ? `Sun ${compassPoint(sun.azimuthDeg)} · ${Math.round(sun.elevationDeg)}° up · shadows ${compassPoint(sun.shadowAzimuthDeg)}`
-          : `Sun below the horizon (${Math.round(sun.elevationDeg)}°)`}
+          ? t('canvasShot.sunReadout', { compass: compass(sun.azimuthDeg), deg: Math.round(sun.elevationDeg), shadow: compass(sun.shadowAzimuthDeg) })
+          : t('canvasShot.sunBelowHorizon', { deg: Math.round(sun.elevationDeg) })}
       </text>
     </g>
   );

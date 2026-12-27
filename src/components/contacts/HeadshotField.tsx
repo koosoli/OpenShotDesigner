@@ -4,6 +4,7 @@ import type { Person } from '../../domain/people';
 import { forgetAssetUrl, storeImageAsset, useAssetImageSrc } from '../../utils/assetImages';
 import { PersonAvatar } from './PersonAvatar';
 import { HeadshotReframer } from './HeadshotReframer';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface HeadshotFieldProps {
   draft: Person;
@@ -28,6 +29,7 @@ interface HeadshotFieldProps {
  * rather than something a form should do on a keystroke.
  */
 export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, isLight, reframe = true }) => {
+  const { t } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +47,7 @@ export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, i
       // A new photo starts centred rather than inheriting the last one's crop.
       onChange({ ...draft, headshotAssetId: assetId, headshotFraming: undefined });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'That image could not be read.');
+      setError(cause instanceof Error ? cause.message : t('contacts.imageUnreadable'));
     } finally {
       setBusy(false);
     }
@@ -82,17 +84,17 @@ export const HeadshotField: React.FC<HeadshotFieldProps> = ({ draft, onChange, i
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy} className={button}>
             <span className="flex items-center gap-1">
               <ImagePlus className="w-3 h-3" />
-              {busy ? 'Adding…' : draft.headshotAssetId ? 'Replace headshot' : 'Add headshot'}
+              {busy ? t('contacts.adding') : draft.headshotAssetId ? t('contacts.replaceHeadshot') : t('contacts.addHeadshot')}
             </span>
           </button>
           {draft.headshotAssetId && (
-            <button type="button" onClick={remove} className={button} title="Remove this headshot" aria-label="Remove this headshot">
+            <button type="button" onClick={remove} className={button} title={t('contacts.removeHeadshot')} aria-label={t('contacts.removeHeadshot')}>
               <Trash2 className="w-3 h-3" />
             </button>
           )}
         </div>
         <p className={`text-[10px] mt-1 text-ink-muted`}>
-          {error ?? 'Shown on the crew list, contact sheet and call sheet.'}
+          {error ?? t('contacts.headshotHint')}
         </p>
       </div>
       </div>

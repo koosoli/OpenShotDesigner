@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, Info } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * The shared shell for the two derived warning lists — coverage on the shot
@@ -41,6 +42,7 @@ export const PlanningWarnings: React.FC<PlanningWarningsProps> = ({
   isLight,
   defaultOpen = false,
 }) => {
+  const { t } = useLanguage();
   const [open, setOpen] = React.useState(defaultOpen);
   const warnings = issues.filter((issue) => issue.severity === 'warning');
   const notes = issues.filter((issue) => issue.severity === 'note');
@@ -48,11 +50,11 @@ export const PlanningWarnings: React.FC<PlanningWarningsProps> = ({
 
   const summary =
     issues.length === 0
-      ? 'nothing found'
+      ? t('shell.warnings.nothingFound')
       : [
           warnings.length > 0 &&
-            `${warnings.length} warning${warnings.length === 1 ? '' : 's'}`,
-          notes.length > 0 && `${notes.length} note${notes.length === 1 ? '' : 's'}`,
+            t(warnings.length === 1 ? 'shell.warnings.countOne' : 'shell.warnings.countMany', { count: warnings.length }),
+          notes.length > 0 && t(notes.length === 1 ? 'shell.warnings.noteOne' : 'shell.warnings.noteMany', { count: notes.length }),
         ]
           .filter(Boolean)
           .join(' · ');
@@ -110,7 +112,7 @@ export const PlanningWarnings: React.FC<PlanningWarningsProps> = ({
                   </span>
                   <span>
                     <span className="sr-only">
-                      {issue.severity === 'warning' ? 'Warning: ' : 'Note: '}
+                      {issue.severity === 'warning' ? t('shell.warnings.warningPrefix') : t('shell.warnings.notePrefix')}
                     </span>
                     {issue.message}
                   </span>

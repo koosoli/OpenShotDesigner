@@ -57,7 +57,9 @@ import {
 } from '../../domain/connections';
 import type { ConnectionSelection } from './selection';
 import { DeviceQuickSearch } from './DeviceQuickSearch';
+import { defaultDeviceLabel, directionLabel, legendLabel, signalLabel } from './labels';
 import { DiagramMinimap } from './DiagramMinimap';
+import { useLanguage } from '../../i18n/LanguageContext';
 import { claimQuickSearchHotkey } from '../../utils/hotkeyClaim';
 import { readUiPref, writeUiPref } from '../../utils/uiPrefs';
 import { wheelIntent } from '../../utils/wheelIntent';
@@ -173,6 +175,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
   onSelect,
   height = 400,
 }) => {
+  const { t } = useLanguage();
   const { runCommand } = useFloorPlan();
   const { confirm } = useDialogs();
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -306,9 +309,9 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
       const attached = diagram.cables.filter((cable) => cableReferencesDevice(cable, deviceId)).length;
       if (attached > 0) {
         const approved = await confirm({
-          title: `Delete ${device.label}?`,
-          message: `This device has ${attached} attached cable${attached === 1 ? '' : 's'}. Deleting it removes ${attached === 1 ? 'that cable' : 'those cables'} too.`,
-          confirmLabel: 'Delete device',
+          title: t('conn.deleteNamed', { label: device.label }),
+          message: t(attached === 1 ? 'conn.deleteDeviceMessageOne' : 'conn.deleteDeviceMessageMany', { count: attached }),
+          confirmLabel: t('conn.deleteDevice'),
           danger: true,
         });
         if (!approved) return;
@@ -321,7 +324,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
         setError(messageOf(caught));
       }
     },
-    [confirm, diagram, onSelect, runCommand],
+    [confirm, diagram, onSelect, runCommand, t],
   );
 
   useEffect(() => {
@@ -356,7 +359,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
     try {
       const result = runCommand(addConnectionDeviceCommand, {
         diagramId: diagram.id, kind,
-        options: { x: centre.x - preset.width / 2, y: centre.y - preset.height / 2 },
+        options: { x: centre.x - preset.width / 2, y: centre.y - preset.height / 2, label: defaultDeviceLabel(t, kind, diagram.devices.length + 1) },
       });
       setError(null);
       if (typeof result.entityId === 'string') onSelect({ type: 'device', id: result.entityId });
@@ -587,18 +590,18 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
         <button
           type="button"
           onClick={fitView}
-          title="Fit the whole diagram in view"
-          aria-label="Fit diagram"
+          title={t('conn.fitDiagramTitle')}
+          aria-label={t('conn.fitDiagram')}
           className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-line text-xs font-semibold text-ink-soft hover:bg-surface-hover"
         >
           <Maximize2 className="w-3.5 h-3.5" />
-          Fit
+          {t('conn.fit')}
         </button>
         <button
           type="button"
           onClick={() => zoomBy(1 / 1.25)}
-          title="Zoom out"
-          aria-label="Zoom out"
+          title={t('conn.zoomOut')}
+          aria-label={t('conn.zoomOut')}
           className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-line text-ink-soft hover:bg-surface-hover"
         >
           <Minus className="w-3.5 h-3.5" />
@@ -609,8 +612,8 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
         <button
           type="button"
           onClick={() => zoomBy(1.25)}
-          title="Zoom in"
-          aria-label="Zoom in"
+          title={t('conn.zoomIn')}
+          aria-label={t('conn.zoomIn')}
           className="h-8 w-8 inline-flex items-center justify-center rounded-md border border-line text-ink-soft hover:bg-surface-hover"
         >
           <Plus className="w-3.5 h-3.5" />
@@ -619,8 +622,8 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           type="button"
           onClick={toggleGrid}
           aria-pressed={showGrid}
-          title={showGrid ? 'Hide grid' : 'Show grid'}
-          aria-label={showGrid ? 'Hide grid' : 'Show grid'}
+          title={showGrid ? t('conn.hideGrid') : t('conn.showGrid')}
+          aria-label={showGrid ? t('conn.hideGrid') : t('conn.showGrid')}
           className={`h-8 px-2 inline-flex items-center gap-1 rounded-md border text-xs font-semibold transition-colors ${
             showGrid
               ? 'border-accent bg-accent-soft text-accent-ink'
@@ -628,10 +631,10 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           }`}
         >
           <Grid3X3 className="w-3.5 h-3.5" />
-          Grid
+          {t('conn.grid')}
         </button>
         <span className="text-[10px] text-ink-muted ml-auto hidden sm:inline">
-          Drag port to port to connect · Ctrl+C / V copies a device · Shift+Space searches devices to add.
+          {t('conn.canvasHint')}
         </span>
       </div>
 
@@ -647,7 +650,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           height="100%"
           viewBox={`0 0 ${size.width} ${size.height}`}
           role="img"
-          aria-label={`Connection diagram "${diagram.name}": ${diagram.devices.length} devices, ${diagram.cables.length} cables`}
+          aria-label={t('conn.diagramAria', { name: diagram.name, devices: diagram.devices.length, cables: diagram.cables.length })}
           className="block touch-none"
           style={{ touchAction: 'none' }}
           onPointerMove={onPointerMove}
@@ -799,7 +802,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
                     data-cable-id={cable.id}
                     onPointerDown={(event) => onCablePointerDown(event, cable.id)}
                   >
-                    <title>{explicitLabel || `${cable.id} cable`}</title>
+                    <title>{explicitLabel || t('conn.cableTitle', { id: cable.id })}</title>
                   </path>
                 </g>
               );
@@ -913,7 +916,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
                         onPointerDown={(event) => onPortPointerDown(event, device.id, port.id)}
                       >
                         <title>
-                          {`${port.name} - ${SIGNAL_TYPE_META[port.signalType].label} (${port.direction})`}
+                          {`${port.name} - ${signalLabel(t, port.signalType)} (${directionLabel(t, port.direction)})`}
                         </title>
                         <circle cx={anchor.x} cy={anchor.y} r={portRadius + 7} fill="transparent" />
                         {highlighted && (
@@ -1015,15 +1018,15 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
         {diagram.devices.length === 0 && (
           <div className="pointer-events-none absolute inset-0 grid place-items-center p-4 text-center">
             <p className="text-xs text-ink-muted max-w-[260px] leading-relaxed">
-              This diagram is empty. Add a device from the palette below the canvas, then drag between port dots to wire it up.
+              {t('conn.emptyDiagram')}
             </p>
           </div>
         )}
       </div>
 
       {deviceLegend.length > 0 && (
-        <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted" aria-label="Device colours">
-          <span className="font-semibold uppercase tracking-wider">Devices</span>
+        <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted" aria-label={t('conn.deviceColours')}>
+          <span className="font-semibold uppercase tracking-wider">{t('conn.devices')}</span>
           {deviceLegend.map((entry) => (
             <span key={entry.color} className="inline-flex items-center gap-1">
               <span
@@ -1031,7 +1034,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
                 className="inline-block w-2.5 h-2.5 rounded-sm"
                 style={{ backgroundColor: entry.color }}
               />
-              {entry.label}
+              {legendLabel(t, entry.label)}
             </span>
           ))}
         </div>
@@ -1040,10 +1043,10 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
       {/* Legend for the signals actually present on the diagram. */}
       <div className="flex items-center gap-2 flex-wrap text-[10px] text-ink-muted">
         {usedSignals.length === 0 ? (
-          <span>No cables yet - signal colours appear in the legend once you connect two ports.</span>
+          <span>{t('conn.noCablesLegend')}</span>
         ) : (
           usedSignals.map((signal) => (
-            <span key={signal} className="inline-flex items-center gap-1" title={SIGNAL_TYPE_META[signal].label}>
+            <span key={signal} className="inline-flex items-center gap-1" title={signalLabel(t, signal)}>
               <span
                 aria-hidden="true"
                 className="inline-block w-3 h-1.5 rounded-sm"
@@ -1054,7 +1057,7 @@ export const ConnectionDiagramCanvas: React.FC<ConnectionDiagramCanvasProps> = (
           ))
         )}
         <span className="ml-auto hidden md:inline">
-          {showGrid ? `Grid ${DIAGRAM_GRID_SIZE} units - moves snap to grid` : 'Grid hidden - moves still snap to 20 units'}
+          {showGrid ? t('conn.gridUnits', { size: DIAGRAM_GRID_SIZE }) : t('conn.gridHidden')}
         </span>
       </div>
     </div>

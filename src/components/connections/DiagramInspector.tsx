@@ -14,6 +14,7 @@ import type { ConnectionSelection } from './selection';
 import { DeviceEditor } from './DeviceEditor';
 import { CableEditor } from './CableEditor';
 import { AddDevicePalette } from './AddDevicePalette';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface DiagramInspectorProps {
   diagram: ConnectionDiagram;
@@ -26,6 +27,7 @@ export const DiagramInspector: React.FC<DiagramInspectorProps> = ({
   selection,
   onSelect,
 }) => {
+  const { t } = useLanguage();
   const selectedDevice = selection?.type === 'device' ? findDevice(diagram, selection.id) : undefined;
   const selectedCable = selection?.type === 'cable'
     ? diagram.cables.find((cable) => cable.id === selection.id)
@@ -33,7 +35,7 @@ export const DiagramInspector: React.FC<DiagramInspectorProps> = ({
 
   return (
     <aside
-      aria-label="Diagram inspector"
+      aria-label={t('conn.diagramInspector')}
       className="rounded-xl border border-line bg-surface p-3 space-y-3 min-w-0"
     >
       {selectedDevice ? (
@@ -54,7 +56,7 @@ export const DiagramInspector: React.FC<DiagramInspectorProps> = ({
         <div className="flex items-start gap-2 text-[11px] leading-relaxed text-ink-muted">
           <MousePointer2 className="w-3.5 h-3.5 mt-0.5 shrink-0" />
           <p>
-            Select a device or cable on the diagram to edit it. Drag from one port dot to another to add a cable.
+            {t('conn.selectToEdit')}
           </p>
         </div>
       )}

@@ -9,7 +9,6 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { addConnectionDeviceCommand } from '../../domain/commands';
 import {
   CONNECTION_DEVICE_KINDS,
-  DEVICE_KIND_LABELS,
   DEVICE_KIND_PRESETS,
   DIAGRAM_GRID_SIZE,
   diagramBounds,
@@ -18,6 +17,8 @@ import {
   type ConnectionDiagram,
 } from '../../domain/connections';
 import { errorMessage } from './fields';
+import { defaultDeviceLabel, deviceKindLabel } from './labels';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface AddDevicePaletteProps {
   diagram: ConnectionDiagram;
@@ -36,6 +37,7 @@ const spawnPoint = (diagram: ConnectionDiagram, kind: ConnectionDeviceKind): { x
 };
 
 export const AddDevicePalette: React.FC<AddDevicePaletteProps> = ({ diagram, onAdded }) => {
+  const { t } = useLanguage();
   const { runCommand } = useFloorPlan();
   const [error, setError] = useState<string | null>(null);
 
@@ -45,7 +47,7 @@ export const AddDevicePalette: React.FC<AddDevicePaletteProps> = ({ diagram, onA
       const result = runCommand(addConnectionDeviceCommand, {
         diagramId: diagram.id,
         kind,
-        options: point,
+        options: { ...point, label: defaultDeviceLabel(t, kind, diagram.devices.length + 1) },
       });
       setError(null);
       if (typeof result.entityId === 'string') onAdded(result.entityId);
@@ -55,8 +57,8 @@ export const AddDevicePalette: React.FC<AddDevicePaletteProps> = ({ diagram, onA
   };
 
   return (
-    <section aria-label="Add device" className="space-y-2">
-      <h4 className="text-xs font-semibold text-ink">Add device</h4>
+    <section aria-label={t('conn.addDevice')} className="space-y-2">
+      <h4 className="text-xs font-semibold text-ink">{t('conn.addDevice')}</h4>
       {error && (
         <p role="alert" className="text-[11px] text-red-700 dark:text-red-300">
           {error}
@@ -64,14 +66,14 @@ export const AddDevicePalette: React.FC<AddDevicePaletteProps> = ({ diagram, onA
       )}
       <div className="grid grid-cols-2 gap-1.5">
         {CONNECTION_DEVICE_KINDS.map((kind) => {
-          const label = DEVICE_KIND_LABELS[kind];
+          const label = deviceKindLabel(t, kind);
           return (
             <button
               key={kind}
               type="button"
               onClick={() => add(kind)}
-              aria-label={`Add ${label}`}
-              title={`Add ${label}`}
+              aria-label={t('conn.addNamed', { label })}
+              title={t('conn.addNamed', { label })}
               className="min-h-8 px-2 py-1 rounded-md border border-line bg-surface text-left text-[11px] font-medium text-ink-soft hover:bg-surface-hover hover:text-ink inline-flex items-center gap-1.5"
             >
               <Plus className="w-3 h-3 shrink-0 text-accent-ink" />

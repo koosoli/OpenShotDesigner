@@ -21,18 +21,13 @@ import {
   CONNECTION_DEVICE_KINDS,
   CONNECTION_PORT_DIRECTIONS,
   CONNECTION_PORT_SIDES,
-  CONNECTOR_LABELS,
   CONNECTOR_ORDER,
   DEVICE_COLOR_PALETTE,
   DEVICE_KIND_COLORS,
-  DEVICE_KIND_LABELS,
   deviceColor,
   DEVICE_KIND_PRESETS,
   MIN_DEVICE_HEIGHT,
   MIN_DEVICE_WIDTH,
-  PORT_DIRECTION_LABELS,
-  PORT_SIDE_LABELS,
-  SIGNAL_TYPE_META,
   SIGNAL_TYPE_ORDER,
   type ConnectionDiagram,
   type ConnectionDiagramDevice,
@@ -45,6 +40,8 @@ import type { ConnectorType, SignalType } from '../../domain/cable';
 import type { CommandResult } from '../../domain/commands/types';
 import type { Project } from '../../types';
 import { DraftField, LABEL_CLASS, SelectField, errorMessage } from './fields';
+import { colourName, connectorLabel, deviceKindLabel, directionLabel, sideLabel, signalLabel } from './labels';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface DeviceEditorProps {
   diagram: ConnectionDiagram;
@@ -67,6 +64,7 @@ const parseOptionalSize = (raw: string): number | undefined => {
 };
 
 export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onDeleted }) => {
+  const { t } = useLanguage();
   const { runCommand } = useFloorPlan();
   const { confirm } = useDialogs();
   const [error, setError] = useState<string | null>(null);
@@ -106,9 +104,9 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
     const attached = diagram.cables.filter((cable) => cableReferencesPort(cable, device.id, port.id)).length;
     if (attached > 0) {
       const approved = await confirm({
-        title: `Delete port ${port.name}?`,
-        message: `This port has ${attached} attached cable${attached === 1 ? '' : 's'}. Deleting the port removes ${attached === 1 ? 'that cable' : 'those cables'} too.`,
-        confirmLabel: 'Delete port',
+        title: t('conn.deletePortNamed', { name: port.name }),
+        message: t(attached === 1 ? 'conn.deletePortMessageOne' : 'conn.deletePortMessageMany', { count: attached }),
+        confirmLabel: t('conn.deletePort'),
         danger: true,
       });
       if (!approved) return;
@@ -124,9 +122,9 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
     const attached = diagram.cables.filter((cable) => cableReferencesDevice(cable, device.id)).length;
     if (attached > 0) {
       const approved = await confirm({
-        title: `Delete ${device.label}?`,
-        message: `This device has ${attached} attached cable${attached === 1 ? '' : 's'}. Deleting it removes ${attached === 1 ? 'that cable' : 'those cables'} too.`,
-        confirmLabel: 'Delete device',
+        title: t('conn.deleteNamed', { label: device.label }),
+        message: t(attached === 1 ? 'conn.deleteDeviceMessageOne' : 'conn.deleteDeviceMessageMany', { count: attached }),
+        confirmLabel: t('conn.deleteDevice'),
         danger: true,
       });
       if (!approved) return;
@@ -163,18 +161,18 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
   };
 
   return (
-    <section aria-label={`Edit device ${device.label}`} className="space-y-2.5">
+    <section aria-label={t('conn.editDevice', { label: device.label })} className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold text-ink truncate">Device</h4>
+        <h4 className="text-xs font-semibold text-ink truncate">{t('conn.device')}</h4>
         <button
           type="button"
           onClick={() => void deleteDevice()}
-          aria-label={`Delete device ${device.label}`}
-          title="Delete device"
+          aria-label={t('conn.deleteDeviceNamed', { label: device.label })}
+          title={t('conn.deleteDevice')}
           className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-red-200 dark:border-red-900 text-[11px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          Delete
+          {t('common.delete')}
         </button>
       </div>
 
@@ -185,7 +183,7 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
       )}
 
       <DraftField
-        label="Label"
+        label={t('conn.label')}
         value={device.label}
         onCommit={(next) => {
           const label = next.trim();
@@ -194,26 +192,26 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
         }}
       />
       <DraftField
-        label="Subtitle"
+        label={t('conn.subtitle')}
         value={device.subtitle ?? ''}
-        placeholder="Optional role or note"
+        placeholder={t('conn.subtitlePlaceholder')}
         onCommit={(next) => updateDevice({ subtitle: next.trim() || undefined })}
       />
       <div className="grid grid-cols-2 gap-2">
         <SelectField
-          label="Kind"
+          label={t('conn.kind')}
           value={device.kind}
           onChange={(next) => updateDevice({ kind: next as ConnectionDeviceKind })}
         >
           {CONNECTION_DEVICE_KINDS.map((kind) => (
             <option key={kind} value={kind}>
-              {DEVICE_KIND_LABELS[kind]}
+              {deviceKindLabel(t, kind)}
             </option>
           ))}
         </SelectField>
         <div className="grid grid-cols-2 gap-1.5">
           <DraftField
-            label="Width"
+            label={t('conn.width')}
             type="number"
             min={MIN_DEVICE_WIDTH}
             step={10}
@@ -225,7 +223,7 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
             }}
           />
           <DraftField
-            label="Height"
+            label={t('conn.height')}
             type="number"
             min={MIN_DEVICE_HEIGHT}
             step={10}
@@ -239,7 +237,7 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
         </div>
       </div>
       <fieldset className="space-y-1.5">
-        <legend className={LABEL_CLASS}>Colour</legend>
+        <legend className={LABEL_CLASS}>{t('conn.colour')}</legend>
         <div className="flex flex-wrap items-center gap-1.5">
           {DEVICE_COLOR_PALETTE.map((swatch) => {
             const active = deviceColor(device) === swatch.color;
@@ -248,9 +246,9 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
                 key={swatch.color}
                 type="button"
                 onClick={() => updateDevice({ color: swatch.color })}
-                aria-label={`Colour ${swatch.name}`}
+                aria-label={t('conn.colourNamed', { name: colourName(t, swatch.name) })}
                 aria-pressed={active}
-                title={swatch.name}
+                title={colourName(t, swatch.name)}
                 className={`h-6 w-6 rounded-md border-2 transition-transform ${
                   active ? 'border-ink scale-110' : 'border-transparent hover:scale-110'
                 }`}
@@ -258,8 +256,8 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
               />
             );
           })}
-          <label className="relative h-6 w-6 rounded-md border border-line overflow-hidden cursor-pointer" title="Custom colour">
-            <span className="sr-only">Custom colour</span>
+          <label className="relative h-6 w-6 rounded-md border border-line overflow-hidden cursor-pointer" title={t('conn.customColour')}>
+            <span className="sr-only">{t('conn.customColour')}</span>
             <input
               type="color"
               value={deviceColor(device)}
@@ -270,45 +268,45 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
           </label>
         </div>
         <div className="flex items-center gap-2 text-[11px] text-ink-muted">
-          <span>{device.color ? 'Custom colour' : `Default for ${DEVICE_KIND_LABELS[device.kind]}`}</span>
+          <span>{device.color ? t('conn.customColour') : t('conn.defaultForKind', { kind: deviceKindLabel(t, device.kind) })}</span>
           {device.color && (
             <button
               type="button"
               onClick={() => updateDevice({ color: undefined })}
               className="font-semibold underline underline-offset-2 text-ink-soft"
             >
-              Reset to default ({DEVICE_KIND_COLORS[device.kind]})
+              {t('conn.resetToDefault', { color: DEVICE_KIND_COLORS[device.kind] })}
             </button>
           )}
         </div>
       </fieldset>
       <DraftField
-        label="Notes"
+        label={t('conn.notes')}
         value={device.notes ?? ''}
         multiline
-        placeholder="Optional device notes"
+        placeholder={t('conn.deviceNotesPlaceholder')}
         onCommit={(next) => updateDevice({ notes: next.trim() || undefined })}
       />
 
       <div className="pt-1 border-t border-line space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-xs font-semibold text-ink">
-            Ports <span className="text-ink-muted font-normal tabular-nums">({device.ports.length})</span>
+            {t('conn.ports')} <span className="text-ink-muted font-normal tabular-nums">({device.ports.length})</span>
           </h4>
           <button
             type="button"
             onClick={addPort}
-            aria-label={`Add port to ${device.label}`}
+            aria-label={t('conn.addPortTo', { label: device.label })}
             className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-line text-[11px] font-semibold text-ink-soft hover:bg-surface-hover"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add port
+            {t('conn.addPort')}
           </button>
         </div>
 
         {device.ports.length === 0 && (
           <p className="text-[11px] text-ink-muted leading-relaxed">
-            This device has no ports yet. Add one to wire it to another device.
+            {t('conn.noPortsYet')}
           </p>
         )}
 
@@ -316,9 +314,9 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
           <div key={port.id} className="rounded-lg border border-line bg-surface-sunken/60 p-2 space-y-1.5">
             <div className="flex items-end gap-1.5">
               <DraftField
-                label="Port name"
+                label={t('conn.portName')}
                 value={port.name}
-                ariaLabel={`Port name ${port.name}`}
+                ariaLabel={t('conn.portNameNamed', { name: port.name })}
                 className="flex-1"
                 onCommit={(next) => {
                   const name = next.trim();
@@ -329,8 +327,8 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
               <button
                 type="button"
                 onClick={() => void deletePort(port)}
-                aria-label={`Delete port ${port.name} on ${device.label}`}
-                title="Delete port"
+                aria-label={t('conn.deletePortOn', { name: port.name, label: device.label })}
+                title={t('conn.deletePort')}
                 className="h-8 w-8 shrink-0 inline-flex items-center justify-center rounded-md border border-line text-ink-muted hover:text-red-600 hover:border-red-300"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -338,50 +336,50 @@ export const DeviceEditor: React.FC<DeviceEditorProps> = ({ diagram, device, onD
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <SelectField
-                label="Connector"
-                ariaLabel={`Connector for ${port.name}`}
+                label={t('conn.connector')}
+                ariaLabel={t('conn.connectorFor', { name: port.name })}
                 value={port.connectorType}
                 onChange={(next) => updatePort(port.id, { connectorType: next as ConnectorType })}
               >
                 {CONNECTOR_ORDER.map((connector) => (
                   <option key={connector} value={connector}>
-                    {CONNECTOR_LABELS[connector]}
+                    {connectorLabel(t, connector)}
                   </option>
                 ))}
               </SelectField>
               <SelectField
-                label="Signal"
-                ariaLabel={`Signal for ${port.name}`}
+                label={t('conn.signal')}
+                ariaLabel={t('conn.signalFor', { name: port.name })}
                 value={port.signalType}
                 onChange={(next) => updatePort(port.id, { signalType: next as SignalType })}
               >
                 {SIGNAL_TYPE_ORDER.map((signal) => (
                   <option key={signal} value={signal}>
-                    {SIGNAL_TYPE_META[signal].label}
+                    {signalLabel(t, signal)}
                   </option>
                 ))}
               </SelectField>
               <SelectField
-                label="Direction"
-                ariaLabel={`Direction for ${port.name}`}
+                label={t('conn.direction')}
+                ariaLabel={t('conn.directionFor', { name: port.name })}
                 value={port.direction}
                 onChange={(next) => updatePort(port.id, { direction: next as ConnectionPortDirection })}
               >
                 {CONNECTION_PORT_DIRECTIONS.map((direction) => (
                   <option key={direction} value={direction}>
-                    {PORT_DIRECTION_LABELS[direction]}
+                    {directionLabel(t, direction)}
                   </option>
                 ))}
               </SelectField>
               <SelectField
-                label="Side"
-                ariaLabel={`Side for ${port.name}`}
+                label={t('conn.side')}
+                ariaLabel={t('conn.sideFor', { name: port.name })}
                 value={port.side}
                 onChange={(next) => updatePort(port.id, { side: next as ConnectionPortSide })}
               >
                 {CONNECTION_PORT_SIDES.map((side) => (
                   <option key={side} value={side}>
-                    {PORT_SIDE_LABELS[side]}
+                    {sideLabel(t, side)}
                   </option>
                 ))}
               </SelectField>

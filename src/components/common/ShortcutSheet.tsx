@@ -1,85 +1,87 @@
 import React, { useEffect, useState } from 'react';
 import { Keyboard, X } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 /** Open or close the keyboard-shortcut sheet from anywhere (a button, a command, the ? key). */
 export const toggleShortcutSheet = (): void => {
   window.dispatchEvent(new CustomEvent('osd:toggle-shortcuts'));
 };
 
-const GROUPS: Array<{ group: string; items: Array<[string, string]> }> = [
+const GROUPS: Array<{ groupKey: I18nKey; items: Array<[string, I18nKey]> }> = [
   {
-    group: 'Anywhere',
+    groupKey: 'shortcut.anywhere',
     items: [
-      ['Shift + Space / Ctrl + K', 'Quick search: shots, scenes, people, days, commands'],
-      ['?', 'Show or hide this sheet'],
-      ['Ctrl/Cmd + Z', 'Undo (typing in one field undoes as one step)'],
-      ['Ctrl/Cmd + Shift + Z / Ctrl + Y', 'Redo'],
-      ['Esc', 'Close a menu or dialog'],
-      ['↑ ↓ Home End', 'Move through an open menu'],
+      ['Shift + Space / Ctrl + K', 'shortcut.d.quickSearch'],
+      ['?', 'shortcut.d.toggleSheet'],
+      ['Ctrl/Cmd + Z', 'shortcut.d.undo'],
+      ['Ctrl/Cmd + Shift + Z / Ctrl + Y', 'shortcut.d.redo'],
+      ['Esc', 'shortcut.d.closeMenu'],
+      ['↑ ↓ Home End', 'shortcut.d.moveMenu'],
     ],
   },
   {
-    group: 'Floor plan tools',
+    groupKey: 'shortcut.floorPlanTools',
     items: [
-      ['V', 'Select / move'],
-      ['H', 'Pan'],
-      ['A', 'Actor'],
-      ['C', 'Camera & shot'],
-      ['L', 'Light fixture (or lock the selection)'],
-      ['W', 'Wall / room'],
-      ['D · N', 'Door · window'],
-      ['P · E · U · F', 'Props · staging · studio & grip · architecture'],
-      ['S · T · R', 'Shape · dolly track · road'],
-      ['M · G · K', 'Measure · arrow · cable'],
-      ['X · B', 'Text · pen'],
+      ['V', 'shortcut.d.selectMove'],
+      ['H', 'shortcut.d.pan'],
+      ['A', 'shortcut.d.actor'],
+      ['C', 'shortcut.d.cameraShot'],
+      ['L', 'shortcut.d.lightLock'],
+      ['W', 'shortcut.d.wallRoom'],
+      ['D · N', 'shortcut.d.doorWindow'],
+      ['P · E · U · F', 'shortcut.d.propsEtc'],
+      ['S · T · R', 'shortcut.d.shapeEtc'],
+      ['M · G · K', 'shortcut.d.measureEtc'],
+      ['X · B', 'shortcut.d.textPen'],
     ],
   },
   {
-    group: 'Selection & editing',
+    groupKey: 'shortcut.selectionEditing',
     items: [
-      ['Del / Backspace', 'Delete the selection (or the reference image)'],
-      ['Shift + Click', 'Add to the selection'],
-      ['Ctrl/Cmd + D', 'Duplicate'],
-      ['Ctrl/Cmd + C · V', 'Copy · paste'],
-      ['Arrow keys', 'Nudge (Shift = 10 px)'],
-      ['Esc', 'Deselect / cancel the current tool'],
+      ['Del / Backspace', 'shortcut.d.deleteSelection'],
+      ['Shift + Click', 'shortcut.d.addSelection'],
+      ['Ctrl/Cmd + D', 'common.duplicate'],
+      ['Ctrl/Cmd + C · V', 'shortcut.d.copyPaste'],
+      ['shortcut.k.arrowKeys', 'shortcut.d.nudge'],
+      ['Esc', 'shortcut.d.deselect'],
     ],
   },
   {
-    group: 'Drawing',
+    groupKey: 'shortcut.drawing',
     items: [
-      ['Enter', 'Finish a wall or cable chain'],
-      ['Hold Shift', 'Snap angles to 45°'],
-      ['Hold Alt', 'Turn snapping off while placing'],
+      ['Enter', 'shortcut.d.finishChain'],
+      ['shortcut.k.holdShift', 'shortcut.d.snapAngles'],
+      ['shortcut.k.holdAlt', 'shortcut.d.snapOff'],
     ],
   },
   {
-    group: 'Canvas',
+    groupKey: 'shortcut.canvas',
     items: [
-      ['Hold Space / middle-click', 'Pan'],
-      ['Mouse wheel · touchpad pinch', 'Zoom at the cursor'],
-      ['Two-finger scroll on a touchpad', 'Pan'],
+      ['shortcut.k.holdSpace', 'shortcut.d.pan'],
+      ['shortcut.k.wheel', 'shortcut.d.zoomCursor'],
+      ['shortcut.k.twoFinger', 'shortcut.d.pan'],
     ],
   },
   {
-    group: 'Screenplay editor',
+    groupKey: 'shortcut.screenplayEditor',
     items: [
-      ['Enter at the end of a line', 'Next element, as in Final Draft (character → dialogue → action)'],
-      ['Enter mid-line · at the start', 'Split the line · empty line above'],
-      ['Enter on an empty line', 'Element list: ↑ ↓ or 1–7, then Enter (Esc closes)'],
-      ['Tab at the end of a line', 'New character after action, parenthetical after dialogue'],
-      ['Tab on an empty line · Shift + Tab', 'Change the line’s kind forwards · backwards'],
-      ['int. ext. est. i/e on an action line', 'Becomes a scene heading'],
-      ['Ctrl / ⌘ + Shift + S', 'Make a shot from the selected text or current line'],
-      ['Ctrl / ⌘ + G', 'Scene list: filter and jump to a scene'],
-      ['Ctrl / ⌘ + D on a character', 'Dual dialogue (beside the speech above)'],
-      ['↑ ↓', 'Previous · next line'],
-      ['Backspace on an empty line', 'Remove it'],
-      ['↑ ↓ then Enter / Tab', 'Pick from an open suggestion list (Esc closes it)'],
-      ['Alt + ↑ ↓', 'Scene heading: INT. / EXT. …'],
-      ['Alt + Shift + ↑ ↓', 'Scene heading: time of day'],
-      ['← at the start · → at the end', 'Scene heading: reach the INT/EXT · time picker'],
-      ['( after a character name', 'Cue extensions: V.O., O.S., CONT’D…'],
+      ['shortcut.k.enterEnd', 'shortcut.d.nextElement'],
+      ['shortcut.k.enterMid', 'shortcut.d.splitLine'],
+      ['shortcut.k.enterEmpty', 'shortcut.d.elementList'],
+      ['shortcut.k.tabEnd', 'shortcut.d.newCharacter'],
+      ['shortcut.k.tabEmpty', 'shortcut.d.changeKind'],
+      ['shortcut.k.intExt', 'shortcut.d.sceneHeading'],
+      ['shortcut.k.ctrlShiftS', 'shortcut.d.makeShot'],
+      ['shortcut.k.ctrlG', 'shortcut.d.sceneList'],
+      ['shortcut.k.ctrlDChar', 'shortcut.d.dualDialogue'],
+      ['↑ ↓', 'shortcut.d.prevNextLine'],
+      ['shortcut.k.backspaceEmpty', 'shortcut.d.removeLine'],
+      ['shortcut.k.pickKeys', 'shortcut.d.pickSuggestion'],
+      ['shortcut.k.altArrows', 'shortcut.d.headingIntExt'],
+      ['shortcut.k.altShiftArrows', 'shortcut.d.headingTime'],
+      ['shortcut.k.startEnd', 'shortcut.d.headingPicker'],
+      ['shortcut.k.paren', 'shortcut.d.cueExtensions'],
     ],
   },
 ];
@@ -89,6 +91,7 @@ const GROUPS: Array<{ group: string; items: Array<[string, string]> }> = [
  * field, from the navbar keyboard button, or from Quick Search.
  */
 export const ShortcutSheet: React.FC = () => {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -119,27 +122,27 @@ export const ShortcutSheet: React.FC = () => {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Keyboard shortcuts"
+        aria-label={t('left.shortcuts')}
         onPointerDown={(event) => event.stopPropagation()}
         className="w-full max-w-2xl max-h-[85vh] overflow-y-auto bg-surface border border-line text-ink rounded-2xl shadow-2xl p-5 custom-scrollbar"
       >
         <div className="flex items-center justify-between pb-3 mb-3 border-b border-line">
           <h2 className="text-xs font-bold uppercase tracking-wider flex items-center gap-2">
-            <Keyboard className="w-4 h-4 text-accent" /> Keyboard shortcuts
+            <Keyboard className="w-4 h-4 text-accent" /> {t('left.shortcuts')}
           </h2>
-          <button type="button" onClick={() => setOpen(false)} aria-label="Close the keyboard shortcuts" className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover">
+          <button type="button" onClick={() => setOpen(false)} aria-label={t('shortcut.close')} className="p-1 rounded text-ink-muted hover:text-ink hover:bg-surface-hover">
             <X className="w-4 h-4" />
           </button>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 text-[11px]">
-          {GROUPS.map(({ group, items }) => (
-            <section key={group}>
-              <h3 className="text-[10px] font-bold uppercase tracking-wider text-accent-ink mb-1">{group}</h3>
+          {GROUPS.map(({ groupKey, items }) => (
+            <section key={groupKey}>
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-accent-ink mb-1">{t(groupKey)}</h3>
               <div className="space-y-1">
-                {items.map(([key, description]) => (
-                  <div key={key + description} className="flex items-center justify-between gap-3">
-                    <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-line font-mono text-[10px] whitespace-nowrap">{key}</kbd>
-                    <span className="text-ink-muted text-right">{description}</span>
+                {items.map(([key, descriptionKey]) => (
+                  <div key={key + descriptionKey} className="flex items-center justify-between gap-3">
+                    <kbd className="px-1.5 py-0.5 rounded bg-surface-muted border border-line font-mono text-[10px] whitespace-nowrap">{key.startsWith('shortcut.k.') ? t(key as I18nKey) : key}</kbd>
+                    <span className="text-ink-muted text-right">{t(descriptionKey)}</span>
                   </div>
                 ))}
               </div>

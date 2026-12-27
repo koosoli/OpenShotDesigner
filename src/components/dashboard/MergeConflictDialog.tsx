@@ -3,6 +3,7 @@ import { GitMerge } from 'lucide-react';
 import type { MergeConflict } from '../../domain/sync/threeWayMerge';
 import { describeMergeValue } from '../../domain/sync/threeWayMerge';
 import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 /**
  * The few changes a cloud merge could not settle on its own: the same value
@@ -15,6 +16,7 @@ export const MergeConflictDialog: React.FC<{
   onApply: (useTheirs: Set<number>) => void;
   onCancel: () => void;
 }> = ({ fileName, theirChanges, conflicts, onApply, onCancel }) => {
+  const { t } = useLanguage();
   const [useTheirs, setUseTheirs] = useState<Set<number>>(new Set());
   const ref = useDialogFocusTrap(true);
   const choose = (index: number, theirs: boolean) =>
@@ -40,12 +42,9 @@ export const MergeConflictDialog: React.FC<{
       >
         <div className="px-5 pt-4 pb-3 border-b border-line">
           <h2 id="merge-title" className="text-sm font-bold flex items-center gap-2">
-            <GitMerge className="w-4 h-4 text-accent-ink" /> Merge with the newer copy
+            <GitMerge className="w-4 h-4 text-accent-ink" /> {t('merge.title')}
           </h2>
-          <p className="mt-1 text-xs text-ink-muted">
-            Someone saved <span className="font-semibold text-ink">{fileName}</span> since you opened it.
-            {' '}{theirChanges} of their change{theirChanges === 1 ? '' : 's'} merged in on their own; {conflicts.length} change{conflicts.length === 1 ? '' : 's'} touched the same thing as yours. Pick which version to keep for each.
-          </p>
+          <p className="mt-1 text-xs text-ink-muted">{t('merge.desc', { file: fileName, their: theirChanges, conflicts: conflicts.length })}</p>
         </div>
         <ul className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
           {conflicts.map((conflict, index) => {
@@ -69,7 +68,7 @@ export const MergeConflictDialog: React.FC<{
                         className="mt-0.5 accent-sky-700"
                       />
                       <span className="min-w-0">
-                        <span className="block text-[10px] font-bold uppercase tracking-wide text-ink-muted">{pickTheirs ? 'Theirs' : 'Mine'}</span>
+                        <span className="block text-[10px] font-bold uppercase tracking-wide text-ink-muted">{pickTheirs ? t('merge.theirs') : t('merge.mine')}</span>
                         <span className="block break-words">{describeMergeValue(pickTheirs ? conflict.theirs : conflict.mine)}</span>
                       </span>
                     </label>
@@ -81,12 +80,12 @@ export const MergeConflictDialog: React.FC<{
         </ul>
         <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-line">
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => setUseTheirs(new Set())} className="px-2 py-1 rounded-md text-[11px] font-semibold text-ink-muted hover:bg-surface-hover">All mine</button>
-            <button type="button" onClick={() => setUseTheirs(new Set(conflicts.map((_, index) => index)))} className="px-2 py-1 rounded-md text-[11px] font-semibold text-ink-muted hover:bg-surface-hover">All theirs</button>
+            <button type="button" onClick={() => setUseTheirs(new Set())} className="px-2 py-1 rounded-md text-[11px] font-semibold text-ink-muted hover:bg-surface-hover">{t('merge.allMine')}</button>
+            <button type="button" onClick={() => setUseTheirs(new Set(conflicts.map((_, index) => index)))} className="px-2 py-1 rounded-md text-[11px] font-semibold text-ink-muted hover:bg-surface-hover">{t('merge.allTheirs')}</button>
           </div>
           <div className="flex gap-2">
-            <button type="button" onClick={onCancel} className="min-h-[36px] px-3.5 rounded-lg border border-line-strong text-xs font-semibold hover:bg-surface-hover">Cancel</button>
-            <button type="button" onClick={() => onApply(useTheirs)} className="min-h-[36px] px-3.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold">Merge and save</button>
+            <button type="button" onClick={onCancel} className="min-h-[36px] px-3.5 rounded-lg border border-line-strong text-xs font-semibold hover:bg-surface-hover">{t('common.cancel')}</button>
+            <button type="button" onClick={() => onApply(useTheirs)} className="min-h-[36px] px-3.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold">{t('merge.mergeSave')}</button>
           </div>
         </div>
       </div>

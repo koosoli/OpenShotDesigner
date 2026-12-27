@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CameraElement, Shot, Vector2D } from '../../types';
 import { slotsOf } from '../../utils/storyboardFrames';
 import { useImageRefSrcs } from '../../utils/assetImages';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface StoryboardThumbProps {
   items: { camera: CameraElement; shot: Shot }[];
@@ -30,6 +31,16 @@ const StoryboardThumbLayerImpl: React.FC<StoryboardThumbProps> = ({
   onOpenFrame,
   onDropToCamera,
 }) => {
+  const { t } = useLanguage();
+  const slotLabel = (label: string): string => {
+    if (label === 'Start') return t('storyboard.slot.start');
+    if (label === 'End') return t('storyboard.slot.end');
+    if (label === 'Frame') return t('storyboard.slot.frame');
+    const beat = /^Beat (\d+)$/.exec(label);
+    return beat ? t('storyboard.slot.beat', { number: beat[1] }) : label;
+  };
+  const slotShort = (short: string): string =>
+    short === 'START' ? t('storyboard.slot.startShort') : short === 'END' ? t('storyboard.slot.endShort') : short;
   const ratio = aspectRatio > 0 ? aspectRatio : 16 / 9;
   const thumbW = 90;
   const thumbH = thumbW / ratio;
@@ -147,7 +158,7 @@ const StoryboardThumbLayerImpl: React.FC<StoryboardThumbProps> = ({
               } : undefined}
               role={canDrag && onOpenFrame ? 'button' : undefined}
               tabIndex={canDrag && onOpenFrame ? 0 : undefined}
-              aria-label={canDrag && onOpenFrame ? `Edit storyboard for shot ${shot.shotNumber}, ${slot.label}` : undefined}
+              aria-label={canDrag && onOpenFrame ? t('canvasShot.editStoryboardShot', { shot: shot.shotNumber, slot: slotLabel(slot.label) }) : undefined}
               onKeyDown={canDrag && onOpenFrame ? (event) => {
                 if (event.key !== 'Enter' && event.key !== ' ') return;
                 event.preventDefault();
@@ -211,7 +222,7 @@ const StoryboardThumbLayerImpl: React.FC<StoryboardThumbProps> = ({
                 className="pointer-events-none"
               >
                 {shot.shotNumber}
-                {slot.short ? ` ${slot.short}` : ''}
+                {slot.short ? ` ${slotShort(slot.short)}` : ''}
               </text>
             </g>
           </g>

@@ -2,6 +2,8 @@ import React from 'react';
 import { ShapeElement } from '../../types';
 import { getSymbolById } from '../../domain/assets';
 import { PlanSymbolGlyph } from './PlanSymbolGlyph';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { catalogName } from '../../i18n/catalogDisplay';
 
 interface ShapesLayerProps {
   shapes: ShapeElement[];
@@ -53,7 +55,9 @@ const polygonPoints = (shape: ShapeElement): string => {
  * Free-form shapes on the floor plan: blocking zones, set pieces, light pools,
  * callout boxes. Drawn under the elements so they read as background graphics.
  */
-const ShapesLayerImpl: React.FC<ShapesLayerProps> = ({ shapes, selectedIds, onSelect, onDoubleClick, canvasScale, categoryOpacity, showHiddenGhosts }) => (
+const ShapesLayerImpl: React.FC<ShapesLayerProps> = ({ shapes, selectedIds, onSelect, onDoubleClick, canvasScale, categoryOpacity, showHiddenGhosts }) => {
+  const { t, lang } = useLanguage();
+  return (
   <g className="shapes-layer" opacity={categoryOpacity?.shapes ?? 1.0}>
     {shapes.map((shape) => {
       const hidden = shape.visible === false;
@@ -65,7 +69,8 @@ const ShapesLayerImpl: React.FC<ShapesLayerProps> = ({ shapes, selectedIds, onSe
       const rotation = shape.rotation || 0;
       const radians = rotation * Math.PI / 180;
       const labelOffset = (Math.abs(shape.width * Math.sin(radians)) + Math.abs(shape.height * Math.cos(radians))) / 2 + 14 / canvasScale;
-      const label = symbol && (shape.label === symbol.name || shape.label === undefined) ? shape.name : shape.label;
+      const rawLabel = symbol && (shape.label === symbol.name || shape.label === undefined) ? shape.name : shape.label;
+      const label = symbol && rawLabel === symbol.name ? catalogName(t, lang, 'symbol', symbol.id, symbol.name) : rawLabel;
       const fill = shape.filled === false ? 'none' : shape.color || '#38bdf8';
       const stroke = shape.strokeColor || shape.color || '#38bdf8';
       const strokeWidth = shape.strokeWidth ?? 2;
@@ -115,7 +120,7 @@ const ShapesLayerImpl: React.FC<ShapesLayerProps> = ({ shapes, selectedIds, onSe
               color={stroke}
               opacity={shape.opacity ?? 1}
             >
-              <title>{symbol.name}</title>
+              <title>{catalogName(t, lang, 'symbol', symbol.id, symbol.name)}</title>
               <rect x="0" y="0" width="100" height="100" fill="transparent" />
               {/* Registry markup is curated application data, never project/user HTML. */}
               <PlanSymbolGlyph symbol={symbol} selected={isSelected} />
@@ -198,7 +203,8 @@ const ShapesLayerImpl: React.FC<ShapesLayerProps> = ({ shapes, selectedIds, onSe
       );
     })}
   </g>
-);
+  );
+};
 
 /**
  * Memoised because the canvas re-renders on every pointer move — hovering the

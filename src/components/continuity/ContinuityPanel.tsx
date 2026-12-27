@@ -65,6 +65,7 @@ import {
 import type { Shot } from '../../types';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
 import {
   addUnplannedShotCommand,
   deleteTakeCommand,
@@ -99,6 +100,7 @@ const numberLabel = (sceneNumber: string | undefined, shotNumber: string | undef
 export const ContinuityPanel: React.FC = () => {
   const { project, runCommand } = useFloorPlan();
   const { theme, openExportModal } = useWorkspaceUI();
+  const { t } = useLanguage();
   const isLight = theme === 'light';
 
   const takes = useMemo(() => project.takes ?? [], [project.takes]);
@@ -358,7 +360,7 @@ export const ContinuityPanel: React.FC = () => {
 
   const shotLabel = (shotId: string, slateTag?: Take['slateTag']): string => {
     const found = shotIndex.get(shotId);
-    if (!found) return 'Deleted shot';
+    if (!found) return t('continuity.deletedShot');
     return taggedShotNumber(numberLabel(found.sceneNumber, found.shot.shotNumber), slateTag);
   };
 
@@ -375,21 +377,21 @@ export const ContinuityPanel: React.FC = () => {
       <span className={`font-mono text-xs ${headingText}`}>
         {numberLabel(entry.sceneNumber, entry.shotNumber)}
       </span>
-      {entry.unplanned && <span className={unplannedChipClass}>unplanned</span>}
+      {entry.unplanned && <span className={unplannedChipClass}>{t('continuity.unplanned')}</span>}
       <span className={`text-xs truncate flex-1 ${mutedText}`}>{entry.name || ''}</span>
       <span className={chipClass}>
-        {entry.takeCount} take{entry.takeCount === 1 ? '' : 's'}
+        {t(entry.takeCount === 1 ? 'continuity.takeCountOne' : 'continuity.takeCountMany', { count: entry.takeCount })}
       </span>
       <button
         onClick={() => logTake(entry.shotId)}
-        title="Log a take on this shot"
+        title={t('continuity.logTakeTitle')}
         className={secondaryBtnClass}
       >
-        <Plus className="w-3.5 h-3.5" /> Take
+        <Plus className="w-3.5 h-3.5" /> {t('continuity.takeButton')}
       </button>
       <button
         onClick={() => logTake(entry.shotId, 'PU')}
-        title={`Log pickup take on ${numberLabel(entry.sceneNumber, entry.shotNumber)} (same shot)`}
+        title={t('continuity.logPickupTitle', { shot: numberLabel(entry.sceneNumber, entry.shotNumber) })}
         className={secondaryBtnClass}
       >
         <Plus className="w-3.5 h-3.5" /> PU
@@ -397,10 +399,10 @@ export const ContinuityPanel: React.FC = () => {
       {!entry.unplanned && (
         <button
           onClick={() => addUnplannedShot(entry.setupId, entry.shotId)}
-          title={`Add a separate unplanned shot after ${numberLabel(entry.sceneNumber, entry.shotNumber)}`}
+          title={t('continuity.addUnplannedAfterTitle', { shot: numberLabel(entry.sceneNumber, entry.shotNumber) })}
           className={secondaryBtnClass}
         >
-          <Plus className="w-3.5 h-3.5" /> Shot
+          <Plus className="w-3.5 h-3.5" /> {t('continuity.shotButton')}
         </button>
       )}
     </div>
@@ -419,7 +421,7 @@ export const ContinuityPanel: React.FC = () => {
       {/* Scope + exports */}
       <div className={`flex flex-wrap items-center gap-2 p-2 rounded-xl border ${surfaceClass}`}>
         <label className={`text-[11px] font-semibold ${headingText}`}>
-          Shooting day
+          {t('continuity.shootingDay')}
           <select
             value={dayId ?? ''}
             onChange={(event) =>
@@ -431,7 +433,7 @@ export const ContinuityPanel: React.FC = () => {
             }
             className={`${inputClass} !w-auto ml-2`}
           >
-            <option value="">Whole production</option>
+            <option value="">{t('continuity.wholeProduction')}</option>
             {productionDays.map((candidate) => (
               <option key={candidate.id} value={candidate.id}>
                 {candidate.date ? `${candidate.name} · ${candidate.date}` : candidate.name}
@@ -441,7 +443,7 @@ export const ContinuityPanel: React.FC = () => {
         </label>
         <button
           onClick={() => exportContinuityCsv(project, visibleTakes, dayLabel)}
-          title="CSV for DaVinci Resolve: Media Pool → right-click → Import Metadata…"
+          title={t('continuity.resolveCsvTitle')}
           className={`${primaryBtnClass} ml-auto`}
           disabled={visibleTakes.length === 0}
         >
@@ -452,14 +454,14 @@ export const ContinuityPanel: React.FC = () => {
             decided by which suite the edit is in, not by a preference. */}
         <button
           onClick={() => exportContinuityAle(project, visibleTakes, dayLabel)}
-          title="ALE for Avid Media Composer: bin → File → Import…"
+          title={t('continuity.avidAleTitle')}
           className={secondaryBtnClass}
           disabled={visibleTakes.length === 0}
         >
           <FileDown className="w-3.5 h-3.5" /> Avid ALE
         </button>
         {/* The checklist is worked from paper at wrap. */}
-        <PdfExportButton onClick={() => openExportModal('continuity')} title="Download the continuity report as a PDF" />
+        <PdfExportButton onClick={() => openExportModal('continuity')} title={t('continuity.pdfTitle')} />
       </div>
 
       {/*
@@ -469,7 +471,7 @@ export const ContinuityPanel: React.FC = () => {
         binder between setups — and stacking them means whichever is second is
         never reached.
       */}
-      <div role="tablist" aria-label="Continuity view" className="flex items-center gap-1">
+      <div role="tablist" aria-label={t('continuity.viewLabel')} className="flex items-center gap-1">
         {(['log', 'binder'] as const).map((value) => (
           <button
             key={value}
@@ -484,7 +486,7 @@ export const ContinuityPanel: React.FC = () => {
                   : 'bg-slate-800 text-slate-300 hover:text-white'
             }`}
           >
-            {value === 'log' ? 'Take log' : 'Binder'}
+            {value === 'log' ? t('continuity.takeLog') : t('continuity.binder')}
           </button>
         ))}
       </div>
@@ -503,52 +505,52 @@ export const ContinuityPanel: React.FC = () => {
       */}
       <details className={`group p-3 rounded-xl border ${surfaceClass}`}>
         <summary className="flex cursor-pointer items-center justify-between">
-          {sectionHeading(<ClipboardList className="w-3.5 h-3.5" />, 'Production')}
+          {sectionHeading(<ClipboardList className="w-3.5 h-3.5" />, t('continuity.production'))}
           <ChevronRight className="size-4 group-open:rotate-90" />
         </summary>
         <div className="mt-3 grid grid-cols-1 @sm/workspace:grid-cols-2 @4xl/workspace:grid-cols-3 gap-3">
           <label className={`text-[10px] font-semibold ${mutedText}`}>
-            Production company
+            {t('continuity.productionCompany')}
             <input
               value={project.productionCompany ?? ''}
               onChange={(event) =>
                 runCommand(updateProductionDetailsCommand, { updates: { productionCompany: event.target.value || undefined } })
               }
-              placeholder="Not set"
+              placeholder={t('continuity.notSet')}
               className={`${inputClass} mt-0.5`}
             />
           </label>
           <label className={`text-[10px] font-semibold ${mutedText}`}>
-            Production name
+            {t('continuity.productionName')}
             <input
               value={project.title}
               onChange={(event) => runCommand(updateProductionDetailsCommand, { updates: { title: event.target.value } })}
-              placeholder="Not set"
+              placeholder={t('continuity.notSet')}
               className={`${inputClass} mt-0.5`}
             />
           </label>
           {(
             [
-              ['director', 'Director', 'director'],
-              ['cinematographer', 'DOP', 'cinematographer'],
+              ['director', 'continuity.director', 'director'],
+              ['cinematographer', 'continuity.dop', 'cinematographer'],
             ] as const
           ).map(([roleKey, label, field]) => {
             const holder = crewHolder(roleKey);
             return (
               <label key={roleKey} className={`text-[10px] font-semibold ${mutedText}`}>
-                {label}
+                {t(label)}
                 {holder ? (
                   <input
                     value={holder.displayName}
                     readOnly
-                    aria-label="Assigned on the crew list; change it there" title="Assigned on the crew list; change it there"
+                    aria-label={t('continuity.assignedOnCrewList')} title={t('continuity.assignedOnCrewList')}
                     className={`${inputClass} mt-0.5 opacity-70`}
                   />
                 ) : (
                   <input
                     value={project[field] ?? ''}
                     onChange={(event) => runCommand(updateProductionDetailsCommand, { updates: { [field]: event.target.value } })}
-                    placeholder="Nobody on the crew list; type a name"
+                    placeholder={t('continuity.nobodyOnCrewList')}
                     className={`${inputClass} mt-0.5`}
                   />
                 )}
@@ -557,19 +559,19 @@ export const ContinuityPanel: React.FC = () => {
           })}
           {(
             [
-              ['sound_mixer', 'Sound mixer', 'soundMixer'],
-              ['script_supervisor', 'Script supervisor', 'scriptSupervisor'],
+              ['sound_mixer', 'continuity.soundMixer', 'soundMixer'],
+              ['script_supervisor', 'continuity.scriptSupervisor', 'scriptSupervisor'],
             ] as const
           ).map(([roleKey, label, field]) => {
             const holder = crewHolder(roleKey);
             return (
               <label key={roleKey} className={`text-[10px] font-semibold ${mutedText}`}>
-                {label}
+                {t(label)}
                 {holder ? (
                   <input
                     value={holder.displayName}
                     readOnly
-                    aria-label="Assigned on the crew list; change it there" title="Assigned on the crew list; change it there"
+                    aria-label={t('continuity.assignedOnCrewList')} title={t('continuity.assignedOnCrewList')}
                     className={`${inputClass} mt-0.5 opacity-70`}
                   />
                 ) : (
@@ -578,7 +580,7 @@ export const ContinuityPanel: React.FC = () => {
                     onChange={(event) =>
                       runCommand(updateProductionDetailsCommand, { updates: { continuityCrew: { [field]: event.target.value || undefined } } })
                     }
-                    placeholder="Nobody on the crew list; type a name"
+                    placeholder={t('continuity.nobodyOnCrewList')}
                     className={`${inputClass} mt-0.5`}
                   />
                 )}
@@ -593,14 +595,12 @@ export const ContinuityPanel: React.FC = () => {
         <div className={`flex flex-col gap-2 p-2 rounded-xl border ${surfaceClass}`}>
           {sectionHeading(
             <ClipboardList className="w-3.5 h-3.5" />,
-            day ? 'Shooting-day checklist' : 'Whole-production checklist',
+            day ? t('continuity.checklistDay') : t('continuity.checklistWhole'),
             checklist?.planned.length ?? 0,
           )}
           {checklist && checklist.planned.length === 0 ? (
             <p className={`text-[11px] ${mutedText}`}>
-              {day
-                ? 'Nothing scheduled for this day yet — schedule scenes, setups or shots and they appear here.'
-                : 'No shots in this production yet — add shots to a scene and they appear here.'}
+              {day ? t('continuity.nothingScheduled') : t('continuity.noShotsYet')}
             </p>
           ) : (
             <div className="flex flex-col gap-1">{checklist?.planned.map(checklistRow)}</div>
@@ -612,13 +612,12 @@ export const ContinuityPanel: React.FC = () => {
               <span>
                 {checklist.notShot.length > 0 && (
                   <>
-                    Not shot: {checklist.notShot.map((entry) => entry.shotNumber || '—').join(', ')}.{' '}
+                    {t('continuity.notShot', { shots: checklist.notShot.map((entry) => entry.shotNumber || '—').join(', ') })}{' '}
                   </>
                 )}
                 {checklist.noGoodTake.length > 0 && (
                   <>
-                    No good base take:{' '}
-                    {checklist.noGoodTake.map((entry) => entry.shotNumber || '—').join(', ')}.
+                    {t('continuity.noGoodBaseTake', { shots: checklist.noGoodTake.map((entry) => entry.shotNumber || '—').join(', ') })}
                   </>
                 )}
               </span>
@@ -633,7 +632,7 @@ export const ContinuityPanel: React.FC = () => {
             <>
               {sectionHeading(
                 <Film className="w-3.5 h-3.5" />,
-                'Shot but not planned',
+                t('continuity.shotButNotPlanned'),
                 checklist.unscheduled.length,
               )}
               <div className="flex flex-col gap-1">{checklist.unscheduled.map(checklistRow)}</div>
@@ -641,12 +640,12 @@ export const ContinuityPanel: React.FC = () => {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <span className={`text-[11px] ${mutedText}`}>Add unplanned shot at end of scene</span>
+            <span className={`text-[11px] ${mutedText}`}>{t('continuity.addUnplannedAtEnd')}</span>
             {setups.map((setup) => (
               <button
                 key={setup.id}
                 onClick={() => addUnplannedShot(setup.id)}
-                title={`Add an unplanned shot to scene ${setup.sceneNumber || setup.name}`}
+                title={t('continuity.addUnplannedToSceneTitle', { scene: setup.sceneNumber || setup.name })}
                 className={secondaryBtnClass}
               >
                 <Plus className="w-3.5 h-3.5" /> {setup.sceneNumber || setup.name}
@@ -658,10 +657,10 @@ export const ContinuityPanel: React.FC = () => {
 
       {/* The log */}
       <div className={`flex flex-col gap-2 p-2 rounded-xl border ${surfaceClass}`}>
-        {sectionHeading(<Film className="w-3.5 h-3.5" />, 'Continuity log', visibleTakes.length)}
+        {sectionHeading(<Film className="w-3.5 h-3.5" />, t('continuity.logTitle'), visibleTakes.length)}
         {visibleTakes.length === 0 ? (
           <p className={`text-[11px] ${mutedText}`}>
-            No takes logged yet. Use “Take” on a shot in the checklist above.
+            {t('continuity.noTakesYet')}
           </p>
         ) : (
           <div ref={takeList} className="flex flex-col gap-3">
@@ -703,7 +702,7 @@ export const ContinuityPanel: React.FC = () => {
                     <button
                       onClick={() => toggleExpanded(take.id)}
                       aria-expanded={open}
-                      title={open ? 'Hide camera and slate details' : 'Edit every column for this take'}
+                      title={open ? t('continuity.hideDetails') : t('continuity.editEveryColumn')}
                       className={iconBtnClass}
                     >
                       {open ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
@@ -719,7 +718,7 @@ export const ContinuityPanel: React.FC = () => {
                       onClick={() =>
                         updateTake(take.id, { isGoodTake: take.isGoodTake === true ? undefined : true })
                       }
-                      title="Mark as a good take"
+                      title={t('continuity.markGood')}
                       aria-pressed={take.isGoodTake === true}
                       className={iconBtnClass}
                     >
@@ -729,7 +728,7 @@ export const ContinuityPanel: React.FC = () => {
                       onClick={() =>
                         updateTake(take.id, { isGoodTake: take.isGoodTake === false ? undefined : false })
                       }
-                      title="Mark as NG"
+                      title={t('continuity.markNg')}
                       aria-pressed={take.isGoodTake === false}
                       className={iconBtnClass}
                     >
@@ -738,13 +737,13 @@ export const ContinuityPanel: React.FC = () => {
                     <input
                       value={take.rollCard ?? ''}
                       onChange={(event) => updateTake(take.id, { rollCard: event.target.value || undefined })}
-                      placeholder="Card"
+                      placeholder={t('continuity.cardPlaceholder')}
                       className={`${inputClass} !w-20`}
                     />
                     <span className={`text-[11px] font-mono flex-1 truncate ${mutedText}`}>
                       {take.fileName ?? ''}
                     </span>
-                    <button onClick={() => deleteTake(take.id)} title="Delete take" className={iconBtnClass}>
+                    <button onClick={() => deleteTake(take.id)} title={t('continuity.deleteTake')} className={iconBtnClass}>
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
@@ -752,7 +751,7 @@ export const ContinuityPanel: React.FC = () => {
                     <input
                       value={take.comments ?? ''}
                       onChange={(event) => updateTake(take.id, { comments: event.target.value || undefined })}
-                      placeholder="What happened in this take"
+                      placeholder={t('continuity.commentsPlaceholder')}
                       className={`${inputClass} flex-1 min-w-[160px]`}
                     />
                     <input
@@ -774,30 +773,28 @@ export const ContinuityPanel: React.FC = () => {
                           return next;
                         })
                       }
-                      placeholder="Keywords, comma separated"
-                      aria-label="Comma separated, e.g. Laptop, John, Gimbal" title="Comma separated, e.g. Laptop, John, Gimbal"
+                      placeholder={t('continuity.keywordsPlaceholder')}
+                      aria-label={t('continuity.keywordsTitle')} title={t('continuity.keywordsTitle')}
                       className={`${inputClass} !w-40`}
                     />
                   </div>
                   {open && (
                     <>
                       <p className={`text-[10px] ${mutedText}`}>
-                        Every column of the Resolve CSV. Grey is what the app already knows; type over
-                        it with what was actually shot, and that is what exports. Clear a field to
-                        go back to the app's value.
+                        {t('continuity.columnsIntro')}
                       </p>
                       <div className="grid grid-cols-2 gap-1.5">
                         <label
                           className={`text-[10px] font-semibold ${mutedText} col-span-2`}
-                          title="The camera's file name on the card, extension included. Resolve matches on this exactly."
+                          title={t('continuity.fileNameTitle')}
                         >
-                          File Name
+                          {t('continuity.fileName')}
                           <input
                             value={take.fileName ?? ''}
                             onChange={(event) =>
                               updateTake(take.id, { fileName: event.target.value || undefined })
                             }
-                            placeholder="Type it, or paste the card listing in Reconcile below"
+                            placeholder={t('continuity.fileNamePlaceholder')}
                             className={`${inputClass} mt-0.5 font-mono`}
                           />
                         </label>
@@ -810,9 +807,9 @@ export const ContinuityPanel: React.FC = () => {
                         */}
                         <label
                           className={`text-[10px] font-semibold ${mutedText}`}
-                          title="The sound roll this take landed on. Separate from the camera card."
+                          title={t('continuity.soundRollTitle')}
                         >
-                          Sound Roll
+                          {t('continuity.soundRoll')}
                           <input
                             value={take.soundRoll ?? ''}
                             onChange={(event) =>
@@ -824,9 +821,9 @@ export const ContinuityPanel: React.FC = () => {
                         </label>
                         <label
                           className={`text-[10px] font-semibold ${mutedText}`}
-                          title="The audio file on the recorder's card, where it is known."
+                          title={t('continuity.audioFileTitle')}
                         >
-                          Audio File
+                          {t('continuity.audioFile')}
                           <input
                             value={take.soundFileName ?? ''}
                             onChange={(event) =>
@@ -838,15 +835,15 @@ export const ContinuityPanel: React.FC = () => {
                         </label>
                         <label
                           className={`text-[10px] font-semibold ${mutedText} col-span-2`}
-                          title="The mixer's note on this take, kept apart from the script supervisor's."
+                          title={t('continuity.soundNotesTitle')}
                         >
-                          Sound Notes
+                          {t('continuity.soundNotes')}
                           <input
                             value={take.soundNotes ?? ''}
                             onChange={(event) =>
                               updateTake(take.id, { soundNotes: event.target.value || undefined })
                             }
-                            placeholder="Aircraft over the last third"
+                            placeholder={t('continuity.soundNotesPlaceholder')}
                             className={`${inputClass} mt-0.5`}
                           />
                         </label>
@@ -868,7 +865,7 @@ export const ContinuityPanel: React.FC = () => {
                                 })
                               }
                             />
-                            <span className={mutedText}>MOS — no sound recorded</span>
+                            <span className={mutedText}>{t('continuity.mos')}</span>
                           </label>
                           <label className="flex items-center gap-1.5">
                             <input
@@ -881,22 +878,22 @@ export const ContinuityPanel: React.FC = () => {
                                 })
                               }
                             />
-                            <span className={mutedText}>Wild track — sound, no picture</span>
+                            <span className={mutedText}>{t('continuity.wildTrack')}</span>
                           </label>
                         </div>
-                        {field('Date Recorded', slate.dateRecorded, plan['Date Recorded'], (raw) =>
+                        {field(t('continuity.field.dateRecorded'), slate.dateRecorded, plan['Date Recorded'], (raw) =>
                           setSlateOverride(take.id, 'dateRecorded', raw || undefined),
-                          { title: 'YYYY_MM_DD, as Resolve wants it' },
+                          { title: t('continuity.field.dateRecordedTitle') },
                         )}
-                        {field('Scene', slate.sceneNumber, plan.Scene, (raw) =>
+                        {field(t('continuity.scene'), slate.sceneNumber, plan.Scene, (raw) =>
                           setSlateOverride(take.id, 'sceneNumber', raw || undefined),
                         )}
-                        {field('Shot', slate.shotNumber, plan.Shot, (raw) =>
+                        {field(t('search.detail.shot'), slate.shotNumber, plan.Shot, (raw) =>
                           setSlateOverride(take.id, 'shotNumber', raw || undefined),
-                          { title: 'What the slate said, when it differs from the shot list' },
+                          { title: t('continuity.field.shotTitle') },
                         )}
                         <label className={`text-[10px] font-semibold ${mutedText}`}>
-                          Take
+                          {t('continuity.field.take')}
                           <input
                             value={take.takeNumber}
                             onChange={(event) => {
@@ -908,9 +905,9 @@ export const ContinuityPanel: React.FC = () => {
                           />
                         </label>
                         <label className={`text-[10px] font-semibold ${mutedText}`}>
-                          Slate tag
+                          {t('continuity.slateTag')}
                           <select
-                            aria-label="Slate tag"
+                            aria-label={t('continuity.slateTag')}
                             value={take.slateTag ?? ''}
                             onChange={(event) => {
                               const slateTag = (event.target.value || undefined) as Take['slateTag'];
@@ -924,16 +921,16 @@ export const ContinuityPanel: React.FC = () => {
                             }}
                             className={`${inputClass} mt-0.5`}
                           >
-                            <option value="">Regular</option>
-                            <option value="PU">PU · Pickup</option>
-                            <option value="RTK">RTK · Retake</option>
+                            <option value="">{t('continuity.slateRegular')}</option>
+                            <option value="PU">{t('continuity.slatePickup')}</option>
+                            <option value="RTK">{t('continuity.slateRetake')}</option>
                           </select>
                         </label>
-                        {field('Location', slate.location, plan.Location, (raw) =>
+                        {field(t('search.detail.location'), slate.location, plan.Location, (raw) =>
                           setSlateOverride(take.id, 'location', raw || undefined),
                         )}
                         <label className={`text-[10px] font-semibold ${mutedText}`}>
-                          Environment
+                          {t('continuity.field.environment')}
                           <select
                             value={slate.environment ?? ''}
                             onChange={(event) =>
@@ -945,13 +942,13 @@ export const ContinuityPanel: React.FC = () => {
                             }
                             className={`${inputClass} mt-0.5`}
                           >
-                            <option value="">{plan.Environment ? `As planned (${plan.Environment})` : '\u2014'}</option>
-                            <option value="INT">INT</option>
-                            <option value="EXT">EXT</option>
+                            <option value="">{plan.Environment ? t('continuity.asPlanned', { value: plan.Environment === 'INT' ? t('scheduleScript.slate.int') : plan.Environment === 'EXT' ? t('scheduleScript.slate.ext') : plan.Environment }) : '\u2014'}</option>
+                            <option value="INT">{t('scheduleScript.slate.int')}</option>
+                            <option value="EXT">{t('scheduleScript.slate.ext')}</option>
                           </select>
                         </label>
                         <label className={`text-[10px] font-semibold ${mutedText}`}>
-                          Day / Night
+                          {t('continuity.field.dayNight')}
                           <select
                             value={slate.dayNight ?? ''}
                             onChange={(event) =>
@@ -963,43 +960,43 @@ export const ContinuityPanel: React.FC = () => {
                             }
                             className={`${inputClass} mt-0.5`}
                           >
-                            <option value="">{plan['Day / Night'] ? `As planned (${plan['Day / Night']})` : '\u2014'}</option>
-                            <option value="DAY">DAY</option>
-                            <option value="NIGHT">NIGHT</option>
+                            <option value="">{plan['Day / Night'] ? t('continuity.asPlanned', { value: plan['Day / Night'] === 'DAY' ? t('scheduleScript.slate.day') : plan['Day / Night'] === 'NIGHT' ? t('scheduleScript.slate.night') : plan['Day / Night'] }) : '\u2014'}</option>
+                            <option value="DAY">{t('scheduleScript.slate.day')}</option>
+                            <option value="NIGHT">{t('scheduleScript.slate.night')}</option>
                           </select>
                         </label>
-                        {field('Description', slate.description, plan.Description, (raw) =>
+                        {field(t('continuity.field.description'), slate.description, plan.Description, (raw) =>
                           setSlateOverride(take.id, 'description', raw || undefined), { wide: true },
                         )}
-                        {field('Camera #', cam.cameraLabel, plan['Camera #'], (raw) =>
+                        {field(t('continuity.field.cameraNumber'), cam.cameraLabel, plan['Camera #'], (raw) =>
                           setCameraOverride(take.id, 'cameraLabel', raw || undefined),
                         )}
-                        {field('Camera Type', cam.cameraType, plan['Camera Type'], (raw) =>
+                        {field(t('continuity.field.cameraType'), cam.cameraType, plan['Camera Type'], (raw) =>
                           setCameraOverride(take.id, 'cameraType', raw || undefined),
                         )}
-                        {field('Camera FPS', cam.cameraFps, plan['Camera FPS'], (raw) =>
+                        {field(t('continuity.field.cameraFps'), cam.cameraFps, plan['Camera FPS'], (raw) =>
                           setCameraOverride(take.id, 'cameraFps', parseOptionalNumber(raw)), { numeric: true },
                         )}
-                        {field('Shutter Speed', cam.shutterSpeed, plan['Shutter Speed'], (raw) =>
-                          setCameraOverride(take.id, 'shutterSpeed', raw || undefined), { title: 'As written on the report, e.g. 1/50' },
+                        {field(t('continuity.field.shutterSpeed'), cam.shutterSpeed, plan['Shutter Speed'], (raw) =>
+                          setCameraOverride(take.id, 'shutterSpeed', raw || undefined), { title: t('continuity.field.shutterSpeedTitle') },
                         )}
-                        {field('ISO', cam.iso, plan.ISO, (raw) =>
+                        {field(t('continuity.field.iso'), cam.iso, plan.ISO, (raw) =>
                           setCameraOverride(take.id, 'iso', parseOptionalNumber(raw)), { numeric: true },
                         )}
-                        {field('White Point (Kelvin)', cam.whitePointKelvin, plan['White Point (Kelvin)'], (raw) =>
+                        {field(t('continuity.field.whitePoint'), cam.whitePointKelvin, plan['White Point (Kelvin)'], (raw) =>
                           setCameraOverride(take.id, 'whitePointKelvin', parseOptionalNumber(raw)),
-                          { numeric: true, title: 'The one camera value the floor plan does not model' },
+                          { numeric: true, title: t('continuity.field.whitePointTitle') },
                         )}
-                        {field('Focal Point (mm)', cam.focalMm, plan['Focal Point (mm)'], (raw) =>
+                        {field(t('continuity.field.focalPoint'), cam.focalMm, plan['Focal Point (mm)'], (raw) =>
                           setCameraOverride(take.id, 'focalMm', parseOptionalNumber(raw)), { numeric: true },
                         )}
-                        {field('Filter', cam.filter, plan.Filter, (raw) =>
+                        {field(t('continuity.field.filter'), cam.filter, plan.Filter, (raw) =>
                           setCameraOverride(take.id, 'filter', raw || undefined),
                         )}
-                        {field('Camera Aperture', cam.aperture, plan['Camera Aperture'], (raw) =>
+                        {field(t('continuity.field.cameraAperture'), cam.aperture, plan['Camera Aperture'], (raw) =>
                           setCameraOverride(take.id, 'aperture', raw || undefined),
                         )}
-                        {field('Camera Notes', cam.cameraNotes, plan['Camera Notes'], (raw) =>
+                        {field(t('continuity.field.cameraNotes'), cam.cameraNotes, plan['Camera Notes'], (raw) =>
                           setCameraOverride(take.id, 'cameraNotes', raw || undefined), { wide: true },
                         )}
                       </div>
@@ -1014,11 +1011,9 @@ export const ContinuityPanel: React.FC = () => {
 
       {/* Reconciliation pass */}
       <div className={`flex flex-col gap-2 p-2 rounded-xl border ${surfaceClass}`}>
-        {sectionHeading(<Link2 className="w-3.5 h-3.5" />, 'Reconcile file names')}
+        {sectionHeading(<Link2 className="w-3.5 h-3.5" />, t('continuity.reconcileTitle'))}
         <p className={`text-[11px] ${mutedText}`}>
-          Paste the card’s file listing, one name per line, in the order it was shot. Resolve matches
-          clips by file name, so a log that drifts by one clip attaches every later row to the wrong
-          shot — this pass makes that visible before it leaves the app.
+          {t('continuity.reconcileIntro')}
         </p>
         <textarea
           value={reconcileText}
@@ -1033,36 +1028,29 @@ export const ContinuityPanel: React.FC = () => {
             className={secondaryBtnClass}
             disabled={reconcileText.trim() === '' || visibleTakes.length === 0}
           >
-            <Link2 className="w-3.5 h-3.5" /> Match
+            <Link2 className="w-3.5 h-3.5" /> {t('continuity.match')}
           </button>
           {reconcilePreview && (
             <>
               <span className={`text-[11px] ${mutedText}`}>
-                {reconcilePreview.matchedCount} matched
+                {t('continuity.matchedCount', { count: reconcilePreview.matchedCount })}
               </span>
               {reconcilePreview.hasDrift && (
                 <span className="text-[11px] text-warn flex items-center gap-1">
                   <TriangleAlert className="w-3.5 h-3.5" />
-                  {
-                    reconcilePreview.entries.filter((entry) => entry.status === 'take-without-file')
-                      .length
-                  }{' '}
-                  take(s) without a file,{' '}
-                  {
-                    reconcilePreview.entries.filter((entry) => entry.status === 'file-without-take')
-                      .length
-                  }{' '}
-                  file(s) without a take
+                  {t('continuity.driftSummary', {
+                    takes: reconcilePreview.entries.filter((entry) => entry.status === 'take-without-file').length,
+                    files: reconcilePreview.entries.filter((entry) => entry.status === 'file-without-take').length,
+                  })}
                 </span>
               )}
               {reconcilePreview.entries.some((entry) => entry.replaces) && (
                 <span className="text-[11px] text-warn">
-                  {reconcilePreview.entries.filter((entry) => entry.replaces).length} existing name(s)
-                  would be replaced
+                  {t('continuity.existingNamesReplaced', { count: reconcilePreview.entries.filter((entry) => entry.replaces).length })}
                 </span>
               )}
               <button onClick={applyReconcile} className={primaryBtnClass}>
-                Apply to {reconcilePreview.matchedCount} take(s)
+                {t('continuity.applyToTakes', { count: reconcilePreview.matchedCount })}
               </button>
             </>
           )}
@@ -1077,8 +1065,7 @@ export const ContinuityPanel: React.FC = () => {
         <div className={`flex items-start gap-1.5 p-2 rounded-xl border text-[11px] text-warn ${surfaceClass}`}>
           <TriangleAlert className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
           <span>
-            {orphans.length} take{orphans.length === 1 ? '' : 's'} point at a shot that no longer
-            exists. They still export, with their slate columns blank.
+            {t(orphans.length === 1 ? 'continuity.orphansOne' : 'continuity.orphansMany', { count: orphans.length })}
           </span>
         </div>
       )}

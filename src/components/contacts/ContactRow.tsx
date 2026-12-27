@@ -1,6 +1,19 @@
 import { BookOpen, Mail, Phone } from 'lucide-react';
-import { callSheetPhone, usesProductionPhone, PERSON_KIND_LABELS, type Person, type PersonKind, type PlayedCharacter, type Portrait } from '../../domain/people';
+import { callSheetPhone, usesProductionPhone, type Person, type PersonKind, type PlayedCharacter, type Portrait } from '../../domain/people';
 import { PersonAvatar } from './PersonAvatar';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { displayRole } from './roleLabels';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const KIND_LABEL_KEYS: Record<PersonKind, I18nKey> = {
+  crew: 'contacts.kind.crew',
+  cast: 'contacts.kind.cast',
+  talent: 'contacts.kind.talent',
+  contact: 'contacts.kind.contact',
+  client: 'contacts.kind.client',
+  artist: 'contacts.kind.artist',
+  other: 'contacts.kind.other',
+};
 
 const kindTint: Record<PersonKind, string> = {
   crew: 'bg-accent-soft text-accent-ink',
@@ -20,6 +33,7 @@ export function ContactRow({ person, onEdit, roles, portrait, onOpenCharacter }:
   portrait: Portrait;
   onOpenCharacter: (characterId: string) => void;
 }) {
+  const { t } = useLanguage();
   const phone = callSheetPhone(person);
   const production = usesProductionPhone(person);
   const kind = person.kind ?? 'other';
@@ -30,29 +44,29 @@ export function ContactRow({ person, onEdit, roles, portrait, onOpenCharacter }:
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold wrap-anywhere">{person.displayName}</span>
-            <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${kindTint[kind]}`}>{PERSON_KIND_LABELS[kind]}</span>
+            <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${kindTint[kind]}`}>{t(KIND_LABEL_KEYS[kind])}</span>
           </span>
           <span className="block text-xs text-ink-muted truncate">
-            {[person.role, person.company, person.age && `Actor age ${person.age}`].filter(Boolean).join(' · ') || '—'}
+            {[person.role ? displayRole(t, person.role) : person.role, person.company, person.age && t('contacts.actorAgeValue', { age: person.age })].filter(Boolean).join(' · ') || '—'}
           </span>
           {roles.map(({ character, profile }) => (
             <span key={character.id} className="block text-xs text-ink-soft wrap-anywhere">
-              Plays {character.canonicalName}{profile?.age ? `, character age ${profile.age}` : ''}
+              {t('contacts.playsCharacter', { name: character.canonicalName })}{profile?.age ? t('contacts.characterAgeSuffix', { age: profile.age }) : ''}
             </span>
           ))}
         </span>
       </button>
       {roles.map(({ character }) => (
-        <button key={character.id} type="button" onClick={() => onOpenCharacter(character.id)} aria-label={`Open ${character.canonicalName} in Bible`} title={`Open ${character.canonicalName} in Bible`} className="p-2.5 rounded-lg hover:bg-surface-hover">
+        <button key={character.id} type="button" onClick={() => onOpenCharacter(character.id)} aria-label={t('contacts.openInBibleFor', { name: character.canonicalName })} title={t('contacts.openInBibleFor', { name: character.canonicalName })} className="p-2.5 rounded-lg hover:bg-surface-hover">
           <BookOpen className="size-4 text-accent-ink" />
         </button>
       ))}
-      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`} aria-label={`Call ${person.displayName}`}
-        title={production ? `${phone} — production number, used on call sheets` : phone}
+      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`} aria-label={t('contacts.callPerson', { name: person.displayName })}
+        title={production ? t('contacts.productionNumberTitle', { phone }) : phone}
         className="p-2.5 rounded-lg hover:bg-surface-hover">
         <Phone className={`size-4 ${production ? 'text-warn' : 'text-ok'}`} />
       </a>}
-      {person.email && <a href={`mailto:${person.email}`} aria-label={`Email ${person.displayName}`}
+      {person.email && <a href={`mailto:${person.email}`} aria-label={t('contacts.emailPerson', { name: person.displayName })}
         title={person.email} className="p-2.5 rounded-lg hover:bg-surface-hover">
         <Mail className="size-4 text-accent-ink" />
       </a>}

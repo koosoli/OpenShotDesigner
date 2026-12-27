@@ -15,7 +15,6 @@ import {
 } from '../../domain/commands';
 import {
   buildConnectionPatchRows,
-  CONNECTIONS_DISCLAIMER,
   SIGNAL_TYPE_META,
   type ConnectionDiagram,
 } from '../../domain/connections';
@@ -25,6 +24,8 @@ import {
 } from '../../utils/connections';
 import { errorMessage } from './fields';
 import { PatchRow, type ConnectionCableUpdates } from './PatchRow';
+import { signalLabel } from './labels';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface PatchListViewProps {
   project: Project;
@@ -35,6 +36,7 @@ interface PatchListViewProps {
 const TH = 'px-2 py-2 font-semibold whitespace-nowrap';
 
 export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, onShowDiagram }) => {
+  const { t } = useLanguage();
   const { runCommand } = useFloorPlan();
   const [query, setQuery] = useState('');
   const [issuesOnly, setIssuesOnly] = useState(false);
@@ -64,12 +66,13 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
         row.advisory ?? '',
         ...row.warnings,
         SIGNAL_TYPE_META[row.signalType].label,
+        signalLabel(t, row.signalType),
       ]
         .join(' ')
         .toLowerCase();
       return haystack.includes(needle);
     });
-  }, [rows, query, issuesOnly]);
+  }, [rows, query, issuesOnly, t]);
 
   const updateCable = (cableId: string, updates: ConnectionCableUpdates): boolean => {
     try {
@@ -123,8 +126,8 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            aria-label="Search patch list"
-            placeholder="Search cables, devices, ports, notes"
+            aria-label={t('conn.searchPatchList')}
+            placeholder={t('conn.searchPatchPlaceholder')}
             className="h-8 w-full rounded-md border border-line bg-surface pl-7 pr-2 text-xs text-ink placeholder:text-ink-subtle"
           />
         </div>
@@ -133,17 +136,17 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
             type="checkbox"
             checked={issuesOnly}
             onChange={(event) => setIssuesOnly(event.target.checked)}
-            aria-label="Show only issues"
+            aria-label={t('conn.showOnlyIssues')}
             className="accent-[var(--osd-accent)]"
           />
-          Issues only{issueCount > 0 ? ` (${issueCount})` : ''}
+          {t('conn.issuesOnly')}{issueCount > 0 ? ` (${issueCount})` : ''}
         </label>
         <button
           type="button"
           onClick={exportCsv}
           disabled={exportDisabled}
-          aria-label="Download patch list CSV"
-          title="Download the patch list as CSV"
+          aria-label={t('conn.downloadPatchCsv')}
+          title={t('conn.downloadPatchCsvTitle')}
           className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-line text-[11px] font-semibold text-ink-soft hover:bg-surface-hover disabled:opacity-40"
         >
           <Download className="w-3.5 h-3.5" />
@@ -153,12 +156,12 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
           type="button"
           onClick={() => void exportPdf()}
           disabled={exportDisabled}
-          aria-label="Download patch list PDF"
-          title="Download the patch list as PDF"
+          aria-label={t('conn.downloadPatchPdf')}
+          title={t('conn.downloadPatchPdfTitle2')}
           className="inline-flex items-center gap-1 h-8 px-2 rounded-md border border-line text-[11px] font-semibold text-ink-soft hover:bg-surface-hover disabled:opacity-40"
         >
           <FileDown className="w-3.5 h-3.5" />
-          {busy === 'pdf' ? 'Building...' : 'PDF'}
+          {busy === 'pdf' ? t('conn.building') : 'PDF'}
         </button>
       </div>
 
@@ -173,44 +176,43 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
 
       {rows.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line p-5 text-center space-y-2">
-          <p className="text-sm font-semibold text-ink">No cables on this diagram yet</p>
+          <p className="text-sm font-semibold text-ink">{t('conn.noCablesYet')}</p>
           <p className="text-xs text-ink-muted leading-relaxed max-w-md mx-auto">
-            Connect two ports on the diagram and the patch list derives itself from the devices, ports and cables.
-            Nothing is typed twice.
+            {t('conn.noCablesHint')}
           </p>
           <button
             type="button"
             onClick={onShowDiagram}
             className="mt-1 h-8 px-3 rounded-md bg-accent hover:bg-accent-hover text-white text-xs font-semibold"
           >
-            Back to diagram
+            {t('conn.backToDiagram')}
           </button>
         </div>
       ) : (
         <>
           <p className="text-[11px] text-ink-muted">
             {visibleRows.length === rows.length
-              ? `${rows.length} cable${rows.length === 1 ? '' : 's'}`
-              : `Showing ${visibleRows.length} of ${rows.length} cables`}
+              ? t(rows.length === 1 ? 'conn.cableCountOne' : 'conn.cableCountMany', { count: rows.length })
+              : t('conn.showingCables', { shown: visibleRows.length, total: rows.length })}
             {issueCount > 0
-              ? ` - ${issueCount} with warnings or advisories`
-              : ' - no compatibility warnings'}
+              ? t('conn.withWarnings', { count: issueCount })
+              : t('conn.noCompatibilityWarnings')}
           </p>
           <div className="overflow-x-auto rounded-xl border border-line bg-surface">
             <table className="w-full text-left text-xs border-separate border-spacing-0 min-w-[1080px]">
-              <caption className="sr-only">Derived patch list for {diagram.name}</caption>
+              <caption className="sr-only">{t('conn.patchCaption', { name: diagram.name })}</caption>
               <thead className="bg-surface-sunken text-[10px] uppercase tracking-wider text-ink-muted">
                 <tr>
                   <th scope="col" className={`${TH} w-8`}>#</th>
-                  <th scope="col" className={TH}>Label</th>
-                  <th scope="col" className={TH}>From (device / port)</th>
-                  <th scope="col" className={TH}>To (device / port)</th>
-                  <th scope="col" className={TH}>Signal</th>
-                  <th scope="col" className={TH}>Cable profile</th>
-                  <th scope="col" className={TH}>Length (m)</th>
-                  <th scope="col" className={TH}>Notes</th>
-                  <th scope="col" className={TH}>Warnings / advisories</th>
-                  <th scope="col" className={`${TH} w-10`}><span className="sr-only">Actions</span></th>
+                  <th scope="col" className={TH}>{t('conn.label')}</th>
+                  <th scope="col" className={TH}>{t('conn.fromDevicePort')}</th>
+                  <th scope="col" className={TH}>{t('conn.toDevicePort')}</th>
+                  <th scope="col" className={TH}>{t('conn.signal')}</th>
+                  <th scope="col" className={TH}>{t('conn.cableProfile')}</th>
+                  <th scope="col" className={TH}>{t('conn.lengthM')}</th>
+                  <th scope="col" className={TH}>{t('conn.notes')}</th>
+                  <th scope="col" className={TH}>{t('conn.warningsAdvisories')}</th>
+                  <th scope="col" className={`${TH} w-10`}><span className="sr-only">{t('conn.actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -228,7 +230,7 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
           </div>
           {visibleRows.length === 0 && (
             <p className="text-xs text-ink-muted text-center py-3">
-              No cables match the current filter.
+              {t('conn.noCablesMatch')}
             </p>
           )}
         </>
@@ -236,7 +238,7 @@ export const PatchListView: React.FC<PatchListViewProps> = ({ project, diagram, 
 
       <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-ink-muted">
         <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-        <span>{CONNECTIONS_DISCLAIMER}</span>
+        <span>{t('opsTech.conn.disclaimer')}</span>
       </p>
     </div>
   );

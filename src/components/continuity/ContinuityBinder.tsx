@@ -4,7 +4,6 @@ import { updateContinuityNotesCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import {
   CONTINUITY_DEPARTMENTS,
-  CONTINUITY_DEPARTMENT_LABELS,
   continuityConflicts,
   scriptDayOf,
   subjectNameOf,
@@ -15,6 +14,17 @@ import { parseOption } from '../../domain/optionValue';
 import { loadStoryboardImageFile } from '../../utils/image';
 import { ProjectImage } from '../common/ProjectImage';
 import { PlanningWarnings } from '../common/PlanningWarnings';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { continuityConflictMessage } from '../../i18n/catalogDisplay';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for the binder departments; the stored values stay English. */
+const DEPARTMENT_LABEL_KEYS: Record<ContinuityDepartment, I18nKey> = {
+  wardrobe: 'continuity.department.wardrobe',
+  hair: 'continuity.department.hair',
+  makeup: 'continuity.department.makeup',
+  props: 'continuity.department.props',
+};
 
 /**
  * The continuity binder: wardrobe, hair, make-up and props (plan §36).
@@ -42,6 +52,7 @@ const DEPARTMENT_TINT: Record<ContinuityDepartment, string> = {
 
 export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) => {
   const { project, runCommand } = useFloorPlan();
+  const { t, lang } = useLanguage();
   const fieldId = React.useId();
 
   const notes = React.useMemo(() => project.continuityNotes ?? [], [project.continuityNotes]);
@@ -60,9 +71,9 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
     () =>
       continuityConflicts(sources).map((conflict) => ({
         severity: 'warning' as const,
-        message: conflict.message,
+        message: continuityConflictMessage(t, lang, conflict),
       })),
-    [sources],
+    [sources, t, lang],
   );
 
   const visible = React.useMemo(
@@ -149,12 +160,8 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
   return (
     <div className="flex flex-col gap-2">
       <PlanningWarnings
-        title="Continuity conflicts"
-        clearMessage={
-          'Compared every character’s wardrobe, hair, make-up and props against the other notes ' +
-          'on the same script day. Nothing differs — which is that one question answered, not a ' +
-          'verdict on the continuity.'
-        }
+        title={t('continuity.conflictsTitle')}
+        clearMessage={t('continuity.conflictsClear')}
         issues={conflicts}
         isLight={isLight}
       />
@@ -164,7 +171,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
             hearing two "Department" controls cannot tell the filter from the
             field it filters. */}
         <label className={`text-[10px] font-semibold ${mutedText}`} htmlFor={`${fieldId}-dept`}>
-          Filter by department
+          {t('continuity.filterByDepartment')}
         </label>
         <select
           id={`${fieldId}-dept`}
@@ -178,10 +185,10 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
           }
           className={`${inputClass} !w-auto`}
         >
-          <option value="all">All departments</option>
+          <option value="all">{t('continuity.allDepartments')}</option>
           {CONTINUITY_DEPARTMENTS.map((value) => (
             <option key={value} value={value}>
-              {CONTINUITY_DEPARTMENT_LABELS[value]}
+              {t(DEPARTMENT_LABEL_KEYS[value])}
             </option>
           ))}
         </select>
@@ -191,15 +198,13 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
             'bg-accent text-white'
           }`}
         >
-          <Plus className="w-3.5 h-3.5" /> Note
+          <Plus className="w-3.5 h-3.5" /> {t('continuity.noteButton')}
         </button>
       </div>
 
       {visible.length === 0 ? (
         <p className={`text-[11px] p-3 rounded-lg border border-dashed ${mutedText}`}>
-          No continuity notes yet. A note records how one character looked in one scene —
-          the coat, the parting, the level in the glass — and is keyed on SCRIPT DAY so a
-          scene shot three weeks later can be checked against it.
+          {t('continuity.noNotesYet')}
         </p>
       ) : (
         <ul className="flex flex-col gap-1.5">
@@ -210,7 +215,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                 <div className="flex items-center gap-1.5">
                   <select
                     value={note.department}
-                    aria-label="Department"
+                    aria-label={t('continuity.department')}
                     onChange={(event) =>
                       updateNote(note.id, {
                         department: parseOption(
@@ -224,7 +229,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                   >
                     {CONTINUITY_DEPARTMENTS.map((value) => (
                       <option key={value} value={value}>
-                        {CONTINUITY_DEPARTMENT_LABELS[value]}
+                        {t(DEPARTMENT_LABEL_KEYS[value])}
                       </option>
                     ))}
                   </select>
@@ -234,7 +239,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                   {characters.length > 0 ? (
                     <select
                       value={note.characterId ?? ''}
-                      aria-label="Character"
+                      aria-label={t('continuity.character')}
                       onChange={(event) =>
                         updateNote(note.id, {
                           characterId: event.target.value || undefined,
@@ -243,7 +248,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                       }
                       className={`${inputClass} !w-32`}
                     >
-                      <option value="">Not linked</option>
+                      <option value="">{t('continuity.notLinked')}</option>
                       {characters.map((character) => (
                         <option key={character.id} value={character.id}>
                           {character.canonicalName}
@@ -254,41 +259,41 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                   {!note.characterId && (
                     <input
                       value={note.characterName ?? ''}
-                      aria-label="Who this is about"
+                      aria-label={t('continuity.whoAbout')}
                       onChange={(event) =>
                         updateNote(note.id, { characterName: event.target.value || undefined })
                       }
-                      placeholder="Who"
+                      placeholder={t('continuity.who')}
                       className={`${inputClass} !w-24`}
                     />
                   )}
                   <input
                     value={note.sceneNumber ?? ''}
-                    aria-label="Scene"
+                    aria-label={t('continuity.scene')}
                     onChange={(event) =>
                       updateNote(note.id, { sceneNumber: event.target.value || undefined })
                     }
-                    placeholder="Sc"
+                    placeholder={t('continuity.sceneShort')}
                     className={`${inputClass} !w-14 font-mono`}
                   />
                   <input
                     value={note.scriptDay ?? ''}
-                    aria-label="Script day"
+                    aria-label={t('continuity.scriptDay')}
                     title={
                       day && !note.scriptDay
-                        ? `Inherited from the scene: ${day}`
-                        : 'The story day — D1, N3. What makes out-of-order shooting checkable.'
+                        ? t('continuity.inheritedFromScene', { day })
+                        : t('continuity.scriptDayTitle')
                     }
                     onChange={(event) =>
                       updateNote(note.id, { scriptDay: event.target.value || undefined })
                     }
-                    placeholder={day ?? 'Day'}
+                    placeholder={day ?? t('continuity.dayPlaceholder')}
                     className={`${inputClass} !w-16 font-mono`}
                   />
                   <button
                     onClick={() => deleteNote(note.id)}
-                    title="Delete this note"
-                    aria-label="Delete this note"
+                    title={t('continuity.deleteNote')}
+                    aria-label={t('continuity.deleteNote')}
                     className={iconBtnClass}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -297,18 +302,18 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
 
                 <input
                   value={note.description}
-                  aria-label={`What ${subjectNameOf(note, characters)} looked like`}
+                  aria-label={t('continuity.lookedLike', { name: subjectNameOf(note, characters) })}
                   onChange={(event) => updateNote(note.id, { description: event.target.value })}
-                  placeholder="Navy overcoat, top button undone, scarf in left pocket"
+                  placeholder={t('continuity.descriptionPlaceholder')}
                   className={inputClass}
                 />
                 <input
                   value={note.changeNote ?? ''}
-                  aria-label="What changes during the scene"
+                  aria-label={t('continuity.changesDuringScene')}
                   onChange={(event) =>
                     updateNote(note.id, { changeNote: event.target.value || undefined })
                   }
-                  placeholder="Changes during the scene — coat comes off at the door"
+                  placeholder={t('continuity.changePlaceholder')}
                   className={inputClass}
                 />
 
@@ -317,13 +322,13 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                     <span key={assetId} className="relative">
                       <ProjectImage
                         imageRef={assetId}
-                        alt={`Continuity photo for ${subjectNameOf(note, characters)}`}
+                        alt={t('continuity.photoAlt', { name: subjectNameOf(note, characters) })}
                         className="w-14 h-14 object-cover rounded-md border border-slate-500/40"
                       />
                       <button
                         onClick={() => detachPhoto(note.id, assetId)}
-                        title="Remove this photo from the note"
-                        aria-label="Remove this photo from the note"
+                        title={t('continuity.removePhoto')}
+                        aria-label={t('continuity.removePhoto')}
                         className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-slate-900 text-white flex items-center justify-center"
                       >
                         <X className="w-2.5 h-2.5" />
@@ -334,7 +339,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                     className={`${iconBtnClass} cursor-pointer border border-dashed ${
                       'border-line-strong'
                     }`}
-                    title="Attach continuity photos"
+                    title={t('continuity.attachPhotos')}
                   >
                     <Camera className="w-3.5 h-3.5" />
                     <input
@@ -349,7 +354,7 @@ export const ContinuityBinder: React.FC<ContinuityBinderProps> = ({ isLight }) =
                       }}
                       className="hidden"
                     />
-                    <span className="sr-only">Attach continuity photos</span>
+                    <span className="sr-only">{t('continuity.attachPhotos')}</span>
                   </label>
                 </div>
               </li>

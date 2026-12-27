@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { resolveWallOpenings, solidWallSpans } from '../../domain/plan/wallOpenings';
 import { planUnitsPerMm, resolveStraightWallJoins, wallLines, wallSpanCorners } from '../../domain/plan/straightWallJoins';
 import { DoorElement, GridSettings, WallElement, WindowElement } from '../../types';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface WallLayerProps {
   walls: WallElement[];
@@ -34,6 +35,7 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
   labelOpacity = 1,
   labelColor,
 }) => {
+  const { t } = useLanguage();
   const openingsByWall = useMemo(() => resolveWallOpenings(walls, [...doors, ...windows]), [walls, doors, windows]);
 
   const { lines, joins } = useMemo(() => {
@@ -189,7 +191,7 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
                 opacity={labelOpacity}
                 className="select-none font-mono"
               >
-                WINDOW
+                {t('canvasShot.windowLabel')}
               </text>
             )}
           </g>
@@ -282,7 +284,7 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
                 opacity={labelOpacity}
                 className="select-none font-mono drop-shadow-sm"
               >
-                DOOR
+                {t('canvasShot.doorLabel')}
               </text>
             )}
           </g>

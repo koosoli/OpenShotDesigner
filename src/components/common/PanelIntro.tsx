@@ -25,6 +25,8 @@ import { HelpCircle, X } from 'lucide-react';
 import { moduleGuideFor } from '../../domain/workspace';
 import { usePersistentUiState } from '../../utils/usePersistentUiState';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
 
 export interface PanelIntroProps {
   /** Workspace module id, e.g. `shots`. Also the persistence key. */
@@ -33,12 +35,15 @@ export interface PanelIntroProps {
 }
 
 export const PanelIntro: React.FC<PanelIntroProps> = ({ moduleId, isLight }) => {
+  const { t, lang } = useLanguage();
   const { displaySettings } = useFloorPlan();
   const [isDismissed, setDismissed] = usePersistentUiState(
     `panelIntro.${moduleId}.dismissed`,
     false,
   );
   const guide = moduleGuideFor(moduleId);
+  const guideText = (part: 'purpose' | 'feeds' | 'output', fallback?: string): string | undefined =>
+    lang === 'zh' && fallback ? t(`guide.${moduleId}.${part}` as I18nKey) : fallback;
 
   // Master switch in Viewing Options: off means fully off, including the "?"
   // re-opener — there is nothing to re-open until the strips are enabled.
@@ -54,8 +59,8 @@ export const PanelIntro: React.FC<PanelIntroProps> = ({ moduleId, isLight }) => 
         <button
           type="button"
           onClick={() => setDismissed(false)}
-          title="What is this panel for?"
-          aria-label="What is this panel for?"
+          title={t('panel.whatFor')}
+          aria-label={t('panel.whatFor')}
           className={`p-1 rounded-md transition-colors ${
             isLight
               ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-200'
@@ -70,7 +75,7 @@ export const PanelIntro: React.FC<PanelIntroProps> = ({ moduleId, isLight }) => 
 
   return (
     <aside
-      aria-label="About this panel"
+      aria-label={t('panel.about')}
       className={`mx-2.5 mt-2 rounded-lg border px-3 py-2 flex items-start gap-2 ${
         isLight
           ? 'bg-sky-50 border-sky-200 text-sky-950'
@@ -79,20 +84,20 @@ export const PanelIntro: React.FC<PanelIntroProps> = ({ moduleId, isLight }) => 
     >
       <HelpCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-accent-ink" />
       <div className="flex-1 min-w-0 space-y-1">
-        <p className="text-[11px] font-semibold leading-snug">{guide.purpose}</p>
-        <p className="text-[10px] leading-snug opacity-80">{guide.feeds}</p>
+        <p className="text-[11px] font-semibold leading-snug">{guideText('purpose', guide.purpose)}</p>
+        <p className="text-[10px] leading-snug opacity-80">{guideText('feeds', guide.feeds)}</p>
         {guide.output && (
           <p className="text-[10px] leading-snug opacity-70">
-            <span className="font-bold uppercase tracking-wider text-[10px]">Exports</span>{' '}
-            {guide.output}
+            <span className="font-bold uppercase tracking-wider text-[10px]">{t('panel.exports')}</span>{' '}
+            {guideText('output', guide.output)}
           </p>
         )}
       </div>
       <button
         type="button"
         onClick={() => setDismissed(true)}
-        title="Got it — hide this"
-        aria-label="Hide the explanation for this panel"
+        title={t('panel.gotIt')}
+        aria-label={t('panel.hideExplanation')}
         className={`p-1 rounded shrink-0 transition-colors ${
           'hover:bg-sky-200/60 dark:hover:bg-sky-900/60'
         }`}

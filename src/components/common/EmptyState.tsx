@@ -1,6 +1,35 @@
 import React, { useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Example-fill module names returned by the domain, localised for display only. */
+const FILLED_LABEL_KEYS: Record<string, I18nKey> = {
+  'crew & cast': 'shell.filled.crewCast',
+  'script schedule metadata': 'shell.filled.scriptScheduleMeta',
+  'cast assignments': 'shell.filled.castAssignments',
+  'template cast links': 'shell.filled.templateCastLinks',
+  'script breakdown elements': 'shell.filled.scriptBreakdown',
+  'stunt & background elements': 'shell.filled.stuntBackground',
+  'location scouting': 'shell.filled.locationScouting',
+  'storyboard sketches': 'shell.filled.storyboardSketches',
+  'day out of days': 'shell.filled.dayOutOfDays',
+  'performer time report': 'shell.filled.performerTimeReport',
+  'production report notes': 'shell.filled.productionReportNotes',
+  'standing call-sheet content': 'shell.filled.callSheetContent',
+  'coverage matrix': 'shell.filled.coverageMatrix',
+  'power plan': 'shell.filled.powerPlan',
+  'technical connections': 'shell.filled.technicalConnections',
+  'shooting days & call sheets': 'shell.filled.shootDaysCallSheets',
+  'production calendar': 'shell.filled.productionCalendar',
+  locations: 'shell.filled.locations',
+  'run of show': 'shell.filled.runOfShow',
+  'task board': 'shell.filled.taskBoard',
+  'mood board': 'shell.filled.moodBoard',
+  logistics: 'shell.filled.logistics',
+  rigging: 'shell.filled.rigging',
+};
 
 interface EmptyStateProps {
   icon: React.ReactNode;
@@ -28,11 +57,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = '',
 }) => {
   const { loadExampleProductionData } = useFloorPlan();
+  const { t } = useLanguage();
   const [message, setMessage] = useState<string | null>(null);
 
   const fill = () => {
     const filled = loadExampleProductionData();
-    setMessage(filled.length === 0 ? 'Every module already has data — nothing was changed.' : `Added example ${filled.join(', ')}.`);
+    setMessage(filled.length === 0 ? t('shell.empty.nothingChanged') : t('shell.empty.addedExample', { modules: filled.map((label) => FILLED_LABEL_KEYS[label] ? t(FILLED_LABEL_KEYS[label]) : label).join(', ') }));
   };
 
   return (
@@ -55,10 +85,10 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           <button
             type="button"
             onClick={fill}
-            title="Fill every empty module with the bundled example production. Nothing you have is changed."
+            title={t('shell.empty.fillExamplesTitle')}
             className="px-3 py-1.5 rounded-lg border border-line-strong text-ink-soft hover:bg-surface-hover text-xs font-semibold flex items-center gap-1.5"
           >
-            <Sparkles className="w-3.5 h-3.5" /> Fill with example data
+            <Sparkles className="w-3.5 h-3.5" /> {t('shell.empty.fillExamples')}
           </button>
         )}
       </div>

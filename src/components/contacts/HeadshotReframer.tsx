@@ -10,6 +10,7 @@ import {
   zoomFraming,
 } from '../../domain/people';
 import type { HeadshotFraming } from '../../domain/people';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface HeadshotReframerProps {
   /** Resolved image URL; the reframer is only shown once there is one. */
@@ -40,6 +41,7 @@ export const HeadshotReframer: React.FC<HeadshotReframerProps> = ({
   onChange,
   isLight: _isLight,
 }) => {
+  const { t } = useLanguage();
   const current = normaliseFraming(framing);
   const [dragging, setDragging] = useState(false);
   const [natural, setNatural] = useState<{ width: number; height: number } | undefined>(undefined);
@@ -90,7 +92,7 @@ export const HeadshotReframer: React.FC<HeadshotReframerProps> = ({
     <div className="flex items-center gap-3">
       <div
         role="application"
-        aria-label="Reposition headshot: drag the picture or use the arrow keys"
+        aria-label={t('contacts.reframeLabel')}
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -116,7 +118,7 @@ export const HeadshotReframer: React.FC<HeadshotReframerProps> = ({
       <div className="min-w-0 flex-1 space-y-1.5">
         <label className="block text-[10px] font-bold uppercase text-slate-500">
           <span className="flex items-center gap-1">
-            <ZoomIn className="w-3 h-3" /> Zoom
+            <ZoomIn className="w-3 h-3" /> {t('contacts.zoom')}
           </span>
           <input
             type="range"
@@ -136,11 +138,11 @@ export const HeadshotReframer: React.FC<HeadshotReframerProps> = ({
             className={`${button} ${isDefaultFraming(current) ? 'opacity-40 cursor-not-allowed' : ''}`}
           >
             <span className="flex items-center gap-1">
-              <RotateCcw className="w-3 h-3" /> Reset
+              <RotateCcw className="w-3 h-3" /> {t('contacts.reset')}
             </span>
           </button>
           <span className={`text-[10px] text-ink-muted`}>
-            Drag the picture to reposition it
+            {t('contacts.dragToReposition')}
           </span>
         </div>
       </div>

@@ -12,6 +12,8 @@ import {
   SIGNAL_TYPE_META,
   type ConnectionDeviceKind,
 } from '../../domain/connections';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { deviceKindLabel } from './labels';
 
 interface Entry { kind: ConnectionDeviceKind; label: string; haystack: string; summary: string }
 
@@ -36,6 +38,7 @@ export const DeviceQuickSearch: React.FC<{
   onAdd: (kind: ConnectionDeviceKind) => void;
   onClose: () => void;
 }> = ({ onAdd, onClose }) => {
+  const { t } = useLanguage();
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -44,12 +47,12 @@ export const DeviceQuickSearch: React.FC<{
   const choose = (entry: Entry | undefined) => { if (entry) { onAdd(entry.kind); onClose(); } };
 
   return (
-    <div role="dialog" aria-label="Add device search"
+    <div role="dialog" aria-label={t('conn.addDeviceSearch')}
       className="absolute left-1/2 top-3 z-20 w-[min(26rem,92%)] -translate-x-1/2 rounded-xl border border-line bg-surface shadow-lg">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Search className="h-4 w-4 shrink-0 text-ink-muted" />
-        <input ref={inputRef} value={query} aria-label="Search devices to add"
-          placeholder="Search devices: switcher, SDI, audio, Dante…"
+        <input ref={inputRef} value={query} aria-label={t('conn.searchDevicesToAdd')}
+          placeholder={t('conn.searchDevicesPlaceholder')}
           className="min-w-0 flex-1 bg-transparent text-sm outline-none"
           onChange={(event) => { setQuery(event.target.value); setIndex(0); }}
           onKeyDown={(event) => {
@@ -60,19 +63,19 @@ export const DeviceQuickSearch: React.FC<{
             else if (event.key === 'Enter') { event.preventDefault(); choose(results[Math.min(index, results.length - 1)]); }
           }} />
       </div>
-      <ul role="listbox" aria-label="Matching devices" className="max-h-64 overflow-auto p-1">
-        {results.length === 0 && <li className="px-3 py-2 text-xs text-ink-muted">No matching device type.</li>}
+      <ul role="listbox" aria-label={t('conn.matchingDevices')} className="max-h-64 overflow-auto p-1">
+        {results.length === 0 && <li className="px-3 py-2 text-xs text-ink-muted">{t('conn.noMatchingDeviceType')}</li>}
         {results.map((entry, i) => (
           <li key={entry.kind} role="option" aria-selected={i === index}>
             <button type="button" onMouseEnter={() => setIndex(i)} onClick={() => choose(entry)}
               className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-1.5 text-left text-xs ${i === index ? 'bg-accent-soft text-accent-ink' : 'hover:bg-surface-hover'}`}>
-              <span className="font-medium">{entry.label}</span>
+              <span className="font-medium">{deviceKindLabel(t, entry.kind)}</span>
               <span className="truncate text-[10px] text-ink-muted">{entry.summary}</span>
             </button>
           </li>
         ))}
       </ul>
-      <p className="border-t border-line px-3 py-1 text-[10px] text-ink-muted">Enter adds it to the middle of the view · Esc closes</p>
+      <p className="border-t border-line px-3 py-1 text-[10px] text-ink-muted">{t('conn.quickSearchHint')}</p>
     </div>
   );
 };

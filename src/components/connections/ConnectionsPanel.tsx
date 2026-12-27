@@ -46,6 +46,7 @@ import { DiagramInspector } from './DiagramInspector';
 import { PatchListView } from './PatchListView';
 import type { ConnectionSelection } from './selection';
 import { errorMessage } from './fields';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 type ConnectionsView = 'diagram' | 'patch';
 
@@ -55,6 +56,7 @@ const SECONDARY_BUTTON =
   'inline-flex items-center gap-1 h-8 px-2.5 rounded-md border border-line text-[11px] font-semibold text-ink-soft hover:bg-surface-hover disabled:opacity-40 disabled:cursor-not-allowed';
 
 export const ConnectionsPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { openExportModal } = useWorkspaceUI();
   const { confirm, prompt } = useDialogs();
@@ -106,12 +108,12 @@ export const ConnectionsPanel: React.FC = () => {
 
   const renameDiagram = async (diagram: ConnectionDiagram) => {
     const next = await prompt({
-      title: 'Rename diagram',
-      message: 'The diagram name appears on tabs, exports and print packets.',
-      label: 'Diagram name',
+      title: t('conn.renameDiagram'),
+      message: t('conn.renameDiagramMessage'),
+      label: t('conn.diagramName'),
       defaultValue: diagram.name,
       requireValue: true,
-      confirmLabel: 'Rename',
+      confirmLabel: t('common.rename'),
     });
     const name = next?.trim();
     if (!name || name === diagram.name) return;
@@ -127,9 +129,9 @@ export const ConnectionsPanel: React.FC = () => {
     const deviceCount = diagram.devices.length;
     const cableCount = diagram.cables.length;
     const approved = await confirm({
-      title: `Delete diagram "${diagram.name}"?`,
-      message: `This removes ${deviceCount} device${deviceCount === 1 ? '' : 's'} and ${cableCount} cable${cableCount === 1 ? '' : 's'}. This can be undone.`,
-      confirmLabel: 'Delete diagram',
+      title: t('conn.deleteDiagramTitle', { name: diagram.name }),
+      message: t('conn.deleteDiagramMessage', { devices: deviceCount, cables: cableCount }),
+      confirmLabel: t('conn.deleteDiagram'),
       danger: true,
     });
     if (!approved) return;
@@ -181,7 +183,7 @@ export const ConnectionsPanel: React.FC = () => {
         onClick={() => setError(null)}
         className="font-semibold underline underline-offset-2 shrink-0"
       >
-        Dismiss
+        {t('common.dismiss')}
       </button>
     </div>
   ) : null;
@@ -191,21 +193,20 @@ export const ConnectionsPanel: React.FC = () => {
       <div className="h-full overflow-y-auto p-3 space-y-3">
         <PanelHeader
           icon={<Cable />}
-          title="Technical connections"
-          subtitle="Signal-flow diagrams and derived patch lists for broadcast, AV and IT."
+          title={t('workspace.connections')}
+          subtitle={t('conn.panelSubtitleEmpty')}
         />
         <EmptyState
           icon={<Cable className="w-6 h-6" />}
-          title="No connection diagrams yet"
+          title={t('conn.noDiagramsYet')}
           offerExamples={false}
           action={{
-            label: 'Add diagram',
+            label: t('conn.addDiagram'),
             icon: <Plus className="w-3.5 h-3.5" />,
             onClick: () => addDiagram(),
           }}
         >
-          Sketch cameras, switchers, audio, network, displays and speakers, then drag between port dots to wire
-          them. The patch list derives itself from the diagram - nothing is typed twice.
+          {t('conn.emptyHint')}
         </EmptyState>
         <div className="text-center">
           <button
@@ -214,7 +215,7 @@ export const ConnectionsPanel: React.FC = () => {
             className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-line text-xs font-semibold text-ink-soft hover:bg-surface-hover"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Load example broadcast diagram
+            {t('conn.loadExample')}
           </button>
         </div>
         {errorBanner}
@@ -226,24 +227,24 @@ export const ConnectionsPanel: React.FC = () => {
     <div className="h-full overflow-y-auto p-3 space-y-3">
       <PanelHeader
         icon={<Cable />}
-        title="Technical connections"
-        subtitle="Signal-flow diagrams and the patch list derived from them."
+        title={t('workspace.connections')}
+        subtitle={t('conn.panelSubtitle')}
         count={diagrams.length}
         actions={
           <>
             <button
               type="button"
               onClick={() => addDiagram()}
-              aria-label="New diagram"
-              title="New blank diagram"
+              aria-label={t('conn.newDiagram')}
+              title={t('conn.newBlankDiagram')}
               className="inline-flex items-center gap-1 h-8 px-2.5 rounded-md bg-accent hover:bg-accent-hover text-white text-[11px] font-semibold"
             >
               <Plus className="w-3.5 h-3.5" />
-              New diagram
+              {t('conn.newDiagram')}
             </button>
             <PdfExportButton
               onClick={() => openExportModal('connections')}
-              title="Open Export Studio for technical connections"
+              title={t('conn.openExportStudio')}
             />
           </>
         }
@@ -253,12 +254,12 @@ export const ConnectionsPanel: React.FC = () => {
 
       <div className="flex flex-wrap items-center gap-2">
         <ViewSwitcher
-          label="Connections view"
+          label={t('conn.connectionsView')}
           value={view}
           onChange={setView}
           items={[
-            { id: 'diagram', label: 'Diagram', icon: Cable },
-            { id: 'patch', label: 'Patch list', icon: List, count: selectedDiagram.cables.length },
+            { id: 'diagram', label: t('conn.diagram'), icon: Cable },
+            { id: 'patch', label: t('conn.patchList'), icon: List, count: selectedDiagram.cables.length },
           ]}
         />
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -266,29 +267,29 @@ export const ConnectionsPanel: React.FC = () => {
             type="button"
             onClick={() => void exportDiagramPdf()}
             disabled={busy !== null}
-            aria-label="Download diagram PDF"
-            title="Download this diagram as a PDF"
+            aria-label={t('conn.downloadDiagramPdf')}
+            title={t('conn.downloadDiagramPdfTitle')}
             className={SECONDARY_BUTTON}
           >
             <FileDown className="w-3.5 h-3.5" />
-            {busy === 'diagram-pdf' ? 'Building...' : 'Diagram PDF'}
+            {busy === 'diagram-pdf' ? t('conn.building') : t('conn.diagramPdf')}
           </button>
           <button
             type="button"
             onClick={() => void exportPatchPdf()}
             disabled={busy !== null}
-            aria-label="Download patch list PDF"
-            title="Download this diagram's patch list as a PDF"
+            aria-label={t('conn.downloadPatchPdf')}
+            title={t('conn.downloadPatchPdfTitle')}
             className={SECONDARY_BUTTON}
           >
             <FileDown className="w-3.5 h-3.5" />
-            {busy === 'patch-pdf' ? 'Building...' : 'Patch list PDF'}
+            {busy === 'patch-pdf' ? t('conn.building') : t('conn.patchListPdf')}
           </button>
         </div>
       </div>
 
       <div className="flex items-center gap-2 flex-wrap">
-        <div role="tablist" aria-label="Connection diagrams" className="flex items-center gap-1.5 flex-wrap min-w-0">
+        <div role="tablist" aria-label={t('conn.connectionDiagrams')} className="flex items-center gap-1.5 flex-wrap min-w-0">
           {diagrams.map((diagram) => {
             const active = diagram.id === selectedDiagram.id;
             return (
@@ -309,7 +310,7 @@ export const ConnectionsPanel: React.FC = () => {
                 }`}
               >
                 <span className="truncate max-w-[180px]">{diagram.name}</span>
-                <span className="text-[10px] tabular-nums opacity-70" title="Devices / cables">
+                <span className="text-[10px] tabular-nums opacity-70" title={t('conn.devicesCables')}>
                   {diagram.devices.length}d / {diagram.cables.length}c
                 </span>
               </button>
@@ -320,8 +321,8 @@ export const ConnectionsPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void renameDiagram(selectedDiagram)}
-            aria-label={`Rename diagram ${selectedDiagram.name}`}
-            title="Rename diagram"
+            aria-label={t('conn.renameDiagramNamed', { name: selectedDiagram.name })}
+            title={t('conn.renameDiagram')}
             className={ICON_BUTTON}
           >
             <Pencil className="w-3.5 h-3.5" />
@@ -329,8 +330,8 @@ export const ConnectionsPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => void deleteDiagram(selectedDiagram)}
-            aria-label={`Delete diagram ${selectedDiagram.name}`}
-            title="Delete diagram"
+            aria-label={t('conn.deleteDiagramNamed', { name: selectedDiagram.name })}
+            title={t('conn.deleteDiagram')}
             className={`${ICON_BUTTON} hover:text-red-600 hover:border-red-300`}
           >
             <Trash2 className="w-3.5 h-3.5" />

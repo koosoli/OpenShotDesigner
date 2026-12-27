@@ -18,6 +18,7 @@ import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { FloorPlanCanvas } from './FloorPlanCanvas';
 import { ScenePreviewPane, type PanePress } from './ScenePreviewPane';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 const STORAGE_KEY = 'osd.splitScenes';
 const MAX_PANES = 4;
@@ -53,6 +54,7 @@ export const sceneOptionLabel = (setup: { name: string; sceneNumber?: string }):
   setup.sceneNumber ? `Sc ${setup.sceneNumber} · ${setup.name}` : setup.name;
 
 export const SplitCanvasArea: React.FC = () => {
+  const { t } = useLanguage();
   const { project, setActiveSetupId } = useFloorPlan();
   const { theme } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -212,7 +214,7 @@ export const SplitCanvasArea: React.FC = () => {
               <div
                 role="separator"
                 aria-orientation={stacked ? 'horizontal' : 'vertical'}
-                aria-label="Resize the scenes"
+                aria-label={t('canvasShot.resizeScenes')}
                 aria-valuenow={Math.round(paneSizes[index - 1] * 100)}
                 aria-valuemin={Math.round(MIN_FRACTION * 100)}
                 aria-valuemax={Math.round((1 - MIN_FRACTION) * 100)}
@@ -222,7 +224,7 @@ export const SplitCanvasArea: React.FC = () => {
                 onPointerDown={(event) => startResize(index - 1, event)}
                 onKeyDown={(event) => nudgeResize(index - 1, event)}
                 onDoubleClick={() => setSizes(evenSizes(shown.length))}
-                title="Drag to resize · double-click to even out"
+                title={t('canvasShot.dragResizeEven')}
                 data-testid="split-divider"
                 className={`group relative z-20 flex-none touch-none ${
                   stacked ? 'h-1.5 cursor-row-resize' : 'w-1.5 cursor-col-resize'
@@ -238,7 +240,7 @@ export const SplitCanvasArea: React.FC = () => {
             <section
               className="relative flex min-h-0 min-w-0 flex-col"
               style={{ flex: `${paneSizes[index]} 1 0%` }}
-              aria-label={setup ? `Scene ${sceneOptionLabel(setup)}${live ? ' (editing)' : ''}` : undefined}
+              aria-label={setup ? t(live ? 'canvasShot.sceneEditingAria' : 'canvasShot.sceneAria', { label: sceneOptionLabel(setup) }) : undefined}
               data-testid="split-pane"
             >
               {split && (
@@ -246,7 +248,7 @@ export const SplitCanvasArea: React.FC = () => {
                   <select
                     value={slot.setupId}
                     onChange={(event) => pickScene(index, event.target.value)}
-                    aria-label={`Scene in pane ${index + 1}`}
+                    aria-label={t('canvasShot.sceneInPane', { n: index + 1 })}
                     className={`min-w-0 flex-1 truncate rounded border px-1.5 py-0.5 text-xs ${
                       isLight ? 'bg-white border-slate-300 text-slate-800' : 'bg-slate-950 border-slate-700 text-slate-200'
                     }`}
@@ -260,25 +262,25 @@ export const SplitCanvasArea: React.FC = () => {
                   {live ? (
                     <span className="flex flex-none items-center gap-1 rounded bg-accent px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
                       <Pencil className="h-3 w-3" />
-                      Editing
+                      {t('canvasShot.editing')}
                     </span>
                   ) : (
                     <button
                       type="button"
                       onClick={() => activate(slot.setupId, null)}
-                      title="Edit this scene (or just click into it)"
+                      title={t('canvasShot.editSceneTitle')}
                       className="flex flex-none items-center gap-1 rounded px-1.5 py-0.5 text-slate-400 hover:bg-slate-800 hover:text-white"
                     >
                       <Pencil className="h-3 w-3" />
-                      <span>Edit</span>
+                      <span>{t('canvasShot.edit')}</span>
                     </button>
                   )}
                   {index === shown.length - 1 && canAdd && (
                     <button
                       type="button"
                       onClick={addPane}
-                      title="Show one more scene"
-                      aria-label="Show one more scene"
+                      title={t('canvasShot.showOneMoreScene')}
+                      aria-label={t('canvasShot.showOneMoreScene')}
                       className="flex-none rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
                     >
                       <Plus className="h-3.5 w-3.5" />
@@ -287,8 +289,8 @@ export const SplitCanvasArea: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => closePane(index)}
-                    title="Close this pane"
-                    aria-label={`Close pane ${index + 1}`}
+                    title={t('canvasShot.closeThisPane')}
+                    aria-label={t('canvasShot.closePane', { n: index + 1 })}
                     className="flex-none rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
                   >
                     <X className="h-3.5 w-3.5" />

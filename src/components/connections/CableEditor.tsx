@@ -25,6 +25,8 @@ import {
   type ConnectionDiagramCable,
 } from '../../domain/connections';
 import { DraftField, SelectField, errorMessage } from './fields';
+import { cableProfileName, signalLabel } from './labels';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface CableEditorProps {
   diagram: ConnectionDiagram;
@@ -40,6 +42,7 @@ const parseLength = (raw: string): number | undefined | null => {
 };
 
 export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDeleted }) => {
+  const { t } = useLanguage();
   const { runCommand } = useFloorPlan();
   const [error, setError] = useState<string | null>(null);
 
@@ -89,9 +92,9 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
   };
 
   return (
-    <section aria-label={`Edit cable ${row?.label ?? cable.id}`} className="space-y-2.5">
+    <section aria-label={t('conn.editCable', { label: row?.label ?? cable.id })} className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h4 className="text-xs font-semibold text-ink truncate">Cable</h4>
+        <h4 className="text-xs font-semibold text-ink truncate">{t('conn.cable')}</h4>
         <button
           type="button"
           onClick={() => {
@@ -103,12 +106,12 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
               setError(errorMessage(caught));
             }
           }}
-          aria-label="Delete cable"
-          title="Delete cable"
+          aria-label={t('conn.deleteCable')}
+          title={t('conn.deleteCable')}
           className="inline-flex items-center gap-1 h-7 px-2 rounded-md border border-red-200 dark:border-red-900 text-[11px] font-semibold text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          Delete
+          {t('common.delete')}
         </button>
       </div>
 
@@ -119,20 +122,20 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
       )}
 
       <DraftField
-        label="Label"
+        label={t('conn.label')}
         value={cable.label ?? ''}
-        placeholder={row?.label ?? 'Derived from endpoints'}
+        placeholder={row?.label ?? t('conn.derivedFromEndpoints')}
         onCommit={(next) => updateCable({ label: next.trim() || undefined })}
       />
 
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1.5">
           <SelectField
-            label="From device"
+            label={t('conn.fromDevice')}
             value={fromDevice?.id ?? ''}
             onChange={(next) => onDeviceChange('from', next)}
           >
-            {!fromDevice && <option value="">(missing device)</option>}
+            {!fromDevice && <option value="">{t('conn.missingDevice')}</option>}
             {diagram.devices.map((device) => (
               <option key={device.id} value={device.id}>
                 {device.label}
@@ -140,12 +143,12 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
             ))}
           </SelectField>
           <SelectField
-            label="From port"
+            label={t('conn.fromPort')}
             value={fromPorts.some((port) => port.id === cable.from.portId) ? cable.from.portId : ''}
             onChange={(next) => setEndpoint('from', cable.from.deviceId, next)}
           >
             {!fromPorts.some((port) => port.id === cable.from.portId) && (
-              <option value="">(missing port)</option>
+              <option value="">{t('conn.missingPort')}</option>
             )}
             {fromPorts.map((port) => (
               <option key={port.id} value={port.id}>
@@ -156,11 +159,11 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
         </div>
         <div className="space-y-1.5">
           <SelectField
-            label="To device"
+            label={t('conn.toDevice')}
             value={toDevice?.id ?? ''}
             onChange={(next) => onDeviceChange('to', next)}
           >
-            {!toDevice && <option value="">(missing device)</option>}
+            {!toDevice && <option value="">{t('conn.missingDevice')}</option>}
             {diagram.devices.map((device) => (
               <option key={device.id} value={device.id}>
                 {device.label}
@@ -168,12 +171,12 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
             ))}
           </SelectField>
           <SelectField
-            label="To port"
+            label={t('conn.toPort')}
             value={toPorts.some((port) => port.id === cable.to.portId) ? cable.to.portId : ''}
             onChange={(next) => setEndpoint('to', cable.to.deviceId, next)}
           >
             {!toPorts.some((port) => port.id === cable.to.portId) && (
-              <option value="">(missing port)</option>
+              <option value="">{t('conn.missingPort')}</option>
             )}
             {toPorts.map((port) => (
               <option key={port.id} value={port.id}>
@@ -185,14 +188,14 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
       </div>
 
       <SelectField
-        label="Signal carried"
+        label={t('conn.signalCarried')}
         value={cable.signalType ?? ''}
         onChange={(next) => updateCable({ signalType: (next || undefined) as SignalType | undefined })}
       >
-        <option value="">Auto: {SIGNAL_TYPE_META[effective].label} (from source port)</option>
+        <option value="">{t('conn.autoSignalFromSource', { signal: signalLabel(t, effective) })}</option>
         {SIGNAL_TYPE_ORDER.map((signal) => (
           <option key={signal} value={signal}>
-            {SIGNAL_TYPE_META[signal].label}
+            {signalLabel(t, signal)}
           </option>
         ))}
       </SelectField>
@@ -202,29 +205,29 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
           className="inline-block w-3 h-1.5 rounded-sm"
           style={{ backgroundColor: signalColor(effective) }}
         />
-        Effective signal: {SIGNAL_TYPE_META[effective].label}
+        {t('conn.effectiveSignal', { signal: signalLabel(t, effective) })}
       </p>
 
       <SelectField
-        label="Cable profile"
+        label={t('conn.cableProfile')}
         value={cable.cableProfileId ?? ''}
         onChange={(next) => updateCable({ cableProfileId: next || undefined })}
       >
-        <option value="">No profile selected</option>
+        <option value="">{t('conn.noProfileSelected')}</option>
         {DEFAULT_CABLE_PROFILES.map((profile) => (
           <option key={profile.id} value={profile.id}>
-            {profile.name}
+            {cableProfileName(t, profile)}
           </option>
         ))}
       </SelectField>
 
       <DraftField
-        label="Length (m)"
+        label={t('conn.lengthM')}
         type="number"
         min={0}
         step={0.5}
         value={cable.lengthM === undefined ? '' : String(cable.lengthM)}
-        placeholder="Unknown - leave blank"
+        placeholder={t('conn.lengthUnknown')}
         onCommit={(raw) => {
           const parsed = parseLength(raw);
           if (parsed === null) return false;
@@ -232,14 +235,14 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
         }}
       />
       <p className="text-[10px] text-ink-muted -mt-1">
-        Only explicit measured runs are stored; never inferred from the diagram.
+        {t('conn.lengthHint')}
       </p>
 
       <DraftField
-        label="Notes"
+        label={t('conn.notes')}
         value={cable.notes ?? ''}
         multiline
-        placeholder="Optional cable notes"
+        placeholder={t('conn.cableNotesPlaceholder')}
         onCommit={(next) => updateCable({ notes: next.trim() || undefined })}
       />
 
@@ -248,7 +251,7 @@ export const CableEditor: React.FC<CableEditorProps> = ({ diagram, cable, onDele
           {row?.dangling && (
             <p className="text-[11px] text-amber-800 dark:text-amber-200 flex items-start gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              This cable references a missing device or port.
+              {t('conn.cableMissingRef')}
             </p>
           )}
           {findings.map((finding) => (

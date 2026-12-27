@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { displayRole } from './roleLabels';
 import { cachedScriptBreakdown } from '../../domain/script/breakdownCache';
 import { PanelTitle } from '../common/PanelHeader';
 import {
@@ -26,7 +27,6 @@ import type { Person, PersonKind, UnavailableRange } from '../../domain/people';
 import {
   KEY_CREW_ROLES,
   PERSON_KINDS,
-  PERSON_KIND_LABELS,
   PRODUCTION_DEPARTMENTS,
   keyCrewMember,
   castPersonForCharacter,
@@ -48,6 +48,47 @@ import { createId } from '../../domain/ids';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+
+/** Display labels for domain person kinds; stored values stay untouched. */
+const KIND_LABEL_KEYS: Record<PersonKind, I18nKey> = {
+  crew: 'contacts.kind.crew',
+  cast: 'contacts.kind.cast',
+  talent: 'contacts.kind.talent',
+  contact: 'contacts.kind.contact',
+  client: 'contacts.kind.client',
+  artist: 'contacts.kind.artist',
+  other: 'contacts.kind.other',
+};
+
+/** Display labels for domain key-crew roles, keyed by the domain role key. */
+const KEY_ROLE_LABEL_KEYS: Record<string, I18nKey> = {
+  director: 'contacts.keyRole.director',
+  cinematographer: 'contacts.keyRole.cinematographer',
+  producer: 'contacts.keyRole.producer',
+  line_producer: 'contacts.keyRole.line_producer',
+  first_ad: 'contacts.keyRole.first_ad',
+  second_ad: 'contacts.keyRole.second_ad',
+  production_designer: 'contacts.keyRole.production_designer',
+  gaffer: 'contacts.keyRole.gaffer',
+  key_grip: 'contacts.keyRole.key_grip',
+  sound_mixer: 'contacts.keyRole.sound_mixer',
+  script_supervisor: 'contacts.keyRole.script_supervisor',
+  first_ac: 'contacts.keyRole.first_ac',
+  editor: 'contacts.keyRole.editor',
+};
+
+/** Department suggestions: the stored value stays the domain's English name. */
+const DEPARTMENT_LABEL_KEYS: Record<string, I18nKey> = {
+  Production: 'shell.contacts.dept.production', Direction: 'shell.contacts.dept.direction',
+  Camera: 'shell.contacts.dept.camera', 'Lighting / Electric': 'shell.contacts.dept.lightingElectric',
+  Grip: 'shell.contacts.dept.grip', Sound: 'shell.contacts.dept.sound', Art: 'shell.contacts.dept.art',
+  Costume: 'shell.contacts.dept.costume', 'Hair & Makeup': 'shell.contacts.dept.hairMakeup',
+  Locations: 'shell.contacts.dept.locations', Transport: 'shell.contacts.dept.transport',
+  Stunts: 'shell.contacts.dept.stunts', VFX: 'shell.contacts.dept.vfx', Post: 'shell.contacts.dept.post',
+  Cast: 'shell.contacts.dept.cast', Other: 'shell.contacts.dept.other',
+};
 
 const EMPTY_DRAFT = (): Person => ({ id: createId('person'), displayName: '', kind: 'crew' });
 
@@ -62,6 +103,7 @@ interface PersonFormProps {
 }
 
 const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter }) => {
+  const { t } = useLanguage();
   const { project } = useFloorPlan();
   const budgetSettings = project.budget?.settings ?? DEFAULT_BUDGET_SETTINGS;
   const inputCls = `min-h-[34px] w-full rounded-md border px-2 py-1 text-xs outline-none ${
@@ -90,50 +132,50 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
     >
       <div className="grid grid-cols-2 gap-2">
         <label className="block space-y-1 col-span-2 sm:col-span-1">
-          <span className={labelCls}>Name *</span>
+          <span className={labelCls}>{t('contacts.nameRequired')}</span>
           <input
             autoFocus
             value={draft.displayName}
             onChange={(e) => onChange({ ...draft, displayName: e.target.value })}
-            placeholder="Full name"
+            placeholder={t('contacts.fullName')}
             className={inputCls}
             required
           />
         </label>
-        {field('age', playsCharacter || draft.kind === 'cast' || draft.kind === 'talent' ? 'Actor age' : 'Age')}
+        {field('age', playsCharacter || draft.kind === 'cast' || draft.kind === 'talent' ? t('contacts.actorAge') : t('contacts.age'))}
         <label className="block space-y-1">
-          <span className={labelCls}>Type</span>
+          <span className={labelCls}>{t('inspector.type')}</span>
           <select value={draft.kind ?? 'other'} onChange={(e) => onChange({ ...draft, kind: e.target.value as PersonKind })} className={inputCls}>
             {PERSON_KINDS.map((kind) => (
-              <option key={kind} value={kind}>{PERSON_KIND_LABELS[kind]}</option>
+              <option key={kind} value={kind}>{t(KIND_LABEL_KEYS[kind])}</option>
             ))}
           </select>
         </label>
         <label className="block space-y-1">
-          <span className={labelCls}>Department</span>
+          <span className={labelCls}>{t('continuity.department')}</span>
           <input
             list="contacts-departments"
             value={draft.department ?? ''}
             onChange={(e) => onChange({ ...draft, department: e.target.value || undefined })}
-            placeholder="Camera, Sound…"
+            placeholder={t('contacts.departmentPlaceholder')}
             className={inputCls}
           />
           <datalist id="contacts-departments">
-            {PRODUCTION_DEPARTMENTS.map((department) => <option key={department} value={department} />)}
+            {PRODUCTION_DEPARTMENTS.map((department) => <option key={department} value={department} label={DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department} />)}
           </datalist>
         </label>
         <HeadshotField draft={draft} onChange={onChange} isLight={isLight} />
-        {field('role', 'Role / position', 'Gaffer / DIT / Camera Operator…')}
-        {field('phone', 'Work phone', '+1 555 0100', 'tel')}
+        {field('role', t('contacts.rolePosition'), t('contacts.rolePlaceholder'))}
+        {field('phone', t('contacts.workPhone'), '+1 555 0100', 'tel')}
         {/* Held for emergencies and deliberately never suggested for paperwork:
             a call sheet is copied, printed and left on a table. */}
-        {field('privatePhone', 'Private phone', 'Emergencies only', 'tel')}
+        {field('privatePhone', t('contacts.privatePhone'), t('contacts.privatePhonePlaceholder'), 'tel')}
         {/* A number issued for this job only — a rented handset, a department
             line. When present it is what the call sheet prints, because that is
             the number the unit should ring today. */}
-        {field('productionPhone', 'Production phone', 'Unit handset / SIM', 'tel')}
-        {field('email', 'Email', 'name@example.com', 'email')}
-        {field('company', 'Company / agency')}
+        {field('productionPhone', t('contacts.productionPhone'), t('contacts.productionPhonePlaceholder'), 'tel')}
+        {field('email', t('contacts.email'), 'name@example.com', 'email')}
+        {field('company', t('contacts.companyAgency'))}
         {/* The structured rate the budget prices by; the free-text note beside
             it keeps whatever a number cannot say ("+ overtime after 10h"). */}
         <RateCardFields
@@ -144,28 +186,28 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
           inputCls={inputCls}
           labelCls={labelCls}
         />
-        {field('rate', 'Rate notes', 'Overtime, kit fee, buy-out…')}
-        <div className="col-span-2">{field('address', 'Address', 'Street, postcode, city')}</div>
-        <div className="col-span-2">{field('emergencyContact', 'Emergency contact', 'Name · phone')}</div>
+        {field('rate', t('contacts.rateNotes'), t('contacts.rateNotesPlaceholder'))}
+        <div className="col-span-2">{field('address', t('contacts.address'), t('contacts.addressPlaceholder'))}</div>
+        <div className="col-span-2">{field('emergencyContact', t('contacts.emergencyContact'), t('contacts.emergencyContactPlaceholder'))}</div>
         {/* Lodging for away shoots — every part optional on its own, because a
             production often knows the hotel before the dates or the reverse. */}
-        {field('hotelName', 'Hotel', 'Hotel Astoria')}
+        {field('hotelName', t('contacts.hotel'), 'Hotel Astoria')}
         <div className="grid grid-cols-2 gap-2">
-          {field('hotelCheckIn', 'Check-in', '', 'date')}
-          {field('hotelCheckOut', 'Check-out', '', 'date')}
+          {field('hotelCheckIn', t('contacts.checkIn'), '', 'date')}
+          {field('hotelCheckOut', t('contacts.checkOut'), '', 'date')}
         </div>
-        <div className="col-span-2">{field('hotelAddress', 'Hotel address', 'Street, postcode, city')}</div>
+        <div className="col-span-2">{field('hotelAddress', t('contacts.hotelAddress'), t('contacts.addressPlaceholder'))}</div>
         {/* Days this person is known to be elsewhere. The schedule-health
             warnings read these and say so on the stripboard; blank rows are
             dropped as they are edited rather than saved as junk. */}
         <div className="col-span-2 space-y-1">
-          <span className={labelCls}>Unavailable</span>
+          <span className={labelCls}>{t('contacts.unavailable')}</span>
           {(draft.unavailableRanges ?? []).map((entry: UnavailableRange) => (
             <div key={entry.id} className="grid grid-cols-[1fr_1fr_1.2fr_auto] gap-1.5 items-center">
               <input
                 type="date"
                 value={entry.from}
-                aria-label="Unavailable from"
+                aria-label={t('contacts.unavailableFrom')}
                 onChange={(e) =>
                   onChange({
                     ...draft,
@@ -180,7 +222,7 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
                 type="date"
                 value={entry.to}
                 min={entry.from || undefined}
-                aria-label="Unavailable to"
+                aria-label={t('contacts.unavailableTo')}
                 onChange={(e) =>
                   onChange({
                     ...draft,
@@ -193,8 +235,8 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
               />
               <input
                 value={entry.note ?? ''}
-                placeholder="Reason (optional)"
-                aria-label={`Reason for unavailability ${entry.from}`}
+                placeholder={t('contacts.reasonOptional')}
+                aria-label={t('contacts.reasonForUnavailability', { date: entry.from })}
                 onChange={(e) =>
                   onChange({
                     ...draft,
@@ -217,7 +259,7 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
                     ),
                   })
                 }
-                aria-label="Remove these unavailable dates"
+                aria-label={t('contacts.removeUnavailableDates')}
                 className={`p-1.5 rounded-lg border border-line-strong hover:bg-surface-hover hover:!text-red-500`}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -237,30 +279,30 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
             }}
             className={`px-2 py-1 rounded-lg border text-[11px] font-semibold flex items-center gap-1 border-line-strong hover:bg-surface-hover`}
           >
-            <Plus className="w-3 h-3" /> Add dates away
+            <Plus className="w-3 h-3" /> {t('contacts.addDatesAway')}
           </button>
         </div>
       </div>
       <label className="block space-y-1">
-        <span className={labelCls}>Notes</span>
+        <span className={labelCls}>{t('inspector.notes')}</span>
         <textarea
           value={draft.notes ?? ''}
           onChange={(e) => onChange({ ...draft, notes: e.target.value || undefined })}
           rows={2}
           className={`${inputCls} resize-y`}
-          placeholder="Dietary needs, pickup, allergies, union…"
+          placeholder={t('contacts.notesPlaceholder')}
         />
       </label>
       <div className="flex items-center gap-2 pt-1">
         <button type="submit" disabled={!draft.displayName.trim()} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold disabled:opacity-40">
-          Save
+          {t('common.save')}
         </button>
         <button type="button" onClick={onCancel} className={`px-3 py-1.5 rounded-lg border text-xs font-semibold border-line-strong hover:bg-surface-hover`}>
-          Cancel
+          {t('common.cancel')}
         </button>
         {onDelete && (
           <button type="button" onClick={onDelete} className="ml-auto px-2.5 py-1.5 rounded-lg border border-rose-500/40 text-rose-500 text-xs font-bold flex items-center gap-1 hover:bg-rose-500/10">
-            <Trash2 className="w-3.5 h-3.5" /> Delete
+            <Trash2 className="w-3.5 h-3.5" /> {t('common.delete')}
           </button>
         )}
       </div>
@@ -274,6 +316,7 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
  * works without a screenplay — the cast section simply stays empty.
  */
 export const ContactsPanel: React.FC = () => {
+  const { t } = useLanguage();
   const { project, runCommand, scriptLines } = useFloorPlan();
   const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord } = useWorkspaceUI();
   const { confirm } = useDialogs();
@@ -337,9 +380,9 @@ export const ContactsPanel: React.FC = () => {
 
   const deletePerson = (personId: string) => {
     void confirm({
-      title: 'Remove contact?',
-      message: 'Remove this contact? Cast assignments and location contact links to them are cleared too.',
-      confirmLabel: 'Remove',
+      title: t('contacts.removeTitle'),
+      message: t('contacts.removeMessage'),
+      confirmLabel: t('contacts.remove'),
       danger: true,
     }).then((confirmed) => {
       if (!confirmed) return;
@@ -392,9 +435,9 @@ export const ContactsPanel: React.FC = () => {
       .filter((role) => !keyCrewMember(people, role.key))
       .map((role) => {
         const name = (legacy[role.projectField as string] ?? '').trim();
-        return name ? `${role.label}: ${name}` : '';
+        return name ? { roleKey: role.key, roleLabel: role.label, name } : null;
       })
-      .filter(Boolean);
+      .filter((head): head is { roleKey: string; roleLabel: string; name: string } => head !== null);
   }, [people, legacyDirector, legacyCinematographer]);
 
   const exportCsv = () => {
@@ -413,11 +456,11 @@ export const ContactsPanel: React.FC = () => {
     reader.onload = () => {
       const imported = parsePeopleCsv(String(reader.result ?? ''));
       if (imported.length === 0) {
-        setImportMessage('No contacts found — the first row must be a header (Name, Department, Role, Phone, Email…).');
+        setImportMessage(t('contacts.importNone'));
         return;
       }
       runCommand(importPeopleCommand, { people: imported }, { domain: 'people' });
-      setImportMessage(`Imported ${imported.length} contact${imported.length === 1 ? '' : 's'}.`);
+      setImportMessage(t(imported.length === 1 ? 'contacts.importedOne' : 'contacts.importedMany', { count: imported.length }));
     };
     reader.readAsText(file);
   };
@@ -446,9 +489,9 @@ export const ContactsPanel: React.FC = () => {
 
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <PanelTitle icon={<Users />} title="Crew, cast & contacts" count={people.length} />
+          <PanelTitle icon={<Users />} title={t('contacts.title')} count={people.length} />
           <p className={`text-[11px] mt-0.5 ${mutedCls}`}>
-            {castAssignments.length} cast assignment{castAssignments.length === 1 ? '' : 's'} · used by call sheets, DOOD and crew lists
+            {t(castAssignments.length === 1 ? 'contacts.castAssignmentsOne' : 'contacts.castAssignmentsMany', { count: castAssignments.length })}
           </p>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -459,15 +502,15 @@ export const ContactsPanel: React.FC = () => {
             }}
             className="min-h-[34px] flex items-center gap-1.5 rounded-md px-3 bg-accent hover:bg-accent-hover text-white text-xs font-bold"
           >
-            <Plus className="w-3.5 h-3.5" /> Add person
+            <Plus className="w-3.5 h-3.5" /> {t('contacts.addPerson')}
           </button>
-          <button onClick={() => fileInputRef.current?.click()} className={btnCls} title="Import a CSV (Name, Type, Department, Role, Phone, Email…)">
-            <Upload className="w-3.5 h-3.5" /> Import CSV
+          <button onClick={() => fileInputRef.current?.click()} className={btnCls} title={t('contacts.importCsvTitle')}>
+            <Upload className="w-3.5 h-3.5" /> {t('schedule.importCSV')}
           </button>
           <button onClick={exportCsv} disabled={people.length === 0} className={`${btnCls} disabled:opacity-40`}>
-            <Download className="w-3.5 h-3.5" /> Export CSV
+            <Download className="w-3.5 h-3.5" /> {t('script.exportCSV')}
           </button>
-          <PdfExportButton onClick={() => openExportModal('crew')} disabled={people.length === 0} title="Download the contact list as a PDF" />
+          <PdfExportButton onClick={() => openExportModal('crew')} disabled={people.length === 0} title={t('contacts.pdfTitle')} />
         </div>
       </div>
 
@@ -477,8 +520,8 @@ export const ContactsPanel: React.FC = () => {
           <button
             onClick={() => setImportMessage(null)}
             className="p-0.5"
-            title="Dismiss this import message"
-            aria-label="Dismiss this import message"
+            title={t('contacts.dismissImport')}
+            aria-label={t('contacts.dismissImport')}
           >
             <X className="w-3 h-3" />
           </button>
@@ -494,24 +537,24 @@ export const ContactsPanel: React.FC = () => {
           two legacy project fields the exports read are mirrored on change. */}
       <details open className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-          <ChevronRight className="size-4 group-open:rotate-90" /> Key crew
+          <ChevronRight className="size-4 group-open:rotate-90" /> {t('contacts.keyCrew')}
         </summary>
-        <p className="text-xs text-ink-muted">One person can hold several jobs. Director and DP also appear in scene settings and exports.</p>
+        <p className="text-xs text-ink-muted">{t('contacts.keyCrewHint')}</p>
         <div className="grid gap-x-6 gap-y-2 @2xl/workspace:grid-cols-2 @5xl/workspace:grid-cols-3">
           {KEY_CREW_ROLES.map((role) => {
             const holder = keyCrewMember(people, role.key);
             return (
               <label key={role.key} className="flex items-center gap-2">
-                <span className={`w-[42%] shrink-0 text-xs font-medium ${mutedCls}`}>{role.label}</span>
+                <span className={`w-[42%] shrink-0 text-xs font-medium ${mutedCls}`}>{KEY_ROLE_LABEL_KEYS[role.key] ? t(KEY_ROLE_LABEL_KEYS[role.key]) : role.label}</span>
                 <select
                   value={holder?.id ?? ''}
                   onChange={(e) => assignRole(role.key, e.target.value)}
                   className={`${inputCls} flex-1 min-w-0`}
                 >
-                  <option value="">— unassigned —</option>
+                  <option value="">{t('contacts.unassigned')}</option>
                   {people.map((person) => (
                     <option key={person.id} value={person.id}>
-                      {person.displayName || 'Unnamed'}
+                      {person.displayName || t('contacts.unnamed')}
                     </option>
                   ))}
                 </select>
@@ -520,12 +563,11 @@ export const ContactsPanel: React.FC = () => {
           })}
         </div>
         {people.length === 0 && (
-          <p className={`text-[10px] ${mutedCls}`}>Add people first — then assign them to the roles above.</p>
+          <p className={`text-[10px] ${mutedCls}`}>{t('contacts.addPeopleFirst')}</p>
         )}
         {(legacyOnlyHeads.length > 0) && (
           <p className={`text-[10px] ${mutedCls}`}>
-            {legacyOnlyHeads.join(' · ')} — typed directly into the project details and not yet linked to
-            anyone on this list. Add them as a person to link phone, email and call times.
+            {t('contacts.legacyHeads', { heads: legacyOnlyHeads.map((head) => t('contacts.legacyHead', { role: KEY_ROLE_LABEL_KEYS[head.roleKey] ? t(KEY_ROLE_LABEL_KEYS[head.roleKey]) : head.roleLabel, name: head.name })).join(' · ') })}
           </p>
         )}
       </details>
@@ -533,23 +575,23 @@ export const ContactsPanel: React.FC = () => {
       <div className="flex items-center gap-1.5 flex-wrap">
         <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <input aria-label="Search people" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search name, role, company…" className={`${inputCls} w-full !pl-7`} />
+          <input aria-label={t('contacts.searchPeople')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('contacts.searchPlaceholder')} className={`${inputCls} w-full !pl-7`} />
         </div>
-        <select aria-label="Filter by type" value={kindFilter} onChange={(e) => setKindFilter(e.target.value as PersonKind | 'all')} className={inputCls}>
-          <option value="all">All types</option>
-          {PERSON_KINDS.map((kind) => <option key={kind} value={kind}>{PERSON_KIND_LABELS[kind]}</option>)}
+        <select aria-label={t('contacts.filterByType')} value={kindFilter} onChange={(e) => setKindFilter(e.target.value as PersonKind | 'all')} className={inputCls}>
+          <option value="all">{t('contacts.allTypes')}</option>
+          {PERSON_KINDS.map((kind) => <option key={kind} value={kind}>{t(KIND_LABEL_KEYS[kind])}</option>)}
         </select>
-        <select aria-label="Filter by department" value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} className={inputCls}>
-          <option value="all">All departments</option>
-          {departments.map((department) => <option key={department} value={department}>{department}</option>)}
+        <select aria-label={t('contacts.filterByDepartment')} value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} className={inputCls}>
+          <option value="all">{t('contacts.allDepartments')}</option>
+          {departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
         </select>
         {filtering ? (
           <button type="button" className={btnCls} onClick={() => {
             setQuery(''); setKindFilter('all'); setDepartmentFilter('all');
-          }}>Clear filters</button>
+          }}>{t('contacts.clearFilters')}</button>
         ) : groups.length > 0 && (
           <button type="button" className={btnCls} onClick={() => setExpandAll(!expandAll)}>
-            {expandAll ? 'Collapse all' : 'Expand all'}
+            {expandAll ? t('contacts.collapseAll') : t('contacts.expandAll')}
           </button>
         )}
       </div>
@@ -557,17 +599,17 @@ export const ContactsPanel: React.FC = () => {
       {people.length === 0 ? (
         <div className={`rounded-xl border border-dashed p-8 text-center border-line-strong`}>
           <UserRound className="w-8 h-8 mx-auto mb-2 text-accent-ink" />
-          <p className="text-sm font-semibold">No contacts yet</p>
-          <p className={`text-xs mt-1 ${mutedCls}`}>Add crew, cast and vendors here. They flow into call sheets, the crew list and the day-out-of-days automatically.</p>
+          <p className="text-sm font-semibold">{t('contacts.noneYet')}</p>
+          <p className={`text-xs mt-1 ${mutedCls}`}>{t('contacts.noneYetHint')}</p>
         </div>
       ) : groups.length === 0 ? (
-        <p className={`text-xs ${mutedCls}`}>No contacts match the current filter.</p>
+        <p className={`text-xs ${mutedCls}`}>{t('contacts.noMatch')}</p>
       ) : (
         groups.map((group) => (
           <details key={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold flex items-center gap-2">
               <ChevronRight className="size-4 text-ink-muted group-open:rotate-90" />
-              {group.department}
+              {DEPARTMENT_LABEL_KEYS[group.department] ? t(DEPARTMENT_LABEL_KEYS[group.department]) : group.department}
               <span className={`font-mono text-[10px] px-1.5 rounded-full bg-surface-muted text-ink-muted`}>{group.people.length}</span>
               <span className="ml-auto text-xs font-normal text-ink-muted truncate group-open:hidden">
                 {group.people.map(person => person.displayName).join(' · ')}
@@ -612,17 +654,17 @@ export const ContactsPanel: React.FC = () => {
       {breakdown.characters.length > 0 && (
         <section className={`rounded-xl border p-3 space-y-2 border-line bg-surface-sunken`}>
           <h3 className="text-xs font-bold flex items-center gap-2">
-            <UserRound className="w-3.5 h-3.5 text-ok" /> Cast assignments &amp; production numbers
+            <UserRound className="w-3.5 h-3.5 text-ok" /> {t('contacts.castSection')}
           </h3>
           <p className={`text-[10px] ${mutedCls}`}>
-            Choose a performer for each character. A cast number is assigned automatically; edit the # field to use your production's numbering. Choosing an occupied number swaps the two roles safely.
+            {t('contacts.castSectionHint')}
           </p>
           {performers.length === 0 && (
-            <p className={`text-[11px] ${mutedCls}`}>Any person in the directory can be assigned to a character; cast and talent are listed first. Add people to get started.</p>
+            <p className={`text-[11px] ${mutedCls}`}>{t('contacts.castEmptyHint')}</p>
           )}
           <div className="grid gap-1.5 sm:grid-cols-2">
             <div className={`hidden sm:grid sm:col-span-2 grid-cols-[minmax(0,1fr)_56px_160px] gap-2 px-0.5 text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>
-              <span>Character</span><span className="text-center">Cast #</span><span>Performer</span>
+              <span>{t('continuity.character')}</span><span className="text-center">{t('contacts.castNumber')}</span><span>{t('schedule.performer')}</span>
             </div>
             {breakdown.characters.map((character) => {
               const assigned = castPersonForCharacter(castAssignments, people, character.id);
@@ -637,15 +679,15 @@ export const ContactsPanel: React.FC = () => {
                     value={assignment?.castNumber ?? ''}
                     disabled={!assignment}
                     onChange={(e) => assignment && renumberCast(character.id, Number(e.target.value) || 1)}
-                    aria-label={`Cast number for ${character.canonicalName}`}
-                    title="Production cast number printed on stripboards"
+                    aria-label={t('contacts.castNumberFor', { name: character.canonicalName })}
+                    title={t('contacts.castNumberTitle')}
                     placeholder="#"
                     className={`${inputCls} !w-14 text-center font-mono disabled:opacity-40`}
                   />
-                  <select aria-label={`Performer for ${character.canonicalName}`} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
-                    <option value="">— unassigned —</option>
+                  <select aria-label={t('contacts.performerFor', { name: character.canonicalName })} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
+                    <option value="">{t('contacts.unassigned')}</option>
                     {performers.map((person) => {
-                      const hint = person.role ?? person.department;
+                      const hint = person.role ? displayRole(t, person.role) : person.department ? (DEPARTMENT_LABEL_KEYS[person.department] ? t(DEPARTMENT_LABEL_KEYS[person.department]) : person.department) : undefined;
                       return (
                         <option key={person.id} value={person.id}>
                           {hint ? `${person.displayName} - ${hint}` : person.displayName}

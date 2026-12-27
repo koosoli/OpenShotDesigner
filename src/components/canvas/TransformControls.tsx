@@ -9,6 +9,7 @@ import {
 } from '../../domain/plan/elementGuards';
 import { FloorPlanElement, ShapeElement, StrokeElement } from '../../types';
 import { boundsCenterOfPoints, boundsHalfExtentsOfPoints } from '../../utils/geometry';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export type ResizeHandle = 'nw' | 'ne' | 'se' | 'sw' | 'n' | 's' | 'e' | 'w';
 
@@ -35,6 +36,7 @@ export const TransformControls: React.FC<TransformControlsProps> = ({
   pixelsPerUnit = 50,
   unit = 'm',
 }) => {
+  const { t } = useLanguage();
   const el = selectedElement;
   const rotation = Math.round(el.rotation || 0);
   const isLineShape = el.type === 'shape' && (el as ShapeElement).shapeType === 'line';
@@ -87,7 +89,7 @@ export const TransformControls: React.FC<TransformControlsProps> = ({
               fontWeight="bold"
               fontFamily="sans-serif"
             >
-              🔒 LOCKED
+              {t('canvasShot.lockedBadge')}
             </text>
           </g>
         </g>
@@ -129,7 +131,7 @@ export const TransformControls: React.FC<TransformControlsProps> = ({
             fontWeight="bold"
             fontFamily="sans-serif"
           >
-            🔒 LOCKED
+            {t('canvasShot.lockedBadge')}
           </text>
         </g>
       </g>

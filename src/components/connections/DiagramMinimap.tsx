@@ -3,6 +3,7 @@ import React from 'react';
 import { deviceColor, type ConnectionDiagram } from '../../domain/connections';
 import { Minimap } from '../common/Minimap';
 import type { CanvasView } from './view';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 export const DiagramMinimap: React.FC<{
   diagram: ConnectionDiagram;
@@ -10,13 +11,16 @@ export const DiagramMinimap: React.FC<{
   view: CanvasView;
   size: { width: number; height: number };
   onView: (view: CanvasView) => void;
-}> = ({ diagram, ...rest }) => (
+}> = ({ diagram, ...rest }) => {
+  const { t } = useLanguage();
+  return (
   <Minimap
     {...rest}
     testId="diagram-minimap"
-    label="Diagram overview map"
+    label={t('conn.diagramOverviewMap')}
     items={diagram.devices.map((device) => ({
       id: device.id, x: device.x, y: device.y, width: device.width, height: device.height, fill: deviceColor(device),
     }))}
   />
-);
+  );
+};
