@@ -84,6 +84,8 @@ export default defineConfig({
           if (id.includes('node_modules/react/')) return 'vendor-react';
           if (id.includes('node_modules/scheduler')) return 'vendor-react';
           if (id.includes('node_modules/lucide-react')) return 'vendor-icons';
+          // Keep the inspector and its element editors out of the app entry.
+          if (id.includes('src/components/inspector/')) return 'app-inspector';
           // App code splits: entry was ~978 KiB. Canvas + script parser +
           // print stack are the heaviest eager paths — separate files download
           // in parallel and cache independently across deploys. Lazy panels

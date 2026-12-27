@@ -4,6 +4,13 @@ All notable changes to Open Shot Designer are documented here. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
 follow [Semantic Versioning](https://semver.org/).
 
+## [1.29.1] - 2026-12-27
+
+### Fixed
+
+- Split inspector code into a separate bundle to restore the entry bundle size
+  budget and unblock the GitHub Pages deployment.
+
 ## [1.29.0] - 2026-12-27
 
 ### Added
