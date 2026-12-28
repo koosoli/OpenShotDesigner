@@ -132,6 +132,7 @@ interface FloorPlanContextType {
   activePropSubtype: PropType;
   activeLightFixture: LightFixtureType;
   activeCameraRig: CameraRigType;
+  activeActorRole: import('../types').ActorRole;
   activeShapeType: ShapeType;
   activeCableType: CableType;
   historyIndex: number;
@@ -158,6 +159,7 @@ interface FloorPlanContextType {
   setPropSubtype: (type: PropType) => void;
   setLightFixture: (type: LightFixtureType) => void;
   setCameraRig: (rig: CameraRigType) => void;
+  setActorRole: (role: import('../types').ActorRole) => void;
   setShapeType: (shape: ShapeType) => void;
   setCableType: (cable: CableType) => void;
   /** Workspace profile of the open project (module visibility, plan §1.2). */
@@ -576,6 +578,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [activePropSubtype, setActivePropSubtype] = useState<PropType>('table_rect');
   const [activeLightFixture, setActiveLightFixture] = useState<LightFixtureType>('fresnel');
   const [activeCameraRig, setActiveCameraRig] = useState<CameraRigType>('Tripod');
+  const [activeActorRole, setActiveActorRole] = useState<import('../types').ActorRole>('actor');
   const [activeShapeType, setActiveShapeType] = useState<ShapeType>('rectangle');
   const [activeCableType, setActiveCableType] = useState<CableType>('sdi_12g');
   // Display / label preferences (context/useDisplaySettings).
@@ -838,6 +841,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         characterLetter: letterCode,
         color,
         isStanding: true,
+        role: activeActorRole,
         path: [],
         speechCues: [],
         ...partial,
@@ -3172,6 +3176,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         activePropSubtype,
         activeLightFixture,
         activeCameraRig,
+        activeActorRole,
         historyIndex,
         historyLength,
         playback,
@@ -3191,6 +3196,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setPropSubtype: setActivePropSubtype,
         setLightFixture: setActiveLightFixture,
         setCameraRig: setActiveCameraRig,
+        setActorRole: setActiveActorRole,
         activeShapeType,
         setShapeType: setActiveShapeType,
         activeCableType,

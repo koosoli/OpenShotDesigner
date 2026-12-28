@@ -13,7 +13,7 @@
 import React, { useId } from 'react';
 import type { PropElement } from '../../../types';
 import { Compass, Tv } from 'lucide-react';
-import { PROP_CATALOG } from '../../../constants/presets';
+import { PROP_CATALOG, PROP_VARIANTS } from '../../../constants/presets';
 import { RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives';
 import { createId } from '../../../domain/ids';
 import { parseOption } from '../../../domain/optionValue';
@@ -36,6 +36,8 @@ const CATEGORY_KEYS: Record<string, I18nKey> = {
   'Broadcast & Production': 'category.broadcastProduction',
   'Studio & Stage': 'category.studioStage',
   Architecture: 'category.architecture',
+  Indoor: 'category.indoor',
+  Outdoor: 'category.outdoor',
 };
 
 interface PropInspectorProps {
@@ -84,6 +86,16 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
             ))}
           </select>
         </div>
+
+        {(PROP_VARIANTS[prop.propType]?.length ?? 0) > 0 && (
+          <div>
+            <label htmlFor={`${fieldId}-prop-variant`} className="opacity-60 block mb-1">{t('inspector.variant')}</label>
+            <select id={`${fieldId}-prop-variant`} value={prop.variant ?? ''} onChange={(e) => updateElement(prop.id, { variant: e.target.value || undefined })} className="w-full border rounded-lg p-2 bg-field text-ink border-line-strong">
+              <option value="">—</option>
+              {PROP_VARIANTS[prop.propType]!.map((v) => <option key={v} value={v}>{t(`variant.${v}` as never)}</option>)}
+            </select>
+          </div>
+        )}
 
         {/* Quick Scale Presets */}
         <div>

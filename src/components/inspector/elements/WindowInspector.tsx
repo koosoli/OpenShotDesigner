@@ -36,6 +36,12 @@ export const WindowInspector: React.FC<WindowInspectorProps> = ({ win, isLight }
         isLight={isLight}
       >
         <div>
+          <span className="opacity-60 block mb-1">{t('inspector.windowStyle')}</span>
+          <select aria-label={t('inspector.windowStyle')} value={win.windowStyle ?? 'casement'} onChange={(e) => updateElement(win.id, { windowStyle: e.target.value as WindowElement['windowStyle'] })} className="w-full border rounded-lg p-2 bg-field text-ink border-line-strong">
+            {(['casement','sliding','fixed','french','bay','awning'] as const).map((v) => <option key={v} value={v}>{t(`variant.${v}` as never)}</option>)}
+          </select>
+        </div>
+        <div>
           <label htmlFor={`${fieldId}-window-width-px`} className="opacity-60 block mb-1">{t('inspector.windowWidthPx')}</label>
           <input id={`${fieldId}-window-width-px`}
             type="number"

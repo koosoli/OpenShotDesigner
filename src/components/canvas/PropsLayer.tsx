@@ -3,6 +3,8 @@ import { ArrowElement, MeasurementElement, PropElement, TextElement, TrackElemen
 import { getDistance, getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../utils/geometry';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
 import { ArrowGlyph } from './ArrowGlyph';
+import { ScenePropGlyph } from './ScenePropGlyph';
+import { PROP_GLYPH_FAMILY } from '../../constants/presets';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 interface PropsLayerProps {
@@ -1297,6 +1299,8 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
                 <circle cx={45} cy={110} r={4} fill="#64748b" />
                 <circle cx={81} cy={110} r={4} fill="#64748b" />
               </g>
+            ) : PROP_GLYPH_FAMILY[prop.propType] ? (
+              <ScenePropGlyph prop={prop} w={w} h={h} color={color} />
             ) : (
               /* Default rectangular prop */
               <rect
@@ -1311,6 +1315,10 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
               />
             )}
 
+            {prop.variant && !PROP_GLYPH_FAMILY[prop.propType] && (
+              <g opacity={0.85}><rect x={-w / 2} y={h / 2 - 6} width={w} height={6} fill="#0f172a" opacity={0.35} />
+              {prop.variant.length % 2 === 0 && <line x1={-w / 2} y1={-h / 2} x2={w / 2} y2={h / 2} stroke="rgba(255,255,255,0.55)" strokeWidth={2} />}</g>
+            )}
             {/* Prop Label (always upright, positioned cleanly below the icon) */}
             {showPropLabel && prop.showLabel !== false && (
               <g

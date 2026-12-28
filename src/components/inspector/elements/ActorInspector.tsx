@@ -124,6 +124,37 @@ export const ActorInspector: React.FC<ActorInspectorProps> = ({ actor, isLight }
               />
             </div>
 
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="opacity-60 block mb-1">{t('actor.role')}</span>
+                <select aria-label={t('actor.role')} value={actor.role ?? 'actor'} onChange={(e) => updateElement(actor.id, { role: e.target.value as ActorElement['role'] })} className={selectClass}>
+                  <option value="actor">{t('actor.role.actor')}</option>
+                  <option value="extra">{t('actor.role.extra')}</option>
+                </select>
+              </div>
+              <div>
+                <span className="opacity-60 block mb-1">{t('actor.gender')}</span>
+                <select aria-label={t('actor.gender')} value={actor.gender ?? ''} onChange={(e) => updateElement(actor.id, { gender: (e.target.value || undefined) as ActorElement['gender'] })} className={selectClass}>
+                  <option value="">—</option>
+                  <option value="male">{t('actor.gender.male')}</option>
+                  <option value="female">{t('actor.gender.female')}</option>
+                </select>
+              </div>
+              <div>
+                <span className="opacity-60 block mb-1">{t('actor.ageGroup')}</span>
+                <select aria-label={t('actor.ageGroup')} value={actor.ageGroup ?? 'adult'} onChange={(e) => updateElement(actor.id, { ageGroup: e.target.value as ActorElement['ageGroup'] })} className={selectClass}>
+                  {(['child','teen','adult','middle-aged','elderly'] as const).map((a) => <option key={a} value={a}>{t(`actor.age.${a}` as never)}</option>)}
+                </select>
+              </div>
+              <div>
+                <span className="opacity-60 block mb-1">{t('actor.ethnicity')}</span>
+                <select aria-label={t('actor.ethnicity')} value={actor.ethnicity ?? ''} onChange={(e) => updateElement(actor.id, { ethnicity: (e.target.value || undefined) as ActorElement['ethnicity'] })} className={selectClass}>
+                  <option value="">—</option>
+                  {(['black','white','east-asian','south-asian','latino','middle-eastern','other'] as const).map((a) => <option key={a} value={a}>{t(`actor.ethnicity.${a}` as never)}</option>)}
+                </select>
+              </div>
+            </div>
+
             {/* Color Marker */}
             <div>
               <span id={`${fieldId}-avatar-color-group`} className="opacity-60 block mb-1">{t('inspector.avatarColor')}</span>

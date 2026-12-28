@@ -4,24 +4,21 @@ import { toggleShortcutSheet } from '../common/ShortcutSheet';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useDialogs } from '../dialog/DialogProvider';
 import { ActiveTool, CableType, ShapeType } from '../../types';
-import { CABLE_TYPES, CAMERA_RIGS, LIGHT_FIXTURES, PROP_CATALOG } from '../../constants/presets';
+import { CABLE_TYPES, CAMERA_MOVEMENT_RIGS, CAMERA_RIGS, LIGHT_FIXTURES, PROP_CATALOG, propSceneGroup } from '../../constants/presets';
 import { loadBackgroundImageFile } from '../../utils/image';
 import { useBreakpoint } from '../../utils/useMediaQuery';
 import { AssemblyLibrary } from '../canvas/AssembliesPanel';
 import { CStandIcon, DollyIcon, FresnelLightIcon, MovieCameraIcon } from '../icons/ProductionIcons';
 import {
   Cable,
-  DoorClosed,
   Flag,
   Hand,
   ImagePlus,
   MousePointer,
-  Route,
   MoveUpRight,
   Pencil,
   Ruler,
   Search,
-  BrickWall,
   Armchair,
   Type,
   PersonStanding,
@@ -36,10 +33,11 @@ import {
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { catalogName, catalogNameByEnglish } from '../../i18n/catalogDisplay';
+import { PROP_KEYWORDS } from './quickAssetKeywords';
 import type { I18nKey } from '../../i18n/dictionary';
 
 /** Toolbar sections, separated by a thin rule: how the tools are used, not what they draw. */
-type ToolGroup = 'navigate' | 'people' | 'set' | 'markup';
+type ToolGroup = 'navigate' | 'people' | 'camera' | 'set' | 'markup';
 
 interface ToolItem {
   id: ActiveTool;
@@ -63,12 +61,14 @@ interface ToolItem {
 }
 
 type Submenu =
-  | 'prop'
+  | 'actor'
+  | 'indoor'
+  | 'outdoor'
   | 'staging'
   | 'grip'
-  | 'architecture'
   | 'light'
   | 'camera'
+  | 'movement'
   | 'shape'
   | 'cable'
   | 'templates'
@@ -82,19 +82,8 @@ type Submenu =
  * Grip stays separate from it because a C-stand and a PA stack belong to
  * different departments at different moments.
  */
-const SET_DRESSING_CATEGORIES = [
-  'Living',
-  'Dining & Office',
-  'Bedroom',
-  'Weapons & Explosives',
-  'Documents & Hand Props',
-  'Vehicles',
-  'Landscape',
-  'Generic',
-] as const;
 const STAGING_CATEGORIES = ['Concert & Stage', 'Broadcast & Production'] as const;
 const GRIP_CATEGORIES = ['Studio & Stage'] as const;
-const ARCHITECTURE_CATEGORIES = ['Architecture'] as const;
 
 /** Catalogue category names are data values; only their display is translated. */
 const CATEGORY_KEYS: Record<string, I18nKey> = {
@@ -110,6 +99,8 @@ const CATEGORY_KEYS: Record<string, I18nKey> = {
   'Broadcast & Production': 'category.broadcastProduction',
   'Studio & Stage': 'category.studioStage',
   Architecture: 'category.architecture',
+  Indoor: 'category.indoor',
+  Outdoor: 'category.outdoor',
 };
 
 const SHAPE_OPTIONS: { value: ShapeType; labelKey: I18nKey }[] = [
@@ -127,25 +118,8 @@ const SHAPE_OPTIONS: { value: ShapeType; labelKey: I18nKey }[] = [
 /** Tools that stay on the bar when there is no room for the full palette. */
 const PRIMARY_TOOL_IDS: ActiveTool[] = ['select', 'pan', 'actor', 'camera', 'light', 'wall'];
 
-const ArchitecturalWindowIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4 text-accent-ink' }) => (
-  <svg
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <rect x="3" y="3" width="18" height="18" rx="2" />
-    <line x1="12" y1="3" x2="12" y2="21" />
-    <line x1="3" y1="12" x2="21" y2="12" />
-    <line x1="2" y1="21" x2="22" y2="21" strokeWidth="2.5" />
-  </svg>
-);
-
 export const LeftToolbar: React.FC = () => {
-  const { activeTool, setTool, activePropSubtype, setPropSubtype, activeLightFixture, setLightFixture, activeCameraRig, setCameraRig, activeShapeType, setShapeType, activeCableType, setCableType, addBackgroundImage } = useFloorPlan();
+  const { activeTool, setTool, activePropSubtype, setPropSubtype, activeLightFixture, setLightFixture, activeCameraRig, setCameraRig, activeActorRole, setActorRole, activeShapeType, setShapeType, activeCableType, setCableType, addBackgroundImage } = useFloorPlan();
   const { notice } = useDialogs();
   const { setQuickSearchOpen, theme } = useWorkspaceUI();
   const { t, lang } = useLanguage();
@@ -220,56 +194,54 @@ export const LeftToolbar: React.FC = () => {
     {
       id: 'actor',
       group: 'people',
-      label: t('tool.actor'),
+      label: t('tool.actorExtra'),
       shortcut: 'A',
       icon: <PersonStanding className="w-4 h-4" />,
+      hasSubmenu: true,
+      submenuKey: 'actor',
     },
     {
       id: 'camera',
-      group: 'people',
+      group: 'camera',
       label: t('tool.camera'),
       shortcut: 'C',
       icon: <MovieCameraIcon className="w-4 h-4" />,
       hasSubmenu: true,
     },
     {
+      id: 'track',
+      group: 'camera',
+      label: t('tool.track'),
+      shortcut: 'T',
+      icon: <DollyIcon className="w-4 h-4" />,
+      hasSubmenu: true,
+      submenuKey: 'movement',
+    },
+    {
       id: 'light',
-      group: 'people',
+      group: 'camera',
       label: t('tool.light'),
       shortcut: 'L',
       icon: <FresnelLightIcon className="w-4 h-4" />,
       hasSubmenu: true,
     },
     {
-      id: 'wall',
+      id: 'prop',
       group: 'set',
-      label: t('tool.wall'),
-      shortcut: 'W',
-      icon: <BrickWall className="w-4 h-4" />,
-    },
-    {
-      id: 'door',
-      group: 'set',
-      label: t('tool.door'),
-      shortcut: 'D',
-      icon: <DoorClosed className="w-4 h-4" />,
-    },
-    {
-      id: 'window',
-      group: 'set',
-      label: t('tool.window'),
-      shortcut: 'N',
-      icon: <ArchitecturalWindowIcon className="w-4 h-4" />,
+      label: t('tool.indoor'),
+      shortcut: 'P',
+      icon: <Armchair className="w-4 h-4" />,
+      hasSubmenu: true,
+      submenuKey: 'indoor',
     },
     {
       id: 'prop',
       group: 'set',
-      label: t('tool.props'),
-      shortcut: 'P',
-      icon: <Armchair className="w-4 h-4" />,
+      label: t('tool.outdoor'),
+      shortcut: 'F',
+      icon: <Building2 className="w-4 h-4" />,
       hasSubmenu: true,
-      submenuKey: 'prop',
-      propCategories: SET_DRESSING_CATEGORIES,
+      submenuKey: 'outdoor',
     },
     {
       id: 'prop',
@@ -292,36 +264,12 @@ export const LeftToolbar: React.FC = () => {
       propCategories: GRIP_CATEGORIES,
     },
     {
-      id: 'prop',
-      group: 'set',
-      label: t('tool.architecture'),
-      shortcut: 'F',
-      icon: <Building2 className="w-4 h-4" />,
-      hasSubmenu: true,
-      submenuKey: 'architecture',
-      propCategories: ARCHITECTURE_CATEGORIES,
-    },
-    {
       id: 'shape',
       group: 'set',
       label: t('tool.shape'),
       shortcut: 'S',
       icon: <Shapes className="w-4 h-4" />,
       hasSubmenu: true,
-    },
-    {
-      id: 'track',
-      group: 'set',
-      label: t('tool.track'),
-      shortcut: 'T',
-      icon: <DollyIcon className="w-4 h-4" />,
-    },
-    {
-      id: 'road',
-      group: 'set',
-      label: t('tool.road'),
-      shortcut: 'R',
-      icon: <Route className="w-4 h-4" />,
     },
     {
       id: 'measure',
@@ -403,15 +351,17 @@ export const LeftToolbar: React.FC = () => {
   const filteredProps = PROP_CATALOG.filter((p) => {
     if (!propSearch) return true;
     const qTokens = normalizeQuery(propSearch).split(' ').filter(Boolean);
-    const textToMatch = normalizeQuery(`${p.name} ${p.category} ${p.type}`);
+    const textToMatch = normalizeQuery(`${p.name} ${p.category} ${p.type} ${PROP_KEYWORDS[p.type] ?? ''} ${catalogName(t, lang, 'prop', p.type, p.name)}`);
     return qTokens.every((tok) => textToMatch.includes(tok));
   });
 
   /** The search-filtered catalogue, narrowed to one toolbar button's slice. */
   const propsForTool = (tool: ToolItem) =>
-    tool.propCategories
-      ? filteredProps.filter((prop) => tool.propCategories!.includes(prop.category))
-      : filteredProps;
+    tool.submenuKey === 'indoor' || tool.submenuKey === 'outdoor'
+      ? filteredProps.filter((prop) => propSceneGroup(prop) === tool.submenuKey)
+      : tool.propCategories
+        ? filteredProps.filter((prop) => tool.propCategories!.includes(prop.category))
+        : filteredProps;
 
   const filteredLights = LIGHT_FIXTURES.filter((f) => {
     if (!lightSearch) return true;
@@ -513,6 +463,20 @@ export const LeftToolbar: React.FC = () => {
                   </span>
                 </div>
 
+                {(tool.submenuKey === 'indoor' || tool.submenuKey === 'outdoor') && (
+                  <div className="px-1 py-1 mb-1 space-y-0.5">
+                    <div className="text-[10px] font-semibold text-slate-400 px-2 py-0.5 uppercase tracking-wider">{t('tool.structure')}</div>
+                    {(tool.submenuKey === 'indoor'
+                      ? [{ id: 'wall' as ActiveTool, label: t('tool.wall') }, { id: 'door' as ActiveTool, label: t('tool.door') }, { id: 'window' as ActiveTool, label: t('tool.window') }]
+                      : [{ id: 'road' as ActiveTool, label: t('tool.road') }, { id: 'wall' as ActiveTool, label: t('tool.wall') }]
+                    ).map((item) => (
+                      <button key={item.id} onClick={() => { setTool(item.id); setOpenSubmenu(null); }} className={listButtonClass(activeTool === item.id)}>
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                    <div className="text-[10px] font-semibold text-slate-400 px-2 py-0.5 uppercase tracking-wider">{t('tool.sceneElements')}</div>
+                  </div>
+                )}
                 {/* Filter input */}
                 <div className="px-1 py-1 mb-1">
                   <div className="relative">
@@ -581,6 +545,40 @@ export const LeftToolbar: React.FC = () => {
               </div>
             )}
 
+            {/* ---- ACTOR / EXTRA FLYOUT ---- */}
+            {tool.id === 'actor' && openSubmenu === 'actor' && (
+              <div className={`${flyoutBase} w-52`}>
+                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('tool.actorExtra')}</div>
+                <div className="space-y-1">
+                  {(['actor', 'extra'] as const).map((role) => (
+                    <button key={role} onClick={() => { setActorRole(role); setTool('actor'); setOpenSubmenu(null); }} className={listButtonClass(activeActorRole === role && activeTool === 'actor')}>
+                      <span>{t(role === 'actor' ? 'actor.role.actor' : 'actor.role.extra')}</span>
+                      <PersonStanding className="w-3 h-3 opacity-40 flex-shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ---- CAMERA MOVEMENT FLYOUT ---- */}
+            {tool.id === 'track' && openSubmenu === 'movement' && (
+              <div className={`${flyoutBase} w-64`}>
+                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('tool.track')}</div>
+                <div className="space-y-1">
+                  <button onClick={() => { setTool('track'); setOpenSubmenu(null); }} className={listButtonClass(activeTool === 'track')}>
+                    <span>{t('tool.track')} — {catalogNameByEnglish(t, lang, 'Dolly Track')}</span>
+                    <DollyIcon className="w-3 h-3 opacity-40 flex-shrink-0" />
+                  </button>
+                  {CAMERA_RIGS.filter((rig) => CAMERA_MOVEMENT_RIGS.includes(rig.value)).map((rig) => (
+                    <button key={rig.value} onClick={() => { setCameraRig(rig.value); setTool('camera'); setOpenSubmenu(null); }} className={listButtonClass(activeCameraRig === rig.value && activeTool === 'camera')}>
+                      <span>{catalogNameByEnglish(t, lang, rig.label)}</span>
+                      <MovieCameraIcon className="w-3 h-3 opacity-40 flex-shrink-0" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* ---- LIGHT FIXTURE FLYOUT ---- */}
             {tool.id === 'light' && openSubmenu === 'light' && (
               <div className={`${flyoutBase} w-72 pb-6`}>
@@ -589,6 +587,20 @@ export const LeftToolbar: React.FC = () => {
                   <span className="font-mono text-[10px] text-amber-400">{filteredLights.length} items</span>
                 </div>
 
+                {(tool.submenuKey === 'indoor' || tool.submenuKey === 'outdoor') && (
+                  <div className="px-1 py-1 mb-1 space-y-0.5">
+                    <div className="text-[10px] font-semibold text-slate-400 px-2 py-0.5 uppercase tracking-wider">{t('tool.structure')}</div>
+                    {(tool.submenuKey === 'indoor'
+                      ? [{ id: 'wall' as ActiveTool, label: t('tool.wall') }, { id: 'door' as ActiveTool, label: t('tool.door') }, { id: 'window' as ActiveTool, label: t('tool.window') }]
+                      : [{ id: 'road' as ActiveTool, label: t('tool.road') }, { id: 'wall' as ActiveTool, label: t('tool.wall') }]
+                    ).map((item) => (
+                      <button key={item.id} onClick={() => { setTool(item.id); setOpenSubmenu(null); }} className={listButtonClass(activeTool === item.id)}>
+                        <span>{item.label}</span>
+                      </button>
+                    ))}
+                    <div className="text-[10px] font-semibold text-slate-400 px-2 py-0.5 uppercase tracking-wider">{t('tool.sceneElements')}</div>
+                  </div>
+                )}
                 {/* Filter input */}
                 <div className="px-1 py-1 mb-1">
                   <div className="relative">
@@ -685,7 +697,7 @@ export const LeftToolbar: React.FC = () => {
                   Camera Rig / Mount
                 </div>
                 <div className="space-y-1">
-                  {CAMERA_RIGS.map((rig) => (
+                  {CAMERA_RIGS.filter((rig) => !CAMERA_MOVEMENT_RIGS.includes(rig.value)).map((rig) => (
                     <button
                       key={rig.value}
                       onClick={() => {

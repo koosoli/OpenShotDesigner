@@ -179,6 +179,7 @@ const CATALOG_NAME_KEYS: Record<string, string> = {
   "Aerial Drone Quadcopter": "inspector.aerialDroneQuadcopter",
   "Cable Cam Aerial Rig": "inspector.cableCamAerialRig",
   "Car Mount / Hostess Tray": "inspector.carMountHostessTray",
+  "Tracking Vehicle / Camera Car": "rig.trackingVehicle",
 };
 
 /** A catalog name by stable id, e.g. `catalogName(t, lang, 'symbol', symbol.id, symbol.name)`. */

@@ -10,6 +10,90 @@ export const PROJECT_SCHEMA = {
             "kind": "literal",
             "value": "actor"
           },
+          "role": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "actor"
+              },
+              {
+                "kind": "literal",
+                "value": "extra"
+              }
+            ]
+          },
+          "gender": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "male"
+              },
+              {
+                "kind": "literal",
+                "value": "female"
+              }
+            ]
+          },
+          "ageGroup": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "child"
+              },
+              {
+                "kind": "literal",
+                "value": "teen"
+              },
+              {
+                "kind": "literal",
+                "value": "adult"
+              },
+              {
+                "kind": "literal",
+                "value": "middle-aged"
+              },
+              {
+                "kind": "literal",
+                "value": "elderly"
+              }
+            ]
+          },
+          "ethnicity": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "black"
+              },
+              {
+                "kind": "literal",
+                "value": "white"
+              },
+              {
+                "kind": "literal",
+                "value": "east-asian"
+              },
+              {
+                "kind": "literal",
+                "value": "south-asian"
+              },
+              {
+                "kind": "literal",
+                "value": "latino"
+              },
+              {
+                "kind": "literal",
+                "value": "middle-eastern"
+              },
+              {
+                "kind": "literal",
+                "value": "other"
+              }
+            ]
+          },
           "characterLetter": {
             "kind": "string"
           },
@@ -364,6 +448,10 @@ export const PROJECT_SCHEMA = {
               {
                 "kind": "literal",
                 "value": "Cable Cam"
+              },
+              {
+                "kind": "literal",
+                "value": "Tracking Vehicle"
               }
             ]
           },
@@ -1252,6 +1340,35 @@ export const PROJECT_SCHEMA = {
       {
         "kind": "object",
         "properties": {
+          "doorStyle": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "single"
+              },
+              {
+                "kind": "literal",
+                "value": "double"
+              },
+              {
+                "kind": "literal",
+                "value": "sliding"
+              },
+              {
+                "kind": "literal",
+                "value": "folding"
+              },
+              {
+                "kind": "literal",
+                "value": "revolving"
+              },
+              {
+                "kind": "literal",
+                "value": "french"
+              }
+            ]
+          },
           "hostWallId": {
             "kind": "union",
             "choices": [
@@ -1392,6 +1509,35 @@ export const PROJECT_SCHEMA = {
       {
         "kind": "object",
         "properties": {
+          "windowStyle": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "sliding"
+              },
+              {
+                "kind": "literal",
+                "value": "french"
+              },
+              {
+                "kind": "literal",
+                "value": "casement"
+              },
+              {
+                "kind": "literal",
+                "value": "fixed"
+              },
+              {
+                "kind": "literal",
+                "value": "bay"
+              },
+              {
+                "kind": "literal",
+                "value": "awning"
+              }
+            ]
+          },
           "hostWallId": {
             "kind": "union",
             "choices": [
@@ -1799,8 +1945,655 @@ export const PROJECT_SCHEMA = {
               {
                 "kind": "literal",
                 "value": "sat_truck"
+              },
+              {
+                "kind": "literal",
+                "value": "rug"
+              },
+              {
+                "kind": "literal",
+                "value": "floor_lamp"
+              },
+              {
+                "kind": "literal",
+                "value": "table_lamp"
+              },
+              {
+                "kind": "literal",
+                "value": "dresser"
+              },
+              {
+                "kind": "literal",
+                "value": "mirror"
+              },
+              {
+                "kind": "literal",
+                "value": "curtain"
+              },
+              {
+                "kind": "literal",
+                "value": "room_divider"
+              },
+              {
+                "kind": "literal",
+                "value": "bunk_bed"
+              },
+              {
+                "kind": "literal",
+                "value": "crib"
+              },
+              {
+                "kind": "literal",
+                "value": "office_chair"
+              },
+              {
+                "kind": "literal",
+                "value": "conference_table"
+              },
+              {
+                "kind": "literal",
+                "value": "whiteboard"
+              },
+              {
+                "kind": "literal",
+                "value": "blackboard"
+              },
+              {
+                "kind": "literal",
+                "value": "projector_screen"
+              },
+              {
+                "kind": "literal",
+                "value": "safe"
+              },
+              {
+                "kind": "literal",
+                "value": "washing_machine"
+              },
+              {
+                "kind": "literal",
+                "value": "dryer"
+              },
+              {
+                "kind": "literal",
+                "value": "microwave"
+              },
+              {
+                "kind": "literal",
+                "value": "dishwasher"
+              },
+              {
+                "kind": "literal",
+                "value": "oven"
+              },
+              {
+                "kind": "literal",
+                "value": "bidet"
+              },
+              {
+                "kind": "literal",
+                "value": "towel_rail"
+              },
+              {
+                "kind": "literal",
+                "value": "shoe_cabinet"
+              },
+              {
+                "kind": "literal",
+                "value": "coat_rack"
+              },
+              {
+                "kind": "literal",
+                "value": "filing_cabinet"
+              },
+              {
+                "kind": "literal",
+                "value": "printer"
+              },
+              {
+                "kind": "literal",
+                "value": "hospital_bed"
+              },
+              {
+                "kind": "literal",
+                "value": "wheelchair"
+              },
+              {
+                "kind": "literal",
+                "value": "exam_table"
+              },
+              {
+                "kind": "literal",
+                "value": "barber_chair"
+              },
+              {
+                "kind": "literal",
+                "value": "pool_table"
+              },
+              {
+                "kind": "literal",
+                "value": "ping_pong_table"
+              },
+              {
+                "kind": "literal",
+                "value": "treadmill"
+              },
+              {
+                "kind": "literal",
+                "value": "piano"
+              },
+              {
+                "kind": "literal",
+                "value": "upright_piano"
+              },
+              {
+                "kind": "literal",
+                "value": "altar"
+              },
+              {
+                "kind": "literal",
+                "value": "lectern"
+              },
+              {
+                "kind": "literal",
+                "value": "classroom_desk"
+              },
+              {
+                "kind": "literal",
+                "value": "reception_desk"
+              },
+              {
+                "kind": "literal",
+                "value": "elevator"
+              },
+              {
+                "kind": "literal",
+                "value": "escalator"
+              },
+              {
+                "kind": "literal",
+                "value": "turnstile"
+              },
+              {
+                "kind": "literal",
+                "value": "vending_machine"
+              },
+              {
+                "kind": "literal",
+                "value": "atm"
+              },
+              {
+                "kind": "literal",
+                "value": "trash_bin"
+              },
+              {
+                "kind": "literal",
+                "value": "planter"
+              },
+              {
+                "kind": "literal",
+                "value": "aquarium"
+              },
+              {
+                "kind": "literal",
+                "value": "sofa_bed"
+              },
+              {
+                "kind": "literal",
+                "value": "dining_chair"
+              },
+              {
+                "kind": "literal",
+                "value": "kitchen_table"
+              },
+              {
+                "kind": "literal",
+                "value": "island_stool"
+              },
+              {
+                "kind": "literal",
+                "value": "bathtub_freestanding"
+              },
+              {
+                "kind": "literal",
+                "value": "shower_cubicle"
+              },
+              {
+                "kind": "literal",
+                "value": "water_heater"
+              },
+              {
+                "kind": "literal",
+                "value": "air_conditioner"
+              },
+              {
+                "kind": "literal",
+                "value": "ceiling_fan"
+              },
+              {
+                "kind": "literal",
+                "value": "chandelier"
+              },
+              {
+                "kind": "literal",
+                "value": "wall_clock"
+              },
+              {
+                "kind": "literal",
+                "value": "painting"
+              },
+              {
+                "kind": "literal",
+                "value": "bookshelf_tall"
+              },
+              {
+                "kind": "literal",
+                "value": "display_cabinet"
+              },
+              {
+                "kind": "literal",
+                "value": "counter"
+              },
+              {
+                "kind": "literal",
+                "value": "shelf_rack"
+              },
+              {
+                "kind": "literal",
+                "value": "workbench"
+              },
+              {
+                "kind": "literal",
+                "value": "tool_cabinet"
+              },
+              {
+                "kind": "literal",
+                "value": "dog_house"
+              },
+              {
+                "kind": "literal",
+                "value": "cat_tree"
+              },
+              {
+                "kind": "literal",
+                "value": "building"
+              },
+              {
+                "kind": "literal",
+                "value": "house"
+              },
+              {
+                "kind": "literal",
+                "value": "shopfront"
+              },
+              {
+                "kind": "literal",
+                "value": "warehouse"
+              },
+              {
+                "kind": "literal",
+                "value": "tent"
+              },
+              {
+                "kind": "literal",
+                "value": "canopy"
+              },
+              {
+                "kind": "literal",
+                "value": "market_stall"
+              },
+              {
+                "kind": "literal",
+                "value": "food_truck"
+              },
+              {
+                "kind": "literal",
+                "value": "bus"
+              },
+              {
+                "kind": "literal",
+                "value": "minibus"
+              },
+              {
+                "kind": "literal",
+                "value": "motorcycle"
+              },
+              {
+                "kind": "literal",
+                "value": "bicycle"
+              },
+              {
+                "kind": "literal",
+                "value": "scooter"
+              },
+              {
+                "kind": "literal",
+                "value": "ambulance"
+              },
+              {
+                "kind": "literal",
+                "value": "fire_truck"
+              },
+              {
+                "kind": "literal",
+                "value": "pickup_truck"
+              },
+              {
+                "kind": "literal",
+                "value": "van"
+              },
+              {
+                "kind": "literal",
+                "value": "container"
+              },
+              {
+                "kind": "literal",
+                "value": "tower_crane"
+              },
+              {
+                "kind": "literal",
+                "value": "scaffolding"
+              },
+              {
+                "kind": "literal",
+                "value": "fence"
+              },
+              {
+                "kind": "literal",
+                "value": "gate"
+              },
+              {
+                "kind": "literal",
+                "value": "hedge"
+              },
+              {
+                "kind": "literal",
+                "value": "flower_bed"
+              },
+              {
+                "kind": "literal",
+                "value": "lawn"
+              },
+              {
+                "kind": "literal",
+                "value": "plaza"
+              },
+              {
+                "kind": "literal",
+                "value": "fountain"
+              },
+              {
+                "kind": "literal",
+                "value": "statue"
+              },
+              {
+                "kind": "literal",
+                "value": "bench"
+              },
+              {
+                "kind": "literal",
+                "value": "street_lamp"
+              },
+              {
+                "kind": "literal",
+                "value": "traffic_light"
+              },
+              {
+                "kind": "literal",
+                "value": "bus_stop"
+              },
+              {
+                "kind": "literal",
+                "value": "crosswalk"
+              },
+              {
+                "kind": "literal",
+                "value": "intersection"
+              },
+              {
+                "kind": "literal",
+                "value": "overpass"
+              },
+              {
+                "kind": "literal",
+                "value": "bridge"
+              },
+              {
+                "kind": "literal",
+                "value": "tunnel"
+              },
+              {
+                "kind": "literal",
+                "value": "river"
+              },
+              {
+                "kind": "literal",
+                "value": "lake"
+              },
+              {
+                "kind": "literal",
+                "value": "hill"
+              },
+              {
+                "kind": "literal",
+                "value": "rock"
+              },
+              {
+                "kind": "literal",
+                "value": "bush"
+              },
+              {
+                "kind": "literal",
+                "value": "palm_tree"
+              },
+              {
+                "kind": "literal",
+                "value": "pine_tree"
+              },
+              {
+                "kind": "literal",
+                "value": "playground"
+              },
+              {
+                "kind": "literal",
+                "value": "swing"
+              },
+              {
+                "kind": "literal",
+                "value": "slide"
+              },
+              {
+                "kind": "literal",
+                "value": "swimming_pool"
+              },
+              {
+                "kind": "literal",
+                "value": "basketball_court"
+              },
+              {
+                "kind": "literal",
+                "value": "football_field"
+              },
+              {
+                "kind": "literal",
+                "value": "parking_space"
+              },
+              {
+                "kind": "literal",
+                "value": "parking_lot"
+              },
+              {
+                "kind": "literal",
+                "value": "gas_station"
+              },
+              {
+                "kind": "literal",
+                "value": "charging_station"
+              },
+              {
+                "kind": "literal",
+                "value": "billboard"
+              },
+              {
+                "kind": "literal",
+                "value": "signpost"
+              },
+              {
+                "kind": "literal",
+                "value": "mailbox"
+              },
+              {
+                "kind": "literal",
+                "value": "fire_hydrant"
+              },
+              {
+                "kind": "literal",
+                "value": "manhole"
+              },
+              {
+                "kind": "literal",
+                "value": "speed_bump"
+              },
+              {
+                "kind": "literal",
+                "value": "guardrail"
+              },
+              {
+                "kind": "literal",
+                "value": "railway"
+              },
+              {
+                "kind": "literal",
+                "value": "train"
+              },
+              {
+                "kind": "literal",
+                "value": "platform"
+              },
+              {
+                "kind": "literal",
+                "value": "dock"
+              },
+              {
+                "kind": "literal",
+                "value": "boat"
+              },
+              {
+                "kind": "literal",
+                "value": "lighthouse"
+              },
+              {
+                "kind": "literal",
+                "value": "windmill"
+              },
+              {
+                "kind": "literal",
+                "value": "barn"
+              },
+              {
+                "kind": "literal",
+                "value": "greenhouse"
+              },
+              {
+                "kind": "literal",
+                "value": "campfire"
+              },
+              {
+                "kind": "literal",
+                "value": "picnic_table"
+              },
+              {
+                "kind": "literal",
+                "value": "gazebo"
+              },
+              {
+                "kind": "literal",
+                "value": "pergola"
+              },
+              {
+                "kind": "literal",
+                "value": "phone_booth"
+              },
+              {
+                "kind": "literal",
+                "value": "newsstand"
+              },
+              {
+                "kind": "literal",
+                "value": "public_toilet"
+              },
+              {
+                "kind": "literal",
+                "value": "subway_entrance"
+              },
+              {
+                "kind": "literal",
+                "value": "staircase_outdoor"
+              },
+              {
+                "kind": "literal",
+                "value": "ramp"
+              },
+              {
+                "kind": "literal",
+                "value": "bollard"
+              },
+              {
+                "kind": "literal",
+                "value": "traffic_cone"
+              },
+              {
+                "kind": "literal",
+                "value": "road_sign"
+              },
+              {
+                "kind": "literal",
+                "value": "power_pole"
+              },
+              {
+                "kind": "literal",
+                "value": "water_tower"
+              },
+              {
+                "kind": "literal",
+                "value": "chimney"
+              },
+              {
+                "kind": "literal",
+                "value": "cemetery"
+              },
+              {
+                "kind": "literal",
+                "value": "farmland"
+              },
+              {
+                "kind": "literal",
+                "value": "vineyard"
+              },
+              {
+                "kind": "literal",
+                "value": "beach"
+              },
+              {
+                "kind": "literal",
+                "value": "waterfall"
+              },
+              {
+                "kind": "literal",
+                "value": "cave"
+              },
+              {
+                "kind": "literal",
+                "value": "cliff"
+              },
+              {
+                "kind": "literal",
+                "value": "island"
               }
             ]
+          },
+          "variant": {
+            "kind": "string"
           },
           "width": {
             "kind": "number"
@@ -2122,6 +2915,10 @@ export const PROJECT_SCHEMA = {
               },
               {
                 "kind": "literal",
+                "value": "crosswalk"
+              },
+              {
+                "kind": "literal",
                 "value": "none"
               },
               {
@@ -2131,10 +2928,6 @@ export const PROJECT_SCHEMA = {
               {
                 "kind": "literal",
                 "value": "solid"
-              },
-              {
-                "kind": "literal",
-                "value": "crosswalk"
               }
             ]
           },
@@ -3720,6 +4513,12 @@ export const PROJECT_SCHEMA = {
       "storyboardImage": {
         "kind": "string"
       },
+      "previewVideo": {
+        "kind": "string"
+      },
+      "previewVideoName": {
+        "kind": "string"
+      },
       "storyboardFit": {
         "kind": "union",
         "choices": [
@@ -4415,6 +5214,10 @@ export const PROJECT_SCHEMA = {
               "choices": [
                 {
                   "kind": "literal",
+                  "value": "other"
+                },
+                {
+                  "kind": "literal",
                   "value": "camera"
                 },
                 {
@@ -4444,10 +5247,6 @@ export const PROJECT_SCHEMA = {
                 {
                   "kind": "literal",
                   "value": "expendables"
-                },
-                {
-                  "kind": "literal",
-                  "value": "other"
                 }
               ]
             },
@@ -4533,6 +5332,10 @@ export const PROJECT_SCHEMA = {
                     "choices": [
                       {
                         "kind": "literal",
+                        "value": "other"
+                      },
+                      {
+                        "kind": "literal",
                         "value": "camera"
                       },
                       {
@@ -4562,10 +5365,6 @@ export const PROJECT_SCHEMA = {
                       {
                         "kind": "literal",
                         "value": "expendables"
-                      },
-                      {
-                        "kind": "literal",
-                        "value": "other"
                       }
                     ]
                   },
@@ -7592,11 +8391,11 @@ export const PROJECT_SCHEMA = {
               "choices": [
                 {
                   "kind": "literal",
-                  "value": "stage"
+                  "value": "other"
                 },
                 {
                   "kind": "literal",
-                  "value": "other"
+                  "value": "stage"
                 },
                 {
                   "kind": "literal",
@@ -8106,15 +8905,15 @@ export const PROJECT_SCHEMA = {
               "choices": [
                 {
                   "kind": "literal",
+                  "value": "other"
+                },
+                {
+                  "kind": "literal",
                   "value": "prop"
                 },
                 {
                   "kind": "literal",
                   "value": "wardrobe"
-                },
-                {
-                  "kind": "literal",
-                  "value": "other"
                 },
                 {
                   "kind": "literal",
@@ -9430,6 +10229,10 @@ export const PROJECT_SCHEMA = {
               "choices": [
                 {
                   "kind": "literal",
+                  "value": "van"
+                },
+                {
+                  "kind": "literal",
                   "value": "case"
                 },
                 {
@@ -9443,10 +10246,6 @@ export const PROJECT_SCHEMA = {
                 {
                   "kind": "literal",
                   "value": "pallet"
-                },
-                {
-                  "kind": "literal",
-                  "value": "van"
                 },
                 {
                   "kind": "literal",
@@ -10802,15 +11601,15 @@ export const PROJECT_SCHEMA = {
               "choices": [
                 {
                   "kind": "literal",
+                  "value": "other"
+                },
+                {
+                  "kind": "literal",
                   "value": "box"
                 },
                 {
                   "kind": "literal",
                   "value": "triangle"
-                },
-                {
-                  "kind": "literal",
-                  "value": "other"
                 },
                 {
                   "kind": "literal",
@@ -11667,11 +12466,11 @@ export const PROJECT_SCHEMA = {
                     "choices": [
                       {
                         "kind": "literal",
-                        "value": "audio"
+                        "value": "other"
                       },
                       {
                         "kind": "literal",
-                        "value": "other"
+                        "value": "audio"
                       },
                       {
                         "kind": "literal",

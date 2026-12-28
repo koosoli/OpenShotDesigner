@@ -180,6 +180,11 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
               stroke="#94a3b8"
               strokeWidth={1.5}
             />
+            {win.windowStyle === 'sliding' && <path d={`M ${-w / 4} ${-d} h ${w / 2} M ${w / 4 - 8} ${-d - 5} l 8 5 l -8 5`} stroke="#38bdf8" strokeWidth={2} fill="none" />}
+            {win.windowStyle === 'french' && [-w / 4, w / 4].map((x) => <line key={x} x1={x} y1={-d / 2} x2={x} y2={d / 2} stroke="#94a3b8" strokeWidth={1.5} />)}
+            {win.windowStyle === 'bay' && <path d={`M ${-w / 2} ${d / 2} L ${-w / 4} ${d * 1.6} H ${w / 4} L ${w / 2} ${d / 2}`} fill="none" stroke="#38bdf8" strokeWidth={2.5} />}
+            {win.windowStyle === 'awning' && <path d={`M ${-w / 2} ${-d / 2} L 0 ${-d * 1.8} L ${w / 2} ${-d / 2}`} fill="none" stroke="#38bdf8" strokeWidth={2.5} />}
+            {win.windowStyle === 'fixed' && <path d={`M ${-w / 2 + 4} ${-d / 2 + 2} L ${w / 2 - 4} ${d / 2 - 2} M ${w / 2 - 4} ${-d / 2 + 2} L ${-w / 2 + 4} ${d / 2 - 2}`} stroke="#64748b" strokeWidth={1.5} />}
             {/* Label */}
             {showDoorWindowLabels && (
               <text
@@ -273,6 +278,11 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
                 strokeWidth={1}
               />
             )}
+            {door.doorStyle === 'double' && <line x1={w} y1={0} x2={w - (openX - hingeX)} y2={-openY} stroke="#fbbf24" strokeWidth={5} strokeLinecap="round" />}
+            {door.doorStyle === 'sliding' && <g><rect x={0} y={-9} width={w * 0.62} height={7} fill="#fbbf24" stroke="#0f172a" /><path d={`M ${w * 0.66} -14 h ${w * 0.3} M ${w * 0.88} -19 l 8 5 l -8 5`} stroke="#38bdf8" strokeWidth={2} fill="none" /></g>}
+            {door.doorStyle === 'folding' && <path d={`M0 0 L ${w / 4} ${-w / 4} L ${w / 2} 0 L ${w * 0.75} ${-w / 4} L ${w} 0`} fill="none" stroke="#fbbf24" strokeWidth={4} />}
+            {door.doorStyle === 'revolving' && <g><circle cx={w / 2} cy={0} r={w / 2} fill="none" stroke="#fbbf24" strokeWidth={3} /><path d={`M ${w / 2} ${-w / 2} V ${w / 2} M0 0 H ${w}`} stroke="#fbbf24" strokeWidth={3} /></g>}
+            {door.doorStyle === 'french' && [-0.25, 0.25].map((f) => <circle key={f} cx={w / 2 + w * f} cy={openY * 0.4} r={5} fill="none" stroke="#38bdf8" strokeWidth={2} />)}
             {showDoorWindowLabels && (
               <text
                 x={w / 2}

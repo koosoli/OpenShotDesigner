@@ -36,6 +36,12 @@ export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) =
         isLight={isLight}
       >
         <div>
+          <span className="opacity-60 block mb-1">{t('inspector.doorStyle')}</span>
+          <select aria-label={t('inspector.doorStyle')} value={door.doorStyle ?? 'single'} onChange={(e) => updateElement(door.id, { doorStyle: e.target.value as DoorElement['doorStyle'] })} className="w-full border rounded-lg p-2 bg-field text-ink border-line-strong">
+            {(['single','double','sliding','folding','revolving','french'] as const).map((v) => <option key={v} value={v}>{t(`variant.${v}` as never)}</option>)}
+          </select>
+        </div>
+        <div>
           <label htmlFor={`${fieldId}-door-width-px`} className="opacity-60 block mb-1">{t('inspector.doorWidthPx')}</label>
           <input id={`${fieldId}-door-width-px`}
             type="number"

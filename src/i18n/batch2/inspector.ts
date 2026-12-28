@@ -810,7 +810,7 @@ export const inspectorZh: Record<keyof typeof inspectorEn, string> = {
   "inspector.cancelLinking": "取消链接",
   "inspector.cancelScaleCalibration": "取消比例校准",
   "inspector.canonCinemaEOS": "Canon 电影 EOS",
-  "inspector.carMountHostessTray": "车载支架 / 车门托盘",
+  "inspector.carMountHostessTray": "车拍支架 / 车门托盘",
   "inspector.carriagewayWidthWidthm": "车行道宽度 — {width}m",
   "inspector.categoriesComma": "类别（逗号分隔）",
   "inspector.center": "居中",

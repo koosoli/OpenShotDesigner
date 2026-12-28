@@ -59,8 +59,18 @@ export interface BaseElement {
   layerId?: string;
 }
 
+export type ActorRole = 'actor' | 'extra';
+export type ActorGender = 'male' | 'female';
+export type ActorAgeGroup = 'child' | 'teen' | 'adult' | 'middle-aged' | 'elderly';
+export type ActorEthnicity = 'black' | 'white' | 'east-asian' | 'south-asian' | 'latino' | 'middle-eastern' | 'other';
+
 export interface ActorElement extends BaseElement {
   type: 'actor';
+  /** Actor vs background extra. Absent = actor (legacy saves). */
+  role?: ActorRole;
+  gender?: ActorGender;
+  ageGroup?: ActorAgeGroup;
+  ethnicity?: ActorEthnicity;
   characterLetter: string; // e.g. "A", "B", "JOHN", "SARAH"
   characterName?: string;
   /** Script `Character.id` this marker plays (optional; absent = not linked / no script). */
@@ -89,7 +99,8 @@ export type CameraRigType =
   | 'Drone'
   | 'Slider'
   | 'Car Mount'
-  | 'Cable Cam';
+  | 'Cable Cam'
+  | 'Tracking Vehicle';
 export type CameraHeight =
   | 'Ground'
   | 'Knee'
@@ -252,7 +263,12 @@ export interface WallElement extends BaseElement {
   wallColor?: string;
 }
 
+export type DoorStyle = 'single' | 'double' | 'sliding' | 'folding' | 'revolving' | 'french';
+export type WindowStyle = 'casement' | 'sliding' | 'fixed' | 'french' | 'bay' | 'awning';
+
 export interface DoorElement extends BaseElement {
+  /** Absent = single swing door (legacy saves). */
+  doorStyle?: DoorStyle;
   /** Stable wall reference. Null means detached, absent means legacy placement. */
   hostWallId?: string | null;
   type: 'door';
@@ -264,6 +280,8 @@ export interface DoorElement extends BaseElement {
 }
 
 export interface WindowElement extends BaseElement {
+  /** Absent = casement (legacy saves). */
+  windowStyle?: WindowStyle;
   /** Stable wall reference. Null means detached, absent means legacy placement. */
   hostWallId?: string | null;
   type: 'window';
@@ -349,11 +367,174 @@ export type PropType =
   // Broadcast & Production
   | 'broadcast_truck'
   | 'broadcast_van'
-  | 'sat_truck';
+  | 'sat_truck'
+  | 'rug'
+  | 'floor_lamp'
+  | 'table_lamp'
+  | 'dresser'
+  | 'mirror'
+  | 'curtain'
+  | 'room_divider'
+  | 'bunk_bed'
+  | 'crib'
+  | 'office_chair'
+  | 'conference_table'
+  | 'whiteboard'
+  | 'blackboard'
+  | 'projector_screen'
+  | 'safe'
+  | 'washing_machine'
+  | 'dryer'
+  | 'microwave'
+  | 'dishwasher'
+  | 'oven'
+  | 'bidet'
+  | 'towel_rail'
+  | 'shoe_cabinet'
+  | 'coat_rack'
+  | 'filing_cabinet'
+  | 'printer'
+  | 'hospital_bed'
+  | 'wheelchair'
+  | 'exam_table'
+  | 'barber_chair'
+  | 'pool_table'
+  | 'ping_pong_table'
+  | 'treadmill'
+  | 'piano'
+  | 'upright_piano'
+  | 'altar'
+  | 'lectern'
+  | 'classroom_desk'
+  | 'reception_desk'
+  | 'elevator'
+  | 'escalator'
+  | 'turnstile'
+  | 'vending_machine'
+  | 'atm'
+  | 'trash_bin'
+  | 'planter'
+  | 'aquarium'
+  | 'sofa_bed'
+  | 'dining_chair'
+  | 'kitchen_table'
+  | 'island_stool'
+  | 'bathtub_freestanding'
+  | 'shower_cubicle'
+  | 'water_heater'
+  | 'air_conditioner'
+  | 'ceiling_fan'
+  | 'chandelier'
+  | 'wall_clock'
+  | 'painting'
+  | 'bookshelf_tall'
+  | 'display_cabinet'
+  | 'counter'
+  | 'shelf_rack'
+  | 'workbench'
+  | 'tool_cabinet'
+  | 'dog_house'
+  | 'cat_tree'
+  | 'building'
+  | 'house'
+  | 'shopfront'
+  | 'warehouse'
+  | 'tent'
+  | 'canopy'
+  | 'market_stall'
+  | 'food_truck'
+  | 'bus'
+  | 'minibus'
+  | 'motorcycle'
+  | 'bicycle'
+  | 'scooter'
+  | 'ambulance'
+  | 'fire_truck'
+  | 'pickup_truck'
+  | 'van'
+  | 'container'
+  | 'tower_crane'
+  | 'scaffolding'
+  | 'fence'
+  | 'gate'
+  | 'hedge'
+  | 'flower_bed'
+  | 'lawn'
+  | 'plaza'
+  | 'fountain'
+  | 'statue'
+  | 'bench'
+  | 'street_lamp'
+  | 'traffic_light'
+  | 'bus_stop'
+  | 'crosswalk'
+  | 'intersection'
+  | 'overpass'
+  | 'bridge'
+  | 'tunnel'
+  | 'river'
+  | 'lake'
+  | 'hill'
+  | 'rock'
+  | 'bush'
+  | 'palm_tree'
+  | 'pine_tree'
+  | 'playground'
+  | 'swing'
+  | 'slide'
+  | 'swimming_pool'
+  | 'basketball_court'
+  | 'football_field'
+  | 'parking_space'
+  | 'parking_lot'
+  | 'gas_station'
+  | 'charging_station'
+  | 'billboard'
+  | 'signpost'
+  | 'mailbox'
+  | 'fire_hydrant'
+  | 'manhole'
+  | 'speed_bump'
+  | 'guardrail'
+  | 'railway'
+  | 'train'
+  | 'platform'
+  | 'dock'
+  | 'boat'
+  | 'lighthouse'
+  | 'windmill'
+  | 'barn'
+  | 'greenhouse'
+  | 'campfire'
+  | 'picnic_table'
+  | 'gazebo'
+  | 'pergola'
+  | 'phone_booth'
+  | 'newsstand'
+  | 'public_toilet'
+  | 'subway_entrance'
+  | 'staircase_outdoor'
+  | 'ramp'
+  | 'bollard'
+  | 'traffic_cone'
+  | 'road_sign'
+  | 'power_pole'
+  | 'water_tower'
+  | 'chimney'
+  | 'cemetery'
+  | 'farmland'
+  | 'vineyard'
+  | 'beach'
+  | 'waterfall'
+  | 'cave'
+  | 'cliff'
+  | 'island';
 
 export interface PropElement extends BaseElement {
   type: 'prop';
   propType: PropType;
+  /** Sub-type chosen in the inspector (e.g. car: sedan/taxi). Absent = default look. */
+  variant?: string;
   width: number;
   height: number;
   color?: string;
