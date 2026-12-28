@@ -608,6 +608,8 @@ export interface NewProjectOptions {
   emptyStage?: boolean;
   projectType?: import('../domain/client/types').ProjectType;
   logline?: string;
+  /** Paperwork language the new production prints in; absent means English. */
+  documentLanguage?: import('../domain/documentText').DocumentLanguage;
 }
 
 /** An empty setup with no bootstrap elements. */
@@ -716,6 +718,7 @@ export const createProject = (options: NewProjectOptions = {}): Project => {
     activeSetupId: setups[0].id,
     avScriptRows: initialAVRows,
     ...(options.projectType ? { projectType: options.projectType } : {}),
+    ...(options.documentLanguage ? { documentLanguage: options.documentLanguage } : {}),
     ...(options.logline?.trim()
       ? {
           storyBoard: { ...emptyStoryBoard(), logline: options.logline.trim() },

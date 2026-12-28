@@ -13,16 +13,23 @@ interface CallSheetPrintViewProps {
   sheet: CallSheetData;
 }
 
-const KIND_LABELS: Record<CallSheetEntry['kind'], string> = {
-  scene: 'Scene',
-  setup: 'Setup',
-  segment: 'Segment',
-  manual: 'Banner',
-  shots: 'Shots',
-  cue: 'Cue',
-};
+const KIND_LABEL_KEYS = {
+  scene: 'callsheet.kindScene',
+  setup: 'callsheet.kindSetup',
+  segment: 'callsheet.kindSegment',
+  manual: 'callsheet.kindBanner',
+  shots: 'callsheet.kindShots',
+  cue: 'callsheet.kindCue',
+} as const;
 
 /** Badge tones mirroring the schedule board strip colors (see SchedulePanel). */
+const DAY_TYPE_KEYS = {
+  shoot: 'callsheet.dayTypeShoot',
+  rehearsal: 'callsheet.dayTypeRehearsal',
+  scout: 'callsheet.dayTypeScout',
+  event: 'callsheet.dayTypeEvent',
+} as const;
+
 const KIND_TONES: Record<CallSheetEntry['kind'], string> = {
   scene: '#b45309',
   setup: '#0e7490',
@@ -32,14 +39,14 @@ const KIND_TONES: Record<CallSheetEntry['kind'], string> = {
   cue: '#db2777',
 };
 
-const DEPARTMENT_LABELS: Record<string, string> = {
-  camera: 'Camera',
-  lighting: 'Lighting / Electric',
-  audio: 'Sound',
-  video: 'Video',
-  stage: 'Stage / Grip',
-  production: 'Production',
-  other: 'Other departments',
+const DEPARTMENT_LABEL_KEYS: Record<string, Parameters<ReturnType<typeof documentTextFor>>[0]> = {
+  camera: 'callsheet.deptCamera',
+  lighting: 'callsheet.deptLighting',
+  audio: 'callsheet.deptSound',
+  video: 'callsheet.deptVideo',
+  stage: 'callsheet.deptStageGrip',
+  production: 'callsheet.deptProduction',
+  other: 'callsheet.deptOther',
 };
 
 /** "3h 15m" / "45m" / "—" for missing estimates (never silently 0). */
@@ -53,7 +60,7 @@ const formatMinutes = (total: number | undefined): string => {
 
 const joinDefined = (parts: (string | undefined)[]): string => parts.filter(Boolean).join(' · ');
 
-const groupCrew = (crew: CallSheetPerson[]): Array<{ department: string; people: CallSheetPerson[] }> => {
+const groupCrew = (crew: CallSheetPerson[], t: ReturnType<typeof documentTextFor>): Array<{ department: string; people: CallSheetPerson[] }> => {
   const buckets = new Map<string, CallSheetPerson[]>();
   for (const person of crew) {
     const key = classifyDepartment(person.department);
@@ -62,7 +69,7 @@ const groupCrew = (crew: CallSheetPerson[]): Array<{ department: string; people:
     buckets.set(key, bucket);
   }
   return CREW_DEPARTMENTS.filter((department) => buckets.has(department)).map((department) => ({
-    department: DEPARTMENT_LABELS[department] ?? department,
+    department: DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department,
     people: buckets.get(department) ?? [],
   }));
 };
@@ -78,7 +85,7 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
   // the crew as two different pages depending on who pressed print.
   const t = documentTextFor(sheet.documentLanguage);
   const generatedAt = new Intl.DateTimeFormat('en-CA').format(new Date());
-  const crewGroups = groupCrew(sheet.crew);
+  const crewGroups = groupCrew(sheet.crew, t);
   const companyLine = [sheet.productionCompanyInfo?.address, sheet.productionCompanyInfo?.phone, sheet.productionCompanyInfo?.email, sheet.productionCompanyInfo?.website]
     .filter(Boolean)
     .join(' · ');
@@ -175,20 +182,20 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
         )}
         <header className="cs-masthead">
           <div>
-            <p className="cs-kicker">{sheet.productionCompany ? `${sheet.productionCompany} · Call sheet` : 'Call sheet'} · {sheet.type}</p>
+            <p className="cs-kicker">{sheet.productionCompany ? `${sheet.productionCompany} · ${t('callsheet.title')}` : t('callsheet.title')} · {t(DAY_TYPE_KEYS[sheet.type ?? 'shoot'])}</p>
             {sheet.revision && (
-              <p className="cs-kicker">REV {sheet.revision} · issued {sheet.issuedAt ? formatDocumentDateTime(sheet.issuedAt) : '—'}</p>
+              <p className="cs-kicker">{t('callsheet.revision')} {sheet.revision} · {t('callsheet.issued')} {sheet.issuedAt ? formatDocumentDateTime(sheet.issuedAt) : '—'}</p>
             )}
             <h1 className="cs-title">{sheet.productionTitle}</h1>
             <p className="cs-day">{sheet.dayName}</p>
             {companyLine && <p className="cs-company">{companyLine}</p>}
           </div>
           <div className="cs-callbox">
-            {sheet.productionLogo && <ProjectImage imageRef={sheet.productionLogo} alt="Production logo" />}
+            {sheet.productionLogo && <ProjectImage imageRef={sheet.productionLogo} alt={t('callsheet.productionLogo')} />}
             <div>
               <div className="cs-call-label">{t('callsheet.generalCrewCall')}</div>
               <div className="cs-call-time">{sheet.crewCall ?? '—'}</div>
-              <div className="cs-call-date">{sheet.date ?? 'DATE NOT SET'}</div>
+              <div className="cs-call-date">{sheet.date ?? t('callsheet.dateNotSet')}</div>
             </div>
           </div>
         </header>
@@ -202,14 +209,14 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
             <b>{t('callsheet.sunrise')}</b>
             {sheet.daylight.sunrise ?? '—'}
             {sheet.daylight.sunriseOrigin === 'override' && (
-              <span style={{ fontSize: '7px', marginLeft: '2px', color: '#475569' }}>set</span>
+              <span style={{ fontSize: '7px', marginLeft: '2px', color: '#475569' }}>{t('callsheet.setManually')}</span>
             )}
           </div>
           <div>
             <b>{t('callsheet.sunset')}</b>
             {sheet.daylight.sunset ?? '—'}
             {sheet.daylight.sunsetOrigin === 'override' && (
-              <span style={{ fontSize: '7px', marginLeft: '2px', color: '#475569' }}>set</span>
+              <span style={{ fontSize: '7px', marginLeft: '2px', color: '#475569' }}>{t('callsheet.setManually')}</span>
             )}
           </div>
           {/* Magic hour, where the day has a pin and a date to derive it from.
@@ -263,7 +270,7 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
               </tbody>
             </table>
           ) : (
-            <p>No locations recorded for this day.</p>
+            <p>{t('callsheet.noLocations')}</p>
           )}
           {/* The map is a picture, not a link: a printed sheet cannot be
               clicked, and the person reading it is usually the one standing
@@ -281,11 +288,11 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
               <tr>
                 <th className="num">#</th>
                 <th style={{ width: '14mm' }}>{t('callsheet.start')}</th>
-                <th className="num" style={{ width: '10mm' }}>Sc.</th>
+                <th className="num" style={{ width: '10mm' }}>{t('callsheet.sceneShort')}</th>
                 <th>{t('callsheet.item')}</th>
                 <th style={{ width: '32mm' }}>{t('callsheet.location')}</th>
                 <th style={{ width: '18mm' }}>{t('callsheet.type')}</th>
-                <th className="num">Est.</th>
+                <th className="num">{t('callsheet.estimatedShort')}</th>
               </tr>
             </thead>
             <tbody>
@@ -307,7 +314,7 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
                     {entry.omitted && <span className="cs-badge">{t('callsheet.omitted')}</span>}
                   </td>
                   <td>{entry.location ?? ''}</td>
-                  <td><span className="cs-kind" style={{ '--tone': KIND_TONES[entry.kind] } as React.CSSProperties}>{KIND_LABELS[entry.kind]}</span></td>
+                  <td><span className="cs-kind" style={{ '--tone': KIND_TONES[entry.kind] } as React.CSSProperties}>{t(KIND_LABEL_KEYS[entry.kind])}</span></td>
                   <td className="num">{formatMinutes(entry.estimatedMinutes)}</td>
                 </tr>
                 </React.Fragment>
@@ -350,13 +357,13 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
                       <td>{p.role ?? '—'}</td>
                       {/* Said plainly, so nobody reads a blank as "we have no
                           number for this performer" and starts hunting. */}
-                      <td>{sheet.castContactsHidden ? 'Via AD dept' : joinDefined([p.phone, p.email]) || '—'}</td>
+                      <td>{sheet.castContactsHidden ? t('callsheet.viaAdDept') : joinDefined([p.phone, p.email]) || '—'}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             ) : (
-              <p>No cast scheduled.</p>
+              <p>{t('callsheet.noCast')}</p>
             )}
           </section>
           {/* Heads first: the sheet is read by someone who needs to reach the
@@ -374,7 +381,7 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
                       <td>
                         {head.displayName}
                         {head.shared && (
-                          <span style={{ fontSize: '8px', color: '#475569' }}> · shared role</span>
+                          <span style={{ fontSize: '8px', color: '#475569' }}> · {t('callsheet.sharedRole')}</span>
                         )}
                       </td>
                       <td>{joinDefined([head.phone, head.email]) || '—'}</td>
@@ -410,7 +417,7 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
                 </tbody>
               </table>
             ) : (
-              <p>No crew listed.</p>
+              <p>{t('callsheet.noCrew')}</p>
             )}
           </section>
         </div>
@@ -434,13 +441,13 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
                 <tbody>
                   {sheet.pickups.map((pickup, i) => (
                     <tr key={`pickup-${i}`}>
-                      <td className="time">{pickup.time ?? 'TBC'}</td>
+                      <td className="time">{pickup.time ?? t('callsheet.tbc')}</td>
                       <td>
                         <strong>{pickup.displayName}</strong>
-                        {pickup.unresolved && ' (contact removed)'}
+                        {pickup.unresolved && ` ${t('callsheet.contactRemoved')}`}
                         {pickup.role ? ` — ${pickup.role}` : ''}
                       </td>
-                      <td>{pickup.location ?? 'TBC'}</td>
+                      <td>{pickup.location ?? t('callsheet.tbc')}</td>
                       <td>{joinDefined([pickup.phone, pickup.notes]) || '—'}</td>
                     </tr>
                   ))}
@@ -459,25 +466,25 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
 
         {sheet.lookAhead && (
           <section>
-            <h2 className="cs-section-title ahead">Look ahead · {sheet.lookAhead.dayName}</h2>
+            <h2 className="cs-section-title ahead">{t('callsheet.lookAhead')} · {sheet.lookAhead.dayName}</h2>
             <div className="cs-ahead">
               <div className="cs-ahead-head">
-                <span>{sheet.lookAhead.date ?? 'Date not set'} · crew call {sheet.lookAhead.crewCall ?? '—'}{sheet.lookAhead.plannedWrap ? ` · wrap ${sheet.lookAhead.plannedWrap}` : ''}</span>
-                <span className="muted">{sheet.lookAhead.locations.map((loc) => loc.name).join(', ') || 'No location linked yet'}</span>
+                <span>{sheet.lookAhead.date ?? t('callsheet.dateNotSetSentence')} · {t('callsheet.crewCallLabel')} {sheet.lookAhead.crewCall ?? '—'}{sheet.lookAhead.plannedWrap ? ` · ${t('callsheet.wrapLabel')} ${sheet.lookAhead.plannedWrap}` : ''}</span>
+                <span className="muted">{sheet.lookAhead.locations.map((loc) => loc.name).join(', ') || t('callsheet.noLocationLinked')}</span>
               </div>
               {sheet.lookAhead.items.length > 0 ? (
                 <ol>
                   {sheet.lookAhead.items.map((item, i) => (
                     <li key={`ahead-${i}`} style={item.omitted ? { textDecoration: 'line-through', color: '#64748b' } : undefined}>
-                      {item.label} <span className="muted">({KIND_LABELS[item.kind]})</span>
+                      {item.label} <span className="muted">({t(KIND_LABEL_KEYS[item.kind])})</span>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="muted" style={{ margin: 0 }}>Nothing scheduled yet.</p>
+                <p className="muted" style={{ margin: 0 }}>{t('callsheet.nothingScheduled')}</p>
               )}
               {sheet.lookAhead.cast.length > 0 && (
-                <p style={{ margin: '4px 0 0' }}><strong>Cast:</strong> {sheet.lookAhead.cast.map((p) => p.displayName).join(', ')}</p>
+                <p style={{ margin: '4px 0 0' }}><strong>{t('callsheet.castLabel')}</strong> {sheet.lookAhead.cast.map((p) => p.displayName).join(', ')}</p>
               )}
             </div>
           </section>
@@ -495,8 +502,8 @@ export const CallSheetPrintView: React.FC<CallSheetPrintViewProps> = ({ sheet })
         )}
 
         <footer className="cs-footer">
-          <p>Generated from project data · {generatedAt}</p>
-          <p>All times are estimates for planning purposes only and are not a safety or engineering certification.</p>
+          <p>{t('callsheet.footerGenerated')} · {generatedAt}</p>
+          <p>{t('callsheet.footerDisclaimer')}</p>
         </footer>
       </div>
     </>

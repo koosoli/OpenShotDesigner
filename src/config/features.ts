@@ -4,9 +4,12 @@
  */
 
 /**
- * Languages other than English: the app's language picker and the
- * paperwork-language setting. Off for now, so the interface is English
- * whatever a browser's language or an earlier choice says. The German
- * dictionary stays in place for when this comes back.
+ * Paperwork language: the document-language setting in the inspector (which
+ * language printed paperwork such as call sheets is written in: English,
+ * Chinese or German). On: the call sheet prints completely in all three.
+ *
+ * This no longer gates the interface language: the UI language switcher in
+ * the top bar is always available (see i18n/LanguageContext.tsx), so the
+ * interface can be Chinese while paperwork stays as it was.
  */
-export const LANGUAGE_SWITCHING_ENABLED = false;
+export const LANGUAGE_SWITCHING_ENABLED = true;

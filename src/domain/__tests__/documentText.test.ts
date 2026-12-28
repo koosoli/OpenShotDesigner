@@ -81,3 +81,22 @@ describe('the German call sheet is complete', () => {
     expect(untranslated.sort()).toEqual(['callsheet.crew', 'callsheet.name'].sort());
   });
 });
+
+describe('the Chinese call sheet is complete', () => {
+  it('prints the vocabulary a Chinese unit uses on a 通告单', () => {
+    const t = documentTextFor('zh');
+    expect(t('callsheet.title')).toBe('通告单');
+    expect(t('callsheet.generalCrewCall')).toBe('全组通告时间');
+    expect(t('callsheet.call')).toBe('通告时间');
+    expect(t('callsheet.unitBase')).toBe('大本营');
+  });
+
+  it('translates every key rather than leaving a half-Chinese page', () => {
+    const chinese = documentTextFor('zh');
+    const english = documentTextFor('en');
+    const untranslated = DOCUMENT_TEXT_KEYS.filter(
+      (key) => chinese(key) === english(key),
+    );
+    expect(untranslated).toEqual([]);
+  });
+});

@@ -7532,6 +7532,10 @@ export const PROJECT_SCHEMA = {
           },
           {
             "kind": "literal",
+            "value": "zh"
+          },
+          {
+            "kind": "literal",
             "value": "de"
           }
         ]

@@ -6,6 +6,7 @@
  */
 
 import { callSheetPhone } from '../people';
+import { documentTextFor } from '../documentText';
 import type { DocumentLanguage } from '../documentText';
 import { deriveDaylight } from './callSheetSun';
 import type { CallSheetDaylight } from './callSheetSun';
@@ -243,6 +244,7 @@ export interface DeriveCallSheetInput {
 export const deriveMapPictures = (
   callSheet: NonNullable<ProductionDay['callSheet']>,
   locations: readonly CallSheetLocation[],
+  documentLanguage?: DocumentLanguage,
 ): CallSheetMapPicture[] => {
   const byName = (name: string) => locations.find((location) => location.name.trim().toLowerCase() === name.trim().toLowerCase());
   const pictures: CallSheetMapPicture[] = (callSheet.locationMaps ?? []).map((map) => {
@@ -251,22 +253,23 @@ export const deriveMapPictures = (
   });
   if (pictures.length === 0 && callSheet.mapAssetId) {
     const pinned = locations.find((location) => typeof location.lat === 'number' && typeof location.lng === 'number') ?? locations[0];
-    pictures.push({ assetId: callSheet.mapAssetId, locationName: pinned?.name ?? 'Location', ...(pinned?.address ? { address: pinned.address } : {}) });
+    pictures.push({ assetId: callSheet.mapAssetId, locationName: pinned?.name ?? documentTextFor(documentLanguage)('callsheet.location'), ...(pinned?.address ? { address: pinned.address } : {}) });
   }
   return pictures;
 };
 
 const labelForBlock = (block: ScheduleBlock, input: DeriveCallSheetInput): { label: string; omitted?: boolean } => {
+  const t = documentTextFor(input.documentLanguage);
   switch (block.kind) {
     case 'scene':
-      if (block.omittedLabel !== undefined) return { label: `Omitted — ${block.omittedLabel}`, omitted: true };
-      return { label: input.resolveSceneLabel?.(block.scriptSceneId) ?? `Unresolved scene ${block.scriptSceneId}` };
+      if (block.omittedLabel !== undefined) return { label: `${t('callsheet.omittedPrefix')}${block.omittedLabel}`, omitted: true };
+      return { label: input.resolveSceneLabel?.(block.scriptSceneId) ?? `${t('callsheet.unresolvedScene')} ${block.scriptSceneId}` };
     case 'setup':
-      return { label: input.resolveSetupLabel?.(block.setupId) ?? `Unresolved setup ${block.setupId}` };
+      return { label: input.resolveSetupLabel?.(block.setupId) ?? `${t('callsheet.unresolvedSetup')} ${block.setupId}` };
     case 'segment':
-      return { label: input.resolveSegmentLabel?.(block.segmentId) ?? `Unresolved segment ${block.segmentId}` };
+      return { label: input.resolveSegmentLabel?.(block.segmentId) ?? `${t('callsheet.unresolvedSegment')} ${block.segmentId}` };
     case 'cue':
-      return { label: input.resolveCueLabel?.(block.cueId) ?? `Unresolved cue ${block.cueId}` };
+      return { label: input.resolveCueLabel?.(block.cueId) ?? `${t('callsheet.unresolvedCue')} ${block.cueId}` };
     case 'shots':
       return { label: input.resolveShotLabel?.(block.shotIds) ?? `${block.shotIds.length} shot(s)` };
     case 'manual':
@@ -282,6 +285,7 @@ const minutesOf = (block: ScheduleBlock): number | undefined =>
  * missing estimates surface as warnings — they never silently disappear.
  */
 export const deriveCallSheet = (input: DeriveCallSheetInput): CallSheetData => {
+  const t = documentTextFor(input.documentLanguage);
   const { day, blocks, productionTitle, productionCompany, productionCompanyInfo, productionLogo, people = [], locations = [] } = input;
   const warnings: string[] = [];
 
@@ -322,22 +326,22 @@ export const deriveCallSheet = (input: DeriveCallSheetInput): CallSheetData => {
         }
         const label = input.resolveSceneLabel?.(block.scriptSceneId);
         if (!label) warnings.push(`Scene ${block.scriptSceneId} not found.`);
-        return { label: label ?? `Unresolved scene ${block.scriptSceneId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
+        return { label: label ?? `${t('callsheet.unresolvedScene')} ${block.scriptSceneId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
       }
       case 'setup': {
         const label = input.resolveSetupLabel?.(block.setupId);
         if (!label) warnings.push(`Setup ${block.setupId} not found.`);
-        return { label: label ?? `Unresolved setup ${block.setupId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
+        return { label: label ?? `${t('callsheet.unresolvedSetup')} ${block.setupId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
       }
       case 'segment': {
         const label = input.resolveSegmentLabel?.(block.segmentId);
         if (!label) warnings.push(`Segment ${block.segmentId} not found.`);
-        return { label: label ?? `Unresolved segment ${block.segmentId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
+        return { label: label ?? `${t('callsheet.unresolvedSegment')} ${block.segmentId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
       }
       case 'cue': {
         const label = input.resolveCueLabel?.(block.cueId);
         if (!label) warnings.push(`Cue ${block.cueId} not found.`);
-        return { label: label ?? `Unresolved cue ${block.cueId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
+        return { label: label ?? `${t('callsheet.unresolvedCue')} ${block.cueId}`, kind: block.kind, estimatedMinutes: block.estimatedMinutes, scheduledStart, unresolved: !label };
       }
       case 'shots': {
         const label = input.resolveShotLabel?.(block.shotIds);
@@ -417,11 +421,11 @@ export const deriveCallSheet = (input: DeriveCallSheetInput): CallSheetData => {
     ? estimates.reduce<number>((sum, m) => sum + (m ?? 0), 0)
     : null;
 
-  if (!day.date) warnings.push('Shooting date is not set.');
-  if (!day.crewCall) warnings.push('Crew call is not set.');
-  if (schedule.length === 0) warnings.push('The shooting-day schedule is empty.');
-  if (resolvedLocations.length === 0) warnings.push('No shooting location is linked to this day.');
-  if (!standing.nearestHospital.value) warnings.push('Nearest hospital / emergency facility is not set.');
+  if (!day.date) warnings.push(t('callsheet.warnDateNotSet'));
+  if (!day.crewCall) warnings.push(t('callsheet.warnCrewCallNotSet'));
+  if (schedule.length === 0) warnings.push(t('callsheet.warnScheduleEmpty'));
+  if (resolvedLocations.length === 0) warnings.push(t('callsheet.warnNoLocation'));
+  if (!standing.nearestHospital.value) warnings.push(t('callsheet.warnHospitalNotSet'));
 
   let lookAhead: CallSheetLookAhead | undefined;
   if (input.nextDay) {
@@ -473,7 +477,7 @@ export const deriveCallSheet = (input: DeriveCallSheetInput): CallSheetData => {
     pickups: (day.callSheet?.pickups ?? []).map((pickup) => {
       const person = people.find((candidate) => candidate.id === pickup.personId);
       return {
-        displayName: person?.displayName ?? 'Unknown contact',
+        displayName: person?.displayName ?? t('callsheet.unknownContact'),
         role: person?.role,
         phone: person ? callSheetPhone(person) : undefined,
         time: pickup.time,
@@ -483,7 +487,7 @@ export const deriveCallSheet = (input: DeriveCallSheetInput): CallSheetData => {
       };
     }),
     locations: resolvedLocations,
-    maps: day.callSheet?.showLocationMap ? deriveMapPictures(day.callSheet, resolvedLocations) : [],
+    maps: day.callSheet?.showLocationMap ? deriveMapPictures(day.callSheet, resolvedLocations, input.documentLanguage) : [],
     schedule,
     cast,
     crew,

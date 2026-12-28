@@ -2,6 +2,7 @@ import { clearMissingWallHosts, fitOpeningOnWall, moveWallOpenings } from '../do
 import { wallAxis } from '../domain/plan/wallDimensions';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useProjectHistory } from './useProjectHistory';
+import { useLanguage } from '../i18n/LanguageContext';
 import { useCollaboration, type CollaborationControls } from '../collaboration/useCollaboration';
 import { usePlayback } from './usePlayback';
 import { useScreenplay } from './useScreenplay';
@@ -518,6 +519,9 @@ const applyRevisionRestore = (base: Project, revision: ProjectRevision): Project
 };
 
 export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Interface language, used only to seed a NEW project's paperwork language
+  // (below). Existing projects keep whatever they already print in.
+  const { lang: interfaceLanguage } = useLanguage();
   // Open the project the user was last working on. Projects saved by earlier
   // (single-project) versions are moved into the library on first run.
   const [project, setProjectState] = useState<Project>(() => {
@@ -2776,7 +2780,11 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
 
   const createNewProject = (options?: NewProjectOptions) => {
-    const created = buildProject(options);
+    // A new production prints its paperwork in the language its creator is
+    // reading the interface in, unless told otherwise. This is a starting
+    // value stored on the project, not a live follow: switching the
+    // interface later never re-languages an existing production's sheets.
+    const created = buildProject({ documentLanguage: interfaceLanguage, ...options });
     writeProject(created);
     setProjects(loadLibrary());
     loadProjectIntoWorkspace(created, landingTab());
