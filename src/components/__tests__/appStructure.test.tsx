@@ -114,7 +114,7 @@ describe('app document structure', () => {
     const { container } = await mountApp();
     const main = container.querySelector('main');
     expect(main).toBeTruthy();
-    expect(main?.getAttribute('aria-label')).toBe('Floor plan');
+    expect(main?.getAttribute('aria-label')).toBe('Scene Floor Plan');
     // Focusable so the skip link has somewhere to land.
     expect(main?.getAttribute('tabindex')).toBe('-1');
   });
