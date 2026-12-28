@@ -4,6 +4,7 @@ import { useFloorPlan } from '../../../context/FloorPlanContext';
 import { elementElevationMm } from '../../../domain/plan/elevation';
 import { convertLength } from '../../../domain/units';
 import { useLanguage } from '../../../i18n/LanguageContext';
+import { NumberField } from './NumberField';
 
 export function ElementPositionControls({ element }: { element: FloorPlanElement }) {
   const { t } = useLanguage();
@@ -17,7 +18,7 @@ export function ElementPositionControls({ element }: { element: FloorPlanElement
         {(['x', 'y'] as const).map((axis) => (
           <label key={axis} className="text-[10px] text-ink-muted">
             {t('inspector.posAxisPx', { axis: axis.toUpperCase() })}
-            <input type="number" value={Math.round(element[axis])} onChange={(event) => updateElement(element.id, { [axis]: event.currentTarget.valueAsNumber })}
+            <NumberField value={Math.round(element[axis])} onCommit={(next) => updateElement(element.id, { [axis]: next })}
               className="w-full border rounded px-2 py-1 font-mono text-xs bg-field text-ink border-line-strong" />
           </label>
         ))}
@@ -28,18 +29,8 @@ export function ElementPositionControls({ element }: { element: FloorPlanElement
         step={unit === 'ft' ? .1 : .01} value={elevation}
         onChange={(event) => updateElement(element.id, { elevationMm: convertLength(event.currentTarget.valueAsNumber, unit, 'mm') })}
         className="w-full accent-sky-500 cursor-pointer" />
-      <input id={`${id}-elevation`} key={`${element.id}-${elevation}-${unit}`} type="number" step="any" defaultValue={elevation}
-        onBlur={(event) => {
-          const input = event.currentTarget;
-          if (!Number.isFinite(input.valueAsNumber)) { input.value = String(elevation); return; }
-          if (input.valueAsNumber !== elevation) updateElement(element.id, { elevationMm: convertLength(input.valueAsNumber, unit, 'mm') });
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== 'Enter' && event.key !== 'Escape') return;
-          event.stopPropagation();
-          if (event.key === 'Escape') event.currentTarget.value = String(elevation);
-          event.currentTarget.blur();
-        }}
+      <NumberField id={`${id}-elevation`} step="any" value={elevation}
+        onCommit={(next) => updateElement(element.id, { elevationMm: convertLength(next, unit, 'mm') })}
         className="w-full border rounded px-2 py-1 font-mono text-xs bg-field text-ink border-line-strong" />
       <p className="text-[10px] text-ink-muted">{t('inspector.enter3MToRaiseAFabricSheet3MAboveTheFloorThisOffsetsTheObjectSNo')}</p>
     </div>

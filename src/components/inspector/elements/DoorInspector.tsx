@@ -14,6 +14,7 @@ import React, { useId } from 'react';
 import type { DoorElement } from '../../../types';
 import { DoorClosed, FlipHorizontal, SquareSplitHorizontal } from 'lucide-react';
 import { RubricSection } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
 import { useLanguage } from '../../../i18n/LanguageContext';
 
@@ -43,12 +44,11 @@ export const DoorInspector: React.FC<DoorInspectorProps> = ({ door, isLight }) =
         </div>
         <div>
           <label htmlFor={`${fieldId}-door-width-px`} className="opacity-60 block mb-1">{t('inspector.doorWidthPx')}</label>
-          <input id={`${fieldId}-door-width-px`}
-            type="number"
+          <NumberField id={`${fieldId}-door-width-px`}
             min={30}
             max={150}
             value={door.width || 60}
-            onChange={(e) => updateElement(door.id, { width: Number(e.target.value) })}
+            onCommit={(width) => updateElement(door.id, { width })}
             className={`w-full border rounded p-1.5 font-mono text-xs ${
               'bg-field text-ink border-line-strong'
             }`}

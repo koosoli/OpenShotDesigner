@@ -53,6 +53,7 @@ import { scheduleScriptEn, scheduleScriptZh } from './fix/scheduleScript';
 import { opsTechEn, opsTechZh } from './fix/opsTech';
 import { shellMiscEn, shellMiscZh } from './fix/shellMisc';
 import { sceneFloorPlanEn, sceneFloorPlanZh } from './fix/sceneFloorPlan';
+import { modelImportDe, modelImportEn, modelImportZh } from './fix/modelImport';
 
 const enBase = {
   "save.saving": "Saving…",
@@ -893,6 +894,7 @@ const en = {
   ...opsTechEn,
   ...shellMiscEn,
   ...sceneFloorPlanEn,
+  ...modelImportEn,
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -1739,9 +1741,11 @@ const zh: Record<I18nKey, string> = {
   ...opsTechZh,
   ...shellMiscZh,
   ...sceneFloorPlanZh,
+  ...modelImportZh,
 };
 
 const de: Partial<Record<I18nKey, string>> = {
+  ...modelImportDe,
   'tool.markup': 'Markierung', // machine-translated, pending review
   'save.saving': 'Speichert…',
   'save.saved': 'Lokal gespeichert',

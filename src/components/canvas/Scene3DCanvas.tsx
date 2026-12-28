@@ -9,6 +9,7 @@ import { aimFromDirection, directionFromScreen, lightAimTargets, projectOrthogra
 import { buildScenePreviewMesh, litLimitNote, sceneOrbitPose, sceneFallbackViewBox } from '../../domain/plan/scenePreviewMesh';
 import { createViewfinderRenderer } from '../viewfinder/viewfinderWebGL';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useModelMeshVersion } from '../../utils/modelAssets';
 
 type Vec3 = [number, number, number];
 const NO_IDS: readonly string[] = [];
@@ -29,9 +30,12 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
   const [available, setAvailable] = useState(true);
   // The SVG fallback draws one node per triangle, so it takes the lightest people.
   const personDetail = available ? undefined : 'low';
+  // Imported-model meshes load async; rebuild when one lands.
+  const modelMeshVersion = useModelMeshVersion();
   const solids = useMemo(() => [...buildWallPreview(elements, layers, gridSettings, true),
     ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt, personDetail })],
-  [elements, layers, gridSettings, view.lightTilt, personDetail]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- modelMeshVersion is the async invalidation signal
+  [elements, layers, gridSettings, view.lightTilt, personDetail, modelMeshVersion]);
   const lights = useMemo(() => buildPreviewLights(elements, layers, gridSettings, view.lightTilt), [elements, layers, gridSettings, view.lightTilt]);
   const blockers = useMemo(() => view.lighting ? buildLightBlockers(solids, elements) : [], [solids, elements, view.lighting]);
   const mesh = useMemo(() => buildScenePreviewMesh(solids, view.lighting ? { lights, blockers, ambient: view.ambient, bounce: view.bounce } : undefined),

@@ -15,6 +15,8 @@ import type { PropElement } from '../../../types';
 import { Compass, Tv } from 'lucide-react';
 import { PROP_CATALOG, PROP_VARIANTS } from '../../../constants/presets';
 import { RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
+import { ImportedModelInspector } from './ImportedModelInspector';
 import { createId } from '../../../domain/ids';
 import { parseOption } from '../../../domain/optionValue';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
@@ -45,10 +47,19 @@ interface PropInspectorProps {
   isLight: boolean;
 }
 
+/** Prop types whose 3D height is a real building height worth editing. */
+const BUILDING_PROP_TYPES = new Set([
+  'building', 'house', 'warehouse', 'shopfront', 'barn', 'greenhouse',
+  'lighthouse', 'water_tower', 'chimney', 'dog_house',
+]);
+
 export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) => {
   const { t, lang } = useLanguage();
   const fieldId = useId();
   const { activeSetup, updateElement, updateSetupMeta } = useFloorPlan();
+  if (prop.propType === 'imported_model') {
+    return <ImportedModelInspector prop={prop} isLight={isLight} />;
+  }
   return (
     <div className="space-y-3 pt-1">
       <RubricSection
@@ -141,12 +152,11 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label htmlFor={`${fieldId}-width-px`} className="opacity-60 block mb-1">{t('inspector.widthPx')}</label>
-            <input id={`${fieldId}-width-px`}
-              type="number"
+            <NumberField id={`${fieldId}-width-px`}
               min={5}
               max={3000}
               value={prop.width}
-              onChange={(e) => updateElement(prop.id, { width: Math.max(5, Number(e.target.value)) })}
+              onCommit={(width) => updateElement(prop.id, { width })}
               className={`w-full border rounded p-1 font-mono ${
                 'bg-field text-ink border-line-strong'
               }`}
@@ -154,18 +164,52 @@ export const PropInspector: React.FC<PropInspectorProps> = ({ prop, isLight }) =
           </div>
           <div>
             <label htmlFor={`${fieldId}-height-px`} className="opacity-60 block mb-1">{t('inspector.heightPx')}</label>
-            <input id={`${fieldId}-height-px`}
-              type="number"
+            <NumberField id={`${fieldId}-height-px`}
               min={5}
               max={3000}
               value={prop.height}
-              onChange={(e) => updateElement(prop.id, { height: Math.max(5, Number(e.target.value)) })}
+              onCommit={(height) => updateElement(prop.id, { height })}
               className={`w-full border rounded p-1 font-mono ${
                 'bg-field text-ink border-line-strong'
               }`}
             />
           </div>
         </div>
+
+        {(BUILDING_PROP_TYPES.has(prop.propType) || prop.height3dM !== undefined || prop.floors !== undefined) && (
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label htmlFor={`${fieldId}-height-3d-m`} className="opacity-60 block mb-1">{t('inspector.height3dM')}</label>
+              <NumberField id={`${fieldId}-height-3d-m`}
+                allowEmpty
+                min={0.1}
+                max={1000}
+                step="any"
+                value={prop.height3dM}
+                placeholder="—"
+                title={t('inspector.height3dHint')}
+                onCommit={(height3dM) => updateElement(prop.id, { height3dM })}
+                className="w-full border rounded p-1 font-mono bg-field text-ink border-line-strong"
+              />
+              <p className="text-[11px] opacity-60 mt-1">{t('inspector.height3dHint')}</p>
+            </div>
+            <div>
+              <label htmlFor={`${fieldId}-floors`} className="opacity-60 block mb-1">{t('inspector.floors')}</label>
+              <NumberField id={`${fieldId}-floors`}
+                allowEmpty
+                integer
+                min={1}
+                max={200}
+                value={prop.floors}
+                placeholder="—"
+                title={t('inspector.floorsHint')}
+                onCommit={(floors) => updateElement(prop.id, { floors })}
+                className="w-full border rounded p-1 font-mono bg-field text-ink border-line-strong"
+              />
+              <p className="text-[11px] opacity-60 mt-1">{t('inspector.floorsHint')}</p>
+            </div>
+          </div>
+        )}
 
         {/* Prop Opacity Slider */}
         <div>

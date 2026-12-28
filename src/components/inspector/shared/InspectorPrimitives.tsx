@@ -29,6 +29,7 @@ import { loadStoryboardImageFile } from '../../../utils/image';
 import { ensureHexColor } from '../../../utils/geometry';
 import { shownRotation, storedRotation } from '../../../domain/plan/rotation';
 import { useLanguage } from '../../../i18n/LanguageContext';
+import { NumberField } from './NumberField';
 
 export const PillToggle: React.FC<{
   on: boolean;
@@ -508,23 +509,23 @@ export const WaypointListEditor: React.FC<{
             }`}
           >
             <span className={`text-[10px] font-mono font-bold px-1 ${accentClass}`}>B{wp.beat}</span>
-            <input
-              type="number"
+            <NumberField
               min={2}
+              integer
               value={wp.beat}
               aria-label={t('inspector.beatNumber')} title={t('inspector.beatNumber')}
-              onChange={(e) => updateWaypoint(wp.id, { beat: Math.max(2, Number(e.target.value) || 2) })}
+              onCommit={(beat) => updateWaypoint(wp.id, { beat })}
               className={`w-10 border rounded px-1 py-0.5 text-[11px] font-mono ${
                 'bg-surface text-ink border-line-strong'
               }`}
             />
-            <input
-              type="number"
+            <NumberField
               min={0}
               max={359}
+              clamp={false}
               value={wpRot}
               aria-label={t('inspector.facingRotationDegreesAtThisWaypoint')} title={t('inspector.facingRotationDegreesAtThisWaypoint')}
-              onChange={(e) => updateWaypoint(wp.id, { rotation: storedRotation(elementType, Number(e.target.value)) })}
+              onCommit={(rotation) => updateWaypoint(wp.id, { rotation: storedRotation(elementType, rotation) })}
               className={`w-14 border rounded px-1 py-0.5 text-[11px] font-mono text-center ${
                 'bg-surface text-ink border-line-strong'
               }`}

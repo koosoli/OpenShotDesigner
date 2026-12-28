@@ -31,8 +31,10 @@ import {
   Circle,
   Keyboard,
   LayoutTemplate,
+  Box,
 } from 'lucide-react';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { importModelFile, modelFootprintPx, modelImportErrorKey } from '../../utils/modelAssets';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { catalogName, catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import { PROP_KEYWORDS } from './quickAssetKeywords';
@@ -76,6 +78,7 @@ type Submenu =
   | 'markup'
   | 'cable'
   | 'templates'
+  | 'model'
   | 'overflow';
 
 /**
@@ -123,7 +126,7 @@ const SHAPE_OPTIONS: { value: ShapeType; labelKey: I18nKey }[] = [
 const PRIMARY_TOOL_IDS: ActiveTool[] = ['select', 'pan', 'actor', 'camera', 'light', 'wall'];
 
 export const LeftToolbar: React.FC = () => {
-  const { activeTool, setTool, activePropSubtype, setPropSubtype, activeLightFixture, setLightFixture, activeCameraRig, setCameraRig, activeActorRole, setActorRole, activeShapeType, setShapeType, activeCableType, setCableType, addBackgroundImage } = useFloorPlan();
+  const { activeTool, setTool, activePropSubtype, setPropSubtype, activeLightFixture, setLightFixture, activeCameraRig, setCameraRig, activeActorRole, setActorRole, activeShapeType, setShapeType, activeCableType, setCableType, addBackgroundImage, quickAddElement, activeSetup } = useFloorPlan();
   const { notice } = useDialogs();
   const { setQuickSearchOpen, theme } = useWorkspaceUI();
   const { t, lang } = useLanguage();
@@ -136,6 +139,8 @@ export const LeftToolbar: React.FC = () => {
     if (openSubmenu !== 'markup') setShapesOpen(false);
   }, [openSubmenu]);
   const floorplanInputRef = useRef<HTMLInputElement>(null);
+  const modelInputRef = useRef<HTMLInputElement>(null);
+  const [modelImporting, setModelImporting] = useState(false);
   const asideRef = useRef<HTMLElement>(null);
   const { isCompact, isTiny } = useBreakpoint();
   const fitCount = usePaletteCapacity(asideRef);
@@ -173,6 +178,42 @@ export const LeftToolbar: React.FC = () => {
       .then((bg) => addBackgroundImage(bg))
       .catch(() => { void notice({ title: t('left.imageUnreadable'), message: t('left.imageLoadFailed') }); });
     if (floorplanInputRef.current) floorplanInputRef.current.value = '';
+  };
+
+  const handleModelImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setModelImporting(true);
+    try {
+      const imported = await importModelFile(file);
+      const boundsM = {
+        x: imported.mesh.bounds.max[0] - imported.mesh.bounds.min[0],
+        y: imported.mesh.bounds.max[1] - imported.mesh.bounds.min[1],
+        z: imported.mesh.bounds.max[2] - imported.mesh.bounds.min[2],
+      };
+      const footprint = modelFootprintPx(boundsM, 1, undefined, activeSetup.gridSettings);
+      quickAddElement({
+        type: 'prop',
+        propType: 'imported_model',
+        name: imported.name.replace(/\.[^.]+$/, ''),
+        label: imported.name,
+        width: footprint.width,
+        height: footprint.height,
+        color: '#94a3b8',
+        modelAssetId: imported.assetId,
+        modelName: imported.name,
+        modelFormat: imported.format,
+        modelBoundsM: boundsM,
+        scale3d: 1,
+        materialTextureAssetId: imported.textureAssetId,
+      });
+      setOpenSubmenu(null);
+    } catch (error) {
+      void notice({ title: t('model.importTitle'), message: t(modelImportErrorKey(error)) });
+    } finally {
+      setModelImporting(false);
+    }
   };
 
   const isLight = theme === 'light';
@@ -794,6 +835,53 @@ export const LeftToolbar: React.FC = () => {
           </React.Fragment>
         );
       })}
+
+      {/* Import a 3D model (OBJ/GLB) — below the markup tools. */}
+      <div className="relative group">
+        <input
+          ref={modelInputRef}
+          type="file"
+          aria-label={t('model.chooseFile')}
+          accept=".obj,.glb,.gltf"
+          onChange={(e) => void handleModelImport(e)}
+          className="hidden"
+        />
+        <button
+          id="tool-btn-import-model"
+          type="button"
+          onClick={() => setOpenSubmenu((prev) => (prev === 'model' ? null : 'model'))}
+          aria-expanded={openSubmenu === 'model'}
+          title={t('tool.importModel')}
+          aria-label={t('tool.importModel')}
+          className={`${buttonSize} ${iconScale} rounded-xl flex items-center justify-center transition-all ${
+            openSubmenu === 'model'
+              ? 'bg-accent text-white shadow-md shadow-sky-600/30 scale-105'
+              : isLight
+              ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+              : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800'
+          }`}
+        >
+          <Box className="w-4 h-4" />
+        </button>
+        <div className="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2.5 py-1 bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg shadow-xl whitespace-nowrap opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 flex items-center gap-1.5">
+          <span className="font-medium">{t('tool.importModel')}</span>
+        </div>
+        {openSubmenu === 'model' && (
+          <div className={`${flyoutBase} w-64`}>
+            <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('model.importTitle')}</div>
+            <p className="px-2 pb-2 text-xs opacity-70">{t('model.importHint')}</p>
+            <button
+              type="button"
+              disabled={modelImporting}
+              onClick={() => modelInputRef.current?.click()}
+              className={listButtonClass(false)}
+            >
+              <span>{modelImporting ? t('model.importing') : t('model.chooseFile')}</span>
+              <Box className="w-3.5 h-3.5 opacity-40 flex-shrink-0" />
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Overflow: the tools that don't fit on a phone-sized palette */}
       {overflowTools.length > 0 && (

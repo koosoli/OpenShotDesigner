@@ -7,6 +7,7 @@ import type { EquipmentPart } from './equipmentPreviewGeometry';
 import { lightPreview, lightingSymbolPreview } from './lightPreview';
 import { aimedLightParts } from './lightAim';
 import { vehiclePreview } from './vehiclePreview';
+import { scenePropPreview } from './scenePropPreview';
 import { offerEquipmentPreview } from './offerEquipmentPreview';
 import { productionAssetPreview } from './productionAssetPreview';
 import { elementElevationMm } from './elevation';
@@ -14,6 +15,7 @@ import { pathAssetPreview } from './pathAssetPreview';
 import { buildPlanArchitecture } from './planArchitecture';
 import { dollyTrackGaugeMm } from './dollyTrackDimensions';
 import { buildMannequin, personDetailFor, type PersonDetail } from './mannequinMesh';
+import { getCachedModelMesh } from './modelMeshCache';
 
 export interface PreviewSolid {
   wallId: string;
@@ -26,7 +28,17 @@ export interface PreviewSolid {
    * Smooth triangle mesh (people). When present, `corners` are its vertices rather than
    * a prism; `normals` match them and `triangles` indexes them, anticlockwise from outside.
    */
-  smooth?: { normals: { x: number; y: number; z: number }[]; triangles: number[] };
+  smooth?: {
+    normals: { x: number; y: number; z: number }[];
+    triangles: number[];
+    /** UV per vertex (imported models); absent = untextured. */
+    uvs?: { u: number; v: number }[];
+  };
+  /** Base-colour texture image in the asset store (imported models). */
+  textureAssetId?: string;
+  /** PBR-ish material response, 0..1; absent = matte default. */
+  roughness?: number;
+  metalness?: number;
 }
 
 const BOX_RIM = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
@@ -115,14 +127,67 @@ export function buildAssetPreview(elements: FloorPlanElement[], layers: PlanLaye
       }
       case 'prop':
       case 'shape': {
+        // Imported 3D model: real mesh when the async cache has it, a
+        // footprint box while it loads (or if the asset is missing).
+        if (element.type === 'prop' && element.propType === 'imported_model' && element.modelAssetId) {
+          const width = Math.max(20, (element.width || 20) * scale);
+          const depth = Math.max(20, (element.height || 20) * scale);
+          const mesh = getCachedModelMesh(element.modelAssetId, element.modelFormat ?? 'glb');
+          if (!mesh) {
+            const heightMm = Math.max(100, (element.modelBoundsM?.y ?? 1) * (element.scale3d ?? 1) * 1000);
+            return [box(width, depth, 0, heightMm, element.materialColor || element.color || '#94a3b8')];
+          }
+          const uniform = element.scale3d && Number.isFinite(element.scale3d) && element.scale3d > 0 ? element.scale3d : 1;
+          const axis = (value: number | undefined) =>
+            (value && Number.isFinite(value) && value > 0 ? value : 1) * uniform * 1000;
+          const sx = axis(element.scaleXyz?.x);
+          const sy = axis(element.scaleXyz?.y);
+          const sz = axis(element.scaleXyz?.z);
+          // Centre the footprint on the element and sit the base on the floor:
+          // model space is Y-up, plan space is x east / y south / z up, and the
+          // model's +Z front faces plan +Y (south) at rotation 0.
+          const cx = (mesh.bounds.min[0] + mesh.bounds.max[0]) / 2;
+          const cz = (mesh.bounds.min[2] + mesh.bounds.max[2]) / 2;
+          return mesh.parts.map((part): PreviewSolid => {
+            const corners: PreviewSolid['corners'] = [];
+            const normals: { x: number; y: number; z: number }[] = [];
+            for (let i = 0; i < part.positions.length; i += 3) {
+              corners.push(place(
+                (part.positions[i] - cx) * sx,
+                (part.positions[i + 2] - cz) * sz,
+                (part.positions[i + 1] - mesh.bounds.min[1]) * sy,
+              ));
+              // Normal: model (x, y, z) -> plan (x, z, y), axis-scaled, then yawed.
+              const nx = part.normals[i] / sx;
+              const ny = part.normals[i + 2] / sz;
+              const nz = part.normals[i + 1] / sy;
+              const len = Math.hypot(nx, ny, nz) || 1;
+              normals.push({ x: (nx * c - ny * s) / len, y: (nx * s + ny * c) / len, z: nz / len });
+            }
+            return {
+              wallId: element.id,
+              color: element.materialColor || part.color || element.color || '#b6bcc0',
+              corners,
+              smooth: {
+                normals,
+                triangles: Array.from(part.indices),
+                uvs: part.uvs
+                  ? Array.from({ length: part.uvs.length / 2 }, (_, i) => ({ u: part.uvs![i * 2], v: part.uvs![i * 2 + 1] }))
+                  : undefined,
+              },
+              textureAssetId: element.materialTextureAssetId,
+              roughness: element.materialRoughness ?? part.roughness,
+              metalness: element.materialMetalness ?? part.metalness,
+            };
+          });
+        }
         const symbol = element.type === 'shape' && element.symbolId ? getSymbolById(element.symbolId) : undefined;
         const width = Math.max(20, (element.width || 20) * scale);
         const depth = Math.max(20, (element.height || 20) * scale);
         const color = element.color || '#818cf8';
         const propType = element.type === 'prop' ? element.propType : undefined;
         const equipment = (symbol && (offerEquipmentPreview(symbol.id) ?? lightingSymbolPreview(symbol.id) ?? cameraSymbolPreview(symbol.id)))
-          ?? vehiclePreview(propType, symbol?.id, color)
-          ?? productionAssetPreview(propType, symbol?.id, color);
+          ?? vehiclePreview(propType, symbol?.id, color);
         if (equipment) {
           const { parts, footprint: [length, breadth], facingUp } = equipment;
           return placeEquipment(parts, width / (facingUp ? breadth : length), depth / (facingUp ? length : breadth), facingUp);
@@ -156,6 +221,24 @@ export function buildAssetPreview(elements: FloorPlanElement[], layers: PlanLaye
             piece.width * scaleX, piece.depth * scaleY, piece.bottom, piece.top, piece.color ?? color,
             piece.offsetX * scaleX, piece.offsetY * scaleY, piece.round,
           ));
+        }
+        // Scene catalogue props (buildings, street furniture, landscape…)
+        // get real-height massing here, before the production aliases below
+        // would flatten them into generic stage/box models.
+        const scene = propType && element.type === 'prop' ? scenePropPreview({
+          propType, variant: element.variant, widthMm: width, depthMm: depth, color,
+          height3dM: element.height3dM, floors: element.floors,
+        }) : null;
+        if (scene) {
+          return scene.map((piece) => box(
+            piece.w, piece.d, piece.bottom, piece.top, piece.color,
+            piece.offsetX ?? 0, piece.offsetY ?? 0, piece.round, piece.heading ?? 0,
+          ));
+        }
+        const production = productionAssetPreview(propType, symbol?.id, color);
+        if (production) {
+          const { parts, footprint: [length, breadth], facingUp } = production;
+          return placeEquipment(parts, width / (facingUp ? breadth : length), depth / (facingUp ? length : breadth), facingUp);
         }
         return [box(width, depth, 0, element.type === 'shape' && !symbol ? 30 : 720, color)];
       }

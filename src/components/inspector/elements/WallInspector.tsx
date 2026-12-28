@@ -14,6 +14,7 @@ import React, { useId } from 'react';
 import type { WallElement } from '../../../types';
 import { DoorClosed, AppWindow, Square } from 'lucide-react';
 import { RubricSection } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
 import { resizeWallToLength, wallAxis } from '../../../domain/plan/wallDimensions';
 import { getWallPreviewHeightMm, isValidWallHeightMm } from '../../../domain/plan/planArchitecture';
 import { convertLength } from '../../../domain/units';
@@ -50,28 +51,16 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
       >
         <div>
           <label htmlFor={`${fieldId}-length`} className="opacity-60 block mb-1">{t('inspector.wallLengthUnit', { unit: grid.unit })}</label>
-          <input
+          <NumberField
             id={`${fieldId}-length`}
-            key={`${wall.id}-${grid.unit}-${displayLength}`}
-            type="number"
             step="any"
             min={0}
-            defaultValue={displayLength}
+            value={displayLength}
             disabled={!calibrated}
-            onBlur={(event) => {
-              const input = event.currentTarget;
-              const length = input.valueAsNumber;
-              if (length === displayLength) return;
+            validate={(length) => resizeWallToLength(wall, grid, length) !== null}
+            onCommit={(length) => {
               const resized = resizeWallToLength(wall, grid, length);
               if (resized) updateElement(wall.id, resized);
-              else input.value = displayLength?.toString() ?? '';
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === 'Escape') {
-                event.stopPropagation();
-                if (event.key === 'Escape') event.currentTarget.value = displayLength?.toString() ?? '';
-                event.currentTarget.blur();
-              }
             }}
             className={`w-full border rounded p-1.5 font-mono text-xs ${
               isLight ? 'bg-white text-slate-800 border-slate-300' : 'bg-slate-950 text-slate-200 border-slate-700'
@@ -81,38 +70,26 @@ export const WallInspector: React.FC<WallInspectorProps> = ({ wall, isLight }) =
 
         <div>
           <label htmlFor={`${fieldId}-height`} className="opacity-60 block mb-1">{t('inspector.wallHeightUnit', { unit: grid.unit })}</label>
-          <input
+          <NumberField
             id={`${fieldId}-height`}
-            key={`${wall.id}-${grid.unit}-${displayHeight}`}
-            type="number"
             step="any"
             min={0}
-            defaultValue={displayHeight}
-            onBlur={(event) => {
-              const input = event.currentTarget;
-              if (input.valueAsNumber === displayHeight) return;
-              const heightMm = convertLength(input.valueAsNumber, grid.unit, 'mm');
-              if (isValidWallHeightMm(heightMm)) updateElement(wall.id, { heightMm });
-              else input.value = String(displayHeight);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter' && event.key !== 'Escape') return;
-              event.stopPropagation();
-              if (event.key === 'Escape') event.currentTarget.value = String(displayHeight);
-              event.currentTarget.blur();
-            }}
+            value={displayHeight}
+            validate={(height) => isValidWallHeightMm(convertLength(height, grid.unit, 'mm'))}
+            onCommit={(height) =>
+              updateElement(wall.id, { heightMm: convertLength(height, grid.unit, 'mm') })
+            }
             className="w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong"
           />
         </div>
 
         <div>
           <label htmlFor={`${fieldId}-thickness-px`} className="opacity-60 block mb-1">{t('inspector.thicknessPx')}</label>
-          <input id={`${fieldId}-thickness-px`}
-            type="number"
+          <NumberField id={`${fieldId}-thickness-px`}
             min={4}
             max={40}
             value={wall.thickness || 12}
-            onChange={(e) => updateElement(wall.id, { thickness: Number(e.target.value) })}
+            onCommit={(thickness) => updateElement(wall.id, { thickness })}
             className={`w-full border rounded p-1.5 font-mono text-xs ${
               'bg-field text-ink border-line-strong'
             }`}

@@ -13,6 +13,7 @@
 import React, { useId } from 'react';
 import type { RoadElement } from '../../../types';
 import { RubricSection } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
 import { Square } from 'lucide-react';
 import { useFloorPlan } from '../../../context/FloorPlanContext';
 import { useLanguage } from '../../../i18n/LanguageContext';
@@ -118,14 +119,12 @@ export const RoadInspector: React.FC<RoadInspectorProps> = ({ road, isLight }) =
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label htmlFor={`${fieldId}-lanes`} className="opacity-60 block mb-1">{t('inspector.lanes')}</label>
-            <input id={`${fieldId}-lanes`}
-              type="number"
+            <NumberField id={`${fieldId}-lanes`}
               min={1}
               max={8}
+              integer
               value={road.lanes ?? 2}
-              onChange={(e) =>
-                updateElement(road.id, { lanes: Math.max(1, Math.min(8, Number(e.target.value) || 1)) })
-              }
+              onCommit={(lanes) => updateElement(road.id, { lanes })}
               className={`w-full border rounded p-1.5 font-mono text-xs ${
                 'bg-field text-ink border-line-strong'
               }`}

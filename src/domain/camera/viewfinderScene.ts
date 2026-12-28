@@ -6,7 +6,7 @@ import { convertLength } from '../units';
 import { elementElevationMm } from '../plan/elevation';
 import { smoothShade } from '../plan/mannequinMesh';
 import { buildLightBlockers, buildPreviewLights } from '../plan/sceneLighting';
-import { buildScenePreviewMesh, type ScenePreviewMesh } from '../plan/scenePreviewMesh';
+import { atlasUvFor, buildScenePreviewMesh, textureSlotMap, type ScenePreviewMesh } from '../plan/scenePreviewMesh';
 
 type Vec3 = [number, number, number];
 
@@ -109,15 +109,21 @@ export function buildViewfinderMesh(setup: Pick<SceneSetup, 'elements' | 'layers
   });
   const mesh: number[] = [];
   const faces = new Map<number, number[][]>();
-  for (const { wallId, color, corners, smooth } of solids) {
+  const { textures, slots } = textureSlotMap(solids);
+  for (const solid of solids) {
+    const { wallId, color, corners, smooth } = solid;
     if (!corners.every(({ x, y, z }) => [x, y, z].every(Number.isFinite))) continue;
     if (smooth) {
       const tint = rgb(color);
+      const slot = solid.textureAssetId ? slots.get(solid.textureAssetId) : undefined;
+      const roughness = Math.max(0, Math.min(1, solid.roughness ?? .85));
+      const metalness = Math.max(0, Math.min(1, solid.metalness ?? 0));
       for (const i of smooth.triangles) {
         const { x, y, z } = corners[i];
         const n = smooth.normals[i];
-        const shade = smoothShade(n.x, n.y, n.z);
-        mesh.push(x, y, z, tint[0] * shade, tint[1] * shade, tint[2] * shade);
+        const shade = smoothShade(n.x, n.y, n.z) * (1 + (1 - roughness) * .18 + metalness * .12);
+        const [u, v] = atlasUvFor(slot, smooth.uvs?.[i]);
+        mesh.push(x, y, z, tint[0] * shade, tint[1] * shade, tint[2] * shade, u, v, roughness, metalness);
       }
       continue;
     }
@@ -132,12 +138,12 @@ export function buildViewfinderMesh(setup: Pick<SceneSetup, 'elements' | 'layers
       const [red, green, blue] = tint.map((channel) => channel * shade);
       for (let index = 1; index < face.length - 1; index++) {
         for (const vertex of [a, corners[face[index]], corners[face[index + 1]]]) {
-          mesh.push(vertex.x, vertex.y, vertex.z, red, green, blue);
+          mesh.push(vertex.x, vertex.y, vertex.z, red, green, blue, -1, -1, .85, 0);
         }
       }
     }
   }
-  return { vertices: new Float32Array(mesh), lit: null };
+  return { vertices: new Float32Array(mesh), lit: null, textures };
 }
 
 type Point = PreviewSolid['corners'][number];

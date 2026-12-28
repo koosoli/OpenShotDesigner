@@ -528,7 +528,9 @@ export type PropType =
   | 'waterfall'
   | 'cave'
   | 'cliff'
-  | 'island';
+  | 'island'
+  /** A user-imported 3D model (OBJ/GLB); not in the catalogue, see modelAssetId. */
+  | 'imported_model';
 
 export interface PropElement extends BaseElement {
   type: 'prop';
@@ -537,6 +539,35 @@ export interface PropElement extends BaseElement {
   variant?: string;
   width: number;
   height: number;
+  /**
+   * Real-world 3D height in metres for the scene preview (buildings etc.).
+   * Absent = variant default height; the plan footprint stays width/height px.
+   */
+  height3dM?: number;
+  /** Storey count; when set (and height3dM is absent) 3D height = floors * 3m. */
+  floors?: number;
+  /**
+   * Imported 3D model (propType 'imported_model' only). The model file lives
+   * in the asset store; only its id is in project state, so export packages
+   * carry the bytes via collectAssetIds like any other asset.
+   */
+  modelAssetId?: string;
+  /** Original file name, shown on the plan and in the inspector. */
+  modelName?: string;
+  modelFormat?: 'obj' | 'glb' | 'gltf';
+  /** Model-space bounds in metres (x width, y height, z depth), Y-up as authored. */
+  modelBoundsM?: { x: number; y: number; z: number };
+  /** Uniform 3D scale; model units are read as metres. Absent = 1. */
+  scale3d?: number;
+  /** Per-axis multipliers on top of scale3d. Absent axis = 1. */
+  scaleXyz?: { x?: number; y?: number; z?: number };
+  /** Material colour override; absent = the model's own material colours. */
+  materialColor?: string;
+  /** 0..1 overrides; absent = the model's own values (or defaults). */
+  materialRoughness?: number;
+  materialMetalness?: number;
+  /** Replacement/base-colour texture image in the asset store. */
+  materialTextureAssetId?: string;
   color?: string;
   label?: string;
   /** Suppress the canvas label even when plan-wide prop labels are shown. */

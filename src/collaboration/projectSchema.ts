@@ -2589,6 +2589,10 @@ export const PROJECT_SCHEMA = {
               {
                 "kind": "literal",
                 "value": "island"
+              },
+              {
+                "kind": "literal",
+                "value": "imported_model"
               }
             ]
           },
@@ -2600,6 +2604,84 @@ export const PROJECT_SCHEMA = {
           },
           "height": {
             "kind": "number"
+          },
+          "height3dM": {
+            "kind": "number"
+          },
+          "floors": {
+            "kind": "number"
+          },
+          "modelAssetId": {
+            "kind": "string"
+          },
+          "modelName": {
+            "kind": "string"
+          },
+          "modelFormat": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": "obj"
+              },
+              {
+                "kind": "literal",
+                "value": "glb"
+              },
+              {
+                "kind": "literal",
+                "value": "gltf"
+              }
+            ]
+          },
+          "modelBoundsM": {
+            "kind": "object",
+            "properties": {
+              "x": {
+                "kind": "number"
+              },
+              "y": {
+                "kind": "number"
+              },
+              "z": {
+                "kind": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          "scale3d": {
+            "kind": "number"
+          },
+          "scaleXyz": {
+            "kind": "object",
+            "properties": {
+              "x": {
+                "kind": "number"
+              },
+              "y": {
+                "kind": "number"
+              },
+              "z": {
+                "kind": "number"
+              }
+            },
+            "required": []
+          },
+          "materialColor": {
+            "kind": "string"
+          },
+          "materialRoughness": {
+            "kind": "number"
+          },
+          "materialMetalness": {
+            "kind": "number"
+          },
+          "materialTextureAssetId": {
+            "kind": "string"
           },
           "color": {
             "kind": "string"

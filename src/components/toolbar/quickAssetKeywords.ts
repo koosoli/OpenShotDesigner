@@ -233,6 +233,7 @@ export const PROP_KEYWORDS: Record<PropType, string> = {
   cave: "cave entrance 山洞 cave",
   cliff: "cliff 悬崖 cliff",
   island: "island 小岛 island",
+  imported_model: "imported 3d model obj glb gltf 导入模型 三维模型",
 };
 
 export const LIGHT_KEYWORDS: Partial<Record<LightFixtureType, string>> = {
