@@ -11,6 +11,7 @@ import { AssemblyLibrary } from '../canvas/AssembliesPanel';
 import { CStandIcon, DollyIcon, FresnelLightIcon, MovieCameraIcon } from '../icons/ProductionIcons';
 import {
   Cable,
+  ChevronRight,
   Flag,
   Hand,
   ImagePlus,
@@ -127,6 +128,13 @@ export const LeftToolbar: React.FC = () => {
   const { setQuickSearchOpen, theme } = useWorkspaceUI();
   const { t, lang } = useLanguage();
   const [openSubmenu, setOpenSubmenu] = useState<Submenu | null>(null);
+  const [shapesOpen, setShapesOpen] = useState(false);
+
+  // The shapes flyout lives inside the markup menu; closing that menu
+  // collapses it too so it never reopens already expanded.
+  useEffect(() => {
+    if (openSubmenu !== 'markup') setShapesOpen(false);
+  }, [openSubmenu]);
   const floorplanInputRef = useRef<HTMLInputElement>(null);
   const asideRef = useRef<HTMLElement>(null);
   const { isCompact, isTiny } = useBreakpoint();
@@ -648,7 +656,7 @@ export const LeftToolbar: React.FC = () => {
 
             {/* ---- MARKUP FLYOUT: arrow / measure / text / pen / shapes ---- */}
             {tool.submenuKey === 'markup' && openSubmenu === 'markup' && (
-              <div className={`${flyoutBase} w-56`}>
+              <div className={`${flyoutBase} w-56`} style={{ overflow: 'visible' }}>
                 <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('tool.markup')}</div>
                 <div className="space-y-1">
                   {([
@@ -663,24 +671,51 @@ export const LeftToolbar: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mt-2 mb-1 flex items-center gap-1.5">
-                  <Shapes className="w-3 h-3" />{t('left.shapes')}
-                </div>
-                <div className="space-y-1">
-                  {SHAPE_OPTIONS.map((option) => (
-                    <button
-                      key={option.value}
-                      onClick={() => {
-                        setShapeType(option.value);
-                        setTool('shape');
-                        setOpenSubmenu(null);
-                      }}
-                      className={listButtonClass(activeShapeType === option.value && activeTool === 'shape')}
-                    >
-                      <span>{t(option.labelKey)}</span>
-                      <Circle className="w-3 h-3 opacity-40 flex-shrink-0" />
-                    </button>
-                  ))}
+                {/* Shapes nest one level deeper: a single entry that opens
+                    its own flyout on hover or click. */}
+                <div
+                  className="relative mt-1"
+                  onMouseEnter={() => setShapesOpen(true)}
+                  onMouseLeave={() => setShapesOpen(false)}
+                >
+                  <button
+                    aria-haspopup="menu"
+                    aria-expanded={shapesOpen}
+                    onClick={() => setShapesOpen((open) => !open)}
+                    className={listButtonClass(activeTool === 'shape')}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Shapes className="w-3.5 h-3.5" />
+                      <span>{t('left.shapes')}</span>
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 opacity-60 flex-shrink-0" />
+                  </button>
+                  {shapesOpen && (
+                    <div className="absolute left-full top-0 pl-1.5 z-50">
+                      <div className="w-44 border rounded-xl shadow-2xl p-2.5 bg-surface border-line text-ink animate-in fade-in slide-in-from-left-1">
+                        <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1 flex items-center gap-1.5">
+                          <Shapes className="w-3 h-3" />{t('left.shapes')}
+                        </div>
+                        <div className="space-y-1">
+                          {SHAPE_OPTIONS.map((option) => (
+                            <button
+                              key={option.value}
+                              onClick={() => {
+                                setShapeType(option.value);
+                                setTool('shape');
+                                setShapesOpen(false);
+                                setOpenSubmenu(null);
+                              }}
+                              className={listButtonClass(activeShapeType === option.value && activeTool === 'shape')}
+                            >
+                              <span>{t(option.labelKey)}</span>
+                              <Circle className="w-3 h-3 opacity-40 flex-shrink-0" />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
