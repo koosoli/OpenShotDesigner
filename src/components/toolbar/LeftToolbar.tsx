@@ -17,6 +17,7 @@ import {
   MousePointer,
   MoveUpRight,
   Pencil,
+  PenLine,
   Ruler,
   Search,
   Armchair,
@@ -58,6 +59,8 @@ interface ToolItem {
   submenuKey?: Submenu;
   /** Catalogue categories this button's submenu lists. */
   propCategories?: readonly string[];
+  /** Tools this button represents when it groups several (markup). */
+  activeIds?: readonly ActiveTool[];
 }
 
 type Submenu =
@@ -69,7 +72,7 @@ type Submenu =
   | 'light'
   | 'camera'
   | 'movement'
-  | 'shape'
+  | 'markup'
   | 'cable'
   | 'templates'
   | 'overflow';
@@ -264,28 +267,6 @@ export const LeftToolbar: React.FC = () => {
       propCategories: GRIP_CATEGORIES,
     },
     {
-      id: 'shape',
-      group: 'set',
-      label: t('tool.shape'),
-      shortcut: 'S',
-      icon: <Shapes className="w-4 h-4" />,
-      hasSubmenu: true,
-    },
-    {
-      id: 'measure',
-      group: 'markup',
-      label: t('tool.measure'),
-      shortcut: 'M',
-      icon: <Ruler className="w-4 h-4" />,
-    },
-    {
-      id: 'arrow',
-      group: 'markup',
-      label: t('tool.arrow'),
-      shortcut: 'G',
-      icon: <MoveUpRight className="w-4 h-4" />,
-    },
-    {
       id: 'cable',
       group: 'markup',
       label: t('tool.cable'),
@@ -294,18 +275,16 @@ export const LeftToolbar: React.FC = () => {
       hasSubmenu: true,
     },
     {
-      id: 'text',
-      group: 'markup',
-      label: t('tool.text'),
-      shortcut: 'X',
-      icon: <Type className="w-4 h-4" />,
-    },
-    {
+      // Arrow, tape measure, text, pen and shapes are all markup on the
+      // plan, so they share one button instead of five on the bar.
       id: 'stroke',
       group: 'markup',
-      label: t('tool.stroke'),
+      label: t('tool.markup'),
       shortcut: 'B',
-      icon: <Pencil className="w-4 h-4" />,
+      icon: <PenLine className="w-4 h-4" />,
+      hasSubmenu: true,
+      submenuKey: 'markup',
+      activeIds: ['arrow', 'measure', 'text', 'stroke', 'shape'],
     },
   ];
 
@@ -416,7 +395,7 @@ export const LeftToolbar: React.FC = () => {
       <div className={`w-8 border-t my-0.5 border-line`} />
 
       {visibleTools.map((tool, index) => {
-        const isActive = activeTool === tool.id;
+        const isActive = tool.activeIds ? tool.activeIds.includes(activeTool) : activeTool === tool.id;
         const startsGroup = index > 0 && visibleTools[index - 1].group !== tool.group;
 
         return (
@@ -667,10 +646,26 @@ export const LeftToolbar: React.FC = () => {
               </div>
             )}
 
-            {/* ---- SHAPE FLYOUT ---- */}
-            {tool.id === 'shape' && openSubmenu === 'shape' && (
-              <div className={`${flyoutBase} w-52`}>
-                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('left.shapes')}</div>
+            {/* ---- MARKUP FLYOUT: arrow / measure / text / pen / shapes ---- */}
+            {tool.submenuKey === 'markup' && openSubmenu === 'markup' && (
+              <div className={`${flyoutBase} w-56`}>
+                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mb-1">{t('tool.markup')}</div>
+                <div className="space-y-1">
+                  {([
+                    { id: 'arrow' as ActiveTool, label: t('tool.arrow'), shortcut: 'G', icon: <MoveUpRight className="w-3.5 h-3.5" /> },
+                    { id: 'measure' as ActiveTool, label: t('tool.measure'), shortcut: 'M', icon: <Ruler className="w-3.5 h-3.5" /> },
+                    { id: 'text' as ActiveTool, label: t('tool.text'), shortcut: 'X', icon: <Type className="w-3.5 h-3.5" /> },
+                    { id: 'stroke' as ActiveTool, label: t('tool.stroke'), shortcut: 'B', icon: <Pencil className="w-3.5 h-3.5" /> },
+                  ]).map((item) => (
+                    <button key={item.id} onClick={() => { setTool(item.id); setOpenSubmenu(null); }} className={listButtonClass(activeTool === item.id)}>
+                      <span className="flex items-center gap-2">{item.icon}<span>{item.label}</span></span>
+                      <span className="text-[10px] opacity-60 font-mono">{item.shortcut}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="text-[10px] font-bold opacity-60 uppercase px-2 py-1 mt-2 mb-1 flex items-center gap-1.5">
+                  <Shapes className="w-3 h-3" />{t('left.shapes')}
+                </div>
                 <div className="space-y-1">
                   {SHAPE_OPTIONS.map((option) => (
                     <button
@@ -775,7 +770,7 @@ export const LeftToolbar: React.FC = () => {
             title={t('left.moreTools')}
             aria-label={t('left.moreTools')}
             className={`${buttonSize} rounded-xl flex items-center justify-center transition-all ${
-              overflowTools.some((tool) => tool.id === activeTool)
+              overflowTools.some((tool) => tool.activeIds ? tool.activeIds.includes(activeTool) : tool.id === activeTool)
                 ? 'bg-accent text-white shadow-md shadow-sky-600/30'
                 : isLight
                 ? 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -793,7 +788,7 @@ export const LeftToolbar: React.FC = () => {
                   <button
                     key={tool.submenuKey ?? tool.id}
                     onClick={() => toggleSubmenu(tool)}
-                    className={listButtonClass(activeTool === tool.id)}
+                    className={listButtonClass(tool.activeIds ? tool.activeIds.includes(activeTool) : activeTool === tool.id)}
                   >
                     <span className="flex items-center gap-2">
                       {tool.icon}

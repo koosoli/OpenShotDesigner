@@ -283,6 +283,7 @@ const enBase = {
   "tool.shape": "Shape (zone / area)",
   "tool.track": "Camera Movement",
   "tool.road": "Street / Road",
+  "tool.markup": "Markup",
   "tool.measure": "Tape Measure",
   "tool.arrow": "Arrow / Direction",
   "tool.cable": "Cable / Patch Run",
@@ -1128,6 +1129,7 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "tool.shape": "形状（区域）",
   "tool.track": "摄影移动",
   "tool.road": "街道 / 道路",
+  "tool.markup": "标注",
   "tool.measure": "卷尺测量",
   "tool.arrow": "箭头 / 方向",
   "tool.cable": "线缆 / 跳线",
@@ -1740,6 +1742,7 @@ const zh: Record<I18nKey, string> = {
 };
 
 const de: Partial<Record<I18nKey, string>> = {
+  'tool.markup': 'Markierung', // machine-translated, pending review
   'save.saving': 'Speichert…',
   'save.saved': 'Lokal gespeichert',
   'save.error': 'Speichern fehlgeschlagen',
