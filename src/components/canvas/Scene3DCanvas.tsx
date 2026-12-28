@@ -57,6 +57,15 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
   [elements, layers, gridSettings, selectedIds, view.lighting, view.lightTilt, available]);
   // The handle reaches across the whole view, so the pointer can always land on it at any zoom.
   const handleLength = (pose.orthographicSpan || 1) * .4;
+  // Footprint outline of the selected elements on the ground plane, so the
+  // 3D position can be checked against the floor plan even when a tall
+  // facade covers the ground behind it.
+  const footprints = solids.filter((solid) => selectedIds.includes(solid.wallId) && !solid.smooth)
+    .map((solid) => {
+      const minZ = Math.min(...solid.corners.map((c) => c.z));
+      const base = solid.corners.filter((c) => c.z === minZ);
+      return base.map((c) => projectOrthographic(pose, width, height, [c.x, c.y, 0] as Vec3));
+    }).filter((points) => points.length >= 3);
   const handles = aimTargets.map((target: LightAimTarget) => {
     const tip = target.pivot.map((v, i) => v + handleLength * target.direction[i]) as Vec3;
     return { ...target, from: projectOrthographic(pose, width, height, target.pivot), to: projectOrthographic(pose, width, height, tip) };
@@ -144,6 +153,12 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
       {fallback.faces.map(face => <g key={face.key}><polygon points={face.points} fill={face.color}
         stroke={face.seam ? face.color : undefined} strokeWidth={face.seam ? 1.5 : undefined} />
         {face.shade > 0 && <polygon points={face.points} fill="black" fillOpacity={face.shade} />}</g>)}
+    </svg>}
+    {footprints.length > 0 && <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true"
+      className="pointer-events-none absolute inset-0 size-full print:hidden">
+      {footprints.map((points, i) => <polygon key={i}
+        points={points.map(([x, y]) => `${x},${y}`).join(' ')}
+        fill="rgba(56,189,248,0.18)" stroke="#38bdf8" strokeWidth={2.5} strokeDasharray="7 4" />)}
     </svg>}
     {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label={t('canvasShot.beamAimHandles')}
       className="pointer-events-none absolute inset-0 size-full print:hidden">

@@ -1747,6 +1747,16 @@ const zh: Record<I18nKey, string> = {
 const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
   'tool.markup': 'Markierung', // machine-translated, pending review
+  // Machine-translated, pending review:
+  'view.layout': 'Ansichtslayout', 'view.single': 'Einzelansicht', 'view.dual': 'Doppelansicht',
+  'view.quad': 'Vieransicht', 'view.top': 'Draufsicht / Grundriss', 'view.camera': 'Kameraansicht',
+  'view.perspective': '3D-Perspektive', 'view.front': 'Vorderansicht', 'view.left': 'Linksansicht',
+  'view.paneType': 'Ansichtstyp für Fenster {n}',
+  'view.maximize': 'Diese Ansicht maximieren (Doppelklick auf Kopfzeile)',
+  'view.restore': 'Mehransicht wiederherstellen (Doppelklick auf Kopfzeile)',
+  'view.selectCamera': 'Kamera wählen',
+  'view.noCamera': 'Noch keine Kamera in dieser Szene. Kamera im Grundriss hinzufügen.',
+  'view.cameraLabel': 'Kamera {label}',
   'save.saving': 'Speichert…',
   'save.saved': 'Lokal gespeichert',
   'save.error': 'Speichern fehlgeschlagen',

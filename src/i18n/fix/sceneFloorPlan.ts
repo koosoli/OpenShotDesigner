@@ -295,7 +295,22 @@ export const sceneFloorPlanEn = {
   "catalog.prop.waterfall": "Waterfall",
   "catalog.prop.cave": "Cave Entrance",
   "catalog.prop.cliff": "Cliff",
-  "catalog.prop.island": "Island"
+  "catalog.prop.island": "Island",
+  "view.layout": "View layout",
+  "view.single": "Single view",
+  "view.dual": "Dual view",
+  "view.quad": "Quad view",
+  "view.top": "Top / Floor Plan",
+  "view.camera": "Camera View",
+  "view.perspective": "3D Perspective",
+  "view.front": "Front View",
+  "view.left": "Left View",
+  "view.paneType": "View type for pane {n}",
+  "view.maximize": "Maximize this view (double-click header)",
+  "view.restore": "Restore multi-view (double-click header)",
+  "view.selectCamera": "Select a camera",
+  "view.noCamera": "No camera in this scene yet. Add a camera on the floor plan to see its view here.",
+  "view.cameraLabel": "Camera {label}"
 } as const;
 export const sceneFloorPlanZh: Record<keyof typeof sceneFloorPlanEn, string> = {
   "tool.actorExtra": "演员与群演",
@@ -593,5 +608,20 @@ export const sceneFloorPlanZh: Record<keyof typeof sceneFloorPlanEn, string> = {
   "catalog.prop.waterfall": "瀑布",
   "catalog.prop.cave": "山洞",
   "catalog.prop.cliff": "悬崖",
-  "catalog.prop.island": "小岛"
+  "catalog.prop.island": "小岛",
+  "view.layout": "视图布局",
+  "view.single": "单视图",
+  "view.dual": "双视图",
+  "view.quad": "四视图",
+  "view.top": "顶部平面视图",
+  "view.camera": "摄像机视图",
+  "view.perspective": "3D 透视视图",
+  "view.front": "前视图",
+  "view.left": "左视图",
+  "view.paneType": "第 {n} 个视图的类型",
+  "view.maximize": "放大此视图（双击标题栏）",
+  "view.restore": "恢复多视图（双击标题栏）",
+  "view.selectCamera": "选择机位",
+  "view.noCamera": "本场还没有摄影机。在平面图上添加摄影机后，这里显示它的取景画面。",
+  "view.cameraLabel": "机位 {label}"
 };

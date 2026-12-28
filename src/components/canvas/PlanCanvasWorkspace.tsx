@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box, Maximize, Minimize } from 'lucide-react';
+import { Box, Columns2, Grid2x2, Maximize, Maximize2, Minimize, Minimize2, Square } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { posePlanElements } from '../../domain/plan/poseAtBeat';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
@@ -14,12 +14,16 @@ import { SceneLightingControls } from './SceneLightingControls';
 import { useSceneView } from './useSceneView';
 import { readSceneView, updateSceneView } from '../../utils/sceneViewSession';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { ViewfinderScene } from '../viewfinder/ViewfinderScene';
+import { START_SLOT } from '../../utils/storyboardFrames';
+import type { CameraElement } from '../../types';
+import { ASPECT_RATIOS } from '../../constants/presets';
 const NO_SOLIDS: ReturnType<typeof buildAssetPreview> = [];
 
-function LiveWallView({ size }: { size: number }) {
+function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSuffix?: string; preset?: { angle: number; tilt: number } }) {
   const { t } = useLanguage();
   const { activeSetup, project, selectedElementIds, updateElement, commitCurrentState, playback } = useFloorPlan();
-  const viewKey = project.id + ':' + activeSetup.id;
+  const viewKey = project.id + ':' + activeSetup.id + viewSuffix;
   const view = useSceneView(viewKey);
   const { angle, tilt, zoom } = view;
   const setAngle = (fn: (value: number) => number) => updateSceneView(viewKey, { angle: fn(readSceneView(viewKey).angle) });
@@ -30,6 +34,11 @@ function LiveWallView({ size }: { size: number }) {
   const [viewportPixels, setViewportPixels] = useState(1280);
   const viewport = useRef<HTMLDivElement>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const presetKey = preset ? `${preset.angle}:${preset.tilt}` : '';
+  useEffect(() => {
+    if (preset) updateSceneView(viewKey, { angle: preset.angle, tilt: preset.tilt, zoom: 1, panX: 0, panY: 0 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- apply only when the preset identity changes
+  }, [presetKey, viewKey]);
   useEffect(() => {
     if (!fullscreen) return;
     const exit = (event: KeyboardEvent) => {
@@ -106,8 +115,8 @@ function LiveWallView({ size }: { size: number }) {
 
   return (
     <section aria-label={t('canvasShot.live3dView')}
-      className={`flex min-h-0 min-w-0 shrink-0 flex-col bg-slate-950 text-slate-100 ${fullscreen ? 'fixed inset-0 z-[100]' : ''}`}
-      style={fullscreen ? undefined : { flexBasis: `${size}%` }}>
+      className={`flex min-h-0 min-w-0 flex-col bg-slate-950 text-slate-100 ${size === undefined ? 'h-full w-full' : 'shrink-0'} ${fullscreen ? 'fixed inset-0 z-[100]' : ''}`}
+      style={fullscreen || size === undefined ? undefined : { flexBasis: `${size}%` }}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 px-3 py-1.5 text-xs">
         <span className="font-semibold">{nativeFrame ? t('canvasShot.live3dConstructCad') : t('canvasShot.live3dScene')}</span>
         <label className="flex items-center gap-2">
@@ -209,10 +218,64 @@ function LiveWallView({ size }: { size: number }) {
   );
 }
 
+
+type PaneType = 'top' | 'camera' | 'perspective' | 'front' | 'left';
+type LayoutMode = 'single' | 'dual' | 'quad';
+const PANE_TYPES: PaneType[] = ['top', 'camera', 'perspective', 'front', 'left'];
+const DEFAULT_PANES: PaneType[] = ['top', 'camera', 'perspective', 'front'];
+const LAYOUT_KEY = 'osd.multiView';
+
+function readLayout(): { mode: LayoutMode; panes: PaneType[] } {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as { mode?: string; panes?: string[] } | null;
+    const panes = (parsed?.panes ?? []).filter((v): v is PaneType => PANE_TYPES.includes(v as PaneType));
+    const mode: LayoutMode = parsed?.mode === 'dual' || parsed?.mode === 'quad' ? parsed.mode : 'single';
+    return { mode, panes: [...panes, ...DEFAULT_PANES.filter((d) => !panes.includes(d))].slice(0, 4) };
+  } catch { return { mode: 'single', panes: DEFAULT_PANES }; }
+}
+
+/** Camera viewfinder pane: pick a camera, see its live framing. */
+function CameraPane() {
+  const { t } = useLanguage();
+  const { activeSetup, selectedElementIds } = useFloorPlan();
+  const cameras = activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[];
+  const [pickedId, setPickedId] = useState<string | null>(null);
+  const selected = cameras.find((c) => selectedElementIds.includes(c.id));
+  const camera = cameras.find((c) => c.id === pickedId) ?? selected ?? cameras[0];
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [, setReady] = useState(false);
+  if (!camera) {
+    return <div className="grid h-full place-items-center bg-slate-950 px-4 text-center text-xs text-slate-300">
+      <p>{t('view.noCamera')}</p></div>;
+  }
+  const aspect = ASPECT_RATIOS.find(({ value }) => value === camera.aspectRatio)?.ratio ?? 16 / 9;
+  return (
+    <div className="relative flex h-full min-h-0 flex-col bg-black">
+      <div className="flex flex-none items-center gap-2 px-2 py-1 text-xs text-slate-200">
+        <label className="flex items-center gap-1.5">{t('view.selectCamera')}
+          <select value={camera.id} onChange={(e) => setPickedId(e.target.value)}
+            aria-label={t('view.selectCamera')}
+            className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-xs text-slate-100">
+            {cameras.map((c) => (
+              <option key={c.id} value={c.id}>{t('view.cameraLabel', { label: c.cameraLabel || 'A' })}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <ViewfinderScene setup={activeSetup} camera={camera} slotKey={START_SLOT}
+          aspectRatio={aspect} canvasRef={canvasRef} onReady={setReady} />
+      </div>
+    </div>
+  );
+}
+
 export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boolean; onToggleFocus: () => void }) {
   const { t } = useLanguage();
   const [showLive3D, setShowLive3D] = useState(false);
   const [panelSize, setPanelSize] = useState(40);
+  const [layout, setLayout] = useState(readLayout);
+  const [maximized, setMaximized] = useState<number | null>(null);
   const workspace = useRef<HTMLDivElement>(null);
   const [sideBySide, setSideBySide] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   useEffect(() => {
@@ -221,14 +284,93 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
     breakpoint.addEventListener('change', update);
     return () => breakpoint.removeEventListener('change', update);
   }, []);
+  useEffect(() => {
+    try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch { /* private window */ }
+  }, [layout]);
   const resize = (size: number) => setPanelSize(Math.round(Math.max(25, Math.min(75, size))));
+  const paneCount = layout.mode === 'quad' ? 4 : layout.mode === 'dual' ? 2 : 1;
+  const visiblePanes = maximized !== null && layout.mode !== 'single'
+    ? [layout.panes[maximized]] : layout.panes.slice(0, paneCount);
+  const setMode = (mode: LayoutMode) => { setMaximized(null); setLayout((l) => ({ ...l, mode })); };
+  const setPaneType = (index: number, type: PaneType) => setLayout((l) => {
+    const panes = [...l.panes];
+    // Only one editable top plan: choosing it elsewhere swaps with its pane.
+    if (type === 'top') {
+      const from = panes.indexOf('top');
+      if (from >= 0 && from !== index) panes[from] = panes[index];
+    }
+    panes[index] = type;
+    return { ...l, panes };
+  });
+  const paneBody = (type: PaneType, index: number) => {
+    switch (type) {
+      case 'top': return <div className="relative h-full min-h-0"><SplitCanvasArea /></div>;
+      case 'camera': return <CameraPane />;
+      case 'front': return <LiveWallView viewSuffix={`:front${index}`} preset={{ angle: 0, tilt: 5 }} />;
+      case 'left': return <LiveWallView viewSuffix={`:left${index}`} preset={{ angle: 90, tilt: 5 }} />;
+      default: return <LiveWallView viewSuffix={`:persp${index}`} />;
+    }
+  };
+  const layoutButtons: { mode: LayoutMode; icon: typeof Square; label: string }[] = [
+    { mode: 'single', icon: Square, label: t('view.single') },
+    { mode: 'dual', icon: Columns2, label: t('view.dual') },
+    { mode: 'quad', icon: Grid2x2, label: t('view.quad') },
+  ];
   return (
     <div ref={workspace} className="relative flex min-h-0 flex-1 flex-col overflow-hidden md:flex-row print:hidden">
       <div className="@container/plan relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <SplitCanvasArea />
+        {(
+          <div className={`grid h-full ${visiblePanes.length === 4 ? 'grid-cols-2 grid-rows-2' : visiblePanes.length === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-1 grid-rows-1'}`}>
+            {visiblePanes.map((type) => {
+              const index = layout.panes.indexOf(type) >= 0 && maximized === null
+                ? layout.panes.slice(0, paneCount).indexOf(type) : (maximized ?? 0);
+              const realIndex = maximized ?? index;
+              return (
+                <section key={`${realIndex}-${type}`} data-testid="view-pane"
+                  className="relative flex min-h-0 min-w-0 flex-col border border-slate-800">
+                  <header
+                    onDoubleClick={() => setMaximized(maximized === null ? realIndex : null)}
+                    title={maximized === null ? t('view.maximize') : t('view.restore')}
+                    className="flex flex-none cursor-pointer select-none items-center gap-1.5 bg-slate-900 px-2 py-1 text-xs text-slate-200">
+                    <select value={type} onClick={(e) => e.stopPropagation()}
+                      onDoubleClick={(e) => e.stopPropagation()}
+                      onChange={(e) => setPaneType(realIndex, e.target.value as PaneType)}
+                      aria-label={t('view.paneType', { n: realIndex + 1 })}
+                      className="min-w-0 flex-1 truncate rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-xs text-slate-100">
+                      {PANE_TYPES.map((option) => (
+                        <option key={option} value={option}>{t(`view.${option}`)}</option>
+                      ))}
+                    </select>
+                    {layout.mode !== 'single' && <button type="button" onClick={() => setMaximized(maximized === null ? realIndex : null)}
+                      aria-label={maximized === null ? t('view.maximize') : t('view.restore')}
+                      title={maximized === null ? t('view.maximize') : t('view.restore')}
+                      className="flex-none rounded p-1 text-slate-300 hover:bg-slate-700">
+                      {maximized === null ? <Maximize2 className="size-3.5" /> : <Minimize2 className="size-3.5" />}
+                    </button>}
+                  </header>
+                  <div className="relative min-h-0 flex-1"
+                    onDoubleClick={type !== 'top' ? () => setMaximized(maximized === null ? realIndex : null) : undefined}>
+                    {paneBody(type, realIndex)}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
         <div className="studio-plan-tools absolute right-3 top-3 z-20 flex items-center gap-1">
+          <div role="group" aria-label={t('view.layout')}
+            className="flex items-center gap-0.5 rounded-lg border border-slate-600 bg-slate-900 p-0.5 shadow-md">
+            {layoutButtons.map(({ mode, icon: Icon, label }) => (
+              <button key={mode} type="button" aria-pressed={layout.mode === mode} title={label} aria-label={label}
+                onClick={() => setMode(mode)}
+                className={`rounded-md p-1.5 text-slate-100 hover:bg-slate-700 ${layout.mode === mode ? 'bg-sky-600' : ''}`}>
+                <Icon className="size-3.5" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
           <CanvasQuickControls />
-          {showLive3D && <PlanPreviewButton />}
+          {showLive3D && layout.mode === 'single' && <PlanPreviewButton />}
+          {layout.mode === 'single' && (
           <button
             type="button"
             aria-pressed={showLive3D}
@@ -237,7 +379,7 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
           >
             <Box className="size-3.5" aria-hidden="true" />
             {t('canvasShot.live3d')}
-          </button>
+          </button>)}
           <button type="button" className="studio-focus-toggle" onClick={onToggleFocus}
             aria-pressed={focused} aria-label={t('canvasShot.focusFloorPlan')}
             title={focused ? t('canvasShot.restoreWorkspacePanels') : t('canvasShot.focusFloorPlanHidePanels')}>
@@ -246,7 +388,7 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
           </button>
         </div>
       </div>
-      {showLive3D && <>
+      {showLive3D && layout.mode === 'single' && <>
         {/* A movable WAI-ARIA window separator is a keyboard-operated range widget. */}
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
         <div role="separator" tabIndex={0} aria-label={t('canvasShot.resizeLive3dPanel')}
