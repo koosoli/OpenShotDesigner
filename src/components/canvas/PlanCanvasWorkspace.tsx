@@ -9,6 +9,7 @@ import { SplitCanvasArea } from './SplitCanvasArea';
 import { useConstructCadFrame } from './useConstructCadFrame';
 import { zoomSceneView } from '../../domain/plan/sceneViewGesture';
 import { Scene3DCanvas } from './Scene3DCanvas';
+import { sceneOrbitPose } from '../../domain/plan/scenePreviewMesh';
 import { SceneLightingControls } from './SceneLightingControls';
 import { useSceneView } from './useSceneView';
 import { readSceneView, updateSceneView } from '../../utils/sceneViewSession';
@@ -18,12 +19,37 @@ import { START_SLOT } from '../../utils/storyboardFrames';
 import type { CameraElement } from '../../types';
 import { ASPECT_RATIOS, CAMERA_HEIGHTS } from '../../constants/presets';
 import { calculateFovAngle } from '../../utils/geometry';
-import { getViewfinderTilt, MAX_CAMERA_TILT_DEG } from '../../domain/camera/viewfinderScene';
+import { getViewfinderPose, getViewfinderTilt, MAX_CAMERA_TILT_DEG } from '../../domain/camera/viewfinderScene';
 const NO_SOLIDS: ReturnType<typeof buildAssetPreview> = [];
+
+/** Nearest solid whose bounding box the ray hits, or null. */
+function pickSolid(solids: ReturnType<typeof buildAssetPreview>, eye: readonly number[], dir: readonly number[], excludeId?: string): string | null {
+  let best: { id: string; t: number } | null = null;
+  for (const solid of solids) {
+    if (solid.wallId === excludeId || !solid.corners.length) continue;
+    let tMin = -Infinity, tMax = Infinity, hit = true;
+    for (let axis = 0; axis < 3; axis++) {
+      const key = (['x', 'y', 'z'] as const)[axis];
+      const lo = Math.min(...solid.corners.map((c) => c[key]));
+      const hi = Math.max(...solid.corners.map((c) => c[key]));
+      if (Math.abs(dir[axis]) < 1e-9) {
+        if (eye[axis] < lo || eye[axis] > hi) { hit = false; break; }
+      } else {
+        let t1 = (lo - eye[axis]) / dir[axis];
+        let t2 = (hi - eye[axis]) / dir[axis];
+        if (t1 > t2) [t1, t2] = [t2, t1];
+        tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+        if (tMin > tMax) { hit = false; break; }
+      }
+    }
+    if (hit && tMax > 0 && (!best || tMin < best.t)) best = { id: solid.wallId, t: tMin };
+  }
+  return best?.id ?? null;
+}
 
 function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSuffix?: string; preset?: { angle: number; tilt: number } }) {
   const { t } = useLanguage();
-  const { activeSetup, project, selectedElementIds, updateElement, commitCurrentState, playback } = useFloorPlan();
+  const { activeSetup, project, selectedElementIds, selectElement, clearSelection, updateElement, commitCurrentState, playback } = useFloorPlan();
   const viewKey = project.id + ':' + activeSetup.id + viewSuffix;
   const view = useSceneView(viewKey);
   const { angle, tilt, zoom } = view;
@@ -61,7 +87,7 @@ function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSu
     measure();
     return () => observer.disconnect();
   }, [zoom]);
-  const drag = useRef<{ id: number; x: number; y: number; orbit: boolean; button: number } | null>(null);
+  const drag = useRef<{ id: number; x: number; y: number; startX: number; startY: number; orbit: boolean; button: number } | null>(null);
   // Fingers on the view: one orbits, two pinch to zoom and move together to pan.
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const fromCentre = (clientX: number, clientY: number) => {
@@ -104,6 +130,10 @@ function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSu
     ...buildWallPreview(elements, layers, gridSettings, true),
     ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt, personDetail: 'low' }),
   ], [elements, layers, gridSettings, view.lightTilt]);
+  const pickSolids = useMemo(() => [
+    ...buildWallPreview(elements, layers, gridSettings, true),
+    ...buildAssetPreview(elements, layers, gridSettings, { personDetail: 'low' }),
+  ], [elements, layers, gridSettings]);
   const nativeFrame = useConstructCadFrame(view.lighting || playback.isPlaying ? NO_SOLIDS : solids, angle, tilt, orbiting, viewportPixels);
   const nativeCanvas = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
@@ -148,7 +178,7 @@ function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSu
           event.preventDefault();
           event.currentTarget.setPointerCapture(event.pointerId);
           drag.current = {
-            id: event.pointerId, x: event.clientX, y: event.clientY, button: event.button,
+            id: event.pointerId, x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, button: event.button,
             orbit: event.button === 0,
           };
           setOrbiting(drag.current!.orbit);
@@ -187,7 +217,20 @@ function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSu
         onPointerUp={(event) => {
           if (touches.current.delete(event.pointerId) && touches.current.size === 1) setOrbiting(false);
           if (drag.current?.id !== event.pointerId) return;
+          const press = drag.current;
           drag.current = null;
+          // A click (not an orbit drag) picks the scene element under it.
+          if (press.button === 0 && Math.hypot(event.clientX - press.startX, event.clientY - press.startY) < 5) {
+            const rect = viewport.current!.getBoundingClientRect();
+            const aspect = rect.width / rect.height;
+            const pose = sceneOrbitPose(pickSolids, view, aspect);
+            const span = pose.orthographicSpan || 1;
+            const ndcX = (event.clientX - rect.left) / rect.width * 2 - 1;
+            const ndcY = 1 - (event.clientY - rect.top) / rect.height * 2;
+            const eye = [0, 1, 2].map((i) => pose.eye[i] + pose.right[i] * ndcX * span / 2 + pose.up[i] * ndcY * span / (2 * aspect));
+            const hit = pickSolid(pickSolids, eye, pose.forward);
+            if (hit) selectElement(hit); else clearSelection();
+          }
           setOrbiting(false);
           if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
         }}
@@ -239,22 +282,51 @@ function readLayout(): { mode: LayoutMode; panes: PaneType[] } {
 /** Camera viewfinder pane: pick a camera, see its live framing. */
 function CameraPane() {
   const { t } = useLanguage();
-  const { activeSetup, selectedElementIds, selectElement, updateElement, commitCurrentState } = useFloorPlan();
+  const { activeSetup, selectedElementIds, selectElement, clearSelection, updateElement, commitCurrentState } = useFloorPlan();
   const cameras = activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[];
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selected = cameras.find((c) => selectedElementIds.includes(c.id));
   const camera = cameras.find((c) => c.id === pickedId) ?? selected ?? cameras[0];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [, setReady] = useState(false);
+  // Solids for click picking: raycast their bounding boxes from the camera.
+  const pickSolids = useMemo(() => [
+    ...buildWallPreview(activeSetup.elements, activeSetup.layers, activeSetup.gridSettings, true),
+    ...buildAssetPreview(activeSetup.elements, activeSetup.layers, activeSetup.gridSettings, { personDetail: 'low' }),
+  ], [activeSetup]);
   if (!camera) {
     return <div className="grid h-full place-items-center bg-slate-950 px-4 text-center text-xs text-slate-300">
       <p>{t('view.noCamera')}</p></div>;
   }
   const aspect = ASPECT_RATIOS.find(({ value }) => value === camera.aspectRatio)?.ratio ?? 16 / 9;
   const slider = "w-20 accent-sky-500";
+  const picked = activeSetup.elements.find((e) => selectedElementIds.includes(e.id) && e.id !== camera.id);
+  // Click a scene element in the camera view to select it (inspector
+  // follows); click empty space to clear. The image is letterboxed
+  // (object-contain), so map the click into the displayed image rect.
+  const pickAt = (event: React.PointerEvent) => {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement).closest('select, input, button, label')) return;
+    const pose = getViewfinderPose(camera, activeSetup.gridSettings, START_SLOT);
+    const canvas = canvasRef.current;
+    if (!pose || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = Math.min(rect.width / aspect, rect.height);
+    const imgW = scale * aspect, imgH = scale;
+    const x = event.clientX - rect.left - (rect.width - imgW) / 2;
+    const y = event.clientY - rect.top - (rect.height - imgH) / 2;
+    if (x < 0 || y < 0 || x > imgW || y > imgH) { clearSelection(); return; }
+    const ndcX = x / imgW * 2 - 1, ndcY = 1 - y / imgH * 2;
+    const dir = [0, 1, 2].map((i) => pose.forward[i]
+      + pose.right[i] * ndcX * pose.tanHalfHorizontal
+      + pose.up[i] * ndcY * pose.tanHalfHorizontal / aspect);
+    const best = pickSolid(pickSolids, pose.eye, dir, camera.id);
+    if (best) selectElement(best); else clearSelection();
+  };
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-black" data-testid="camera-pane"
-      onPointerDown={() => { if (!selectedElementIds.includes(camera.id)) selectElement(camera.id); }}>
+      data-picked={picked?.id ?? ''}
+      onPointerDown={pickAt}>
       <div className="absolute left-1 top-8 z-30 flex items-center gap-2 text-xs text-slate-200">
         <label className="flex items-center gap-1.5">{t('view.selectCamera')}
           <select value={camera.id} onChange={(e) => { setPickedId(e.target.value); selectElement(e.target.value); }}

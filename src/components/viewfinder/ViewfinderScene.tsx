@@ -56,5 +56,7 @@ export function ViewfinderScene({ setup, camera, slotKey, aspectRatio, canvasRef
     onReady(Boolean(pose && renderer.current?.draw(mesh, pose, { ground: !view.lighting })));
   }, [mesh, pose, width, height, onReady, revision, view.lighting]);
 
-  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={t('vf.scene3d')} className="block size-full" />;
+  // The buffer is the camera's aspect ratio; contain (letterbox) rather
+  // than stretch it to a pane of a different shape.
+  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={t('vf.scene3d')} className="block size-full bg-black object-contain" />;
 }
