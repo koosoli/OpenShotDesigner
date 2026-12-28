@@ -326,9 +326,9 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
                 ? layout.panes.slice(0, paneCount).indexOf(type) : (maximized ?? 0);
               const realIndex = maximized ?? index;
               return (
-                <section key={`${realIndex}-${type}`} data-testid="view-pane"
+                <section key={`${realIndex}-${type}`} data-testid="view-pane" aria-label={t(`view.${type}`)}
                   className="relative flex min-h-0 min-w-0 flex-col border border-slate-800">
-                  <header
+                  <div
                     onDoubleClick={() => setMaximized(maximized === null ? realIndex : null)}
                     title={maximized === null ? t('view.maximize') : t('view.restore')}
                     className="flex flex-none cursor-pointer select-none items-center gap-1.5 bg-slate-900 px-2 py-1 text-xs text-slate-200">
@@ -347,7 +347,7 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
                       className="flex-none rounded p-1 text-slate-300 hover:bg-slate-700">
                       {maximized === null ? <Maximize2 className="size-3.5" /> : <Minimize2 className="size-3.5" />}
                     </button>}
-                  </header>
+                  </div>
                   <div className="relative min-h-0 flex-1"
                     onDoubleClick={type !== 'top' ? () => setMaximized(maximized === null ? realIndex : null) : undefined}>
                     {paneBody(type, realIndex)}
