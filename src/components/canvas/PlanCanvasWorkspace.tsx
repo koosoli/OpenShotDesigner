@@ -16,7 +16,9 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { ViewfinderScene } from '../viewfinder/ViewfinderScene';
 import { START_SLOT } from '../../utils/storyboardFrames';
 import type { CameraElement } from '../../types';
-import { ASPECT_RATIOS } from '../../constants/presets';
+import { ASPECT_RATIOS, CAMERA_HEIGHTS } from '../../constants/presets';
+import { calculateFovAngle } from '../../utils/geometry';
+import { getViewfinderTilt, MAX_CAMERA_TILT_DEG } from '../../domain/camera/viewfinderScene';
 const NO_SOLIDS: ReturnType<typeof buildAssetPreview> = [];
 
 function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSuffix?: string; preset?: { angle: number; tilt: number } }) {
@@ -237,7 +239,7 @@ function readLayout(): { mode: LayoutMode; panes: PaneType[] } {
 /** Camera viewfinder pane: pick a camera, see its live framing. */
 function CameraPane() {
   const { t } = useLanguage();
-  const { activeSetup, selectedElementIds } = useFloorPlan();
+  const { activeSetup, selectedElementIds, selectElement, updateElement, commitCurrentState } = useFloorPlan();
   const cameras = activeSetup.elements.filter((e) => e.type === 'camera') as CameraElement[];
   const [pickedId, setPickedId] = useState<string | null>(null);
   const selected = cameras.find((c) => selectedElementIds.includes(c.id));
@@ -249,11 +251,13 @@ function CameraPane() {
       <p>{t('view.noCamera')}</p></div>;
   }
   const aspect = ASPECT_RATIOS.find(({ value }) => value === camera.aspectRatio)?.ratio ?? 16 / 9;
+  const slider = "w-20 accent-sky-500";
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-black">
+    <div className="relative flex h-full min-h-0 flex-col bg-black" data-testid="camera-pane"
+      onPointerDown={() => { if (!selectedElementIds.includes(camera.id)) selectElement(camera.id); }}>
       <div className="absolute left-1 top-8 z-30 flex items-center gap-2 text-xs text-slate-200">
         <label className="flex items-center gap-1.5">{t('view.selectCamera')}
-          <select value={camera.id} onChange={(e) => setPickedId(e.target.value)}
+          <select value={camera.id} onChange={(e) => { setPickedId(e.target.value); selectElement(e.target.value); }}
             aria-label={t('view.selectCamera')}
             className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-xs text-slate-100">
             {cameras.map((c) => (
@@ -265,6 +269,39 @@ function CameraPane() {
       <div className="absolute inset-0">
         <ViewfinderScene setup={activeSetup} camera={camera} slotKey={START_SLOT}
           aspectRatio={aspect} canvasRef={canvasRef} onReady={setReady} />
+      </div>
+      <div className="absolute inset-x-1 bottom-1 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 rounded bg-slate-950/85 px-2 py-1 text-[11px] text-slate-200"
+        onDoubleClick={(e) => e.stopPropagation()}>
+        <label className="flex items-center gap-1">{t('inspector.lensFocalLength')}
+          <input type="range" min={14} max={200} step={1} value={camera.focalLength} aria-label={t('inspector.lensFocalLength')}
+            className={slider}
+            onChange={(e) => { const mm = e.currentTarget.valueAsNumber; updateElement(camera.id, { focalLength: mm, fovAngle: calculateFovAngle(mm, camera.sensorFormat) }, false); }}
+            onPointerUp={commitCurrentState} onKeyUp={commitCurrentState} />
+          <span className="font-mono text-sky-400">{camera.focalLength}mm</span>
+        </label>
+        <label className="flex items-center gap-1">{t('inspector.cameraHeight')}
+          <select value={camera.cameraHeight} aria-label={t('inspector.cameraHeight')}
+            onChange={(e) => updateElement(camera.id, { cameraHeight: e.target.value as CameraElement['cameraHeight'] })}
+            className="rounded border border-slate-700 bg-slate-950 px-1 py-0.5 text-[11px] text-slate-100">
+            {CAMERA_HEIGHTS.map((h) => <option key={h.value} value={h.value}>{h.label}</option>)}
+            {!CAMERA_HEIGHTS.some((h) => h.value === camera.cameraHeight) &&
+              <option value={camera.cameraHeight}>{camera.cameraHeight}</option>}
+          </select>
+        </label>
+        <label className="flex items-center gap-1">{t('vf.tilt')}
+          <input type="range" min={-MAX_CAMERA_TILT_DEG} max={MAX_CAMERA_TILT_DEG} step={1}
+            value={getViewfinderTilt(camera)} aria-label={t('vf.tilt')} className={slider}
+            onChange={(e) => updateElement(camera.id, { tiltDeg: e.currentTarget.valueAsNumber }, false)}
+            onPointerUp={commitCurrentState} onKeyUp={commitCurrentState} />
+          <span className="font-mono text-sky-400">{Math.round(getViewfinderTilt(camera))}°</span>
+        </label>
+        <label className="flex items-center gap-1">{t('vf.pan')}
+          <input type="range" min={0} max={360} step={1} aria-label={t('vf.pan')} className={slider}
+            value={((camera.rotation % 360) + 360) % 360}
+            onChange={(e) => updateElement(camera.id, { rotation: e.currentTarget.valueAsNumber }, false)}
+            onPointerUp={commitCurrentState} onKeyUp={commitCurrentState} />
+          <span className="font-mono text-sky-400">{Math.round(((camera.rotation % 360) + 360) % 360)}°</span>
+        </label>
       </div>
     </div>
   );
@@ -316,15 +353,15 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
   const entries = (maximized !== null && layout.mode !== 'single' ? [maximized] : Array.from({ length: paneCount }, (_, i) => i))
     .map((index) => ({ index, type: layout.panes[index] }));
   const setMode = (mode: LayoutMode) => { setMaximized(null); setLayout((l) => ({ ...l, mode })); };
+  // Every pane picks its type independently: two top views (or two
+  // perspective / camera views) may sit side by side; top panes edit the
+  // same scene data through context, so edits in one refresh the other.
   const setPaneType = (index: number, type: PaneType) => setLayout((l) => {
     const panes = [...l.panes];
-    if (type === 'top') {
-      const from = panes.indexOf('top');
-      if (from >= 0 && from !== index) panes[from] = panes[index];
-    }
     panes[index] = type;
     return { ...l, panes };
   });
+  const [activePane, setActivePane] = useState(0);
   const paneBody = (type: PaneType, index: number) => {
     switch (type) {
       case 'top': return <TopPane />;
@@ -340,16 +377,21 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden print:hidden">
       <div className="@container/plan relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <div className={`grid h-full w-full ${entries.length === 4 ? 'grid-cols-2 grid-rows-2' : entries.length === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-1 grid-rows-1'}`}>
+        <div className={`grid h-full w-full gap-1 bg-slate-900 p-1 ${entries.length === 4 ? 'grid-cols-2 grid-rows-2' : entries.length === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-1 grid-rows-1'}`}>
           {entries.map(({ index, type }) => (
             <section key={index} data-testid="view-pane" aria-label={t(`view.${type}`)}
-              className="relative min-h-0 min-w-0 overflow-hidden border border-slate-800">
-              <div className="absolute inset-0"
-                onDoubleClick={type !== 'top' ? () => setMaximized(maximized === null ? index : null) : undefined}>
+              data-active={activePane === index || undefined}
+              onPointerDownCapture={() => setActivePane(index)}
+              onDoubleClickCapture={(e) => {
+                if (layout.mode === 'single') return;
+                if ((e.target as HTMLElement).closest('select, input, textarea, button')) return;
+                setMaximized(maximized === null ? index : null);
+              }}
+              className={`relative min-h-0 min-w-0 overflow-hidden rounded border-2 ${activePane === index ? 'border-sky-500' : 'border-slate-600'}`}>
+              <div className="absolute inset-0">
                 {paneBody(type, index)}
               </div>
-              <div className="absolute left-1 top-1 z-30 flex items-center gap-1"
-                onDoubleClick={() => layout.mode !== 'single' && setMaximized(maximized === null ? index : null)}>
+              <div className="absolute left-1 top-1 z-30 flex items-center gap-1">
                 <select value={type}
                   onChange={(e) => setPaneType(index, e.target.value as PaneType)}
                   aria-label={t('view.paneType', { n: index + 1 })}
