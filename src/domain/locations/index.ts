@@ -5,6 +5,8 @@ export {
   locationQuery,
   osmEmbedUrl,
   locationMapLinkUrl,
+  systemMapLinkUrl,
+  mapPlatformOf,
   locationOsmLinkUrl,
   geocodeLocation,
   reverseGeocode,

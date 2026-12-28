@@ -7,6 +7,7 @@ import {
   locationQuery,
   osmEmbedUrl,
   reverseGeocode,
+  systemMapLinkUrl,
 } from '../locations/map';
 
 describe('location map adapters', () => {
@@ -88,5 +89,19 @@ describe('location map adapters', () => {
       const init = (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1];
       expect(init.signal).toBeInstanceOf(AbortSignal);
     });
+  });
+});
+
+describe('system maps link', () => {
+  const loc = { name: 'Studio', address: 'Main St 1, Berlin', lat: 52.52, lng: 13.405 };
+  it('opens Apple Maps on macOS/iOS', () => {
+    expect(systemMapLinkUrl(loc, 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)')).toContain('https://maps.apple.com/?ll=52.520000,13.405000');
+    expect(systemMapLinkUrl({ name: 'Studio', address: 'Main St 1' }, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)')).toBe('https://maps.apple.com/?q=Main%20St%201');
+  });
+  it('opens Bing Maps on Windows', () => {
+    expect(systemMapLinkUrl(loc, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toContain('https://www.bing.com/maps?cp=52.520000~13.405000');
+  });
+  it('falls back to Google Maps elsewhere', () => {
+    expect(systemMapLinkUrl(loc, 'Mozilla/5.0 (X11; Linux x86_64)')).toContain('https://www.google.com/maps/search/');
   });
 });

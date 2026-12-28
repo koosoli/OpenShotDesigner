@@ -26,6 +26,7 @@ import { shotScriptExcerpt } from '../../domain/script/shotExcerpt';
 import { collectLibraryImages } from '../../domain/storyboard/slides';
 import { readUiPref, writeUiPref } from '../../utils/uiPrefs';
 import { FrameEditor } from './FrameEditor';
+import { PrevisVideo } from './PrevisVideo';
 import { ImageLibrary } from './ImageLibrary';
 import { PresentMode } from './PresentMode';
 import { orderedStoryboardShots } from '../../utils/storyboardOrder';
@@ -786,6 +787,8 @@ export const StoryboardPanel: React.FC = () => {
                         {shot.actionScriptNotes}
                       </p>
                     )}
+
+                    <PrevisVideo shot={shot} updateShot={updateShot} />
 
                     <div className="flex items-center justify-end mt-auto pt-0.5">
                       <button

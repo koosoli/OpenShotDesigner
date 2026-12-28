@@ -1754,6 +1754,14 @@ const de: Partial<Record<I18nKey, string>> = {
   'common.cancel': 'Abbrechen',
   'common.delete': 'Löschen',
   'common.save': 'Speichern',
+  // Machine-translated, pending review:
+  'storyboard.previs': 'Storyboard-Previs',
+  'storyboard.previsUpload': 'Previs-Video hochladen',
+  'storyboard.previsReplace': 'Video ersetzen',
+  'storyboard.previsRemove': 'Video entfernen',
+  'storyboard.previsHint': 'MP4 / MOV / WebM. Lokal in diesem Browser gespeichert; wird in exportierte Projektpakete aufgenommen.',
+  'storyboard.previsUnreadable': 'Das Video konnte nicht gespeichert werden. Bitte eine kleinere MP4-, MOV- oder WebM-Datei versuchen.',
+  'locations.openSystemMaps': 'In Systemkarten öffnen',
 };
 
 const dictionaries: Record<AppLanguage, Partial<Record<I18nKey, string>>> = { en, zh, de };

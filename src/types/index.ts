@@ -717,6 +717,9 @@ export interface Shot {
   subjectActorIds: string[];
   equipmentNotes?: string;
   storyboardImage?: string;
+  /** Previs video asset id (bytes in the IndexedDB asset store, never inline). */
+  previewVideo?: string;
+  previewVideoName?: string;
   storyboardFit?: 'cover' | 'contain';
   storyboardPosition?: { x: number; y: number };
   storyboardCanvasPosition?: { x: number; y: number };
