@@ -301,6 +301,58 @@ function CameraPane() {
   const aspect = ASPECT_RATIOS.find(({ value }) => value === camera.aspectRatio)?.ratio ?? 16 / 9;
   const slider = "w-20 accent-sky-500";
   const picked = activeSetup.elements.find((e) => selectedElementIds.includes(e.id) && e.id !== camera.id);
+  // Bright outline of the selected element(s) in the camera view: project
+  // each selected element's 3D bounding box through the camera pose and
+  // draw its 12 edges, so the selection is obvious in the framing.
+  const outlineEdges = (() => {
+    const pose = getViewfinderPose(camera, activeSetup.gridSettings, START_SLOT);
+    if (!pose) return [];
+    const byId = new Map<string, { lo: number[]; hi: number[] }>();
+    for (const solid of pickSolids) {
+      if (!selectedElementIds.includes(solid.wallId) || solid.wallId === camera.id) continue;
+      const box = byId.get(solid.wallId) ?? { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
+      for (const c of solid.corners) {
+        [c.x, c.y, c.z].forEach((v, i) => { box.lo[i] = Math.min(box.lo[i], v); box.hi[i] = Math.max(box.hi[i], v); });
+      }
+      byId.set(solid.wallId, box);
+    }
+    const W = 1000, H = 1000 / aspect;
+    // Camera-space coords, then clip each edge at a near plane so a box
+    // partly behind the camera (a long wall) still outlines its visible part.
+    const toCam = (p: number[]) => {
+      const rel = p.map((v, i) => v - pose.eye[i]);
+      return [
+        rel.reduce((sum, v, i) => sum + v * pose.right[i], 0),
+        rel.reduce((sum, v, i) => sum + v * pose.up[i], 0),
+        rel.reduce((sum, v, i) => sum + v * pose.forward[i], 0),
+      ];
+    };
+    const project = (cam: number[]): [number, number] => [
+      (cam[0] / (cam[2] * pose.tanHalfHorizontal) + 1) / 2 * W,
+      (1 - cam[1] * aspect / (cam[2] * pose.tanHalfHorizontal)) / 2 * H,
+    ];
+    const NEAR = 50;
+    const edges: { key: string; x1: number; y1: number; x2: number; y2: number }[] = [];
+    for (const [id, box] of byId) {
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => toCam([
+        n & 1 ? box.hi[0] : box.lo[0], n & 2 ? box.hi[1] : box.lo[1], n & 4 ? box.hi[2] : box.lo[2],
+      ]));
+      for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) {
+        const b = a | bit;
+        if (b === a) continue;
+        let p = corners[a], q = corners[b];
+        if (p[2] < NEAR && q[2] < NEAR) continue;
+        if (p[2] < NEAR || q[2] < NEAR) {
+          const t = (NEAR - p[2]) / (q[2] - p[2]);
+          const cut = p.map((v, i) => v + (q[i] - v) * t);
+          if (p[2] < NEAR) p = cut; else q = cut;
+        }
+        const [x1, y1] = project(p), [x2, y2] = project(q);
+        edges.push({ key: `${id}-${a}-${b}`, x1, y1, x2, y2 });
+      }
+    }
+    return edges;
+  })();
   // Click a scene element in the camera view to select it (inspector
   // follows); click empty space to clear. The image is letterboxed
   // (object-contain), so map the click into the displayed image rect.
@@ -342,6 +394,18 @@ function CameraPane() {
         <ViewfinderScene setup={activeSetup} camera={camera} slotKey={START_SLOT}
           aspectRatio={aspect} canvasRef={canvasRef} onReady={setReady} />
       </div>
+      {outlineEdges.length > 0 && (
+        <svg viewBox={`0 0 1000 ${1000 / aspect}`} preserveAspectRatio="xMidYMid meet" aria-hidden="true"
+          data-testid="camera-selection-outline"
+          className="pointer-events-none absolute inset-0 z-20 size-full">
+          {outlineEdges.map((e) => (
+            <g key={e.key}>
+              <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="#0f172a" strokeWidth={7} strokeLinecap="round" />
+              <line x1={e.x1} y1={e.y1} x2={e.x2} y2={e.y2} stroke="#facc15" strokeWidth={3.5} strokeLinecap="round" />
+            </g>
+          ))}
+        </svg>
+      )}
       <div className="absolute inset-x-1 bottom-1 z-30 flex flex-wrap items-center gap-x-3 gap-y-1 rounded bg-slate-950/85 px-2 py-1 text-[11px] text-slate-200"
         onDoubleClick={(e) => e.stopPropagation()}>
         <label className="flex items-center gap-1">{t('inspector.lensFocalLength')}

@@ -66,6 +66,30 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
       const base = solid.corners.filter((c) => c.z === minZ);
       return base.map((c) => projectOrthographic(pose, width, height, [c.x, c.y, 0] as Vec3));
     }).filter((points) => points.length >= 3);
+  // Bright 3D bounding-box edges of the selection, matching the camera
+  // view outline, so the picked element stands out in perspective too.
+  const selectionEdges = (() => {
+    const byId = new Map<string, { lo: number[]; hi: number[] }>();
+    for (const solid of solids) {
+      if (!selectedIds.includes(solid.wallId)) continue;
+      const box = byId.get(solid.wallId) ?? { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
+      for (const c of solid.corners) {
+        [c.x, c.y, c.z].forEach((v, i) => { box.lo[i] = Math.min(box.lo[i], v); box.hi[i] = Math.max(box.hi[i], v); });
+      }
+      byId.set(solid.wallId, box);
+    }
+    const edges: { key: string; from: [number, number]; to: [number, number] }[] = [];
+    for (const [id, box] of byId) {
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => projectOrthographic(pose, width, height, [
+        n & 1 ? box.hi[0] : box.lo[0], n & 2 ? box.hi[1] : box.lo[1], n & 4 ? box.hi[2] : box.lo[2],
+      ] as Vec3));
+      for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) {
+        const b = a | bit;
+        if (b !== a) edges.push({ key: `${id}-${a}-${b}`, from: corners[a], to: corners[b] });
+      }
+    }
+    return edges;
+  })();
   const handles = aimTargets.map((target: LightAimTarget) => {
     const tip = target.pivot.map((v, i) => v + handleLength * target.direction[i]) as Vec3;
     return { ...target, from: projectOrthographic(pose, width, height, target.pivot), to: projectOrthographic(pose, width, height, tip) };
@@ -154,11 +178,16 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
         stroke={face.seam ? face.color : undefined} strokeWidth={face.seam ? 1.5 : undefined} />
         {face.shade > 0 && <polygon points={face.points} fill="black" fillOpacity={face.shade} />}</g>)}
     </svg>}
-    {footprints.length > 0 && <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true"
+    {(footprints.length > 0 || selectionEdges.length > 0) && <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true"
+      data-testid="perspective-selection-outline"
       className="pointer-events-none absolute inset-0 size-full print:hidden">
       {footprints.map((points, i) => <polygon key={i}
         points={points.map(([x, y]) => `${x},${y}`).join(' ')}
-        fill="rgba(56,189,248,0.18)" stroke="#38bdf8" strokeWidth={2.5} strokeDasharray="7 4" />)}
+        fill="rgba(250,204,21,0.16)" stroke="#facc15" strokeWidth={3.5} strokeDasharray="9 5" />)}
+      {selectionEdges.map((e) => <g key={e.key}>
+        <line x1={e.from[0]} y1={e.from[1]} x2={e.to[0]} y2={e.to[1]} stroke="#0f172a" strokeWidth={6} strokeLinecap="round" />
+        <line x1={e.from[0]} y1={e.from[1]} x2={e.to[0]} y2={e.to[1]} stroke="#facc15" strokeWidth={3} strokeLinecap="round" />
+      </g>)}
     </svg>}
     {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label={t('canvasShot.beamAimHandles')}
       className="pointer-events-none absolute inset-0 size-full print:hidden">
