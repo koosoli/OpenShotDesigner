@@ -1890,6 +1890,7 @@ const de: Partial<Record<I18nKey, string>> = {
   'workspace.floorPlan': 'Szenen-Grundriss',
   'tool.track': 'Kamerabewegung',
   'rig.trackingVehicle': 'Tracking-Fahrzeug / Kamerawagen',
+  'variant.passenger-van': 'Personentransporter',
 };
 
 const dictionaries: Record<AppLanguage, Partial<Record<I18nKey, string>>> = { en, zh, de };
