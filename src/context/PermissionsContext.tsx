@@ -3,6 +3,7 @@ import { useFloorPlan } from './FloorPlanContext';
 import { fetchServerMemberId } from '../utils/serverMode';
 import {
   accessOf, effectiveAccess, generateRecoveryCode, hashCode, hashRecoveryCode, linkMembersToPeople,
+  memberNameMatches, normalizePassword,
   type ModuleAccess, type PermMember, type ProjectPermissions,
 } from '../domain/permissions';
 
@@ -69,10 +70,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [perms, project.people, updateProjectMeta]);
 
   const signIn = useCallback(async (name: string, code: string) => {
-    const wanted = name.trim();
-    const candidates = members.filter((m) => m.name.trim() === wanted);
-    const hash = await hashCode(code);
-    const member = candidates.find((m) => m.codeHash === hash);
+    const candidates = members.filter((m) => memberNameMatches(m.name, name));
+    // Trimmed is the stored form; untrimmed keeps pre-trim passwords working.
+    const hashes = await Promise.all([hashCode(normalizePassword(code)), hashCode(code)]);
+    const member = candidates.find((m) => hashes.includes(m.codeHash));
     if (!member) return false;
     try { sessionStorage.setItem(sessionKey(project.id), member.id); } catch { /* tab-only */ }
     setCurrentId(member.id);
@@ -90,7 +91,9 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     const merged: ProjectPermissions = next.recoveryCodeHash === undefined
       ? { ...next, recoveryCodeHash: perms?.recoveryCodeHash }
       : next;
-    updateProjectMeta({ permissions: merged });
+    // Auth writes stay out of undo history: Ctrl+Z at the gate (or anywhere)
+    // must never silently revert a password reset / permission change.
+    updateProjectMeta({ permissions: merged }, false);
     if (asMemberId) {
       try { sessionStorage.setItem(sessionKey(project.id), asMemberId); } catch { /* ignore */ }
       setCurrentId(asMemberId);
@@ -98,16 +101,24 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [project.id, updateProjectMeta, perms?.recoveryCodeHash]);
 
   const resetProducerPassword = useCallback(async (name: string, recoveryCode: string, newPassword: string) => {
-    if (!perms?.recoveryCodeHash || !newPassword) return false;
+    if (!perms?.recoveryCodeHash || !normalizePassword(newPassword)) return false;
     if (await hashRecoveryCode(recoveryCode) !== perms.recoveryCodeHash) return false;
-    const producer = members.find((m) => m.role === 'producer' && m.name.trim() === name.trim());
-    if (!producer) return false;
-    const codeHash = await hashCode(newPassword);
+    // Every producer record under this name (duplicates from pre-set rows):
+    // resetting only the first left the others holding the old password.
+    const producers = members.filter((m) => m.role === 'producer' && memberNameMatches(m.name, name));
+    if (producers.length === 0) return false;
+    const codeHash = await hashCode(normalizePassword(newPassword));
+    const ids = new Set(producers.map((m) => m.id));
     updateProjectMeta({
-      permissions: { ...perms, members: members.map((m) => (m.id === producer.id ? { ...m, codeHash } : m)) },
-    });
+      permissions: { ...perms, members: members.map((m) => (ids.has(m.id) ? { ...m, codeHash } : m)) },
+    }, false);
+    // Sign straight in with the password just set: making the owner retype
+    // it at the gate turned any typing slip into "reset worked, login
+    // doesn't" with no way to tell which entry differed.
+    try { sessionStorage.setItem(sessionKey(project.id), producers[0].id); } catch { /* tab-only */ }
+    setCurrentId(producers[0].id);
     return true;
-  }, [perms, members, updateProjectMeta]);
+  }, [perms, members, updateProjectMeta, project.id]);
 
   const clearPermissions = useCallback(() => {
     // Only the permission gate goes: project data is untouched, member
@@ -118,7 +129,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
         enabled: false,
         members: members.map((m) => ({ ...m, codeHash: '' })),
       },
-    });
+    }, false);
     try { sessionStorage.removeItem(sessionKey(project.id)); } catch { /* ignore */ }
     setCurrentId(null);
   }, [members, project.id, updateProjectMeta]);
@@ -126,7 +137,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const generateRecovery = useCallback(async () => {
     const code = generateRecoveryCode();
     const recoveryCodeHash = await hashRecoveryCode(code);
-    updateProjectMeta({ permissions: { enabled, members, recoveryCodeHash } });
+    updateProjectMeta({ permissions: { enabled, members, recoveryCodeHash } }, false);
     return code;
   }, [enabled, members, updateProjectMeta]);
 

@@ -7,7 +7,7 @@ import {
   DEPARTMENTS, PERM_MODULES, applyDepartmentToggle, canManageMember, canSetAccess,
   defaultAccess, departmentToggleState,
   departmentIdForPerson, departmentModules, generateRecoveryCode, hashCode,
-  hashRecoveryCode, newMemberId,
+  hashRecoveryCode, newMemberId, normalizePassword,
   type ModuleAccess, type PermMember, type PermRole,
 } from '../../domain/permissions';
 import type { Person } from '../../domain/people';
@@ -44,6 +44,7 @@ export function IdentityGate() {
   const [confirmWord, setConfirmWord] = useState('');
   const [error, setError] = useState('');
   const [resetDone, setResetDone] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const enter = () => void signIn(name, code).then((ok) => setError(ok ? '' : t('perm.wrongCode')));
   const reset = () => void resetProducerPassword(name, recovery, newPassword).then((ok) => {
     if (ok) { setMode('signIn'); setCode(''); setRecovery(''); setNewPassword(''); setError(''); setResetDone(true); }
@@ -68,10 +69,12 @@ export function IdentityGate() {
               onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
           </label>
           <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
-            <input data-perm-gate-code type="password" className={`${inputCls} mt-1 w-full`} value={code}
+            <input data-perm-gate-code type={showCode ? 'text' : 'password'} className={`${inputCls} mt-1 w-full`} value={code}
               onChange={(e) => { setCode(e.target.value); setError(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
           </label>
+          <button type="button" data-perm-show-code className="mt-1 block text-[11px] text-ink-soft hover:underline"
+            onClick={() => setShowCode(!showCode)}>{t(showCode ? 'perm.hidePassword' : 'perm.showPassword')}</button>
           {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
           <button type="button" data-perm-gate-enter className={`${btnCls} mt-4 w-full`} onClick={enter}>{t('perm.enter')}</button>
           <button type="button" data-perm-forgot className="mt-3 block text-xs font-semibold text-sky-500 hover:underline"
@@ -84,7 +87,9 @@ export function IdentityGate() {
           <p className="mt-1 text-xs text-ink-soft">{t('perm.forgotHint')}</p>
           {field(t('perm.name'), name, setName, { 'data-perm-reset-name': '' })}
           {field(t('perm.recoveryCode'), recovery, setRecovery, { 'data-perm-reset-recovery': '', autoComplete: 'off' })}
-          {field(t('perm.newPassword'), newPassword, setNewPassword, { 'data-perm-reset-new': '', type: 'password' })}
+          {field(t('perm.newPassword'), newPassword, setNewPassword, { 'data-perm-reset-new': '', type: showCode ? 'text' : 'password', autoComplete: 'new-password' })}
+          <button type="button" data-perm-show-code className="mt-1 block text-[11px] text-ink-soft hover:underline"
+            onClick={() => setShowCode(!showCode)}>{t(showCode ? 'perm.hidePassword' : 'perm.showPassword')}</button>
           {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
           <button type="button" data-perm-reset-submit className={`${btnCls} mt-4 w-full`}
             disabled={!name || !recovery || !newPassword} onClick={reset}>{t('perm.resetPassword')}</button>
@@ -150,7 +155,7 @@ export function PermissionsSection({ people }: { people: Person[] }) {
                 const self = people.find((p) => p.id === selfId);
                 if (!self || !code) { setError(t('perm.needNameCode')); return; }
                 const recoveryCode = generateRecoveryCode();
-                void Promise.all([hashCode(code), hashRecoveryCode(recoveryCode)])
+                void Promise.all([hashCode(normalizePassword(code)), hashRecoveryCode(recoveryCode)])
                   .then(([codeHash, recoveryCodeHash]) => {
                   const existing = members.find((m) => m.personId === self.id);
                   const producer: PermMember = {
@@ -243,7 +248,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
 
   const setPasswordFor = (base: PermMember) => {
     if (!password) return;
-    void hashCode(password).then(async (codeHash) => {
+    void hashCode(normalizePassword(password)).then(async (codeHash) => {
       const next = { ...base, id: base.id || newMemberId(), codeHash };
       const nextMembers = [...members.filter((m) => m.id !== next.id), next];
       // Setting the producer's password while permissions are off turns

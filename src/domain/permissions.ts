@@ -130,6 +130,24 @@ export function canSetAccess(actor: PermMember | null, target: PermMember, modul
   return departmentModules(actor.department).includes(moduleId) && !SENSITIVE_MODULES.has(moduleId);
 }
 
+/**
+ * Sign-in name matching is forgiving: case and repeated/edge spaces do not
+ * matter ("Jamie li" = "jamie  Li"). A producer locked out by capitalisation
+ * at the gate reads exactly like a wrong password.
+ */
+export const normalizeMemberName = (name: string): string =>
+  name.trim().replace(/\s+/g, ' ').toLowerCase();
+export const memberNameMatches = (memberName: string, typed: string): boolean =>
+  normalizeMemberName(memberName) === normalizeMemberName(typed);
+
+/**
+ * Passwords are stored trimmed: a stray leading/trailing space typed while
+ * setting or resetting (invisible in a password field) must not lock the
+ * owner out at the next sign-in. Sign-in also accepts the untrimmed hash so
+ * passwords set before this rule keep working.
+ */
+export const normalizePassword = (code: string): string => code.trim();
+
 export async function hashCode(code: string): Promise<string> {
   const data = new TextEncoder().encode(`osd-perm:${code}`);
   const digest = await crypto.subtle.digest('SHA-256', data);

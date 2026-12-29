@@ -3,7 +3,7 @@ import {
   accessOf, applyDepartmentToggle, canManageMember, canSetAccess, defaultAccess,
   departmentToggleState, effectiveAccess,
   generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
-  normalizeRecoveryCode, type PermMember,
+  memberNameMatches, normalizePassword, normalizeRecoveryCode, type PermMember,
 } from './permissions';
 
 const member = (role: PermMember['role'], department: string): PermMember => ({
@@ -91,6 +91,12 @@ describe('project permissions', () => {
     expect(applyDepartmentToggle(edited, modules, 'edit'))
       .toEqual({ bible: 'read', script: 'read', floorplan: 'read' });
     expect(departmentToggleState({}, modules, 'view')).toBe('none');
+  });
+  it('sign-in name matching forgives case and spacing; passwords trim', () => {
+    expect(memberNameMatches('Jamie li', 'jamie  Li')).toBe(true);
+    expect(memberNameMatches('Jamie li', ' Jamie li ')).toBe(true);
+    expect(memberNameMatches('Jamie li', 'Jamie Lee')).toBe(false);
+    expect(normalizePassword('  new456 ')).toBe('new456');
   });
   it('crew manages nobody; no member means legacy full access', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);
