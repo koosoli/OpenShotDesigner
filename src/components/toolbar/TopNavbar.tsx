@@ -2,6 +2,8 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { changeGridDisplayUnit } from '../../domain/plan/gridUnits';
 import { GettingStarted } from './GettingStarted';
 import { CollaborationMenu } from './CollaborationMenu';
+import { usePermissions } from '../../context/PermissionsContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useDismiss } from '../common/useDismiss';
 import { updateProductionDetailsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
@@ -44,7 +46,6 @@ import {
 import { downloadBlob, downloadText, safeFileName } from '../../utils/download';
 import { exportProjectPackageV2 } from '../../utils/projectPackageV2';
 import { recordBackup } from '../../utils/cloud/backupHistory';
-import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 /** On-set mode is a full-screen tool opened on the day; it loads on demand. */
@@ -53,9 +54,10 @@ const OnSetModeOverlay = lazy(() => import('../onset/OnSetModeOverlay').then((m)
 
 export const TopNavbar: React.FC = () => {
   const { project, activeSetup, historyIndex, historyLength, undo, redo, setActiveSetupId, addSetup, duplicateCurrentSetup, deleteSetup, runCommand, saveRevision, loadTemplateScene, loadExampleProductionData, loadProjectFromJson, setGridSettings, openViewfinder } = useFloorPlan();
-  const { theme, toggleTheme, openExportModal, openDashboard } = useWorkspaceUI();
+  const { theme, toggleTheme, openExportModal, openDashboard, setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const { confirm, notice, prompt } = useDialogs();
   const { t } = useLanguage();
+  const perm = usePermissions();
 
   /** Transient confirmation after filling empty modules with examples. */
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
@@ -370,6 +372,21 @@ export const TopNavbar: React.FC = () => {
         </div>
 
         {!isCompact && <ViewingOptionsMenu />}
+        {perm.enabled && perm.current && (
+          <button type="button" data-perm-identity title={t('perm.switchIdentity')}
+            aria-label={t('perm.switchIdentity')}
+            onClick={perm.signOut}
+            className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+            {perm.current.name} · {t('perm.switchIdentity')}
+          </button>
+        )}
+        {perm.canSeePermissionsPage && (
+          <button type="button" data-perm-open title={t('perm.title')} aria-label={t('perm.title')}
+            onClick={() => { setActiveRightTab('permissions'); setRightPanelOpen(true); }}
+            className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+            {t('perm.title')}
+          </button>
+        )}
         <CollaborationMenu />
 
         {!isCompact && (

@@ -9,11 +9,13 @@ import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useWorkspacePins } from './useWorkspacePins';
 import { useDismiss } from '../common/useDismiss';
+import { usePermissions } from '../../context/PermissionsContext';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
   const { t } = useLanguage();
   const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
   const { selectedElementIds, project } = useFloorPlan();
+  const perm = usePermissions();
   const [open, setOpen] = useState(false);
   const { pins, togglePin } = useWorkspacePins();
   const menu = useRef<HTMLDivElement>(null);
@@ -31,7 +33,8 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
   const destinations = [
     { id: 'inspector' as const, label: t('workspace.inspector') },
     ...groups.flatMap(group => group.modules),
-  ];
+    ...(perm.canSeePermissionsPage ? [{ id: 'permissions' as const, label: t('workspace.permissions') }] : []),
+  ].filter(module => module.id === 'permissions' || perm.access(module.id === 'inspector' ? 'floorplan' : module.id) !== 'hidden');
   const visibleShortcuts = [...shortcuts, ...pins.filter(pin => !shortcuts.some(id => id === pin))]
     .flatMap(id => destinations.filter(module => module.id === id));
   const hasMenu = destinations.some(module => !shortcuts.includes(module.id));

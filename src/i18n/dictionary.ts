@@ -54,6 +54,7 @@ import { opsTechEn, opsTechZh } from './fix/opsTech';
 import { shellMiscEn, shellMiscZh } from './fix/shellMisc';
 import { sceneFloorPlanEn, sceneFloorPlanZh } from './fix/sceneFloorPlan';
 import { modelImportDe, modelImportEn, modelImportZh } from './fix/modelImport';
+import { permissionsDe, permissionsEn, permissionsZh } from './fix/permissions';
 
 const enBase = {
   "save.saving": "Saving…",
@@ -895,6 +896,7 @@ const en = {
   ...shellMiscEn,
   ...sceneFloorPlanEn,
   ...modelImportEn,
+  ...permissionsEn,
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -1742,10 +1744,12 @@ const zh: Record<I18nKey, string> = {
   ...shellMiscZh,
   ...sceneFloorPlanZh,
   ...modelImportZh,
+  ...permissionsZh,
 };
 
 const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
+  ...permissionsDe,
   'inspector.fovConeOpacity': 'Bildfeld-Deckkraft',
   'inspector.cameraFOVConeOpacity': 'Bildfeld-Deckkraft (alle Kameras)',
   'inspector.cameraFOVCones': 'Kamera-Bildfelder',

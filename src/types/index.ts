@@ -1403,6 +1403,8 @@ export interface Project {
    * exactly what they printed before.
    */
   documentLanguage?: DocumentLanguage;
+  /** Project-local member permissions; absent/disabled = everyone full access (legacy). */
+  permissions?: import('../domain/permissions').ProjectPermissions;
   productionCompanyInfo?: {
     address?: string;
     phone?: string;

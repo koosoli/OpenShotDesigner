@@ -67,6 +67,7 @@ export type RightTab =
   | 'contacts'
   | 'tasks'
   | 'budget'
+  | 'permissions'
   | 'inspector';
 
 /** Which sheet the export & print studio opens on. */

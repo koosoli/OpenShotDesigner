@@ -17,6 +17,7 @@ import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { RAIL_QUERY, scheduleDestinations, workspaceIcons } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import { usePermissions } from '../../context/PermissionsContext';
 
 interface RailLinkProps {
   icon: ComponentType<{ className?: string }>;
@@ -51,6 +52,8 @@ export function ProductionNavigator() {
   const [folded, setFolded] = useState(readFoldedNavigatorGroups);
   const scheduleView = useScheduleView();
   const { pins } = useWorkspacePins();
+  const perm = usePermissions();
+  const visible = (id: string) => perm.access(id) !== 'hidden';
   // The panel's tab strip carries the tab ids while it is showing.
   const tabsLayout = useWorkspaceLayout() === 'tabs';
 
@@ -87,7 +90,7 @@ export function ProductionNavigator() {
 
   const groups: ReadonlyArray<{ label: string; modules: readonly PickableModule[] }> = MODULE_PICKER_GROUPS;
   const modules = groups.flatMap(group => group.modules);
-  const pinned = pins.flatMap(pin => modules.filter(item => item.id === pin));
+  const pinned = pins.flatMap(pin => modules.filter(item => item.id === pin && visible(item.id)));
 
   return <>
     <nav aria-label={t('nav.productionNavigator')} className={`studio-navigator studio-navigator-rail ${collapsed ? 'studio-navigator-small' : ''}`}>
@@ -105,7 +108,8 @@ export function ProductionNavigator() {
         <Search className="studio-rail-icon" /><span>{t('nav.findWorkspace')}</span>
       </button>
       <div className="studio-rail-content studio-scroll">
-        {moduleLink('overview', t('workspace.overview'))}
+        {visible('overview') && moduleLink('overview', t('workspace.overview'))}
+        {perm.canSeePermissionsPage && moduleLink('permissions', t('workspace.permissions'))}
         {pinned.length > 0 && <section aria-label={t('nav.pinnedWorkspaces')} className="studio-rail-group studio-pinned">
           {!collapsed && <h2 className="studio-rail-heading">{t('nav.pinned')}</h2>}
           {pinned.map(({ id, label }) => (
@@ -118,7 +122,7 @@ export function ProductionNavigator() {
           const holdsCurrent = group.modules.some(module => module.id !== 'overview' && isCurrent(module.id))
             || (group.label === FLOOR_PLAN_GROUP && isCurrent('inspector'));
           // Overview sits at the top of the rail; the floor plan leads shoot prep.
-          const listed = group.modules.filter(module => module.id !== 'overview');
+          const listed = group.modules.filter(module => module.id !== 'overview' && visible(module.id));
           return <section key={group.label} aria-label={t('nav.groupWorkspaces', { group: groupLabel(t, group.label) })} className="studio-rail-group">
             <h2>
               <button type="button" className="studio-rail-heading" aria-expanded={open}

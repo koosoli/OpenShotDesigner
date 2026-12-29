@@ -8417,6 +8417,95 @@ export const PROJECT_SCHEMA = {
           }
         ]
       },
+      "permissions": {
+        "kind": "object",
+        "properties": {
+          "enabled": {
+            "kind": "union",
+            "choices": [
+              {
+                "kind": "literal",
+                "value": false
+              },
+              {
+                "kind": "literal",
+                "value": true
+              }
+            ]
+          },
+          "members": {
+            "kind": "array",
+            "item": {
+              "kind": "object",
+              "properties": {
+                "id": {
+                  "kind": "string"
+                },
+                "name": {
+                  "kind": "string"
+                },
+                "role": {
+                  "kind": "union",
+                  "choices": [
+                    {
+                      "kind": "literal",
+                      "value": "crew"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "producer"
+                    },
+                    {
+                      "kind": "literal",
+                      "value": "leader"
+                    }
+                  ]
+                },
+                "department": {
+                  "kind": "string"
+                },
+                "codeHash": {
+                  "kind": "string"
+                },
+                "access": {
+                  "kind": "object",
+                  "properties": {},
+                  "required": [],
+                  "additional": {
+                    "kind": "union",
+                    "choices": [
+                      {
+                        "kind": "literal",
+                        "value": "hidden"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "read"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": "edit"
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "role",
+                "department",
+                "codeHash",
+                "access"
+              ]
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "members"
+        ]
+      },
       "productionCompanyInfo": {
         "kind": "object",
         "properties": {

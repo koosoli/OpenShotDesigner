@@ -125,6 +125,8 @@ import { loadLibrary } from './utils/projectLibrary';
 import { lazyWithRetry, prefetchLazyChunks } from './utils/lazyChunks';
 import { saveNativeProjectFile } from './utils/nativeProjectFile';
 import { DialogProvider, useDialogs } from './components/dialog/DialogProvider';
+import { PermissionsProvider, usePermissions } from './context/PermissionsContext';
+import { IdentityGate, PermissionsPanel } from './components/permissions/PermissionsPanel';
 import { PanelIntro } from './components/common/PanelIntro';
 
 // Lists and forms read better in a column; boards, tables and the script use the whole page.
@@ -135,6 +137,8 @@ const MainLayout: React.FC = () => {
   useScriptSetupSync();
   const { activeRightTab, theme, isExportModalOpen, isRightPanelOpen, setRightPanelOpen, isDashboardOpen } = useWorkspaceUI();
   const { notice } = useDialogs();
+  const perm = usePermissions();
+  const { setActiveRightTab } = useWorkspaceUI();
   const { t } = useLanguage();
 
 
@@ -180,6 +184,13 @@ const MainLayout: React.FC = () => {
     setBesidePlan(next);
   };
   const railNavigation = useMediaQuery(RAIL_QUERY);
+  const moduleAccess = (id: string) => perm.access(id === 'inspector' ? 'floorplan' : id);
+  useEffect(() => {
+    if (!perm.enabled || !perm.current) return;
+    if (activeRightTab === 'permissions' && !perm.canSeePermissionsPage) setActiveRightTab('overview');
+    else if (activeRightTab !== 'permissions' && moduleAccess(activeRightTab) === 'hidden') setActiveRightTab('overview');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRightTab, perm.enabled, perm.current, perm.canSeePermissionsPage]);
   /**
    * Default width of the production sidebar, as a share of the viewport.
    *
@@ -331,7 +342,7 @@ const MainLayout: React.FC = () => {
         style={isMobile && isRightPanelOpen && !isSidebarFullscreen && sheetSize !== 'full'
           ? { '--plan-inset': sheetHeight } as React.CSSProperties : undefined}>
         {/* Left Vertical Tool Palette */}
-        <div className={isSidebarFullscreen ? 'contents invisible' : 'contents'} inert={isSidebarFullscreen}><LeftToolbar /></div>
+        <div className={isSidebarFullscreen ? 'contents invisible' : 'contents'} inert={isSidebarFullscreen || moduleAccess('floorplan') !== 'edit'}><LeftToolbar /></div>
 
         {/* Center Canvas Area with Timeline at Bottom */}
         <main
@@ -449,6 +460,10 @@ const MainLayout: React.FC = () => {
             <PanelIntro key={activeRightTab} moduleId={activeRightTab} isLight={isLight} />
             <div className="studio-page @container/workspace flex-1 overflow-hidden" data-workspace={activeRightTab}
               data-measure={readingWorkspaces.has(activeRightTab) ? 'reading' : 'wide'}>
+{activeRightTab !== 'permissions' && moduleAccess(activeRightTab) === 'read' && (
+                <div data-perm-readonly className="border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">{t('perm.readOnlyBanner')}</div>
+              )}
+              <fieldset disabled={activeRightTab !== 'permissions' && moduleAccess(activeRightTab) !== 'edit'} className="contents">
               <Suspense fallback={<PanelFallback />}>
               {activeRightTab === 'shots' ? (
                 <ShotListPanel />
@@ -494,10 +509,13 @@ const MainLayout: React.FC = () => {
                 <TaskBoardPanel />
               ) : activeRightTab === 'budget' ? (
                 <BudgetPanel />
+              ) : activeRightTab === 'permissions' ? (
+                <PermissionsPanel />
               ) : (
                 <InspectorPanel />
               )}
               </Suspense>
+              </fieldset>
             </div>
           </div>
         ) : (
@@ -543,6 +561,7 @@ const MainLayout: React.FC = () => {
         <QuickAssetSearch />
         <ProjectDashboard />
       </Suspense>
+      {perm.needsSignIn && !isDashboardOpen && <IdentityGate />}
     </div>
   );
 };
@@ -567,7 +586,9 @@ export default function App() {
       <WorkspaceUIProvider startOnDashboard={startOnDashboard()} initialTheme="dark">
         <FloorPlanProvider>
           <DialogProvider>
-            <MainLayout />
+            <PermissionsProvider>
+              <MainLayout />
+            </PermissionsProvider>
           </DialogProvider>
         </FloorPlanProvider>
       </WorkspaceUIProvider>

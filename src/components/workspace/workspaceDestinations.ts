@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import {
   Anchor, Boxes, Cable, CalendarDays, CalendarRange, ClipboardCheck, ClipboardList, Coins,
   FileCheck2, FileText, Waypoints, LayoutDashboard, BookOpen, MessageSquareQuote, PackageCheck, Film, Image, Images, KanbanSquare, ListOrdered, MapPin,
-  NotebookPen, Package, Sliders, Users, Zap,
+  NotebookPen, Package, ShieldCheck, Sliders, Users, Zap,
 } from 'lucide-react';
 import { DoodIcon, StripboardIcon, TimeSheetIcon } from '../icons/ProductionIcons';
 import type { RightTab } from '../../context/WorkspaceUIContext';
@@ -18,7 +18,7 @@ export const workspaceIcons: Record<RightTab, DestinationIcon> = {
   story: Waypoints, inspector: Sliders, shots: Film, storyboard: Image, script: FileText, equipment: Boxes,
   documents: NotebookPen, schedule: CalendarDays, contacts: Users, logistics: Package, moodboard: Images,
   power: Zap, rigging: Anchor, tasks: KanbanSquare, budget: Coins, locations: MapPin,
-  continuity: ClipboardList, run_of_show: ListOrdered, connections: Cable,
+  continuity: ClipboardList, run_of_show: ListOrdered, connections: Cable, permissions: ShieldCheck,
 };
 
 /** The same views, icons and order as the Schedule's own switcher. */
