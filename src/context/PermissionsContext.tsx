@@ -23,6 +23,8 @@ interface PermissionsState {
   memberForPerson: (personId: string) => PermMember | undefined;
   /** Sign in by crew-list name + password, as typed at the gate. */
   signIn: (name: string, code: string) => Promise<boolean>;
+  /** Last successfully signed-in name on this device, per project (name only, never the password). */
+  lastSignInName: string;
   signOut: () => void;
   hasRecoveryCode: boolean;
   /** Forgot-password at the gate: recovery code resets a producer password. */
@@ -36,6 +38,10 @@ interface PermissionsState {
 
 const Ctx = createContext<PermissionsState | null>(null);
 const sessionKey = (projectId: string) => `osd-perm-member:${projectId}`;
+const lastNameKey = (projectId: string) => `osd-perm-last-name:${projectId}`;
+const rememberName = (projectId: string, name: string) => {
+  try { localStorage.setItem(lastNameKey(projectId), name); } catch { /* name prefill only */ }
+};
 
 export function PermissionsProvider({ children }: { children: ReactNode }) {
   const { project, updateProjectMeta } = useFloorPlan();
@@ -49,6 +55,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     try { setCurrentId(sessionStorage.getItem(sessionKey(project.id))); } catch { setCurrentId(null); }
     // Server edition: identity already proven at the server login page.
     void fetchServerMemberId().then((id) => { if (id) setCurrentId(id); });
+  }, [project.id]);
+  const [lastSignInName, setLastSignInName] = useState<string>(() => {
+    try { return localStorage.getItem(lastNameKey(project.id)) ?? ''; } catch { return ''; }
+  });
+  useEffect(() => {
+    try { setLastSignInName(localStorage.getItem(lastNameKey(project.id)) ?? ''); } catch { setLastSignInName(''); }
   }, [project.id]);
   const current = enabled ? members.find((m) => m.id === currentId) ?? null : null;
 
@@ -76,6 +88,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     const member = candidates.find((m) => hashes.includes(m.codeHash));
     if (!member) return false;
     try { sessionStorage.setItem(sessionKey(project.id), member.id); } catch { /* tab-only */ }
+    rememberName(project.id, member.name); setLastSignInName(member.name);
     setCurrentId(member.id);
     return true;
   }, [members, project.id]);
@@ -96,6 +109,8 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     updateProjectMeta({ permissions: merged }, false);
     if (asMemberId) {
       try { sessionStorage.setItem(sessionKey(project.id), asMemberId); } catch { /* ignore */ }
+      const who = next.members.find((m) => m.id === asMemberId);
+      if (who) { rememberName(project.id, who.name); setLastSignInName(who.name); }
       setCurrentId(asMemberId);
     }
   }, [project.id, updateProjectMeta, perms?.recoveryCodeHash]);
@@ -116,6 +131,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     // it at the gate turned any typing slip into "reset worked, login
     // doesn't" with no way to tell which entry differed.
     try { sessionStorage.setItem(sessionKey(project.id), producers[0].id); } catch { /* tab-only */ }
+    rememberName(project.id, producers[0].name); setLastSignInName(producers[0].name);
     setCurrentId(producers[0].id);
     return true;
   }, [perms, members, updateProjectMeta, project.id]);
@@ -150,10 +166,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     rawAccess: (moduleId) => (enabled ? accessOf(current, moduleId) : 'edit'),
     canManagePermissions: !enabled || (!!current && current.role !== 'crew'),
     memberForPerson: (personId) => members.find((m) => m.personId === personId),
-    signIn, signOut, save,
+    signIn, signOut, save, lastSignInName,
     hasRecoveryCode: !!perms?.recoveryCodeHash,
     resetProducerPassword, clearPermissions, generateRecovery,
-  }), [enabled, members, current, signIn, signOut, save, perms?.recoveryCodeHash,
+  }), [enabled, members, current, signIn, signOut, save, lastSignInName, perms?.recoveryCodeHash,
     resetProducerPassword, clearPermissions, generateRecovery]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -168,7 +184,7 @@ const PERMISSIONS_OFF: PermissionsState = {
   enabled: false, members: [], current: null, needsSignIn: false,
   access: () => 'edit', rawAccess: () => 'edit', canManagePermissions: true,
   memberForPerson: () => undefined,
-  signIn: async () => false, signOut: () => {}, save: () => {},
+  signIn: async () => false, signOut: () => {}, save: () => {}, lastSignInName: '',
   hasRecoveryCode: false,
   resetProducerPassword: async () => false, clearPermissions: () => {},
   generateRecovery: async () => '',

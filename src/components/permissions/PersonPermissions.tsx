@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { moduleLabel } from '../../i18n/workspaceLabels';
@@ -81,10 +81,15 @@ export function RecoveryCodeBanner({ code, onDismiss }: { code: string; onDismis
 /** Opening a permission-enabled project: name (as on the crew list) + password. */
 export function IdentityGate() {
   const { t } = useLanguage();
-  const { signIn, hasRecoveryCode, resetProducerPassword, clearPermissions } = usePermissions();
+  const { signIn, hasRecoveryCode, resetProducerPassword, clearPermissions, lastSignInName } = usePermissions();
   const { openDashboard } = useWorkspaceUI();
   const [mode, setMode] = useState<'signIn' | 'forgot' | 'clear'>('signIn');
-  const [name, setName] = useState('');
+  // Prefill the last signed-in name for this project (Jamie 2026-12-29);
+  // the password is never stored and is always typed fresh.
+  const [name, setName] = useState(lastSignInName);
+  const nameTouched = useRef(false);
+  // Project switch can mount the gate before the remembered name loads.
+  useEffect(() => { if (lastSignInName && !nameTouched.current) setName(lastSignInName); }, [lastSignInName]);
   const [code, setCode] = useState('');
   const [recovery, setRecovery] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -111,12 +116,12 @@ export function IdentityGate() {
           <p className="mt-1 text-xs text-ink-soft">{t('perm.gateHint')}</p>
           {resetDone && <p data-perm-reset-done className="mt-2 text-xs font-semibold text-ok">{t('perm.resetDone')}</p>}
           <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
-            <input data-perm-gate-name autoFocus className={`${inputCls} mt-1 w-full`} value={name}
-              onChange={(e) => { setName(e.target.value); setError(''); }}
+            <input data-perm-gate-name autoFocus={!name} autoComplete="username" className={`${inputCls} mt-1 w-full`} value={name}
+              onChange={(e) => { nameTouched.current = true; setName(e.target.value); setError(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
           </label>
           <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
-            <input data-perm-gate-code type={showCode ? 'text' : 'password'} className={`${inputCls} mt-1 w-full`} value={code}
+            <input data-perm-gate-code autoFocus={!!name} autoComplete="current-password" type={showCode ? 'text' : 'password'} className={`${inputCls} mt-1 w-full`} value={code}
               onChange={(e) => { setCode(e.target.value); setError(''); }}
               onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
           </label>
