@@ -97,8 +97,18 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/**
+ * Outside the provider (component tests, isolated panels) permissions are
+ * simply off: full access, no gate — the same as a legacy project. The app
+ * itself always mounts the provider.
+ */
+const PERMISSIONS_OFF: PermissionsState = {
+  enabled: false, members: [], current: null, needsSignIn: false,
+  access: () => 'edit', rawAccess: () => 'edit', canManagePermissions: true,
+  memberForPerson: () => undefined,
+  signIn: async () => false, signOut: () => {}, save: () => {},
+};
+
 export function usePermissions(): PermissionsState {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('usePermissions outside PermissionsProvider');
-  return ctx;
+  return useContext(Ctx) ?? PERMISSIONS_OFF;
 }
