@@ -40,6 +40,35 @@ export const persistLanguage = (lang: AppLanguage): void => {
   }
 };
 
+/**
+ * Edition mode: 'cn' = 中国版 (department-first mainland crew layout),
+ * 'intl' = 原版 (upstream grouping). A per-browser preference only — it
+ * never travels with a project and switching it never touches project
+ * data. No stored choice means: Chinese interface -> China edition,
+ * anything else -> original edition. An explicit choice is remembered
+ * and wins over the language default from then on.
+ */
+export type AppEdition = 'cn' | 'intl';
+const EDITION_KEY = 'openshotdesigner_edition';
+export const storedEdition = (): AppEdition | null => {
+  try {
+    const value = localStorage.getItem(EDITION_KEY);
+    return value === 'cn' || value === 'intl' ? value : null;
+  } catch {
+    return null;
+  }
+};
+export const defaultEditionFor = (lang: AppLanguage): AppEdition => (lang === 'zh' ? 'cn' : 'intl');
+export const detectEdition = (lang: AppLanguage = detectLanguage()): AppEdition =>
+  storedEdition() ?? defaultEditionFor(lang);
+export const persistEdition = (edition: AppEdition): void => {
+  try {
+    localStorage.setItem(EDITION_KEY, edition);
+  } catch {
+    // Preference only — never break the app over it.
+  }
+};
+
 import { overviewShotEn, overviewShotZh } from './batch2/overviewShot';
 import { scriptScheduleEn, scriptScheduleZh } from './batch2/scriptSchedule';
 import { continuityEquipmentEn, continuityEquipmentZh } from './batch2/continuityEquipment';
@@ -55,6 +84,7 @@ import { shellMiscEn, shellMiscZh } from './fix/shellMisc';
 import { sceneFloorPlanEn, sceneFloorPlanZh } from './fix/sceneFloorPlan';
 import { modelImportDe, modelImportEn, modelImportZh } from './fix/modelImport';
 import { permissionsDe, permissionsEn, permissionsZh } from './fix/permissions';
+import { cnEditionDe, cnEditionEn, cnEditionZh } from './fix/cnEdition';
 
 const enBase = {
   "save.saving": "Saving…",
@@ -897,6 +927,7 @@ const en = {
   ...sceneFloorPlanEn,
   ...modelImportEn,
   ...permissionsEn,
+  ...cnEditionEn,
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -1745,11 +1776,13 @@ const zh: Record<I18nKey, string> = {
   ...sceneFloorPlanZh,
   ...modelImportZh,
   ...permissionsZh,
+  ...cnEditionZh,
 };
 
 const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
   ...permissionsDe,
+  ...cnEditionDe,
   'contacts.keyCrew': 'Hauptteam', // machine-translated, pending review
   // Machine-translated, pending review:
   'contacts.noDepartment': 'Keine Abteilung', 'contacts.noRole': 'Keine Funktion',

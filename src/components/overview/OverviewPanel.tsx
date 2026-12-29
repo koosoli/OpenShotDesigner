@@ -16,6 +16,7 @@ import { useDialogs } from '../dialog/DialogProvider';
 import { ShareActions } from '../share/ShareActions';
 import { ShootSummary } from './ShootSummary';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { requestScheduleView, type ScheduleView } from '../../utils/uiPrefs';
 import { overviewStageAction, overviewStageDetail } from '../../i18n/catalogDisplay';
 import type { I18nKey } from '../../i18n/dictionary';
 
@@ -42,7 +43,7 @@ const toolButton = 'flex items-center gap-1.5 rounded-lg border border-line bg-s
 const imageIn = (data: DataTransfer | null) => [...(data?.files ?? [])].find((file) => file.type.startsWith('image/'));
 
 export const OverviewPanel: React.FC = () => {
-  const { t, lang } = useLanguage();
+  const { t, lang, edition } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { setActiveRightTab, openExportModal } = useWorkspaceUI();
   const { notice } = useDialogs();
@@ -110,6 +111,60 @@ export const OverviewPanel: React.FC = () => {
     }
   };
 
+  // 中国版 home: 今日总览 — today's call sheet, scene progress, attendance
+  // and the day report on one screen, tomorrow below. Read-only summary;
+  // each card opens the real module (统筹/通告单/出勤表/日报）.
+  const today = todayIso();
+  const tomorrowDate = new Date(`${today}T00:00:00`);
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrow = tomorrowDate.toISOString().slice(0, 10);
+  const days = [...(project.productionDays ?? [])].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
+  const todayDay = days.find((day) => day.date === today);
+  const nextDay = days.find((day) => !!day.date && day.date > today);
+  const tomorrowDay = days.find((day) => day.date === tomorrow);
+  const openSchedule = (view: ScheduleView) => { requestScheduleView(view); setActiveRightTab('schedule'); };
+  const todayCards: Array<{ title: string; lines: string[]; action: string; onOpen: () => void }> = [
+    {
+      title: t('cn.todayCallSheet'),
+      lines: todayDay
+        ? [todayDay.name, todayDay.crewCall ? t('cn.crewCall', { time: todayDay.crewCall }) : '',
+           todayDay.plannedWrap ? t('cn.wrap', { time: todayDay.plannedWrap }) : '',
+           todayDay.callSheet?.status === 'final' ? t('cn.callSheetFinal') : t('cn.callSheetDraft')].filter(Boolean)
+        : [t('cn.noShootToday'), ...(nextDay ? [`${t('cn.nextShootDay')}: ${nextDay.date} ${nextDay.name}`] : [])],
+      action: t('cn.openCallSheet'), onOpen: () => openSchedule('callsheets'),
+    },
+    {
+      title: t('cn.sceneProgress'),
+      lines: [t('cn.scenesDone', { done: overview.shoot.shot, total: overview.shoot.total }),
+        ...(todayDay ? [t('cn.scenesToday', { count: todayDay.scheduleBlockIds.length })] : [])],
+      action: t('cn.openShotList'), onOpen: () => setActiveRightTab('shots'),
+    },
+    {
+      title: t('cn.attendance'),
+      lines: [t('cn.peopleTotal', { count: project.people?.length ?? 0 }),
+        ...(todayDay?.callSheet?.personCalls?.length
+          ? [t('cn.personCalls', { count: todayDay.callSheet.personCalls.length })] : [])],
+      action: t('cn.openAttendance'), onOpen: () => openSchedule('dood'),
+    },
+    {
+      title: t('cn.dayReport'),
+      lines: [todayDay ? todayDay.name : t('cn.noShootToday')],
+      action: t('cn.openDayReport'), onOpen: () => openSchedule('dpr'),
+    },
+    {
+      title: t('cn.tomorrow'),
+      lines: tomorrowDay
+        ? [tomorrowDay.name, tomorrowDay.crewCall ? t('cn.crewCall', { time: tomorrowDay.crewCall }) : ''].filter(Boolean)
+        : [t('cn.noTomorrow')],
+      action: t('cn.openSchedule'), onOpen: () => openSchedule('stripboard'),
+    },
+    {
+      title: t('cn.stageProgress'),
+      lines: overview.stages.map((stage) => `${t(STAGE_TITLE_KEYS[stage.id])} ${Math.round(stage.progress * 100)}%`),
+      action: t('cn.openSchedule'), onOpen: () => openSchedule('calendar'),
+    },
+  ];
+
   const saveHeadline = (value: string) => {
     if (value === headline) return;
     if (client) {
@@ -132,6 +187,25 @@ export const OverviewPanel: React.FC = () => {
       }}
     >
       <div className="@container mx-auto flex max-w-6xl flex-col gap-5 p-4 sm:px-6 sm:py-5">
+        {edition === 'cn' && (
+          <section aria-label={t('cn.todayTitle')}>
+            <h3 className="mb-2 text-base font-semibold">{t('cn.todayTitle')} · {today}</h3>
+            <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
+              {todayCards.map((card) => (
+                <button key={card.title} type="button" onClick={card.onOpen}
+                  className="rounded-2xl border border-line bg-surface p-3.5 text-left hover:border-accent hover:shadow-md">
+                  <span className="text-sm font-semibold">{card.title}</span>
+                  {card.lines.map((line) => (
+                    <span key={line} className="mt-1 block text-xs text-ink-muted">{line}</span>
+                  ))}
+                  <span className="mt-2 flex items-center gap-1 text-xs font-semibold text-accent-ink">
+                    {card.action} <ArrowRight className="size-3.5" aria-hidden="true" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         <section
           aria-label={t('overview.coverAndSummary')}
           className="grid overflow-hidden rounded-3xl border border-line bg-surface shadow-sm @3xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]"

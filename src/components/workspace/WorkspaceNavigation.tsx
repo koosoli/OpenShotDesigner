@@ -1,18 +1,20 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, LayoutGrid, Pin, PinOff } from 'lucide-react';
-import { workspaceIcons, tabShortcuts as shortcuts } from './workspaceDestinations';
+import { scheduleDestinations, workspaceIcons, tabShortcuts as shortcuts } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { groupLabel, moduleShortLabel } from '../../i18n/workspaceLabels';
+import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import type { I18nKey } from '../../i18n/dictionary';
+import { requestScheduleView } from '../../utils/uiPrefs';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useWorkspacePins } from './useWorkspacePins';
 import { useDismiss } from '../common/useDismiss';
 import { usePermissions } from '../../context/PermissionsContext';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
-  const { t } = useLanguage();
+  const { t, edition, setEdition } = useLanguage();
   const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
   const { selectedElementIds, project } = useFloorPlan();
   const perm = usePermissions();
@@ -60,7 +62,50 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
           </button>
           {open && (
             <div id="workspace-destinations" className="absolute left-0 top-full z-50 mt-1 max-h-[65dvh] w-64 overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-xl max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:w-auto">
-              {groups.map(group => {
+              <div role="group" aria-label={t('edition.label')} title={t('edition.switchNote')}
+                className="mb-1 flex rounded-lg border border-line p-0.5 text-xs font-semibold">
+                {(['cn', 'intl'] as const).map(mode => (
+                  <button key={mode} type="button" aria-pressed={edition === mode}
+                    onClick={() => setEdition(mode)}
+                    className={`flex-1 rounded-md px-2 py-1.5 ${edition === mode ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:bg-surface-hover'}`}>
+                    {t(mode === 'cn' ? 'edition.cn' : 'edition.intl')}
+                  </button>
+                ))}
+              </div>
+              {edition === 'cn' && CN_DEPARTMENTS.map(dept => {
+                const phases = CN_PHASES.map(phase => ({ phase, entries: (dept.phases[phase] ?? [])
+                  .filter(entry => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden') }))
+                  .filter(item => item.entries.length);
+                if (!phases.length) return null;
+                return <section key={dept.id} aria-label={cnDepartmentLabel(t, dept.id)}>
+                  <h2 className="px-2 pb-1 pt-2 text-xs font-semibold text-ink">{cnDepartmentLabel(t, dept.id)}</h2>
+                  {phases.map(({ phase, entries }) => (
+                    <div key={phase}>
+                      <h3 className="px-2 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">{cnPhaseLabel(t, phase)}</h3>
+                      {entries.map((entry, index) => {
+                        const dest = entry.scheduleView
+                          ? scheduleDestinations.find(item => item.view === entry.scheduleView) : undefined;
+                        const Icon = dest ? dest.icon : workspaceIcons[entry.module as RightTab];
+                        const name = entry.labelKey ? t(entry.labelKey as I18nKey)
+                          : dest ? scheduleViewLabel(t, dest.view, dest.label)
+                          : entry.module === 'inspector' ? t('workspace.floorPlan')
+                          : moduleShortLabel(t, entry.module, entry.module);
+                        return <button key={`${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`} type="button"
+                          aria-current={entry.module === activeRightTab ? 'page' : undefined}
+                          className="flex min-h-10 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-surface-hover aria-[current=page]:bg-accent-soft"
+                          onClick={() => {
+                            if (entry.scheduleView) requestScheduleView(entry.scheduleView);
+                            setActiveRightTab(entry.module as RightTab);
+                            setOpen(false); trigger.current?.focus();
+                          }}>
+                          <Icon className="shrink-0 size-[16px]" /> {name}
+                        </button>;
+                      })}
+                    </div>
+                  ))}
+                </section>;
+              })}
+              {edition === 'intl' && groups.map(group => {
                 const modules = group.modules.filter(module => !shortcuts.includes(module.id));
                 if (!modules.length) return null;
                 return <section key={group.label} aria-label={groupLabel(t, group.label)}>

@@ -89,3 +89,11 @@ export const scheduleViewLabel = (t: Translate, view: string, fallback: string):
   const key = SCHEDULE_VIEW_KEYS[view];
   return key ? t(key) : fallback;
 };
+
+/** 中国版 department heading, e.g. 制片组 / Production （制片组）. */
+export const cnDepartmentLabel = (t: Translate, departmentId: string): string =>
+  t(`cn.dept.${departmentId}` as I18nKey);
+
+/** 中国版 phase heading: 筹备 / 实拍 / 后期 / 交付归档. */
+export const cnPhaseLabel = (t: Translate, phase: string): string =>
+  t(`cn.phase.${phase}` as I18nKey);

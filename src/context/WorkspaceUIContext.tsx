@@ -42,6 +42,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { detectEdition } from '../i18n/dictionary';
 
 /** The panel showing in the right-hand dock. */
 export type RightTab =
@@ -188,7 +189,11 @@ export const WorkspaceUIProvider = ({
   // Inspector is the landing tab: every project opens on the plan, and it
   // hide, so it is the single choice that is valid for every project — a
   // Blank Floor Plan has no shot list to open onto.
-  const [activeRightTab, setActiveRightTab] = useState<RightTab>('inspector');
+  // 中国版 lands on 今日总览 (today's call sheet / scenes / attendance /
+  // day report); 原版 keeps opening on the floor plan.
+  const [activeRightTab, setActiveRightTab] = useState<RightTab>(
+    () => (detectEdition() === 'cn' ? 'overview' : 'inspector'),
+  );
   const [isRightPanelOpen, setRightPanelOpen] = useState(true);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(startOnDashboard);

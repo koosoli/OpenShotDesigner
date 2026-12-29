@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, offersLayoutChoice } from '../workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, cnReachableModules, offersLayoutChoice } from '../workspace';
 
 describe('workspaces', () => {
   it('lists every workspace exactly once', () => {
@@ -28,6 +28,32 @@ describe('workspaces', () => {
     for (const module of PICKABLE_MODULES) {
       if (module.id === 'storyboard' || module.id === 'shots') continue;
       expect(offersLayoutChoice(module.id), module.id).toBe(false);
+    }
+  });
+  it('中国版：10 部门 × 阶段编排，全部模块融合不丢', () => {
+    expect(CN_DEPARTMENTS.map((dept) => dept.id)).toEqual([
+      'production', 'directing', 'cast', 'camera', 'grip',
+      'lighting', 'art', 'costume', 'sound', 'post',
+    ]);
+    const reachable = cnReachableModules();
+    // 首页今日总览 is the overview module; every other module is listed
+    // under at least one department, plus the floor plan inspector.
+    for (const module of PICKABLE_MODULES) {
+      if (module.id === 'overview') continue;
+      expect(reachable.has(module.id), module.id).toBe(true);
+    }
+    expect(reachable.has('inspector')).toBe(true);
+    // Every schedule sub-view （排期板/通告单/时间线/单行表/出勤表/
+    // 机位覆盖/工时报表/日报） is reachable from some department.
+    const views = new Set(CN_DEPARTMENTS.flatMap((dept) => CN_PHASES.flatMap(
+      (phase) => (dept.phases[phase] ?? []).map((entry) => entry.scheduleView).filter(Boolean),
+    )));
+    expect([...views].sort()).toEqual([
+      'calendar', 'callsheets', 'coverage', 'dood', 'dpr', 'oneliner', 'stripboard', 'timereport',
+    ]);
+    for (const dept of CN_DEPARTMENTS) {
+      const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
+      expect(entries.length, dept.id).toBeGreaterThan(1);
     }
   });
 });

@@ -4,7 +4,7 @@ import {
   PencilRuler, Printer, Radio, Search,
 } from 'lucide-react';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, type CnEntry } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import {
@@ -16,7 +16,8 @@ import { useWorkspacePins } from './useWorkspacePins';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { RAIL_QUERY, scheduleDestinations, workspaceIcons } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import type { I18nKey } from '../../i18n/dictionary';
 import { usePermissions } from '../../context/PermissionsContext';
 
 interface RailLinkProps {
@@ -43,7 +44,7 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
 const FLOOR_PLAN_GROUP = 'Shoot prep';
 
 export function ProductionNavigator() {
-  const { t } = useLanguage();
+  const { t, edition, setEdition } = useLanguage();
   const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
   const [overview, setOverview] = useState(false);
@@ -77,6 +78,43 @@ export function ProductionNavigator() {
       current={isCurrent(id)} onClick={() => choose(id)} />
   );
 
+  const cnEntryLink = (deptId: string, phase: string, entry: CnEntry, index: number) => {
+    const permId = entry.module === 'inspector' ? 'floorplan' : entry.module;
+    if (!visible(permId)) return null;
+    const dest = entry.scheduleView
+      ? scheduleDestinations.find((item) => item.view === entry.scheduleView)
+      : undefined;
+    const Icon = entry.module === 'inspector' ? PencilRuler
+      : dest ? dest.icon : workspaceIcons[entry.module as RightTab];
+    const label = entry.labelKey ? t(entry.labelKey as I18nKey)
+      : dest ? scheduleViewLabel(t, dest.view, dest.label)
+      : entry.module === 'inspector' ? t('workspace.floorPlan')
+      : moduleShortLabel(t, entry.module, entry.module);
+    const current = isCurrent(entry.module as RightTab)
+      && (!entry.scheduleView || scheduleView === entry.scheduleView);
+    return (
+      <RailLink key={`${deptId}-${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`}
+        icon={Icon} label={label} name={t('common.openNamed', { name: label })}
+        current={current}
+        onClick={() => {
+          if (entry.scheduleView) requestScheduleView(entry.scheduleView);
+          choose(entry.module as RightTab);
+        }} />
+    );
+  };
+  const editionToggle = !collapsed && (
+    <div role="group" aria-label={t('edition.label')} title={t('edition.switchNote')}
+      className="mx-1 mb-1 flex rounded-lg border border-line p-0.5 text-xs font-semibold">
+      {(['cn', 'intl'] as const).map((mode) => (
+        <button key={mode} type="button" aria-pressed={edition === mode}
+          onClick={() => setEdition(mode)}
+          className={`flex-1 rounded-md px-2 py-1 ${edition === mode ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:bg-surface-hover'}`}>
+          {t(mode === 'cn' ? 'edition.cn' : 'edition.intl')}
+        </button>
+      ))}
+    </div>
+  );
+
   const overviewDialog = overview && (
     <ProductionOverview onChoose={choose} onClose={() => {
       setOverview(false);
@@ -107,8 +145,9 @@ export function ProductionNavigator() {
         className="studio-search-trigger" aria-haspopup="dialog">
         <Search className="studio-rail-icon" /><span>{t('nav.findWorkspace')}</span>
       </button>
+      {editionToggle}
       <div className="studio-rail-content studio-scroll">
-        {visible('overview') && moduleLink('overview', t('workspace.overview'))}
+        {visible('overview') && moduleLink('overview', edition === 'cn' ? t('cn.home') : t('workspace.overview'))}
         {pinned.length > 0 && <section aria-label={t('nav.pinnedWorkspaces')} className="studio-rail-group studio-pinned">
           {!collapsed && <h2 className="studio-rail-heading">{t('nav.pinned')}</h2>}
           {pinned.map(({ id, label }) => (
@@ -116,7 +155,33 @@ export function ProductionNavigator() {
               name={t('nav.pinnedNamed', { name: moduleShortLabel(t, id, label) })} onClick={() => choose(id)} />
           ))}
         </section>}
-        {groups.map(group => {
+        {edition === 'cn' && CN_DEPARTMENTS.map(dept => {
+          const foldKey = `cn:${dept.id}`;
+          const open = collapsed || !folded.includes(foldKey);
+          const phases = CN_PHASES
+            .map(phase => ({ phase, entries: (dept.phases[phase] ?? [])
+              .filter(entry => visible(entry.module === 'inspector' ? 'floorplan' : entry.module)) }))
+            .filter(item => item.entries.length);
+          if (!phases.length) return null;
+          const holdsCurrent = phases.some(item => item.entries.some(entry => isCurrent(entry.module as RightTab)));
+          return <section key={dept.id} aria-label={cnDepartmentLabel(t, dept.id)} className="studio-rail-group">
+            <h2>
+              <button type="button" className="studio-rail-heading" aria-expanded={open}
+                aria-label={cnDepartmentLabel(t, dept.id)}
+                data-current={holdsCurrent || undefined} onClick={() => toggleGroup(foldKey)}>
+                <span>{cnDepartmentLabel(t, dept.id)}</span>
+                <ChevronDown className="size-3.5" />
+              </button>
+            </h2>
+            {open && phases.map(({ phase, entries }) => (
+              <div key={phase}>
+                {!collapsed && <h3 className="px-2 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">{cnPhaseLabel(t, phase)}</h3>}
+                {entries.map((entry, index) => cnEntryLink(dept.id, phase, entry, index))}
+              </div>
+            ))}
+          </section>;
+        })}
+        {edition === 'intl' && groups.map(group => {
           const open = collapsed || !folded.includes(group.label);
           const holdsCurrent = group.modules.some(module => module.id !== 'overview' && isCurrent(module.id))
             || (group.label === FLOOR_PLAN_GROUP && isCurrent('inspector'));

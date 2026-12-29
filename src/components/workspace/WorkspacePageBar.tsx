@@ -4,13 +4,13 @@ import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { ProductionReadiness } from '../dashboard/ProductionReadiness';
 import { ReviewNotes } from '../dashboard/ReviewNotes';
-import { MODULE_PICKER_GROUPS, offersLayoutChoice } from '../../domain/workspace';
+import { cnHomeOf, MODULE_PICKER_GROUPS, offersLayoutChoice } from '../../domain/workspace';
 import { useScheduleView } from './useScheduleView';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { writeWorkspaceLayout } from '../../utils/uiPrefs';
 import { RAIL_QUERY, scheduleDestinations, workspaceIcons } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
 
 interface Props {
   fullPage: boolean;
@@ -24,17 +24,22 @@ interface Props {
 
 /** Says where you are, and holds the one layout choice: full page or beside the plan. */
 export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, width }: Props) {
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
   const { activeRightTab } = useWorkspaceUI();
   const group = MODULE_PICKER_GROUPS.find(entry => entry.modules.some(module => module.id === activeRightTab));
   const module = group?.modules.find(entry => entry.id === activeRightTab);
   const scheduleView = useScheduleView();
   const layout = useWorkspaceLayout();
   const scheduleDest = scheduleDestinations.find(entry => entry.view === scheduleView);
-  const label = activeRightTab === 'inspector' ? t('workspace.inspector')
+  const label = edition === 'cn' && activeRightTab === 'overview' ? t('cn.home')
+    : activeRightTab === 'inspector' ? t('workspace.inspector')
     : activeRightTab === 'schedule' ? scheduleViewLabel(t, scheduleView, scheduleDest?.label ?? t('workspace.short.schedule'))
       : moduleShortLabel(t, activeRightTab, module?.label ?? '');
-  const section = activeRightTab === 'inspector' ? t('workspace.floorPlan') : group ? groupLabel(t, group.label) : undefined;
+  const cnHome = edition === 'cn' ? cnHomeOf(activeRightTab) : undefined;
+  const section = edition === 'cn'
+    ? (activeRightTab === 'overview' ? undefined
+      : cnHome ? `${cnDepartmentLabel(t, cnHome.department)} · ${cnPhaseLabel(t, cnHome.phase)}` : undefined)
+    : activeRightTab === 'inspector' ? t('workspace.floorPlan') : group ? groupLabel(t, group.label) : undefined;
   const Icon = workspaceIcons[activeRightTab];
   const rail = useMediaQuery(RAIL_QUERY);
   const { pins, togglePin } = useWorkspacePins();

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   accessOf, applyDepartmentToggle, canManageMember, canSetAccess, defaultAccess,
+  DEPARTMENTS, departmentIdForPerson, departmentModules,
   departmentToggleState, effectiveAccess,
   generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
   memberNameMatches, normalizePassword, normalizeRecoveryCode, type PermMember,
@@ -101,5 +102,27 @@ describe('project permissions', () => {
   it('crew manages nobody; no member means legacy full access', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);
     expect(accessOf(null, 'budget')).toBe('edit');
+  });
+  it('中国版 10 部门与导航对齐，旧部门 id 不变', () => {
+    expect(DEPARTMENTS.map((d) => d.id)).toEqual([
+      'production', 'directing', 'cast', 'camera', 'grip',
+      'lighting', 'art', 'costume', 'sound', 'post',
+    ]);
+    // 移动组管吊装、造型服化管连续性、选角管演职名单
+    expect(departmentModules('grip')).toContain('rigging');
+    expect(departmentModules('costume')).toContain('continuity');
+    expect(departmentModules('cast')).toContain('contacts');
+    expect(departmentIdForPerson('Grip')).toBe('grip');
+    expect(departmentIdForPerson('Costume')).toBe('costume');
+    expect(departmentIdForPerson('Hair & Makeup')).toBe('costume');
+    expect(departmentIdForPerson('Camera')).toBe('camera');
+    // 新部门领导/组员默认权限与旧部门同一规则
+    const gripLeader = member('leader', 'grip');
+    expect(accessOf(gripLeader, 'rigging')).toBe('edit');
+    expect(accessOf(gripLeader, 'budget')).toBe('hidden');
+    expect(canManageMember(gripLeader, member('crew', 'grip'))).toBe(true);
+    expect(canManageMember(gripLeader, member('crew', 'lighting'))).toBe(false);
+    expect(canSetAccess(gripLeader, member('crew', 'grip'), 'rigging')).toBe(true);
+    expect(canSetAccess(gripLeader, member('crew', 'grip'), 'power')).toBe(false);
   });
 });

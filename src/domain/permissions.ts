@@ -44,15 +44,26 @@ export const PERM_MODULES = [
 export const SENSITIVE_MODULES: ReadonlySet<string> = new Set(['budget', 'contacts']);
 
 export interface Department { id: string; modules: string[] }
+/**
+ * The ten departments of a mainland crew （中国版编排， Jamie 2026-12-29),
+ * aligned with the China-edition navigation (`domain/workspace/
+ * cnDepartments.ts`): 制片/导演/选角/摄影/移动/灯光/美术/造型服化/
+ * 录音/剪辑后期. Ids that already existed keep their meaning (cast =
+ * 选角组， lighting is now 灯光组 only) so stored members keep working;
+ * grip （移动组） and costume （造型服化组） are new. A leader manages
+ * only their own department's modules; crew see only what is granted.
+ */
 export const DEPARTMENTS: Department[] = [
-  { id: 'production', modules: ['overview', 'documents', 'locations', 'tasks', 'logistics', 'schedule', 'run_of_show'] },
-  { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity'] },
-  { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections'] },
-  { id: 'lighting', modules: ['equipment', 'power', 'rigging', 'floorplan'] },
-  { id: 'art', modules: ['moodboard', 'locations', 'floorplan', 'logistics'] },
-  { id: 'sound', modules: ['equipment', 'connections', 'continuity'] },
-  { id: 'post', modules: ['storyboard', 'shots', 'delivery', 'interviews'] },
-  { id: 'cast', modules: ['schedule', 'documents'] },
+  { id: 'production', modules: ['overview', 'documents', 'locations', 'tasks', 'logistics', 'schedule', 'run_of_show', 'budget', 'contacts', 'delivery', 'interviews'] },
+  { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'schedule', 'run_of_show', 'delivery'] },
+  { id: 'cast', modules: ['contacts', 'schedule', 'documents'] },
+  { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections', 'schedule', 'delivery'] },
+  { id: 'grip', modules: ['equipment', 'rigging', 'floorplan', 'schedule'] },
+  { id: 'lighting', modules: ['equipment', 'power', 'rigging', 'floorplan', 'connections', 'schedule'] },
+  { id: 'art', modules: ['moodboard', 'locations', 'floorplan', 'logistics', 'schedule', 'documents'] },
+  { id: 'costume', modules: ['continuity', 'contacts', 'moodboard', 'documents', 'schedule'] },
+  { id: 'sound', modules: ['equipment', 'connections', 'continuity', 'script', 'schedule', 'delivery'] },
+  { id: 'post', modules: ['storyboard', 'shots', 'delivery', 'interviews', 'script', 'continuity'] },
 ];
 export const departmentModules = (dept: string): string[] =>
   DEPARTMENTS.find((d) => d.id === dept)?.modules ?? [];
@@ -172,8 +183,8 @@ export const effectiveAccess = (member: PermMember | null, moduleId: string): Mo
 /** Crew-list department names (stored English) -> permission department ids. */
 const PERSON_DEPARTMENT_IDS: Record<string, string> = {
   Production: 'production', Direction: 'directing', Camera: 'camera',
-  'Lighting / Electric': 'lighting', Grip: 'lighting', Sound: 'sound',
-  Art: 'art', Costume: 'art', 'Hair & Makeup': 'art', Locations: 'production',
+  'Lighting / Electric': 'lighting', Grip: 'grip', Sound: 'sound',
+  Art: 'art', Costume: 'costume', 'Hair & Makeup': 'costume', Locations: 'production',
   Transport: 'production', Stunts: 'directing', VFX: 'post', Post: 'post',
   Cast: 'cast', Other: 'production',
 };
@@ -207,7 +218,8 @@ export function linkMembersToPeople(
         id: `person-${member.id}`,
         displayName: member.name,
         department: { production: 'Production', directing: 'Direction', camera: 'Camera',
-          lighting: 'Lighting / Electric', art: 'Art', sound: 'Sound', post: 'Post',
+          lighting: 'Lighting / Electric', grip: 'Grip', art: 'Art',
+          costume: 'Costume', sound: 'Sound', post: 'Post',
           cast: 'Cast' }[member.department],
       };
       addedPeople.push(person);
