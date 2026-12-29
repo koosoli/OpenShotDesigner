@@ -95,6 +95,18 @@ export interface WorkspaceUIContextType {
   setActiveRightTab: (tab: RightTab) => void;
 
   /**
+   * The exact 中国版 navigation entry last clicked (`cnEntryKey`:
+   * department + phase + module + schedule view), or null when the
+   * open panel was reached any other way. Shared modules appear under
+   * several departments; only the clicked entry highlights, so the
+   * highlight key is the entry, never the module id alone (Jamie,
+   * 2026-12-29). Any plain `setActiveRightTab` clears it.
+   */
+  activeCnEntry: string | null;
+  /** Open a panel from a 中国版 department entry, remembering which one. */
+  openCnEntry: (entryKey: string, tab: RightTab) => void;
+
+  /**
    * Whether the right panel is expanded. It lives here rather than in `App`
    * because things outside the panel open it — double-clicking bare canvas
    * asks for the scene settings, and switching the tab behind a collapsed
@@ -191,9 +203,18 @@ export const WorkspaceUIProvider = ({
   // Blank Floor Plan has no shot list to open onto.
   // 中国版 lands on 今日总览 (today's call sheet / scenes / attendance /
   // day report); 原版 keeps opening on the floor plan.
-  const [activeRightTab, setActiveRightTab] = useState<RightTab>(
+  const [activeRightTab, setActiveRightTabState] = useState<RightTab>(
     () => (detectEdition() === 'cn' ? 'overview' : 'inspector'),
   );
+  const [activeCnEntry, setActiveCnEntry] = useState<string | null>(null);
+  const setActiveRightTab = useCallback((tab: RightTab) => {
+    setActiveCnEntry(null);
+    setActiveRightTabState(tab);
+  }, []);
+  const openCnEntry = useCallback((entryKey: string, tab: RightTab) => {
+    setActiveCnEntry(entryKey);
+    setActiveRightTabState(tab);
+  }, []);
   const [isRightPanelOpen, setRightPanelOpen] = useState(true);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(startOnDashboard);
@@ -208,7 +229,7 @@ export const WorkspaceUIProvider = ({
     setRecordFocus(focus);
     setActiveRightTab(focus.kind === 'character' ? 'bible' : 'contacts');
     setRightPanelOpen(true);
-  }, []);
+  }, [setActiveRightTab]);
   const clearRecordFocus = useCallback(() => setRecordFocus(null), []);
 
   const openDashboard = useCallback(() => setIsDashboardOpen(true), []);
@@ -231,6 +252,8 @@ export const WorkspaceUIProvider = ({
       toggleTheme,
       activeRightTab,
       setActiveRightTab,
+      activeCnEntry,
+      openCnEntry,
       isRightPanelOpen,
       setRightPanelOpen,
       recordFocus,
@@ -255,6 +278,9 @@ export const WorkspaceUIProvider = ({
       setTheme,
       toggleTheme,
       activeRightTab,
+      setActiveRightTab,
+      activeCnEntry,
+      openCnEntry,
       isRightPanelOpen,
       recordFocus,
       openRecord,

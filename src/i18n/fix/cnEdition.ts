@@ -13,6 +13,7 @@
  */
 export const cnEditionEn = {
   'edition.label': 'Edition',
+  'edition.select': 'Select edition',
   'edition.cn': 'China edition',
   'edition.intl': 'Original edition',
   'edition.cnHint': 'Departments first, today overview, mainland crew terms',
@@ -72,6 +73,7 @@ export const cnEditionEn = {
 
 export const cnEditionZh: Record<keyof typeof cnEditionEn, string> = {
   'edition.label': '版本模式',
+  'edition.select': '选择版本模式',
   'edition.cn': '中国版',
   'edition.intl': '原版',
   'edition.cnHint': '部门编排 · 今日总览 · 国内剧组术语',
@@ -131,8 +133,12 @@ export const cnEditionZh: Record<keyof typeof cnEditionEn, string> = {
 
 export const cnEditionDe: Partial<Record<keyof typeof cnEditionEn, string>> = {
   'edition.label': 'Edition',
+  'edition.select': 'Edition auswählen',
   'edition.cn': 'China-Edition',
   'edition.intl': 'Original-Edition',
+  'edition.cnHint': 'Abteilungen zuerst, Heute-Übersicht, Begriffe chinesischer Crews',
+  'edition.intlHint': 'Originale Gruppierung',
+  'edition.switchNote': 'Der Wechsel ändert nur Navigation und Begriffe. Projektdaten bleiben unverändert, die Wahl wird gespeichert.',
   'cn.todayTitle': 'Heute im Überblick',
   'cn.dept.production': 'Produktion',
   'cn.dept.directing': 'Regie',

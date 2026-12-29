@@ -120,6 +120,57 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
   },
 ];
 
+/**
+ * Identity of one navigation entry: department + phase + module +
+ * schedule view. A shared module listed under several departments is
+ * several entries opening the same data — each entry is its own, and
+ * only the entry actually clicked highlights (Jamie, 2026-12-29:
+ * 美术组「美术视觉参考」 and 造型服化组「视觉参考」 must not light up
+ * together). Highlighting by module id alone lit every department's
+ * copy at once, so the active key is this full entry key.
+ */
+export const cnEntryKey = (departmentId: string, phase: CnPhaseId, entry: CnEntry): string =>
+  `${departmentId}:${phase}:${entry.module}:${entry.scheduleView ?? ''}`;
+
+/** Every entry in the layout, with its key (for audits and tests). */
+export const cnAllEntries = (): Array<{ department: string; phase: CnPhaseId; entry: CnEntry; key: string }> =>
+  CN_DEPARTMENTS.flatMap((dept) => CN_PHASES.flatMap((phase) =>
+    (dept.phases[phase] ?? []).map((entry) => ({
+      department: dept.id, phase, entry, key: cnEntryKey(dept.id, phase, entry),
+    }))));
+
+/**
+ * Entries shared across departments (same module + schedule view under
+ * more than one department): 通告单， 器材， 视觉参考， 连续性， 剧本，
+ * 技术连接， 演职… Data is one copy; navigation entries are many.
+ */
+export const cnSharedEntries = (): Map<string, ReturnType<typeof cnAllEntries>> => {
+  const byModule = new Map<string, ReturnType<typeof cnAllEntries>>();
+  for (const item of cnAllEntries()) {
+    const id = `${item.entry.module}:${item.entry.scheduleView ?? ''}`;
+    byModule.set(id, [...(byModule.get(id) ?? []), item]);
+  }
+  return new Map([...byModule].filter(([, items]) =>
+    new Set(items.map((item) => item.department)).size > 1));
+};
+
+/**
+ * Is this entry the highlighted one? Only when it is the exact entry
+ * that was clicked (`activeKey`), its module is the open panel, and —
+ * for schedule entries — its sub-view is the one showing. Any other
+ * department's copy of the same module stays unlit.
+ */
+export const isCnEntryCurrent = (
+  activeKey: string | null,
+  departmentId: string,
+  phase: CnPhaseId,
+  entry: CnEntry,
+  activeModule: string,
+  scheduleView?: string,
+): boolean => activeKey === cnEntryKey(departmentId, phase, entry)
+  && entry.module === activeModule
+  && (!entry.scheduleView || entry.scheduleView === scheduleView);
+
 /** Every module the China layout can reach (for coverage tests). */
 export const cnReachableModules = (): Set<string> => new Set(
   CN_DEPARTMENTS.flatMap((dept) => CN_PHASES.flatMap((phase) =>

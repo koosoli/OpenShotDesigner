@@ -4,7 +4,7 @@ import {
   PencilRuler, Printer, Radio, Search,
 } from 'lucide-react';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, type CnEntry } from '../../domain/workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, cnEntryKey, isCnEntryCurrent, type CnEntry, type CnPhaseId } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import {
@@ -19,6 +19,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
 import type { I18nKey } from '../../i18n/dictionary';
 import { usePermissions } from '../../context/PermissionsContext';
+import { EditionSelect } from '../common/EditionSelect';
 
 interface RailLinkProps {
   icon: ComponentType<{ className?: string }>;
@@ -44,8 +45,8 @@ function RailLink({ icon: Icon, label, name, id, current, onClick }: RailLinkPro
 const FLOOR_PLAN_GROUP = 'Shoot prep';
 
 export function ProductionNavigator() {
-  const { t, edition, setEdition } = useLanguage();
-  const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
+  const { t, edition } = useLanguage();
+  const { openDashboard, openExportModal, activeRightTab, setActiveRightTab, activeCnEntry, openCnEntry, isRightPanelOpen, setRightPanelOpen } = useWorkspaceUI();
   const rail = useMediaQuery(RAIL_QUERY);
   const [overview, setOverview] = useState(false);
   const overviewTrigger = useRef<HTMLButtonElement>(null);
@@ -78,7 +79,7 @@ export function ProductionNavigator() {
       current={isCurrent(id)} onClick={() => choose(id)} />
   );
 
-  const cnEntryLink = (deptId: string, phase: string, entry: CnEntry, index: number) => {
+  const cnEntryLink = (deptId: string, phase: CnPhaseId, entry: CnEntry, index: number) => {
     const permId = entry.module === 'inspector' ? 'floorplan' : entry.module;
     if (!visible(permId)) return null;
     const dest = entry.scheduleView
@@ -90,30 +91,23 @@ export function ProductionNavigator() {
       : dest ? scheduleViewLabel(t, dest.view, dest.label)
       : entry.module === 'inspector' ? t('workspace.floorPlan')
       : moduleShortLabel(t, entry.module, entry.module);
-    const current = isCurrent(entry.module as RightTab)
-      && (!entry.scheduleView || scheduleView === entry.scheduleView);
+    // Only the exact department entry clicked highlights — another
+    // department's copy of the same shared module stays unlit.
+    const current = isRightPanelOpen
+      && isCnEntryCurrent(activeCnEntry, deptId, phase, entry, activeRightTab, scheduleView);
     return (
       <RailLink key={`${deptId}-${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`}
         icon={Icon} label={label} name={t('common.openNamed', { name: label })}
         current={current}
         onClick={() => {
           if (entry.scheduleView) requestScheduleView(entry.scheduleView);
-          choose(entry.module as RightTab);
+          openCnEntry(cnEntryKey(deptId, phase, entry), entry.module as RightTab);
+          setRightPanelOpen(true);
+          setOverview(false);
         }} />
     );
   };
-  const editionToggle = !collapsed && (
-    <div role="group" aria-label={t('edition.label')} title={t('edition.switchNote')}
-      className="mx-1 mb-1 flex rounded-lg border border-line p-0.5 text-xs font-semibold">
-      {(['cn', 'intl'] as const).map((mode) => (
-        <button key={mode} type="button" aria-pressed={edition === mode}
-          onClick={() => setEdition(mode)}
-          className={`flex-1 rounded-md px-2 py-1 ${edition === mode ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:bg-surface-hover'}`}>
-          {t(mode === 'cn' ? 'edition.cn' : 'edition.intl')}
-        </button>
-      ))}
-    </div>
-  );
+  const editionToggle = !collapsed && <EditionSelect className="mx-1 mb-1" />;
 
   const overviewDialog = overview && (
     <ProductionOverview onChoose={choose} onClose={() => {
@@ -163,7 +157,9 @@ export function ProductionNavigator() {
               .filter(entry => visible(entry.module === 'inspector' ? 'floorplan' : entry.module)) }))
             .filter(item => item.entries.length);
           if (!phases.length) return null;
-          const holdsCurrent = phases.some(item => item.entries.some(entry => isCurrent(entry.module as RightTab)));
+          const holdsCurrent = isRightPanelOpen && activeCnEntry !== null
+            && activeCnEntry.startsWith(`${dept.id}:`)
+            && phases.some(item => item.entries.some(entry => entry.module === activeRightTab));
           return <section key={dept.id} aria-label={cnDepartmentLabel(t, dept.id)} className="studio-rail-group">
             <h2>
               <button type="button" className="studio-rail-heading" aria-expanded={open}

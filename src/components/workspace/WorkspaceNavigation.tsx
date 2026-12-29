@@ -7,15 +7,18 @@ import type { I18nKey } from '../../i18n/dictionary';
 import { requestScheduleView } from '../../utils/uiPrefs';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, cnEntryKey, isCnEntryCurrent } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useWorkspacePins } from './useWorkspacePins';
 import { useDismiss } from '../common/useDismiss';
 import { usePermissions } from '../../context/PermissionsContext';
+import { EditionSelect } from '../common/EditionSelect';
+import { useScheduleView } from './useScheduleView';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
-  const { t, edition, setEdition } = useLanguage();
-  const { activeRightTab, setActiveRightTab } = useWorkspaceUI();
+  const { t, edition } = useLanguage();
+  const { activeRightTab, setActiveRightTab, activeCnEntry, openCnEntry } = useWorkspaceUI();
+  const scheduleView = useScheduleView();
   const { selectedElementIds, project } = useFloorPlan();
   const perm = usePermissions();
   const [open, setOpen] = useState(false);
@@ -62,16 +65,7 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
           </button>
           {open && (
             <div id="workspace-destinations" className="absolute left-0 top-full z-50 mt-1 max-h-[65dvh] w-64 overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-xl max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:w-auto">
-              <div role="group" aria-label={t('edition.label')} title={t('edition.switchNote')}
-                className="mb-1 flex rounded-lg border border-line p-0.5 text-xs font-semibold">
-                {(['cn', 'intl'] as const).map(mode => (
-                  <button key={mode} type="button" aria-pressed={edition === mode}
-                    onClick={() => setEdition(mode)}
-                    className={`flex-1 rounded-md px-2 py-1.5 ${edition === mode ? 'bg-accent-soft text-accent-ink' : 'text-ink-muted hover:bg-surface-hover'}`}>
-                    {t(mode === 'cn' ? 'edition.cn' : 'edition.intl')}
-                  </button>
-                ))}
-              </div>
+              <EditionSelect className="mb-1" />
               {edition === 'cn' && CN_DEPARTMENTS.map(dept => {
                 const phases = CN_PHASES.map(phase => ({ phase, entries: (dept.phases[phase] ?? [])
                   .filter(entry => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden') }))
@@ -91,11 +85,11 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
                           : entry.module === 'inspector' ? t('workspace.floorPlan')
                           : moduleShortLabel(t, entry.module, entry.module);
                         return <button key={`${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`} type="button"
-                          aria-current={entry.module === activeRightTab ? 'page' : undefined}
+                          aria-current={isCnEntryCurrent(activeCnEntry, dept.id, phase, entry, activeRightTab, scheduleView) ? 'page' : undefined}
                           className="flex min-h-10 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-surface-hover aria-[current=page]:bg-accent-soft"
                           onClick={() => {
                             if (entry.scheduleView) requestScheduleView(entry.scheduleView);
-                            setActiveRightTab(entry.module as RightTab);
+                            openCnEntry(cnEntryKey(dept.id, phase, entry), entry.module as RightTab);
                             setOpen(false); trigger.current?.focus();
                           }}>
                           <Icon className="shrink-0 size-[16px]" /> {name}

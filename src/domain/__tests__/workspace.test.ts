@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, cnReachableModules, offersLayoutChoice } from '../workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, cnAllEntries, cnEntryKey, cnReachableModules, cnSharedEntries, isCnEntryCurrent, offersLayoutChoice } from '../workspace';
+import { EDITIONS } from '../../i18n/dictionary';
 
 describe('workspaces', () => {
   it('lists every workspace exactly once', () => {
@@ -70,6 +71,48 @@ describe('workspaces', () => {
       for (const phase of CN_PHASES) {
         if (dept.phases[phase]) expect(dept.phases[phase]!.length, `${dept.id}/${phase}`).toBeGreaterThan(0);
       }
+    }
+  });
+  it('中国版：共享模块跨部门出现，但高亮只亮点击的那个入口', () => {
+    // Jamie 2026-12-29 截图：美术组「美术视觉参考」与造型服化组
+    // 「视觉参考」点一个、两个同时亮。共享入口数据同源、入口各自
+    // 独立：激活键 = 部门+阶段+模块+子视图，任一入口被点时全导航
+    // 恰好一个入口判为 current。
+    const shared = cnSharedEntries();
+    // 已知共享项都在审计清单里（视觉参考/连续性/剧本/技术连接/
+    // 通告单/演职/器材/分镜/场景/交付/日报/出勤/跟组…）。
+    for (const id of ['moodboard:', 'continuity:', 'script:', 'connections:',
+      'schedule:callsheets', 'contacts:', 'equipment:', 'storyboard:',
+      'locations:', 'inspector:', 'delivery:', 'schedule:dpr',
+      'schedule:dood', 'logistics:', 'run_of_show:', 'shots:']) {
+      expect(shared.has(id), id).toBe(true);
+    }
+    const all = cnAllEntries();
+    // 入口键全导航唯一。
+    expect(new Set(all.map((item) => item.key)).size).toBe(all.length);
+    for (const clicked of all) {
+      const lit = all.filter((item) => isCnEntryCurrent(
+        clicked.key, item.department, item.phase, item.entry,
+        clicked.entry.module, clicked.entry.scheduleView));
+      expect(lit.map((item) => item.key), clicked.key).toEqual([clicked.key]);
+    }
+    // 没点过部门入口（从别处打开模块）时，共享入口一个都不亮。
+    for (const item of all) {
+      expect(isCnEntryCurrent(null, item.department, item.phase, item.entry,
+        item.entry.module, item.entry.scheduleView)).toBe(false);
+    }
+    // 点了通告单入口后在模块内切到日报子视图，通告单入口不再亮。
+    const callSheet = all.find((item) => item.key === 'production:shoot:schedule:callsheets')!;
+    expect(isCnEntryCurrent(callSheet.key, callSheet.department, callSheet.phase,
+      callSheet.entry, 'schedule', 'dpr')).toBe(false);
+    expect(cnEntryKey('art', 'prep', { module: 'moodboard' })).toBe('art:prep:moodboard:');
+  });
+
+  it('版本切换是数据驱动清单（下拉菜单，加新国版本只加一项）', () => {
+    expect(EDITIONS.map((option) => option.id)).toEqual(['cn', 'intl']);
+    for (const option of EDITIONS) {
+      expect(option.labelKey).toBe(`edition.${option.id}`);
+      expect(option.hintKey).toBe(`edition.${option.id}Hint`);
     }
   });
 });

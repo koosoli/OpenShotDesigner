@@ -49,11 +49,32 @@ export const persistLanguage = (lang: AppLanguage): void => {
  * and wins over the language default from then on.
  */
 export type AppEdition = 'cn' | 'intl';
+
+/**
+ * Every edition the switcher offers, in menu order (Jamie, 2026-12-29:
+ * the switch is a dropdown, not side-by-side buttons, so more country
+ * editions can join later). Adding one (e.g. a Japan edition) is: add
+ * its id to `AppEdition`, one entry here, its `edition.<id>` /
+ * `edition.<id>Hint` dictionary strings, and its navigation layout —
+ * every switcher surface renders from this list, so no picker code
+ * changes. Until a layout exists for a new id it falls back to the
+ * original grouping.
+ */
+export interface EditionOption {
+  id: AppEdition;
+  labelKey: string;
+  hintKey: string;
+}
+export const EDITIONS: readonly EditionOption[] = [
+  { id: 'cn', labelKey: 'edition.cn', hintKey: 'edition.cnHint' },
+  { id: 'intl', labelKey: 'edition.intl', hintKey: 'edition.intlHint' },
+];
+
 const EDITION_KEY = 'openshotdesigner_edition';
 export const storedEdition = (): AppEdition | null => {
   try {
     const value = localStorage.getItem(EDITION_KEY);
-    return value === 'cn' || value === 'intl' ? value : null;
+    return EDITIONS.some((option) => option.id === value) ? (value as AppEdition) : null;
   } catch {
     return null;
   }
