@@ -201,9 +201,9 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
                 fx="0%"
                 fy="0%"
               >
-                <stop offset="0%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.8 : 0.6} />
-                <stop offset="85%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.45 : 0.32} />
-                <stop offset="100%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.22 : 0.14} />
+                <stop offset="0%" stopColor={color} stopOpacity={1} />
+                <stop offset="85%" stopColor={color} stopOpacity={0.92} />
+                <stop offset="100%" stopColor={color} stopOpacity={0.8} />
               </radialGradient>
             </defs>
 
@@ -211,9 +211,9 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
               d={pathString}
               fill={`url(#cam-fov-grad-${camera.id})`}
               stroke={color}
-              strokeWidth={isSelected || isHighlighted ? 2 : 1}
-              strokeDasharray={isSelected ? 'none' : '4 4'}
-              strokeOpacity={isSelected || isHighlighted ? 1 : 0.9}
+              strokeWidth={(isSelected || isHighlighted ? 2.5 : 1.5) + 2.5 * (displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}
+              strokeDasharray="none"
+              strokeOpacity={1}
             />
 
             <line

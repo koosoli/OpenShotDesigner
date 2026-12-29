@@ -162,7 +162,7 @@ describe('CameraElementView frame opacity', () => {
     const full = wedge({ ...base, fovOpacity: 1 }, settings(1));
     expect(full?.getAttribute('opacity')).toBe('1');
     const stops = [...(full?.querySelectorAll('stop') ?? [])].map((s) => Number(s.getAttribute('stop-opacity')));
-    expect(stops[0]).toBeGreaterThanOrEqual(0.5);
+    expect(Math.min(...stops)).toBeGreaterThanOrEqual(0.8);
     cleanup();
     // Global (all cameras) slider multiplies in too.
     expect(wedge({ ...base, fovOpacity: 1 }, settings(0))?.getAttribute('opacity')).toBe('0');
