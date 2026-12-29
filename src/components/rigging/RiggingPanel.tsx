@@ -54,6 +54,7 @@ import {
 } from '../../domain/commands';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey, I18nParams } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 const GEOMETRY_ORDER = ['box', 'triangle', 'ladder', 'other'] as const;
 type TrussGeometry = (typeof GEOMETRY_ORDER)[number];
@@ -818,15 +819,12 @@ export const RiggingPanel: React.FC = () => {
                             aria-label={t('rigging.labelForLoad', { name: displayName })}
                             className={`${inputClass} flex-1 min-w-[120px]`}
                           />
-                          <input
-                            type="number"
+                          <NumberField
                             min={1}
+                            integer
+                            live
                             value={load.quantity}
-                            onChange={(e) =>
-                              updateLoad(load.id, {
-                                quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
-                              })
-                            }
+                            onCommit={(quantity) => updateLoad(load.id, { quantity })}
                             placeholder={t('rigging.qty')}
                             aria-label={t('rigging.quantityForLoad', { name: displayName })}
                             className={`${inputClass} !w-16`}

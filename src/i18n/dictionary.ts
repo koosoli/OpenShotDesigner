@@ -1751,6 +1751,17 @@ const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
   ...permissionsDe,
   'contacts.keyCrew': 'Hauptteam', // machine-translated, pending review
+  // Machine-translated, pending review:
+  'contacts.noDepartment': 'Keine Abteilung', 'contacts.noRole': 'Keine Funktion',
+  'contacts.customValue': 'Benutzerdefiniert…',
+  'shell.contacts.dept.production': 'Produktion', 'shell.contacts.dept.direction': 'Regie',
+  'shell.contacts.dept.camera': 'Kamera', 'shell.contacts.dept.lightingElectric': 'Licht / Elektrik',
+  'shell.contacts.dept.grip': 'Grip', 'shell.contacts.dept.sound': 'Ton',
+  'shell.contacts.dept.art': 'Ausstattung', 'shell.contacts.dept.costume': 'Kostüm',
+  'shell.contacts.dept.hairMakeup': 'Maske & Frisur', 'shell.contacts.dept.locations': 'Locations',
+  'shell.contacts.dept.transport': 'Transport', 'shell.contacts.dept.stunts': 'Stunts',
+  'shell.contacts.dept.vfx': 'VFX', 'shell.contacts.dept.post': 'Postproduktion',
+  'shell.contacts.dept.cast': 'Besetzung', 'shell.contacts.dept.other': 'Sonstige',
   'inspector.fovConeOpacity': 'Bildfeld-Deckkraft',
   'inspector.cameraFOVConeOpacity': 'Bildfeld-Deckkraft (alle Kameras)',
   'inspector.cameraFOVCones': 'Kamera-Bildfelder',

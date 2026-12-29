@@ -28,6 +28,7 @@ vi.mock('../../context/WorkspaceUIContext', async () => {
 });
 
 import { ContactsPanel } from '../contacts/ContactsPanel';
+import { LanguageProvider } from '../../i18n/LanguageContext';
 import { currentProject, exportsOpened, projectFixture, renderWithProject } from './renderWithProject';
 import { captureDownloads, startsWithBom, type DownloadCapture } from '../../utils/__tests__/captureDownloads';
 import type { Project } from '../../types';
@@ -175,5 +176,83 @@ describe('assigning production cast numbers', () => {
 
     fireEvent.change(number, { target: { value: '7' } });
     expect(currentProject().castAssignments?.[0]).toEqual(expect.objectContaining({ personId: 'actor-1', castNumber: 7 }));
+  });
+});
+
+describe('person detail: department, rate and permissions (2026-12-29 feedback)', () => {
+  const openDetail = (name: string) => {
+    const row = screen.getAllByText(name).find((el) => el.closest('button'));
+    fireEvent.click(row!.closest('button')!);
+  };
+
+  it('shows the department in Chinese, changes it, and keeps the stored enum', () => {
+    localStorage.setItem('openshotdesigner_lang', 'zh');
+    try {
+      renderWithProject(
+        <LanguageProvider><ContactsPanel /></LanguageProvider>,
+        withCrew({
+          people: [{ id: 'p1', displayName: 'Jamie li', kind: 'crew', department: 'Production', role: 'Producer' }],
+        }),
+        { scriptLines: [] },
+      );
+      openDetail('Jamie li');
+      const department = screen.getAllByLabelText('部门').find((el) => (el as HTMLSelectElement).value === 'Production') as HTMLSelectElement;
+      // Displayed label is Chinese; the stored value stays the English enum.
+      expect(department.value).toBe('Production');
+      expect(department.selectedOptions[0].textContent).toBe('制片');
+      const role = screen.getByLabelText('职务') as HTMLSelectElement;
+      expect(role.value).toBe('Producer');
+      expect(role.selectedOptions[0].textContent).toBe('制片人');
+
+      fireEvent.change(department, { target: { value: 'Camera' } });
+      fireEvent.click(screen.getByText('保存'));
+      expect(currentProject().people?.[0].department).toBe('Camera');
+    } finally {
+      localStorage.removeItem('openshotdesigner_lang');
+    }
+  });
+
+  it('lets the 0 in the rate box be deleted and retyped', () => {
+    render(withCrew({
+      people: [{ id: 'p1', displayName: 'Jamie li', kind: 'crew', rateCard: { amount: 0, basis: 'day' } }],
+    }));
+    openDetail('Jamie li');
+    const rate = screen.getByLabelText(/Rate \(EUR, net\)/) as HTMLInputElement;
+    expect(rate.value).toBe('0');
+    fireEvent.focus(rate);
+    fireEvent.change(rate, { target: { value: '' } });
+    expect(rate.value).toBe('');
+    fireEvent.change(rate, { target: { value: '500' } });
+    fireEvent.blur(rate);
+    fireEvent.click(screen.getByText('Save'));
+    expect(currentProject().people?.[0].rateCard?.amount).toBe(500);
+  });
+
+  it('clearing the rate and blurring clears the card instead of refilling 0', () => {
+    render(withCrew({
+      people: [{ id: 'p1', displayName: 'Jamie li', kind: 'crew', rateCard: { amount: 0, basis: 'day' } }],
+    }));
+    openDetail('Jamie li');
+    const rate = screen.getByLabelText(/Rate \(EUR, net\)/) as HTMLInputElement;
+    fireEvent.focus(rate);
+    fireEvent.change(rate, { target: { value: '' } });
+    fireEvent.blur(rate);
+    expect(rate.value).toBe('');
+    fireEvent.click(screen.getByText('Save'));
+    expect(currentProject().people?.[0].rateCard).toBeUndefined();
+  });
+
+  it('keeps the permission controls inside the detail form', () => {
+    const { container } = render(withCrew({
+      people: [{ id: 'p1', displayName: 'Jamie li', kind: 'crew', department: 'Production', role: 'Producer' }],
+    }));
+    openDetail('Jamie li');
+    // Exactly one bar (the detail one replaced the list row), with role,
+    // department, password and the permission picker all reachable.
+    expect(container.querySelectorAll('[data-perm-bar="Jamie li"]')).toHaveLength(1);
+    expect(container.querySelector('[data-perm-role="Jamie li"]')).not.toBeNull();
+    expect(container.querySelector('[data-perm-dept="Jamie li"]')).not.toBeNull();
+    expect(container.querySelector('[data-perm-password="Jamie li"]')).not.toBeNull();
+    expect(container.querySelector('[data-perm-select="Jamie li"]')).not.toBeNull();
   });
 });

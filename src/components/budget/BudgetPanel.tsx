@@ -33,6 +33,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import { budgetDetailText, budgetLabelText, budgetWarningText, equipmentCategoryText } from './displayText';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** The budget CSV keeps its BOM: Excel guesses wrong on the euro signs without one. */
 const downloadText = (filename: string, text: string) =>
@@ -311,7 +312,7 @@ export const BudgetPanel: React.FC = () => {
               </div>
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.daysPerPaidWeek')}</span>
-                <input type="number" min={1} max={7} value={budget.settings.weekDays} onChange={(e) => patchSettings({ weekDays: Math.max(1, Math.min(7, Math.round(Number(e.target.value)) || 5)) })} className={inputCls} />
+                <NumberField min={1} max={7} integer live value={budget.settings.weekDays} onCommit={(weekDays) => patchSettings({ weekDays })} className={inputCls} />
               </label>
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.contingencyPercent')}</span>
@@ -439,7 +440,7 @@ export const BudgetPanel: React.FC = () => {
                   <label className="block space-y-1">
                     <span className={labelCls}>{t('budget.amountCurrency', { currency })}</span>
                     <div className="flex gap-1">
-                      <input type="number" min={0} value={line.amount} onChange={(e) => patchLine(line.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-24`} />
+                      <NumberField min={0} live value={line.amount} onCommit={(amount) => patchLine(line.id, { amount })} className={`${inputCls} !w-24`} />
                       <select value={line.basis} aria-label={t('budget.basis')} onChange={(e) => patchLine(line.id, { basis: e.target.value as RateBasis })} className={`${inputCls} !w-auto`}>
                         {(Object.keys(RATE_BASIS_LABELS) as RateBasis[]).map((key) => <option key={key} value={key}>{t(`budget.rateBasis.${key}` as I18nKey)}</option>)}
                       </select>
@@ -456,7 +457,7 @@ export const BudgetPanel: React.FC = () => {
                           being silently put back at one. Negatives are not a
                           quantity, and a cleared field is "unspecified", which
                           the domain reads as one. */}
-                      <input type="number" min={0} value={line.quantity ?? 1} aria-label={t('budget.quantityStrikeTitle')} title={t('budget.quantityStrikeTitle')} onChange={(e) => patchLine(line.id, { quantity: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-14`} />
+                      <NumberField min={0} live allowEmpty placeholder="1" value={line.quantity} aria-label={t('budget.quantityStrikeTitle')} title={t('budget.quantityStrikeTitle')} onCommit={(quantity) => patchLine(line.id, { quantity })} className={`${inputCls} !w-14`} />
                     </div>
                   </label>
                   <div className="flex items-end gap-1">

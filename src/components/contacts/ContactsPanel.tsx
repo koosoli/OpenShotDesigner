@@ -52,6 +52,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { usePermissions } from '../../context/PermissionsContext';
 import { PermissionsSection, PersonPermissionBar } from '../permissions/PersonPermissions';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** Display labels for domain person kinds; stored values stay untouched. */
 const KIND_LABEL_KEYS: Record<PersonKind, I18nKey> = {
@@ -102,9 +103,74 @@ interface PersonFormProps {
   onDelete?: () => void;
   isLight: boolean;
   playsCharacter: boolean;
+  /** The saved record being edited; permissions live on it, not on the draft.
+   *  Absent for a brand-new person, who must be saved before a login can be
+   *  attached (otherwise cancelling would leave an orphan login). */
+  savedPerson?: Person;
 }
 
-const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter }) => {
+const CUSTOM_VALUE = '__custom__';
+
+/**
+ * A stored English enum shown in the interface language. The old department
+ * field was a text input with a datalist: the box always displayed the stored
+ * value ("Production") with the Chinese label as a second suggestion, and
+ * picking from that list felt unchangeable. A real select displays the
+ * localized label while the stored value stays the domain enum; free-text
+ * values (CSV imports, multi-role titles) keep working via Custom.
+ */
+const LocalizedValueSelect: React.FC<{
+  label: string;
+  value: string | undefined;
+  options: { value: string; label: string }[];
+  emptyLabel: string;
+  customLabel: string;
+  customPlaceholder?: string;
+  onChange: (next: string | undefined) => void;
+  inputCls: string;
+  labelCls: string;
+}> = ({ label, value, options, emptyLabel, customLabel, customPlaceholder, onChange, inputCls, labelCls }) => {
+  const known = value !== undefined && options.some((option) => option.value === value);
+  const [customMode, setCustomMode] = useState(value !== undefined && !known);
+  const selected = customMode ? CUSTOM_VALUE : known ? (value as string) : '';
+  return (
+    <label className="block space-y-1">
+      <span className={labelCls}>{label}</span>
+      <select
+        aria-label={label}
+        value={selected}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === CUSTOM_VALUE) {
+            setCustomMode(true);
+            if (known || value === undefined) onChange(undefined);
+          } else {
+            setCustomMode(false);
+            onChange(next || undefined);
+          }
+        }}
+        className={inputCls}
+      >
+        <option value="">{emptyLabel}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+        <option value={CUSTOM_VALUE}>{customLabel}</option>
+      </select>
+      {customMode && (
+        <input
+          aria-label={customLabel}
+          value={known ? '' : value ?? ''}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          placeholder={customPlaceholder}
+          className={inputCls}
+        />
+      )}
+    </label>
+  );
+};
+
+const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter, savedPerson }) => {
   const { t } = useLanguage();
   const { project } = useFloorPlan();
   const budgetSettings = project.budget?.settings ?? DEFAULT_BUDGET_SETTINGS;
@@ -153,21 +219,35 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
             ))}
           </select>
         </label>
-        <label className="block space-y-1">
-          <span className={labelCls}>{t('continuity.department')}</span>
-          <input
-            list="contacts-departments"
-            value={draft.department ?? ''}
-            onChange={(e) => onChange({ ...draft, department: e.target.value || undefined })}
-            placeholder={t('contacts.departmentPlaceholder')}
-            className={inputCls}
-          />
-          <datalist id="contacts-departments">
-            {PRODUCTION_DEPARTMENTS.map((department) => <option key={department} value={department} label={DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department} />)}
-          </datalist>
-        </label>
+        <LocalizedValueSelect
+          label={t('continuity.department')}
+          value={draft.department}
+          options={PRODUCTION_DEPARTMENTS.map((department) => ({
+            value: department,
+            label: DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department,
+          }))}
+          emptyLabel={t('contacts.noDepartment')}
+          customLabel={t('contacts.customValue')}
+          customPlaceholder={t('contacts.departmentPlaceholder')}
+          onChange={(department) => onChange({ ...draft, department })}
+          inputCls={inputCls}
+          labelCls={labelCls}
+        />
         <HeadshotField draft={draft} onChange={onChange} isLight={isLight} />
-        {field('role', t('contacts.rolePosition'), t('contacts.rolePlaceholder'))}
+        <LocalizedValueSelect
+          label={t('contacts.rolePosition')}
+          value={draft.role}
+          options={KEY_CREW_ROLES.map((role) => ({
+            value: role.label,
+            label: KEY_ROLE_LABEL_KEYS[role.key] ? t(KEY_ROLE_LABEL_KEYS[role.key]) : role.label,
+          }))}
+          emptyLabel={t('contacts.noRole')}
+          customLabel={t('contacts.customValue')}
+          customPlaceholder={t('contacts.rolePlaceholder')}
+          onChange={(role) => onChange({ ...draft, role })}
+          inputCls={inputCls}
+          labelCls={labelCls}
+        />
         {field('phone', t('contacts.workPhone'), '+1 555 0100', 'tel')}
         {/* Held for emergencies and deliberately never suggested for paperwork:
             a call sheet is copied, printed and left on a table. */}
@@ -295,6 +375,19 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
           placeholder={t('contacts.notesPlaceholder')}
         />
       </label>
+      {/* Permissions are edited here too, not only on the list row: opening
+          the detail used to replace the row (and its permission bar), so
+          there was nowhere in the detail to change them. Same component and
+          same data as the list bar, so the two stay in sync; changes apply
+          immediately, independently of this form's Save. */}
+      {savedPerson ? (
+        <div className="space-y-1">
+          <PersonPermissionBar person={savedPerson} />
+          <p className="text-[10px] text-ink-muted">{t('perm.detailHint')}</p>
+        </div>
+      ) : (
+        <p className="text-[11px] text-ink-muted">{t('perm.saveFirstHint')}</p>
+      )}
       <div className="flex items-center gap-2 pt-1">
         <button type="submit" disabled={!draft.displayName.trim()} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold disabled:opacity-40">
           {t('common.save')}
@@ -542,7 +635,7 @@ export const ContactsPanel: React.FC = () => {
       )}
 
       {editing && isNew && (
-        <PersonForm playsCharacter={false} draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
+        <PersonForm key={editing.id} playsCharacter={false} draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
       )}
 
       {/* Key crew: the named heads paperwork refers to by role. Assignments are
@@ -634,6 +727,7 @@ export const ContactsPanel: React.FC = () => {
               editing && !isNew && editing.id === person.id ? (
                 <div key={person.id} ref={editorRef} className="space-y-1.5">
                   <PersonForm
+                    key={person.id}
                     playsCharacter={charactersPlayedBy(project, person.id, breakdown.characters).length > 0}
                     draft={editing}
                     onChange={setEditing}
@@ -641,6 +735,7 @@ export const ContactsPanel: React.FC = () => {
                     onCancel={() => setEditing(null)}
                     onDelete={() => deletePerson(person.id)}
                     isLight={isLight}
+                    savedPerson={person}
                   />
                   <PersonRoles person={person} catalog={breakdown.characters} />
                   {/* Where this person is used: days, call times, tasks, budget. */}
@@ -690,13 +785,14 @@ export const ContactsPanel: React.FC = () => {
               return (
                 <label key={character.id} className="flex items-center gap-2 text-xs">
                   <span className="font-bold uppercase tracking-wide truncate min-w-0 flex-1">{character.canonicalName}</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={1}
                     step={1}
-                    value={assignment?.castNumber ?? ''}
+                    integer
+                    live
+                    value={assignment?.castNumber}
                     disabled={!canEditPeople || !assignment}
-                    onChange={(e) => assignment && renumberCast(character.id, Number(e.target.value) || 1)}
+                    onCommit={(castNumber) => assignment && renumberCast(character.id, castNumber)}
                     aria-label={t('contacts.castNumberFor', { name: character.canonicalName })}
                     title={t('contacts.castNumberTitle')}
                     placeholder="#"

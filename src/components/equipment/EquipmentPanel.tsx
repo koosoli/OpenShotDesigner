@@ -80,6 +80,7 @@ import { formatQuantity } from '../../domain/documentFormat';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 /** Display labels for equipment categories; stored category values stay English. */
 const CATEGORY_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
   camera: 'equipment.category.camera',
@@ -1097,22 +1098,24 @@ export const EquipmentPanel: React.FC = () => {
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
                     <label htmlFor={`${fieldId}-start-universe`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startUniverse')}</label>
-                    <input id={`${fieldId}-start-universe`}
-                      type="number"
+                    <NumberField id={`${fieldId}-start-universe`}
                       min={1}
+                      integer
+                      live
                       value={dmxPatchStart.universe}
-                      onChange={(e) => setDmxPatchStart((s) => ({ ...s, universe: Math.max(1, Math.floor(Number(e.target.value) || 1)) }))}
+                      onCommit={(universe) => setDmxPatchStart((s) => ({ ...s, universe }))}
                       className={`w-16 border rounded px-1.5 py-1 font-mono text-xs bg-field text-ink border-line-strong`}
                     />
                   </div>
                   <div>
                     <label htmlFor={`${fieldId}-start-address`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startAddress')}</label>
-                    <input id={`${fieldId}-start-address`}
-                      type="number"
+                    <NumberField id={`${fieldId}-start-address`}
                       min={1}
                       max={512}
+                      integer
+                      live
                       value={dmxPatchStart.address}
-                      onChange={(e) => setDmxPatchStart((s) => ({ ...s, address: Math.max(1, Math.min(512, Number(e.target.value) || 1)) }))}
+                      onCommit={(address) => setDmxPatchStart((s) => ({ ...s, address }))}
                       className={`w-20 border rounded px-1.5 py-1 font-mono text-xs bg-field text-ink border-line-strong`}
                     />
                   </div>
@@ -1519,16 +1522,13 @@ export const EquipmentPanel: React.FC = () => {
                                 </button>
                               )}
                               {isEditable ? (
-                                <input
-                                  type="number"
+                                <NumberField
                                   min={1}
+                                  integer
+                                  live
                                   value={item.quantity}
                                   aria-label={t('equipment.qtyNamed', { name: item.name })}
-                                  onChange={(e) =>
-                                    updateEquipmentItem(item.id, {
-                                      quantity: Math.max(1, Number(e.target.value) || 1),
-                                    })
-                                  }
+                                  onCommit={(quantity) => updateEquipmentItem(item.id, { quantity })}
                                   className="w-10 bg-transparent text-center font-mono font-black py-0.5 focus:outline-hidden text-slate-950 dark:text-slate-100"
                                 />
                               ) : (
@@ -1930,16 +1930,13 @@ export const EquipmentPanel: React.FC = () => {
                                                     </button>
                                                   )}
                                                   {isEditable ? (
-                                                    <input
-                                                      type="number"
+                                                    <NumberField
                                                       min={1}
+                                                      integer
+                                                      live
                                                       value={subItem.quantity}
                                                       aria-label={t('equipment.qtyNamed', { name: subItem.name })}
-                                                      onChange={(e) =>
-                                                        updatePackageItem(item.id, subItem.id, {
-                                                          quantity: Math.max(1, Number(e.target.value) || 1),
-                                                        })
-                                                      }
+                                                      onCommit={(quantity) => updatePackageItem(item.id, subItem.id, { quantity })}
                                                       className="w-10 bg-transparent text-center font-mono font-black py-0.5 focus:outline-hidden text-slate-950 dark:text-slate-100"
                                                     />
                                                   ) : (

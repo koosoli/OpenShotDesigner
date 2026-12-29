@@ -204,6 +204,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
         {(!enabled || current?.role === 'producer') && (
           <>
             <select aria-label={t('perm.role')} data-perm-role={person.displayName} className={inputCls} value={target.role} disabled={!!member && (current?.id === member.id || isLastProducer)}
+              title={isLastProducer ? t('perm.lastProducer') : undefined}
               onChange={(e) => {
                 const role = e.target.value as PermRole;
                 upsert({ ...target, role, access: defaultAccess(role, target.department) });
@@ -221,7 +222,12 @@ export function PersonPermissionBar({ person }: { person: Person }) {
         <span className="flex-1" />
         <input aria-label={t('perm.code')} data-perm-password={person.displayName} type="password"
           placeholder={member ? t('perm.codeNew') : t('perm.code')} className={`${inputCls} w-36`}
-          value={password} onChange={(e) => { setPassword(e.target.value); setSaved(false); }} />
+          value={password} onChange={(e) => { setPassword(e.target.value); setSaved(false); }}
+          onKeyDown={(e) => {
+            // The bar also sits inside the person detail form; Enter here
+            // sets the password, it must not submit that form.
+            if (e.key === 'Enter') { e.preventDefault(); setPasswordFor(target); }
+          }} />
         <button type="button" data-perm-set-password={person.displayName} className={member?.codeHash ? smallBtnCls : btnCls}
           disabled={!password} onClick={() => setPasswordFor(target)}>
           <KeyRound size={12} className="mr-1 inline" />{member ? t('perm.passwordSet') : t('perm.grantLogin')}

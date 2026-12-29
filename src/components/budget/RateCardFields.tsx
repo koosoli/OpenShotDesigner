@@ -3,6 +3,7 @@ import { RATE_BASIS_LABELS, VAT_PRESETS } from '../../domain/budget';
 import type { RateBasis, RateCard } from '../../domain/budget';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** Display labels for the domain's VAT preset wording; unknown labels pass through. */
 const VAT_RATE_LABEL_KEYS: Record<string, I18nKey> = {
@@ -73,14 +74,14 @@ export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onC
         <option value={CUSTOM}>{t('budget.otherEllipsis')}</option>
       </select>
       {selected === CUSTOM && (
-        <input
-          type="number"
+        <NumberField
           min={0}
           max={100}
           step={0.1}
-          value={value ?? ''}
+          live
+          value={value}
           aria-label={t('budget.customVatPercent')}
-          onChange={(event) => onChange(event.target.value === '' ? 0 : Math.max(0, Number(event.target.value)))}
+          onCommit={(percent) => onChange(percent)}
           className={`${className} !w-16`}
         />
       )}
@@ -115,7 +116,11 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
   const { t } = useLanguage();
   const basis: RateBasis = value?.basis ?? 'day';
   const vatId = useId();
-  const patch = (updates: Partial<RateCard>, amount = value?.amount) => {
+  // Amount is an explicit argument object, never a defaulted parameter:
+  // `patch({}, undefined)` used to fall back to the old amount, so the 0 in
+  // the rate box could not be deleted — clearing it refilled itself.
+  const patch = (updates: Partial<RateCard>, amountOverride?: { amount: number | undefined }) => {
+    const amount = amountOverride ? amountOverride.amount : value?.amount;
     if (amount === undefined || !Number.isFinite(amount)) {
       onChange(undefined);
       return;
@@ -130,14 +135,15 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
       <label className="block space-y-1">
         <span className={labelCls}>{t('budget.rateNetLabel', { label: label ?? t('budget.rate'), currency })}</span>
         <div className="flex items-center gap-1">
-          <input
-            type="number"
+          <NumberField
             min={0}
             step={1}
-            inputMode="decimal"
-            value={value?.amount ?? ''}
+            live
+            allowEmpty
+            value={value?.amount}
             placeholder="450"
-            onChange={(event) => patch({}, event.target.value === '' ? undefined : Math.max(0, Number(event.target.value)))}
+            aria-label={t('budget.rateNetLabel', { label: label ?? t('budget.rate'), currency })}
+            onCommit={(amount) => patch({}, { amount })}
             className={inputCls}
           />
           <select

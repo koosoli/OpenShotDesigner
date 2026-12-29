@@ -52,6 +52,8 @@ export const permissionsEn = {
   'perm.barLabel': 'Permissions',
   'perm.notEnabledYet': 'Not enabled yet — set a password for the producer below (or on their row) to switch permissions on. You can pre-set everyone\'s role and permissions first.',
   'perm.producerAll': 'Producer: full access to everything',
+  'perm.detailHint': 'Permission changes apply immediately — no need to press Save above.',
+  'perm.saveFirstHint': 'Save this person first, then set their permissions here.',
 } as const;
 
 export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
@@ -108,6 +110,8 @@ export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
   'perm.barLabel': '权限',
   'perm.notEnabledYet': '还没启用——先给制片人设密码（在下面或他那一行）就能打开权限；也可以先把每个人的角色和权限预设好。',
   'perm.producerAll': '制片人：全部内容都能看能改',
+  'perm.detailHint': '权限改动立即生效，不用等上面的保存。',
+  'perm.saveFirstHint': '先保存这个人，再在这里设置他的权限。',
 };
 
 // Machine-translated, pending review:
@@ -127,4 +131,6 @@ export const permissionsDe: Partial<Record<keyof typeof permissionsEn, string>> 
   'perm.gateTitle': 'Projekt öffnen',
   'perm.enter': 'Projekt öffnen',
   'perm.wrongCode': 'Name oder Passwort falsch.',
+  'perm.detailHint': 'Rechteänderungen gelten sofort — Speichern oben ist dafür nicht nötig.',
+  'perm.saveFirstHint': 'Diese Person zuerst speichern, dann hier die Rechte setzen.',
 };

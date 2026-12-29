@@ -27,6 +27,7 @@ import { PdfExportButton } from '../common/PdfExportButton';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { DOOD_STATUS_TITLE_KEYS } from './displayLabels';
 import { breakdownCategoryDisplay } from '../script/displayLabels';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** Cell colours, shared by screen and legend. */
 const CELL_CLASS: Record<DoodWorkStatus, string> = {
@@ -228,15 +229,15 @@ export const DoodReport: React.FC<DoodReportProps> = ({ lines, scenes, character
           {mode === 'cast' && (
             <label className={`text-[11px] flex items-center gap-1.5 ${muted}`} title={t('schedule.aGapBetweenWorkDaysAtLeast')}>
               {t('schedule.dropAfter')}
-              <input
-                type="number"
+              <NumberField
                 min={0}
                 max={60}
-                value={dropAfterDays ?? 10}
-                onChange={(event) => {
-                  const value = event.target.value === '' ? undefined : Number(event.target.value);
-                  runCommand(setDoodDropAfterDaysCommand, { days: value }, { domain: 'schedule' });
-                }}
+                integer
+                live
+                allowEmpty
+                placeholder="10"
+                value={dropAfterDays}
+                onCommit={(value) => runCommand(setDoodDropAfterDaysCommand, { days: value }, { domain: 'schedule' })}
                 className={`w-14 rounded-md border px-1.5 py-1 text-xs border-line-strong bg-field text-ink`}
               />
               {t('schedule.days')}

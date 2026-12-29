@@ -33,6 +33,7 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 const CONTAINER_KINDS: LogisticsContainerKind[] = ['case', 'rack', 'cart', 'pallet', 'van', 'truck'];
 const JOURNEY_STAGES: LogisticsJourneyStage[] = ['packed', 'loaded', 'delivered', 'returned'];
@@ -296,15 +297,12 @@ export const LogisticsPanel: React.FC = () => {
           aria-label={t('logistics.labelForItemIn', { owner: ownerLabel })}
           className={`${inputClass} flex-1 min-w-[110px]`}
         />
-        <input
-          type="number"
+        <NumberField
           min={1}
+          integer
+          live
           value={item.quantity}
-          onChange={(e) =>
-            updateItem(item.id, {
-              quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
-            })
-          }
+          onCommit={(quantity) => updateItem(item.id, { quantity })}
           aria-label={t('logistics.quantityForItemIn', { name: item.label, owner: ownerLabel })}
           className={`${inputClass} !w-14`}
         />
