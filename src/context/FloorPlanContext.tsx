@@ -625,7 +625,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Persistence lives in `useAutosave`: debounced IndexedDB writes, flush on
   // hide/unload, quota + multi-tab warnings. Extracted so the 4400-line
   // project context shrinks slice by slice instead of growing.
-  const { storageWarning, dismissStorageWarning, keepThisTabsVersion } = useAutosave(project, setProjects);
+  const { storageWarning, dismissStorageWarning, keepThisTabsVersion } = useAutosave(project, setProjects, setProjectState);
 
   // Sync history when active setup changes externally (e.g. switched setup)
   const prevSetupIdRef = useRef(project.activeSetupId);

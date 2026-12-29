@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenShotDesigner 登录 / Sign in</title>
+<style>body{font-family:system-ui;background:#10131c;color:#e8ebf4;display:grid;place-items:center;min-height:100vh;margin:0}
+.card{background:#181d2b;padding:28px;border-radius:14px;width:min(360px,90vw)}
+input{width:100%;box-sizing:border-box;margin:6px 0 14px;padding:11px;border-radius:8px;border:1px solid #333c55;background:#0d1017;color:#fff}
+button{width:100%;padding:12px;border:0;border-radius:8px;background:#4f6df5;color:#fff;font-size:16px}
+.err{color:#ff7b7b;min-height:1.2em}small{color:#9aa4bd}</style></head>
+<body><div class="card">
+<h2>打开项目 / Open project</h2>
+<p><small>输入演职名单里的名字和密码。不同权限只能看到自己能看到的内容。<br>
+Name + password from the crew list. You only see what your permission allows.</small></p>
+<label>姓名 / Name<input id="name" autocomplete="username"></label>
+<label>密码 / Password<input id="pw" type="password" autocomplete="current-password"></label>
+<div class="err" id="err"></div>
+<button id="go">进入项目 / Enter</button>
+<p><small><a href="#" id="forgot" style="color:#8fb0ff">忘记密码（制片人恢复码）/ Forgot password</a></small></p>
+<div id="rec" style="display:none">
+<label>恢复码 / Recovery code<input id="code"></label>
+<label>新密码 / New password<input id="newpw" type="password"></label>
+<button id="reset">重置制片人密码 / Reset</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+$('go').onclick=async()=>{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({name:$('name').value,password:$('pw').value})});
+if(r.ok)location.reload();else $('err').textContent='名字或密码不对 / Name or password incorrect';};
+$('forgot').onclick=e=>{e.preventDefault();$('rec').style.display='block';};
+$('reset').onclick=async()=>{const r=await fetch('/api/recover',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({name:$('name').value,recoveryCode:$('code').value,newPassword:$('newpw').value})});
+$('err').textContent=r.ok?'已重置，用新密码登录 / Reset done, sign in':'恢复失败 / Recovery failed';};
+</script></body></html>

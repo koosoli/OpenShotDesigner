@@ -14,6 +14,7 @@ import {
   writeProject,
 } from '../utils/projectLibrary';
 import { maybeWriteDailyBackup } from '../utils/projectVault';
+import { fetchServerProject, pollServerProject, pushServerProject } from '../utils/serverMode';
 
 export const AUTOSAVE_DEBOUNCE_MS = 300;
 
@@ -38,6 +39,7 @@ const CONFLICT_WARNING =
 export const useAutosave = (
   project: Project,
   setProjects: (summaries: ProjectSummary[]) => void,
+  onServerProject?: (project: Project) => void,
 ): {
   storageWarning: string | null;
   dismissStorageWarning: () => void;
@@ -55,6 +57,7 @@ export const useAutosave = (
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;
     }
+    void pushServerProject(target);
     try {
       writeProject(target);
       setActiveProjectId(target.id);
@@ -104,6 +107,19 @@ export const useAutosave = (
       document.removeEventListener('visibilitychange', onVisibility);
       unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Server edition: load the (permission-filtered) server project once,
+  // then poll for other crew members' changes.
+  useEffect(() => {
+    if (!onServerProject) return;
+    let live = true;
+    void fetchServerProject().then((p) => { if (live && p) onServerProject(p); });
+    const timer = window.setInterval(() => {
+      void pollServerProject().then((p) => { if (live && p) onServerProject(p); });
+    }, 5000);
+    return () => { live = false; window.clearInterval(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

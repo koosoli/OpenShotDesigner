@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFloorPlan } from './FloorPlanContext';
+import { fetchServerMemberId } from '../utils/serverMode';
 import {
   accessOf, effectiveAccess, generateRecoveryCode, hashCode, hashRecoveryCode, linkMembersToPeople,
   type ModuleAccess, type PermMember, type ProjectPermissions,
@@ -45,6 +46,8 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   });
   useEffect(() => {
     try { setCurrentId(sessionStorage.getItem(sessionKey(project.id))); } catch { setCurrentId(null); }
+    // Server edition: identity already proven at the server login page.
+    void fetchServerMemberId().then((id) => { if (id) setCurrentId(id); });
   }, [project.id]);
   const current = enabled ? members.find((m) => m.id === currentId) ?? null : null;
 
