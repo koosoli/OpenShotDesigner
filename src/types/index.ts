@@ -127,7 +127,7 @@ export interface CameraElement extends BaseElement {
   tiltDeg?: number | null;
   rigType: CameraRigType;
   throwDistance: number; // visual reach of the FOV cone in pixels
-  fovOpacity?: number; // opacity of FOV cone (0.05 to 1.0)
+  fovOpacity?: number; // frame-wedge opacity on the floor plan (0 to 1)
   coneDistance?: number;
   path: Waypoint[];
   lookAtTargetId?: string;

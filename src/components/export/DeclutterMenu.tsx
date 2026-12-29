@@ -69,7 +69,7 @@ export function DeclutterMenu({ eff, toggle, overrides, onOpacity, onReset }: {
           <span className="w-9 font-mono">{Math.round(labelOpacity * 100)}%</span>
         </label>
         <label className="flex items-center gap-2 text-[11px] text-slate-200">{t('export.fovConeOpacity')}
-          <input type="range" min={5} max={100} step={5} value={Math.round(coneOpacity * 100)}
+          <input type="range" min={0} max={100} step={5} value={Math.round(coneOpacity * 100)}
             onChange={(event) => onOpacity({ fovConeOpacity: Number(event.target.value) / 100 })} />
           <span className="w-9 font-mono">{Math.round(coneOpacity * 100)}%</span>
         </label>

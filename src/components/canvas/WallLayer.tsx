@@ -60,6 +60,7 @@ const WallLayerImpl: React.FC<WallLayerProps> = ({
         return (
           <g
             key={wall.id}
+            opacity={wall.opacity ?? 1}
             className="cursor-pointer"
             onPointerDown={(e) => onSelect(wall.id, e)}
             onDoubleClick={(e) => {

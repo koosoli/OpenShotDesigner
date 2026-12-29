@@ -1484,7 +1484,7 @@ export const InspectorPanel: React.FC = () => {
               />
             </div>
 
-            {/* Camera FOV Cone Opacity Slider */}
+            {/* Frame opacity (all cameras) slider */}
             {displaySettings.showFovCones !== false && (
               <div className="pt-2.5 mt-2 border-t border-slate-700/30">
                 <div className="flex justify-between text-[11px] mb-1">
@@ -1495,7 +1495,7 @@ export const InspectorPanel: React.FC = () => {
                 </div>
                 <input
                   type="range"
-                  min={5}
+                  min={0}
                   max={100}
                   step={5}
                   value={Math.round((displaySettings.fovConeOpacity ?? 1) * 100)}
@@ -1506,6 +1506,7 @@ export const InspectorPanel: React.FC = () => {
                   }
                   className="w-full accent-sky-500 cursor-pointer h-1.5"
                 />
+                <p className="text-[10px] opacity-60 mt-1">{t('inspector.frameOpacityPlanOnly')}</p>
               </div>
             )}
           </RubricSection>

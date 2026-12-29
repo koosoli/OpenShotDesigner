@@ -130,14 +130,14 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
                 className="camera-waypoint-ghost"
                 data-waypoint-rotation={wpRot}
                 transform={`translate(${wp.x}, ${wp.y}) rotate(${wpRot})`}
-                opacity={0.62}
+                opacity={0.62 * (displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}
               >
                 <title>{t('canvasShot.cameraKeyframeTitle', { beat: wp.beat, deg: shownRotation('camera', wpRot) })}</title>
                 {displaySettings.showFovCones && (
                   <path
                     d={wpFov.pathString}
                     fill={color}
-                    fillOpacity={0.15}
+                    fillOpacity={0.35}
                     stroke={color}
                     strokeWidth={1}
                     strokeDasharray="3 3"
@@ -191,7 +191,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
         }}
       >
         {displaySettings.showFovCones && (
-          <g className="pointer-events-none" opacity={(displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}>
+          <g className="pointer-events-none camera-frame-wedge" data-frame-opacity={(displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)} opacity={(displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}>
             <defs>
               <radialGradient
                 id={`cam-fov-grad-${camera.id}`}
@@ -201,9 +201,9 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
                 fx="0%"
                 fy="0%"
               >
-                <stop offset="0%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.38 : 0.2} />
-                <stop offset="85%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.15 : 0.06} />
-                <stop offset="100%" stopColor={color} stopOpacity="0" />
+                <stop offset="0%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.8 : 0.6} />
+                <stop offset="85%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.45 : 0.32} />
+                <stop offset="100%" stopColor={color} stopOpacity={isSelected || isHighlighted ? 0.22 : 0.14} />
               </radialGradient>
             </defs>
 
@@ -213,7 +213,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
               stroke={color}
               strokeWidth={isSelected || isHighlighted ? 2 : 1}
               strokeDasharray={isSelected ? 'none' : '4 4'}
-              strokeOpacity={isSelected || isHighlighted ? 0.95 : 0.55}
+              strokeOpacity={isSelected || isHighlighted ? 1 : 0.9}
             />
 
             <line
@@ -224,7 +224,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
               stroke={color}
               strokeWidth={1}
               strokeDasharray="5 5"
-              strokeOpacity={0.6}
+              strokeOpacity={0.85}
             />
 
             <path
@@ -233,7 +233,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
               stroke={color}
               strokeWidth={1}
               strokeDasharray="2 2"
-              strokeOpacity={0.4}
+              strokeOpacity={0.7}
             />
           </g>
         )}

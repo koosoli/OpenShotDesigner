@@ -122,6 +122,7 @@ const CableLayerImpl: React.FC<CableLayerProps> = ({
         return (
           <g
             key={cable.id}
+            opacity={cable.opacity ?? 1}
             className="cursor-pointer"
             onPointerDown={(e) => onSelect(cable.id, e)}
             onDoubleClick={(e) => {

@@ -608,12 +608,19 @@ export const FloorPlanCanvas: React.FC<FloorPlanCanvasProps> = ({ splitOpen = fa
   // Poses are suppressed mid-drag so editing targets base data — except while
   // dragging a group keyframe, where the whole point is to watch the group
   // follow the dot.
-  const renderedElements = useMemo(
-    () => !dragState || dragState.type === 'group_waypoint'
+  const renderedElements = useMemo(() => {
+    const posed = !dragState || dragState.type === 'group_waypoint'
       ? posePlanGroups(visibleElements, activeSetup.groups, playback.currentBeat)
-      : visibleElements,
-    [visibleElements, activeSetup.groups, dragState, playback.currentBeat],
-  );
+      : visibleElements;
+    // Layer opacity (LayersPanel slider) must drive rendering, not just
+    // store a value: fold it into each element's render opacity. Elements
+    // on fully opaque layers keep their identity for memoised layers.
+    if (!activeSetup.layers?.some((l) => (l.opacity ?? 1) < 1)) return posed;
+    return posed.map((el) => {
+      const layerOpacity = getLayerFor(el)?.opacity ?? 1;
+      return layerOpacity < 1 ? { ...el, opacity: (el.opacity ?? 1) * layerOpacity } : el;
+    });
+  }, [visibleElements, activeSetup.groups, activeSetup.layers, dragState, playback.currentBeat, getLayerFor]);
 
   /**
    * Sun for this scene (plan §37): the linked location's map pin, on the date

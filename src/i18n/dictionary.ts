@@ -1746,6 +1746,13 @@ const zh: Record<I18nKey, string> = {
 
 const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
+  'inspector.fovConeOpacity': 'Bildfeld-Deckkraft',
+  'inspector.cameraFOVConeOpacity': 'Bildfeld-Deckkraft (alle Kameras)',
+  'inspector.cameraFOVCones': 'Kamera-Bildfelder',
+  'inspector.frameOpacityPlanOnly': 'Wirkt nur auf das Bildfeld im Grundriss (Draufsicht); 0 % blendet es aus.',
+  'export.fovConeOpacity': 'Bildfeld-Deckkraft',
+  'export.fovCones': 'Kamera-Bildfelder',
+  'export.fovConesShort': 'Bildfelder',
   'tool.markup': 'Markierung', // machine-translated, pending review
   // Machine-translated, pending review:
   'view.layout': 'Ansichtslayout', 'view.single': 'Einzelansicht', 'view.dual': 'Doppelansicht',

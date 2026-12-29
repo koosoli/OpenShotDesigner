@@ -66,7 +66,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
   const { t } = useLanguage();
   const fieldId = useId();
   const selectClass = inspectorSelectClass(isLight);
-  const { activeSetup, updateElement, openViewfinder, updateShot, updateSetupMeta } = useFloorPlan();
+  const { activeSetup, updateElement, openViewfinder, updateShot, updateSetupMeta, updateDisplaySettings } = useFloorPlan();
       return (
         <div className="space-y-3 pt-1">
           {/* Quick Viewfinder Button */}
@@ -356,7 +356,7 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
               </select>
             </div>
 
-            {/* FOV Cone Opacity */}
+            {/* Frame opacity (floor-plan wedge) */}
             <div>
               <div className="flex justify-between text-xs mb-1">
                 <span className="opacity-60">{t('inspector.fovConeOpacity')}</span>
@@ -364,13 +364,20 @@ export const CameraInspector: React.FC<CameraInspectorProps> = ({ cam, isLight }
               </div>
               <input
                 type="range"
-                min={5}
+                min={0}
                 max={100}
                 step={5}
                 value={Math.round((cam.fovOpacity ?? 1) * 100)}
-                onChange={(e) => updateElement(cam.id, { fovOpacity: Number(e.target.value) / 100 })}
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  updateElement(cam.id, { fovOpacity: v });
+                  // Frames start hidden by default; moving this slider must
+                  // show something, so turn the frame display on.
+                  if (v > 0) updateDisplaySettings({ showFovCones: true });
+                }}
                 className="w-full accent-sky-500 cursor-pointer"
               />
+              <p className="text-[10px] opacity-60 mt-1">{t('inspector.frameOpacityPlanOnly')}</p>
             </div>
           </RubricSection>
 
