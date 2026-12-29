@@ -375,7 +375,7 @@ export const TopNavbar: React.FC = () => {
         {perm.enabled && perm.current && (
           <button type="button" data-perm-identity title={t('perm.switchIdentity')}
             aria-label={t('perm.switchIdentity')}
-            onClick={perm.signOut}
+            onClick={() => { perm.signOut(); openDashboard(); }}
             className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
             {perm.current.name} · {t('perm.switchIdentity')}
           </button>

@@ -71,6 +71,7 @@ export const permissionsEn = {
   'perm.clearConfirmWord': 'CLEAR',
   'perm.clearButton': 'Clear permissions',
   'perm.backToSignIn': 'Back to sign in',
+  'perm.backToLibrary': 'Back to project library',
   'perm.recoveryShownTitle': 'Save your recovery code',
   'perm.recoveryShownHint': 'If you forget the producer password, this code resets it. It is shown only once — write it down or screenshot it now.',
   'perm.recoverySaved': 'I saved it',
@@ -153,6 +154,7 @@ export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
   'perm.clearConfirmWord': '清除',
   'perm.clearButton': '清除权限',
   'perm.backToSignIn': '返回登录',
+  'perm.backToLibrary': '返回项目库',
   'perm.recoveryShownTitle': '保存好你的恢复码',
   'perm.recoveryShownHint': '忘记制片人密码时，靠这个恢复码重置。只显示这一次，现在抄下来或截图。',
   'perm.recoverySaved': '我保存好了',
@@ -188,4 +190,5 @@ export const permissionsDe: Partial<Record<keyof typeof permissionsEn, string>> 
   'perm.showPassword': 'Passwort anzeigen',
   'perm.hidePassword': 'Passwort verbergen',
   'perm.backToSignIn': 'Zurück zur Anmeldung',
+  'perm.backToLibrary': 'Zurück zur Projektbibliothek',
 };

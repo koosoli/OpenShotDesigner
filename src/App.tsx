@@ -121,7 +121,6 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
 import { deriveSceneEquipment } from './utils/equipmentList';
 import { useWorkspaceUI, WorkspaceUIProvider } from './context/WorkspaceUIContext';
-import { loadLibrary } from './utils/projectLibrary';
 import { lazyWithRetry, prefetchLazyChunks } from './utils/lazyChunks';
 import { saveNativeProjectFile } from './utils/nativeProjectFile';
 import { DialogProvider, useDialogs } from './components/dialog/DialogProvider';
@@ -564,15 +563,6 @@ const MainLayout: React.FC = () => {
 };
 
 
-/** Nothing saved yet means a first run, which opens on the dashboard so the
- *  first thing anyone does is name their production. */
-const startOnDashboard = (): boolean => {
-  try {
-    return loadLibrary().length === 0;
-  } catch {
-    return false;
-  }
-};
 
 export default function App() {
   return (
@@ -580,7 +570,9 @@ export default function App() {
       <LanguageProvider>
       {/* Outside FloorPlanProvider: selecting an element opens the inspector,
           so the project context drives workspace state and not the reverse. */}
-      <WorkspaceUIProvider startOnDashboard={startOnDashboard()} initialTheme="dark">
+      {/* Every launch lands on the project library first; picking a project
+          there is what may then ask for name + password (IdentityGate). */}
+      <WorkspaceUIProvider startOnDashboard initialTheme="dark">
         <FloorPlanProvider>
           <DialogProvider>
             <PermissionsProvider>

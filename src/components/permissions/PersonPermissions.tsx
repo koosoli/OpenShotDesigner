@@ -3,6 +3,7 @@ import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { moduleLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import {
   DEPARTMENTS, PERM_MODULES, applyDepartmentToggle, canManageMember, canSetAccess,
   defaultAccess, departmentToggleState,
@@ -36,6 +37,7 @@ export function RecoveryCodeBanner({ code, onDismiss }: { code: string; onDismis
 export function IdentityGate() {
   const { t } = useLanguage();
   const { signIn, hasRecoveryCode, resetProducerPassword, clearPermissions } = usePermissions();
+  const { openDashboard } = useWorkspaceUI();
   const [mode, setMode] = useState<'signIn' | 'forgot' | 'clear'>('signIn');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -108,6 +110,8 @@ export function IdentityGate() {
           <button type="button" data-perm-back className="mt-3 block text-xs text-ink-soft hover:underline"
             onClick={() => { setMode('signIn'); setError(''); }}>{t('perm.backToSignIn')}</button>
         </>)}
+        <button type="button" data-perm-back-library className={`${smallBtnCls} mt-4 w-full py-1.5`}
+          onClick={openDashboard}>{t('perm.backToLibrary')}</button>
         <p className="mt-3 text-[11px] leading-relaxed text-ink-soft">{t('perm.localNote')}</p>
       </div>
     </div>
