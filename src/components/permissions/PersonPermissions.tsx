@@ -5,7 +5,8 @@ import { moduleLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
 import {
   DEPARTMENTS, PERM_MODULES, canManageMember, canSetAccess, defaultAccess,
-  departmentIdForPerson, departmentModules, hashCode, newMemberId,
+  departmentIdForPerson, departmentModules, generateRecoveryCode, hashCode,
+  hashRecoveryCode, newMemberId,
   type ModuleAccess, type PermMember, type PermRole,
 } from '../../domain/permissions';
 import type { Person } from '../../domain/people';
@@ -15,31 +16,92 @@ const inputCls = 'rounded-md border border-line bg-surface px-2 py-1.5 text-xs t
 const btnCls = 'rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50';
 const smallBtnCls = 'rounded-md border border-line px-2 py-1 text-[11px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40';
 
+/** Shown exactly once when a recovery code is generated. */
+export function RecoveryCodeBanner({ code, onDismiss }: { code: string; onDismiss: () => void }) {
+  const { t } = useLanguage();
+  return (
+    <div data-perm-recovery-shown className="mt-3 rounded-xl border-2 border-amber-500/70 bg-amber-500/10 p-3">
+      <h4 className="text-sm font-bold text-ink">{t('perm.recoveryShownTitle')}</h4>
+      <p data-perm-recovery-code className="mt-1 select-all font-mono text-lg font-bold tracking-widest text-ink">{code}</p>
+      <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.recoveryShownHint')}</p>
+      <button type="button" data-perm-recovery-saved className={`${btnCls} mt-2`} onClick={onDismiss}>
+        {t('perm.recoverySaved')}
+      </button>
+    </div>
+  );
+}
+
 /** Opening a permission-enabled project: name (as on the crew list) + password. */
 export function IdentityGate() {
   const { t } = useLanguage();
-  const { signIn } = usePermissions();
+  const { signIn, hasRecoveryCode, resetProducerPassword, clearPermissions } = usePermissions();
+  const [mode, setMode] = useState<'signIn' | 'forgot' | 'clear'>('signIn');
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [error, setError] = useState(false);
-  const enter = () => void signIn(name, code).then((ok) => setError(!ok));
+  const [recovery, setRecovery] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmWord, setConfirmWord] = useState('');
+  const [error, setError] = useState('');
+  const [resetDone, setResetDone] = useState(false);
+  const enter = () => void signIn(name, code).then((ok) => setError(ok ? '' : t('perm.wrongCode')));
+  const reset = () => void resetProducerPassword(name, recovery, newPassword).then((ok) => {
+    if (ok) { setMode('signIn'); setCode(''); setRecovery(''); setNewPassword(''); setError(''); setResetDone(true); }
+    else setError(t('perm.wrongRecovery'));
+  });
+  const field = (label: string, value: string, set: (v: string) => void, attrs: Record<string, string>) => (
+    <label className="mt-3 block text-xs text-ink-soft">{label}
+      <input {...attrs} className={`${inputCls} mt-1 w-full`} value={value}
+        onChange={(e) => { set(e.target.value); setError(''); }} />
+    </label>
+  );
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-label={t('perm.gateTitle')}>
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.gateTitle')}</h2>
-        <p className="mt-1 text-xs text-ink-soft">{t('perm.gateHint')}</p>
-        <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
-          <input data-perm-gate-name autoFocus className={`${inputCls} mt-1 w-full`} value={name}
-            onChange={(e) => { setName(e.target.value); setError(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
-        </label>
-        <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
-          <input data-perm-gate-code type="password" className={`${inputCls} mt-1 w-full`} value={code}
-            onChange={(e) => { setCode(e.target.value); setError(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
-        </label>
-        {error && <p className="mt-2 text-xs text-red-500">{t('perm.wrongCode')}</p>}
-        <button type="button" data-perm-gate-enter className={`${btnCls} mt-4 w-full`} onClick={enter}>{t('perm.enter')}</button>
+        {mode === 'signIn' && (<>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.gateTitle')}</h2>
+          <p className="mt-1 text-xs text-ink-soft">{t('perm.gateHint')}</p>
+          {resetDone && <p data-perm-reset-done className="mt-2 text-xs font-semibold text-ok">{t('perm.resetDone')}</p>}
+          <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
+            <input data-perm-gate-name autoFocus className={`${inputCls} mt-1 w-full`} value={name}
+              onChange={(e) => { setName(e.target.value); setError(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
+          </label>
+          <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
+            <input data-perm-gate-code type="password" className={`${inputCls} mt-1 w-full`} value={code}
+              onChange={(e) => { setCode(e.target.value); setError(''); }}
+              onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
+          </label>
+          {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+          <button type="button" data-perm-gate-enter className={`${btnCls} mt-4 w-full`} onClick={enter}>{t('perm.enter')}</button>
+          <button type="button" data-perm-forgot className="mt-3 block text-xs font-semibold text-sky-500 hover:underline"
+            onClick={() => { setMode(hasRecoveryCode ? 'forgot' : 'clear'); setError(''); }}>
+            {t('perm.forgot')}
+          </button>
+        </>)}
+        {mode === 'forgot' && (<>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><KeyRound size={16} />{t('perm.forgotTitle')}</h2>
+          <p className="mt-1 text-xs text-ink-soft">{t('perm.forgotHint')}</p>
+          {field(t('perm.name'), name, setName, { 'data-perm-reset-name': '' })}
+          {field(t('perm.recoveryCode'), recovery, setRecovery, { 'data-perm-reset-recovery': '', autoComplete: 'off' })}
+          {field(t('perm.newPassword'), newPassword, setNewPassword, { 'data-perm-reset-new': '', type: 'password' })}
+          {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+          <button type="button" data-perm-reset-submit className={`${btnCls} mt-4 w-full`}
+            disabled={!name || !recovery || !newPassword} onClick={reset}>{t('perm.resetPassword')}</button>
+          <button type="button" data-perm-no-recovery className="mt-3 block text-xs font-semibold text-sky-500 hover:underline"
+            onClick={() => { setMode('clear'); setError(''); }}>{t('perm.noRecovery')}</button>
+          <button type="button" data-perm-back className="mt-2 block text-xs text-ink-soft hover:underline"
+            onClick={() => { setMode('signIn'); setError(''); }}>{t('perm.backToSignIn')}</button>
+        </>)}
+        {mode === 'clear' && (<>
+          <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.clearTitle')}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.clearHint')}</p>
+          {field(t('perm.clearConfirmLabel'), confirmWord, setConfirmWord, { 'data-perm-clear-confirm': '', autoComplete: 'off' })}
+          <button type="button" data-perm-clear-submit className="mt-4 w-full rounded-md bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+            disabled={confirmWord.trim() !== t('perm.clearConfirmWord')}
+            onClick={clearPermissions}>{t('perm.clearButton')}</button>
+          <button type="button" data-perm-back className="mt-3 block text-xs text-ink-soft hover:underline"
+            onClick={() => { setMode('signIn'); setError(''); }}>{t('perm.backToSignIn')}</button>
+        </>)}
         <p className="mt-3 text-[11px] leading-relaxed text-ink-soft">{t('perm.localNote')}</p>
       </div>
     </div>
@@ -52,7 +114,8 @@ export function IdentityGate() {
  */
 export function PermissionsSection({ people }: { people: Person[] }) {
   const { t } = useLanguage();
-  const { enabled, members, current, save } = usePermissions();
+  const { enabled, members, current, save, hasRecoveryCode, generateRecovery } = usePermissions();
+  const [recoveryShown, setRecoveryShown] = useState('');
   const [selfId, setSelfId] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -85,7 +148,9 @@ export function PermissionsSection({ people }: { people: Person[] }) {
               <button type="button" data-perm-enable className={btnCls} onClick={() => {
                 const self = people.find((p) => p.id === selfId);
                 if (!self || !code) { setError(t('perm.needNameCode')); return; }
-                void hashCode(code).then((codeHash) => {
+                const recoveryCode = generateRecoveryCode();
+                void Promise.all([hashCode(code), hashRecoveryCode(recoveryCode)])
+                  .then(([codeHash, recoveryCodeHash]) => {
                   const existing = members.find((m) => m.personId === self.id);
                   const producer: PermMember = {
                     ...(existing ?? { id: newMemberId(), department: 'production' }),
@@ -93,9 +158,10 @@ export function PermissionsSection({ people }: { people: Person[] }) {
                     role: 'producer', codeHash,
                     access: defaultAccess('producer', existing?.department ?? 'production'),
                   };
-                  save({ enabled: true, members: [...members.filter((m) => m.id !== producer.id), producer] }, producer.id);
+                  save({ enabled: true, members: [...members.filter((m) => m.id !== producer.id), producer], recoveryCodeHash }, producer.id);
+                  setRecoveryShown(recoveryCode);
                   setCode(''); setError('');
-                });
+                  });
               }}>{t('perm.enable')}</button>
             </div>
             {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
@@ -112,6 +178,17 @@ export function PermissionsSection({ people }: { people: Person[] }) {
       <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.title')}</h3>
       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
       {current.role === 'leader' && <p className="mt-1 text-xs text-ink-soft">{t('perm.leaderScope')}</p>}
+      <p className="mt-1 text-xs text-ink-soft">{t('perm.resetMemberHint')}</p>
+      {recoveryShown && <RecoveryCodeBanner code={recoveryShown} onDismiss={() => setRecoveryShown('')} />}
+      {current.role === 'producer' && !recoveryShown && (
+        <div className="mt-2">
+          {!hasRecoveryCode && <p className="mb-1 text-xs font-semibold text-ink">{t('perm.recoveryNone')}</p>}
+          <button type="button" data-perm-recovery-generate className={smallBtnCls}
+            onClick={() => void generateRecovery().then(setRecoveryShown)}>
+            {t(hasRecoveryCode ? 'perm.recoveryRegenerate' : 'perm.recoveryGenerate')}
+          </button>
+        </div>
+      )}
       {current.role === 'producer' && (
         <div className="mt-2">
           <button type="button" data-perm-disable className={smallBtnCls}
@@ -132,6 +209,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
   const { t } = useLanguage();
   const { enabled, members, current, memberForPerson, save } = usePermissions();
   const [open, setOpen] = useState(false);
+  const [recoveryShown, setRecoveryShown] = useState('');
   const [password, setPassword] = useState('');
   const [saved, setSaved] = useState(false);
   const member = memberForPerson(person.id);
@@ -164,13 +242,18 @@ export function PersonPermissionBar({ person }: { person: Person }) {
 
   const setPasswordFor = (base: PermMember) => {
     if (!password) return;
-    void hashCode(password).then((codeHash) => {
+    void hashCode(password).then(async (codeHash) => {
       const next = { ...base, id: base.id || newMemberId(), codeHash };
       const nextMembers = [...members.filter((m) => m.id !== next.id), next];
       // Setting the producer's password while permissions are off turns
       // them on and signs the producer in — no separate enable step needed.
-      if (!enabled && next.role === 'producer') save({ enabled: true, members: nextMembers }, next.id);
-      else save({ enabled, members: nextMembers });
+      // Enabling also generates the one-time recovery code.
+      if (!enabled && next.role === 'producer') {
+        const recoveryCode = generateRecoveryCode();
+        const recoveryCodeHash = await hashRecoveryCode(recoveryCode);
+        save({ enabled: true, members: nextMembers, recoveryCodeHash }, next.id);
+        setRecoveryShown(recoveryCode);
+      } else save({ enabled, members: nextMembers });
       setPassword(''); setSaved(true);
     });
   };
@@ -246,6 +329,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
         )}
       </div>
 
+      {recoveryShown && <RecoveryCodeBanner code={recoveryShown} onDismiss={() => setRecoveryShown('')} />}
       {open && member && member.role === 'producer' && (
         <p data-perm-picker={person.displayName} className="mt-2 text-xs font-medium text-ink">{t('perm.producerAll')}</p>
       )}

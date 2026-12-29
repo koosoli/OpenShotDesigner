@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   accessOf, canManageMember, canSetAccess, defaultAccess, effectiveAccess,
-  linkMembersToPeople, type PermMember,
+  generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
+  normalizeRecoveryCode, type PermMember,
 } from './permissions';
 
 const member = (role: PermMember['role'], department: string): PermMember => ({
@@ -60,6 +61,16 @@ describe('project permissions', () => {
     const again = linkMembersToPeople(linked.permissions, [...people, ...linked.addedPeople]);
     expect(again.changed).toBe(false);
     expect(again.addedPeople).toHaveLength(0);
+  });
+  it('recovery code format, forgiving input, stable hash', async () => {
+    const code = generateRecoveryCode();
+    expect(code).toMatch(/^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+    expect(normalizeRecoveryCode(code.toLowerCase().replace(/-/g, ' ')))
+      .toBe(normalizeRecoveryCode(code));
+    expect(await hashRecoveryCode(code.toLowerCase()))
+      .toBe(await hashRecoveryCode(code));
+    expect(await hashRecoveryCode('AAAA-AAAA-AAAA'))
+      .not.toBe(await hashRecoveryCode(code));
   });
   it('crew manages nobody; no member means legacy full access', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);

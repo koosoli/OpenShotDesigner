@@ -28,6 +28,8 @@ export interface PermMember {
 export interface ProjectPermissions {
   enabled: boolean;
   members: PermMember[];
+  /** SHA-256 hex of the producer recovery code; shown once when generated. */
+  recoveryCodeHash?: string;
 }
 
 /** Every module that can be gated. `floorplan` is the canvas + inspector. */
@@ -159,3 +161,20 @@ export function linkMembersToPeople(
   });
   return { permissions: { ...perms, members }, addedPeople, changed };
 }
+
+/** Recovery code: 12 unambiguous characters as XXXX-XXXX-XXXX, shown once. */
+export function generateRecoveryCode(): string {
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const chars = [...bytes].map((b) => alphabet[b % alphabet.length]);
+  return [chars.slice(0, 4), chars.slice(4, 8), chars.slice(8, 12)]
+    .map((part) => part.join('')).join('-');
+}
+
+/** Forgiving input: case, dashes and spaces do not matter. */
+export const normalizeRecoveryCode = (code: string): string =>
+  code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+export const hashRecoveryCode = (code: string): Promise<string> =>
+  hashCode(`recovery:${normalizeRecoveryCode(code)}`);

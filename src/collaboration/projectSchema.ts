@@ -8502,6 +8502,9 @@ export const PROJECT_SCHEMA = {
                 "access"
               ]
             }
+          },
+          "recoveryCodeHash": {
+            "kind": "string"
           }
         },
         "required": [

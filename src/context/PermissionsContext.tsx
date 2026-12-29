@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFloorPlan } from './FloorPlanContext';
 import {
-  accessOf, effectiveAccess, hashCode, linkMembersToPeople,
+  accessOf, effectiveAccess, generateRecoveryCode, hashCode, hashRecoveryCode, linkMembersToPeople,
   type ModuleAccess, type PermMember, type ProjectPermissions,
 } from '../domain/permissions';
 
@@ -22,6 +22,13 @@ interface PermissionsState {
   /** Sign in by crew-list name + password, as typed at the gate. */
   signIn: (name: string, code: string) => Promise<boolean>;
   signOut: () => void;
+  hasRecoveryCode: boolean;
+  /** Forgot-password at the gate: recovery code resets a producer password. */
+  resetProducerPassword: (name: string, recoveryCode: string, newPassword: string) => Promise<boolean>;
+  /** Last resort at the gate: permissions off, passwords cleared, data kept. */
+  clearPermissions: () => void;
+  /** Producer generates/regenerates the recovery code; returned once. */
+  generateRecovery: () => Promise<string>;
   save: (next: ProjectPermissions, asMemberId?: string) => void;
 }
 
@@ -75,12 +82,50 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [project.id]);
 
   const save = useCallback((next: ProjectPermissions, asMemberId?: string) => {
-    updateProjectMeta({ permissions: next });
+    // Callers rebuild {enabled, members} and would silently drop the
+    // recovery hash; keep it unless a caller explicitly replaces/clears it.
+    const merged: ProjectPermissions = next.recoveryCodeHash === undefined
+      ? { ...next, recoveryCodeHash: perms?.recoveryCodeHash }
+      : next;
+    updateProjectMeta({ permissions: merged });
     if (asMemberId) {
       try { sessionStorage.setItem(sessionKey(project.id), asMemberId); } catch { /* ignore */ }
       setCurrentId(asMemberId);
     }
-  }, [project.id, updateProjectMeta]);
+  }, [project.id, updateProjectMeta, perms?.recoveryCodeHash]);
+
+  const resetProducerPassword = useCallback(async (name: string, recoveryCode: string, newPassword: string) => {
+    if (!perms?.recoveryCodeHash || !newPassword) return false;
+    if (await hashRecoveryCode(recoveryCode) !== perms.recoveryCodeHash) return false;
+    const producer = members.find((m) => m.role === 'producer' && m.name.trim() === name.trim());
+    if (!producer) return false;
+    const codeHash = await hashCode(newPassword);
+    updateProjectMeta({
+      permissions: { ...perms, members: members.map((m) => (m.id === producer.id ? { ...m, codeHash } : m)) },
+    });
+    return true;
+  }, [perms, members, updateProjectMeta]);
+
+  const clearPermissions = useCallback(() => {
+    // Only the permission gate goes: project data is untouched, member
+    // records and their access stay, but every password (and the recovery
+    // code) is cleared so re-enabling means setting fresh passwords.
+    updateProjectMeta({
+      permissions: {
+        enabled: false,
+        members: members.map((m) => ({ ...m, codeHash: '' })),
+      },
+    });
+    try { sessionStorage.removeItem(sessionKey(project.id)); } catch { /* ignore */ }
+    setCurrentId(null);
+  }, [members, project.id, updateProjectMeta]);
+
+  const generateRecovery = useCallback(async () => {
+    const code = generateRecoveryCode();
+    const recoveryCodeHash = await hashRecoveryCode(code);
+    updateProjectMeta({ permissions: { enabled, members, recoveryCodeHash } });
+    return code;
+  }, [enabled, members, updateProjectMeta]);
 
   const value = useMemo<PermissionsState>(() => ({
     enabled,
@@ -92,7 +137,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     canManagePermissions: !enabled || (!!current && current.role !== 'crew'),
     memberForPerson: (personId) => members.find((m) => m.personId === personId),
     signIn, signOut, save,
-  }), [enabled, members, current, signIn, signOut, save]);
+    hasRecoveryCode: !!perms?.recoveryCodeHash,
+    resetProducerPassword, clearPermissions, generateRecovery,
+  }), [enabled, members, current, signIn, signOut, save, perms?.recoveryCodeHash,
+    resetProducerPassword, clearPermissions, generateRecovery]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -107,6 +155,9 @@ const PERMISSIONS_OFF: PermissionsState = {
   access: () => 'edit', rawAccess: () => 'edit', canManagePermissions: true,
   memberForPerson: () => undefined,
   signIn: async () => false, signOut: () => {}, save: () => {},
+  hasRecoveryCode: false,
+  resetProducerPassword: async () => false, clearPermissions: () => {},
+  generateRecovery: async () => '',
 };
 
 export function usePermissions(): PermissionsState {
