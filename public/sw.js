@@ -39,7 +39,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.open(CACHE).then(async (cache) => {
         try {
-          const fresh = await fetch(request);
+          const fresh = await fetch(request, { cache: 'no-store' });
           if (fresh && fresh.ok) cache.put('./', fresh.clone()).catch(() => {});
           return fresh;
         } catch {
@@ -54,6 +54,19 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const cached = await cache.match(request);
+      // Scripts/styles are hashed per build: never serve a previous build's
+      // copy when the network can answer, or a new shell can mix with old
+      // chunks and blank the page.
+      if (request.destination === 'script' || request.destination === 'style') {
+        try {
+          const fresh = await fetch(request, { cache: 'no-store' });
+          if (fresh && fresh.ok) cache.put(request, fresh.clone()).catch(() => {});
+          return fresh;
+        } catch {
+          if (cached) return cached;
+          return new Response('Offline', { status: 503, statusText: 'Offline' });
+        }
+      }
       const network = fetch(request)
         .then((response) => {
           if (response && response.ok) {
