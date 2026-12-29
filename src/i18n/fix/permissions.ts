@@ -49,6 +49,9 @@ export const permissionsEn = {
   'perm.lastProducer': 'The last producer cannot be removed.',
   'perm.needNameCode': 'Name and password are required.',
   'perm.needPassword': 'Enter a password first.',
+  'perm.barLabel': 'Permissions',
+  'perm.notEnabledYet': 'Not enabled yet — set a password for the producer below (or on their row) to switch permissions on. You can pre-set everyone\'s role and permissions first.',
+  'perm.producerAll': 'Producer: full access to everything',
 } as const;
 
 export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
@@ -102,6 +105,9 @@ export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
   'perm.lastProducer': '不能取消最后一位制片人的登录。',
   'perm.needNameCode': '姓名和密码都要填。',
   'perm.needPassword': '先输入密码。',
+  'perm.barLabel': '权限',
+  'perm.notEnabledYet': '还没启用——先给制片人设密码（在下面或他那一行）就能打开权限；也可以先把每个人的角色和权限预设好。',
+  'perm.producerAll': '制片人：全部内容都能看能改',
 };
 
 // Machine-translated, pending review:

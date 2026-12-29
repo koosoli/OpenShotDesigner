@@ -359,7 +359,8 @@ export const ContactsPanel: React.FC = () => {
   );
   const groups = useMemo(() => groupPeopleByDepartment(visible), [visible]);
   const filtering = !!query.trim() || kindFilter !== 'all' || departmentFilter !== 'all';
-  const [expandAll, setExpandAll] = useState(false);
+  // Expanded by default so every person's permission bar is directly visible.
+  const [expandAll, setExpandAll] = useState(true);
   const usageIndex = useMemo(() => buildUsageIndex(project), [project]);
 
   // Characters: persisted catalog merged with cues discovered in the script.

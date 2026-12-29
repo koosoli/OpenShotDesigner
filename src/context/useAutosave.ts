@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Project } from '../types';
 import type { ProjectSummary } from '../domain/storage/types';
 import {
+  EMPTY_LIBRARY_PROJECT_ID,
   acceptExternalWrite,
   loadLibrary,
   markSavePending,
@@ -9,6 +10,7 @@ import {
   setActiveProjectId,
   subscribeProjectWriteConflicts,
   subscribeSaveState,
+  wasProjectDeleted,
   writeProject,
 } from '../utils/projectLibrary';
 import { maybeWriteDailyBackup } from '../utils/projectVault';
@@ -48,6 +50,7 @@ export const useAutosave = (
   const autosaveTimerRef = useRef<number | null>(null);
 
   const persistProjectNow = (target: Project = autosaveProjectRef.current) => {
+    if (target.id === EMPTY_LIBRARY_PROJECT_ID || wasProjectDeleted(target.id)) return; // placeholder / just-deleted: never resurrect
     if (autosaveTimerRef.current !== null) {
       window.clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = null;

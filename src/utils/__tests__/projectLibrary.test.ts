@@ -252,3 +252,16 @@ describe('a project that cannot be migrated', () => {
     expect(getUnreadableProject(future.id)).toBeUndefined();
   });
 });
+
+describe('library initialized marker (deleted projects stay deleted)', () => {
+  it('marks initialized on write and on remove, so an emptied library does not reseed', async () => {
+    const { hasLibraryInitialized, markLibraryInitialized } = await import('../projectLibrary');
+    markLibraryInitialized();
+    expect(hasLibraryInitialized()).toBe(true);
+    const p = project({ title: 'To delete' });
+    writeProject(p);
+    removeProject(p.id);
+    expect(loadLibrary()).toHaveLength(0);
+    expect(hasLibraryInitialized()).toBe(true);
+  });
+});

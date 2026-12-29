@@ -92,8 +92,11 @@ import {
   ProjectSummary,
   blankSetup,
   cloneProject,
+  EMPTY_LIBRARY_PROJECT_ID,
   createProject as buildProject,
   getActiveProjectId,
+  hasLibraryInitialized,
+  markLibraryInitialized,
   loadLibrary,
   migrateSingleProject,
   newProjectId,
@@ -535,6 +538,14 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const mostRecent = loadLibrary()[0];
       const fallback = mostRecent ? readProject(mostRecent.id) : null;
       if (fallback) return fallback;
+
+      // The library was initialized before and is now empty because the
+      // user deleted everything: stay empty. The placeholder is in-memory
+      // only (autosave skips it), so no sample/Untitled project resurrects.
+      if (hasLibraryInitialized()) {
+        return { ...buildProject({ title: 'Untitled project', emptyStage: true }), id: EMPTY_LIBRARY_PROJECT_ID };
+      }
+      markLibraryInitialized();
     } catch {
       // ignore and start fresh
     }
@@ -565,7 +576,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // production. `FloorPlanProvider` still DRIVES some of it — selecting an
   // element on the canvas opens the inspector — which is why
   // `WorkspaceUIProvider` is mounted outside this one.
-  const { activeRightTab, setActiveRightTab, setRightPanelOpen, closeDashboard } = useWorkspaceUI();
+  const { activeRightTab, setActiveRightTab, setRightPanelOpen, closeDashboard, openDashboard } = useWorkspaceUI();
 
   const activeSetup =
     project.setups.find((s) => s.id === project.activeSetupId) || project.setups[0];
@@ -2839,7 +2850,16 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (id === project.id) {
       const next = remaining.length ? readProject(remaining[0].id) : null;
       if (next) loadProjectIntoWorkspace(next);
-      else createNewProject({ title: 'Untitled project' });
+      else {
+        // Last project deleted: the library stays empty (no auto-created
+        // Untitled/sample). Placeholder behind the dashboard, never saved.
+        const placeholder = { ...buildProject({ title: 'Untitled project', emptyStage: true }), id: EMPTY_LIBRARY_PROJECT_ID };
+        setProject(placeholder);
+        setHistory([placeholder]);
+        setHistoryIndex(0);
+        liveProjectRef.current = placeholder;
+        openDashboard();
+      }
     }
   };
 

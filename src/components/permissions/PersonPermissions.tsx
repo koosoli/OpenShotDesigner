@@ -58,10 +58,11 @@ export function PermissionsSection({ people }: { people: Person[] }) {
   const [error, setError] = useState('');
 
   if (!enabled) {
-    const hasLogins = members.length > 0;
+    const hasLogins = members.some((m) => m.role === 'producer' && m.codeHash);
     return (
-      <section data-perm-section className="rounded-xl border border-line bg-surface-sunken p-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.enableTitle')}</h3>
+      <section data-perm-section className="rounded-xl border-2 border-sky-500/60 bg-sky-500/10 p-3">
+        <h3 className="flex items-center gap-2 text-base font-bold text-ink"><ShieldCheck size={17} />{t('perm.enableTitle')}</h3>
+        <p className="mt-1 text-xs font-medium leading-relaxed text-ink">{t('perm.notEnabledYet')}</p>
         <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
         {hasLogins ? (
           <button type="button" data-perm-reenable className={`${btnCls} mt-3`}
@@ -85,12 +86,14 @@ export function PermissionsSection({ people }: { people: Person[] }) {
                 const self = people.find((p) => p.id === selfId);
                 if (!self || !code) { setError(t('perm.needNameCode')); return; }
                 void hashCode(code).then((codeHash) => {
+                  const existing = members.find((m) => m.personId === self.id);
                   const producer: PermMember = {
-                    id: newMemberId(), personId: self.id, name: self.displayName,
-                    role: 'producer', department: 'production',
-                    codeHash, access: defaultAccess('producer', 'production'),
+                    ...(existing ?? { id: newMemberId(), department: 'production' }),
+                    personId: self.id, name: self.displayName,
+                    role: 'producer', codeHash,
+                    access: defaultAccess('producer', existing?.department ?? 'production'),
                   };
-                  save({ enabled: true, members: [producer] }, producer.id);
+                  save({ enabled: true, members: [...members.filter((m) => m.id !== producer.id), producer] }, producer.id);
                   setCode(''); setError('');
                 });
               }}>{t('perm.enable')}</button>
@@ -133,7 +136,9 @@ export function PersonPermissionBar({ person }: { person: Person }) {
   const [saved, setSaved] = useState(false);
   const member = memberForPerson(person.id);
 
-  if (!enabled || !current || current.role === 'crew') return null;
+  // Visible on every crew row even before permissions are enabled, so the
+  // controls can be found and pre-set; crew never see it once enabled.
+  if (enabled && (!current || current.role === 'crew')) return null;
 
   // Who this person would be as a login: existing member, else a new crew
   // member in the department their crew-list record says.
@@ -144,17 +149,28 @@ export function PersonPermissionBar({ person }: { person: Person }) {
   };
   if (!canManageMember(current, target)) return null;
 
-  const isLastProducer = member?.role === 'producer'
+  const isLastProducer = enabled && member?.role === 'producer'
     && members.filter((m) => m.role === 'producer').length <= 1;
 
   const patch = (next: PermMember) =>
-    save({ enabled: true, members: members.map((m) => (m.id === next.id ? next : m)) });
+    save({ enabled, members: members.map((m) => (m.id === next.id ? next : m)) });
+  // Pre-setting role/permissions before enabling creates the login record
+  // (no password yet); enabling happens when the producer sets a password.
+  const upsert = (next: PermMember) => {
+    const withId = next.id ? next : { ...next, id: newMemberId() };
+    save({ enabled, members: [...members.filter((m) => m.id !== withId.id), withId] });
+    return withId;
+  };
 
   const setPasswordFor = (base: PermMember) => {
     if (!password) return;
     void hashCode(password).then((codeHash) => {
-      if (base.id) patch({ ...base, codeHash });
-      else save({ enabled: true, members: [...members, { ...base, id: newMemberId(), codeHash }] });
+      const next = { ...base, id: base.id || newMemberId(), codeHash };
+      const nextMembers = [...members.filter((m) => m.id !== next.id), next];
+      // Setting the producer's password while permissions are off turns
+      // them on and signs the producer in — no separate enable step needed.
+      if (!enabled && next.role === 'producer') save({ enabled: true, members: nextMembers }, next.id);
+      else save({ enabled, members: nextMembers });
       setPassword(''); setSaved(true);
     });
   };
@@ -173,30 +189,31 @@ export function PersonPermissionBar({ person }: { person: Person }) {
   };
 
   return (
-    <div data-perm-bar={person.displayName} className="rounded-xl border border-dashed border-line bg-surface-muted/40 px-3 py-2">
+    <div data-perm-bar={person.displayName} className="rounded-xl border-2 border-sky-500/50 bg-sky-500/10 px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <ShieldCheck size={13} className="text-ink-soft" />
+        <ShieldCheck size={15} className="text-sky-500" />
+        <span className="text-xs font-bold text-ink">{t('perm.barLabel')}</span>
         {member ? (
           <span className="text-[11px] font-semibold text-ink">
             {t(`perm.role.${member.role}` as I18nKey)} · {t(`perm.dept.${member.department}` as I18nKey)}
-            {current.id === member.id ? ` (${t('perm.you')})` : ''}
+            {current?.id === member.id ? ` (${t('perm.you')})` : ''}
           </span>
         ) : (
-          <span className="text-[11px] text-ink-soft">{t('perm.noLogin')}</span>
+          <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] font-semibold text-ink">{t('perm.noLogin')}</span>
         )}
-        {current.role === 'producer' && member && (
+        {(!enabled || current?.role === 'producer') && (
           <>
-            <select aria-label={t('perm.role')} data-perm-role={person.displayName} className={inputCls} value={member.role} disabled={current.id === member.id || isLastProducer}
+            <select aria-label={t('perm.role')} data-perm-role={person.displayName} className={inputCls} value={target.role} disabled={!!member && (current?.id === member.id || isLastProducer)}
               onChange={(e) => {
                 const role = e.target.value as PermRole;
-                patch({ ...member, role, access: defaultAccess(role, member.department) });
+                upsert({ ...target, role, access: defaultAccess(role, target.department) });
               }}>
               <option value="producer">{t('perm.role.producer')}</option>
               <option value="leader">{t('perm.role.leader')}</option>
               <option value="crew">{t('perm.role.crew')}</option>
             </select>
-            <select aria-label={t('perm.department')} data-perm-dept={person.displayName} className={inputCls} value={member.department}
-              onChange={(e) => patch({ ...member, department: e.target.value, access: defaultAccess(member.role, e.target.value) })}>
+            <select aria-label={t('perm.department')} data-perm-dept={person.displayName} className={inputCls} value={target.department}
+              onChange={(e) => upsert({ ...target, department: e.target.value, access: defaultAccess(target.role, e.target.value) })}>
               {DEPARTMENTS.map((d) => <option key={d.id} value={d.id}>{t(`perm.dept.${d.id}` as I18nKey)}</option>)}
             </select>
           </>
@@ -205,26 +222,27 @@ export function PersonPermissionBar({ person }: { person: Person }) {
         <input aria-label={t('perm.code')} data-perm-password={person.displayName} type="password"
           placeholder={member ? t('perm.codeNew') : t('perm.code')} className={`${inputCls} w-36`}
           value={password} onChange={(e) => { setPassword(e.target.value); setSaved(false); }} />
-        <button type="button" data-perm-set-password={person.displayName} className={smallBtnCls}
+        <button type="button" data-perm-set-password={person.displayName} className={member?.codeHash ? smallBtnCls : btnCls}
           disabled={!password} onClick={() => setPasswordFor(target)}>
           <KeyRound size={12} className="mr-1 inline" />{member ? t('perm.passwordSet') : t('perm.grantLogin')}
         </button>
         {saved && <span className="text-[11px] text-ok">{t('perm.passwordSaved')}</span>}
-        {member && member.role !== 'producer' && (
-          <button type="button" data-perm-select={person.displayName} aria-expanded={open}
-            className={smallBtnCls} onClick={() => setOpen(!open)}>{t('perm.select')}</button>
-        )}
+        <button type="button" data-perm-select={person.displayName} aria-expanded={open}
+          className={btnCls} onClick={() => { if (!member) upsert(target); setOpen(!open); }}>{t('perm.select')}</button>
         {member && (
           <button type="button" aria-label={t('perm.removeLogin')} data-perm-remove={person.displayName}
-            disabled={isLastProducer || current.id === member.id}
+            disabled={isLastProducer || current?.id === member.id}
             title={isLastProducer ? t('perm.lastProducer') : t('perm.removeLogin')}
             className="rounded-md border border-line p-1.5 text-ink-soft hover:text-red-500 disabled:opacity-40"
-            onClick={() => save({ enabled: true, members: members.filter((m) => m.id !== member.id) })}>
+            onClick={() => save({ enabled, members: members.filter((m) => m.id !== member.id) })}>
             <Trash2 size={13} />
           </button>
         )}
       </div>
 
+      {open && member && member.role === 'producer' && (
+        <p data-perm-picker={person.displayName} className="mt-2 text-xs font-medium text-ink">{t('perm.producerAll')}</p>
+      )}
       {open && member && member.role !== 'producer' && (
         <div data-perm-picker={person.displayName} className="mt-3 space-y-3">
           <div className="flex flex-wrap gap-1.5">
