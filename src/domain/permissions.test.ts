@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accessOf, canManageMember, canSetAccess, defaultAccess, effectiveAccess,
+  accessOf, applyDepartmentToggle, canManageMember, canSetAccess, defaultAccess,
+  departmentToggleState, effectiveAccess,
   generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
   normalizeRecoveryCode, type PermMember,
 } from './permissions';
@@ -71,6 +72,25 @@ describe('project permissions', () => {
       .toBe(await hashRecoveryCode(code));
     expect(await hashRecoveryCode('AAAA-AAAA-AAAA'))
       .not.toBe(await hashRecoveryCode(code));
+  });
+  it('department toggle: partial state, view never downgrades edit', () => {
+    const modules = ['bible', 'script', 'floorplan'];
+    const access = { bible: 'edit', script: 'edit', floorplan: 'hidden' } as const;
+    expect(departmentToggleState({ ...access }, modules, 'view')).toBe('some');
+    expect(departmentToggleState({ ...access }, modules, 'edit')).toBe('some');
+    // Ticking department "view" lifts only the hidden module; edits stay.
+    const viewed = applyDepartmentToggle({ ...access }, modules, 'view');
+    expect(viewed).toEqual({ bible: 'edit', script: 'edit', floorplan: 'read' });
+    expect(departmentToggleState(viewed, modules, 'view')).toBe('all');
+    // Ticking again revokes view entirely.
+    expect(applyDepartmentToggle(viewed, modules, 'view'))
+      .toEqual({ bible: 'hidden', script: 'hidden', floorplan: 'hidden' });
+    // Ticking department "edit" upgrades all; again drops edit back to read.
+    const edited = applyDepartmentToggle(viewed, modules, 'edit');
+    expect(edited).toEqual({ bible: 'edit', script: 'edit', floorplan: 'edit' });
+    expect(applyDepartmentToggle(edited, modules, 'edit'))
+      .toEqual({ bible: 'read', script: 'read', floorplan: 'read' });
+    expect(departmentToggleState({}, modules, 'view')).toBe('none');
   });
   it('crew manages nobody; no member means legacy full access', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);

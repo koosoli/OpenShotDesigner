@@ -4,7 +4,8 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import { moduleLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
 import {
-  DEPARTMENTS, PERM_MODULES, canManageMember, canSetAccess, defaultAccess,
+  DEPARTMENTS, PERM_MODULES, applyDepartmentToggle, canManageMember, canSetAccess,
+  defaultAccess, departmentToggleState,
   departmentIdForPerson, departmentModules, generateRecoveryCode, hashCode,
   hashRecoveryCode, newMemberId,
   type ModuleAccess, type PermMember, type PermRole,
@@ -262,13 +263,11 @@ export function PersonPermissionBar({ person }: { person: Person }) {
     if (!member) return;
     patch({ ...member, access: { ...member.access, [moduleId]: next } });
   };
-  const setDepartmentAccess = (deptId: string, next: ModuleAccess) => {
+  const toggleDepartment = (deptId: string, kind: 'view' | 'edit') => {
     if (!member) return;
-    const access = { ...member.access };
-    for (const moduleId of departmentModules(deptId)) {
-      if (canSetAccess(current, member, moduleId)) access[moduleId] = next;
-    }
-    patch({ ...member, access });
+    const modules = departmentModules(deptId)
+      .filter((moduleId) => canSetAccess(current, member, moduleId));
+    patch({ ...member, access: applyDepartmentToggle(member.access, modules, kind) });
   };
 
   return (
@@ -339,21 +338,23 @@ export function PersonPermissionBar({ person }: { person: Person }) {
             {DEPARTMENTS.map((dept) => {
               const modules = departmentModules(dept.id).filter((m) => canSetAccess(current, member, m));
               if (modules.length === 0) return null;
-              const allRead = modules.every((m) => (member.access[m] ?? 'hidden') !== 'hidden');
-              const allEdit = modules.every((m) => member.access[m] === 'edit');
+              const viewState = departmentToggleState(member.access, modules, 'view');
+              const editState = departmentToggleState(member.access, modules, 'edit');
               return (
                 <span key={dept.id} className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] text-ink">
                   {t(`perm.dept.${dept.id}` as I18nKey)}
                   <label className="flex items-center gap-0.5">
                     <input type="checkbox" data-perm-dept-view={`${person.displayName}:${dept.id}`}
-                      checked={allRead}
-                      onChange={(e) => setDepartmentAccess(dept.id, e.target.checked ? 'read' : 'hidden')} />
+                      checked={viewState === 'all'}
+                      ref={(el) => { if (el) el.indeterminate = viewState === 'some'; }}
+                      onChange={() => toggleDepartment(dept.id, 'view')} />
                     {t('perm.canView')}
                   </label>
                   <label className="flex items-center gap-0.5">
                     <input type="checkbox" data-perm-dept-edit={`${person.displayName}:${dept.id}`}
-                      checked={allEdit}
-                      onChange={(e) => setDepartmentAccess(dept.id, e.target.checked ? 'edit' : 'read')} />
+                      checked={editState === 'all'}
+                      ref={(el) => { if (el) el.indeterminate = editState === 'some'; }}
+                      onChange={() => toggleDepartment(dept.id, 'edit')} />
                     {t('perm.canEditShort')}
                   </label>
                 </span>

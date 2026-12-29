@@ -57,6 +57,45 @@ export const DEPARTMENTS: Department[] = [
 export const departmentModules = (dept: string): string[] =>
   DEPARTMENTS.find((d) => d.id === dept)?.modules ?? [];
 
+/**
+ * Department checkbox state. Departments overlap (floorplan is in four of
+ * them), so a department is usually only partly granted: 'some' renders as
+ * the indeterminate dash instead of looking simply unchecked while most of
+ * its modules below are ticked.
+ */
+export function departmentToggleState(
+  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit',
+): 'all' | 'some' | 'none' {
+  const granted = modules.filter((m) => (kind === 'edit'
+    ? access[m] === 'edit'
+    : (access[m] ?? 'hidden') !== 'hidden')).length;
+  if (granted === 0) return 'none';
+  return granted === modules.length ? 'all' : 'some';
+}
+
+/**
+ * Clicking a department checkbox. Granting "view" must never downgrade a
+ * module that is already editable to read-only (that made ticking a
+ * department look like it unticked the modules below); it only lifts hidden
+ * modules to read. Clicking again when everything is granted revokes:
+ * view -> hidden, edit -> read.
+ */
+export function applyDepartmentToggle(
+  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit',
+): Record<string, ModuleAccess> {
+  const next = { ...access };
+  const state = departmentToggleState(access, modules, kind);
+  for (const m of modules) {
+    if (kind === 'view') {
+      if (state === 'all') next[m] = 'hidden';
+      else if ((next[m] ?? 'hidden') === 'hidden') next[m] = 'read';
+    } else if (state === 'all') {
+      if (next[m] === 'edit') next[m] = 'read';
+    } else next[m] = 'edit';
+  }
+  return next;
+}
+
 /** Default access template for a new member. */
 export function defaultAccess(role: PermRole, department: string): Record<string, ModuleAccess> {
   const access: Record<string, ModuleAccess> = {};
