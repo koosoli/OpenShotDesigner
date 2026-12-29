@@ -29,6 +29,7 @@ vi.mock('../../context/WorkspaceUIContext', async () => {
 
 import { ContactsPanel } from '../contacts/ContactsPanel';
 import { LanguageProvider } from '../../i18n/LanguageContext';
+import { PermissionsProvider } from '../../context/PermissionsContext';
 import { currentProject, exportsOpened, projectFixture, renderWithProject } from './renderWithProject';
 import { captureDownloads, startsWithBom, type DownloadCapture } from '../../utils/__tests__/captureDownloads';
 import type { Project } from '../../types';
@@ -254,5 +255,38 @@ describe('person detail: department, rate and permissions (2026-12-29 feedback)'
     expect(container.querySelector('[data-perm-dept="Jamie li"]')).not.toBeNull();
     expect(container.querySelector('[data-perm-password="Jamie li"]')).not.toBeNull();
     expect(container.querySelector('[data-perm-select="Jamie li"]')).not.toBeNull();
+  });
+
+  it('department View/Edit buttons toggle a directing crew member and move the modules', () => {
+    // Jamie 2026-12-29: tapping camera/lighting View/Edit for a directing
+    // crew member looked like nothing happened (13px checkboxes, dead chip
+    // area). The toggles are now whole buttons with an explicit state.
+    const { container } = renderWithProject(
+      <PermissionsProvider><ContactsPanel /></PermissionsProvider>,
+      withCrew({
+        people: [{ id: 'p1', displayName: 'qqq', kind: 'crew', department: 'Direction', role: '1st AD' }],
+      }),
+      { scriptLines: [] },
+    );
+    const q = (sel: string) => container.querySelector(sel) as HTMLButtonElement;
+    fireEvent.click(q('[data-perm-select="qqq"]'));
+    // Directing crew: camera partly viewable, equipment hidden.
+    expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('some');
+    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    fireEvent.click(q('[data-perm-dept-view="qqq:camera"]'));
+    expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('all');
+    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('all');
+    expect(container.querySelector('[data-perm-saved]')).not.toBeNull();
+    // Lighting Edit grants edit on its modules; View must not downgrade them.
+    fireEvent.click(q('[data-perm-dept-edit="qqq:lighting"]'));
+    expect(q('[data-perm-dept-edit="qqq:lighting"]').dataset.state).toBe('all');
+    expect(q('[data-perm-edit="qqq:power"]').dataset.state).toBe('all');
+    fireEvent.click(q('[data-perm-dept-view="qqq:camera"]'));
+    expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('none');
+    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    // Persisted on the project, not just painted.
+    const member = currentProject().permissions?.members.find((m) => m.name === 'qqq');
+    expect(member?.access.power).toBe('edit');
+    expect(member?.access.equipment).toBe('hidden');
   });
 });

@@ -79,6 +79,13 @@ export const permissionsEn = {
   'perm.recoveryRegenerate': 'Regenerate recovery code (old one stops working)',
   'perm.recoveryNone': 'No recovery code yet. Generate one so a forgotten producer password can be reset.',
   'perm.resetMemberHint': 'Forgot their password? Type a new one in their row and press Set password — leaders can do this for crew in their own department.',
+  'perm.toggleHint': 'Tap a department View/Edit button to grant or revoke the whole department at once; the modules below change immediately. Tap again to undo.',
+  'perm.stateAll': 'All granted — tap to revoke',
+  'perm.stateSome': 'Partly granted — tap to grant all',
+  'perm.stateNone': 'Not granted — tap to grant',
+  'perm.changeSaved': 'Saved',
+  'perm.cannotSetModule': 'You cannot change this module: the producer can change everything; a department leader only their own department\u2019s modules.',
+  'perm.onlyManageable': 'Department buttons cover only the modules you can manage.',
 } as const;
 
 export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
@@ -162,6 +169,13 @@ export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
   'perm.recoveryRegenerate': '重新生成恢复码（旧的作废）',
   'perm.recoveryNone': '还没有恢复码。生成一个，忘记制片人密码时能重置。',
   'perm.resetMemberHint': '组员忘记密码：在他那一行输入新密码点「设置密码」即可，部门领导可重置本部门组员。',
+  'perm.toggleHint': '点部门的「看 / 改」按钮，整部门一次开通或取消；下面的模块会立即跟着变。再点一次恢复。',
+  'perm.stateAll': '全部开通，点一下取消',
+  'perm.stateSome': '部分开通，点一下全部开通',
+  'perm.stateNone': '未开通，点一下开通',
+  'perm.changeSaved': '已保存',
+  'perm.cannotSetModule': '这个模块你不能改：制片人能改全部，部门领导只能改自己部门的模块。',
+  'perm.onlyManageable': '部门按钮只含你能管理的模块。',
 };
 
 // Machine-translated, pending review:
@@ -191,4 +205,11 @@ export const permissionsDe: Partial<Record<keyof typeof permissionsEn, string>> 
   'perm.hidePassword': 'Passwort verbergen',
   'perm.backToSignIn': 'Zurück zur Anmeldung',
   'perm.backToLibrary': 'Zurück zur Projektbibliothek',
+  'perm.toggleHint': 'Tippen Sie auf Sehen/Ändern einer Abteilung, um die ganze Abteilung zu gewähren oder zu entziehen; die Module unten ändern sich sofort.',
+  'perm.stateAll': 'Alles gewährt — tippen zum Entziehen',
+  'perm.stateSome': 'Teilweise gewährt — tippen für alles',
+  'perm.stateNone': 'Nicht gewährt — tippen zum Gewähren',
+  'perm.changeSaved': 'Gespeichert',
+  'perm.cannotSetModule': 'Dieses Modul können Sie nicht ändern: der Produzent kann alles ändern, eine Abteilungsleitung nur die Module der eigenen Abteilung.',
+  'perm.onlyManageable': 'Abteilungsschaltflächen umfassen nur Module, die Sie verwalten können.',
 };

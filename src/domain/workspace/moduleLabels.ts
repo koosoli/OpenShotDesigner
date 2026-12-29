@@ -59,3 +59,16 @@ export const MODULE_PICKER_GROUPS = [
 /** Flat list of every pickable module, in group order. */
 export type PickableModule = typeof MODULE_PICKER_GROUPS[number]['modules'][number];
 export const PICKABLE_MODULES = MODULE_PICKER_GROUPS.flatMap<PickableModule>((group) => group.modules);
+
+/**
+ * Only the shoot-prep workspaces (scene floor plan inspector, storyboard,
+ * shot list) offer the full-page / beside-the-plan layout choice. Every
+ * other module always opens as a full page and shows no layout buttons
+ * (Jamie, 2026-12-29: 整页/页签只在拍摄准备栏下显示，其他都整页).
+ */
+export const LAYOUT_CHOICE_MODULES: ReadonlySet<string> = new Set([
+  'inspector',
+  ...(MODULE_PICKER_GROUPS.find((group) => group.label === 'Shoot prep')?.modules.map((m) => m.id) ?? []),
+]);
+export const offersLayoutChoice = (moduleId: string): boolean =>
+  LAYOUT_CHOICE_MODULES.has(moduleId);

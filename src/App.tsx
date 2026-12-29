@@ -116,6 +116,7 @@ import { readBesidePlanWorkspaces, writeBesidePlanWorkspaces } from './utils/uiP
 import { RAIL_QUERY } from './components/workspace/workspaceDestinations';
 import { WorkspacePageBar } from './components/workspace/WorkspacePageBar';
 import { useWorkspaceLayout } from './components/workspace/useWorkspaceLayout';
+import { offersLayoutChoice } from './domain/workspace';
 import { AlertTriangle, Film, ChevronLeft, ChevronUp, X } from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
@@ -171,8 +172,12 @@ const MainLayout: React.FC = () => {
   // In tabs layout everything opens beside the plan; a full page is then a choice for this session.
   const tabsLayout = useWorkspaceLayout() === 'tabs';
   const [fullPageTabs, setFullPageTabs] = useState<string[]>([]);
+  // Only shoot-prep workspaces (floor plan / storyboard / shot list) may sit
+  // beside the plan; every other module is always a full page, whatever
+  // layout preference was picked there (Jamie, 2026-12-29).
+  const layoutChoice = offersLayoutChoice(activeRightTab);
   const isSidebarFullscreen = isRightPanelOpen && activeRightTab !== 'inspector'
-    && (tabsLayout ? fullPageTabs.includes(activeRightTab) : !besidePlan.includes(activeRightTab));
+    && (!layoutChoice || (tabsLayout ? fullPageTabs.includes(activeRightTab) : !besidePlan.includes(activeRightTab)));
   const toggleFocus = () => {
     if (tabsLayout) {
       setFullPageTabs((current) => current.includes(activeRightTab) ? current.filter((id) => id !== activeRightTab) : [...current, activeRightTab]);
@@ -440,7 +445,7 @@ const MainLayout: React.FC = () => {
               </div>
             )}
 
-            {(!railNavigation || tabsLayout) && <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />}
+            {(!railNavigation || (tabsLayout && layoutChoice)) && <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />}
             <WorkspacePageBar
               fullPage={isSidebarFullscreen}
               onToggleFullPage={toggleFocus}

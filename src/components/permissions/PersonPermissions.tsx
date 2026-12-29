@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { moduleLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
@@ -17,6 +17,51 @@ import type { I18nKey } from '../../i18n/dictionary';
 const inputCls = 'rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink';
 const btnCls = 'rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50';
 const smallBtnCls = 'rounded-md border border-line px-2 py-1 text-[11px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40';
+
+type ToggleState = 'all' | 'some' | 'none';
+
+/**
+ * One big View/Edit toggle. This used to be a 13px checkbox inside a 26px
+ * label, with the department name and the rest of the chip dead to clicks —
+ * tapping the department name or just missing the tiny box changed nothing
+ * and read as "the permission picker is broken" (Jamie, 2026-12-29). Now the
+ * whole button is the target, and the three states are unmistakable at a
+ * glance: filled + check (all), amber + dash (some), plain + empty box
+ * (none). Disabled buttons say why via title and a lock.
+ */
+function PermToggle({ state, label, title, disabled, onClick, dataAttr, dataValue }: {
+  state: ToggleState;
+  label: string;
+  title: string;
+  disabled?: boolean;
+  onClick: () => void;
+  dataAttr: string;
+  dataValue: string;
+}) {
+  const stateCls = state === 'all'
+    ? 'border-sky-600 bg-sky-600 text-white hover:bg-sky-500'
+    : state === 'some'
+      ? 'border-amber-500 bg-amber-500/30 text-ink hover:bg-amber-500/45'
+      : 'border-line bg-surface text-ink-soft hover:border-sky-500 hover:text-ink';
+  return (
+    <button
+      type="button"
+      {...{ [dataAttr]: dataValue }}
+      data-state={state}
+      aria-pressed={state === 'all' ? true : state === 'some' ? 'mixed' : false}
+      aria-label={`${label} — ${title}`}
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex min-h-[32px] min-w-[58px] items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-xs font-bold transition-colors ${stateCls} disabled:cursor-not-allowed disabled:opacity-45 disabled:saturate-0`}
+    >
+      {disabled
+        ? <Lock size={12} aria-hidden />
+        : <span aria-hidden className="text-sm leading-none">{state === 'all' ? '✓' : state === 'some' ? '–' : '☐'}</span>}
+      {label}
+    </button>
+  );
+}
 
 /** Shown exactly once when a recovery code is generated. */
 export function RecoveryCodeBanner({ code, onDismiss }: { code: string; onDismiss: () => void }) {
@@ -222,6 +267,14 @@ export function PersonPermissionBar({ person }: { person: Person }) {
   const [recoveryShown, setRecoveryShown] = useState('');
   const [password, setPassword] = useState('');
   const [saved, setSaved] = useState(false);
+  // Permission taps save immediately; flash a confirmation in the picker so
+  // a tap never looks like it did nothing.
+  const [justSaved, setJustSaved] = useState(false);
+  useEffect(() => {
+    if (!justSaved) return;
+    const timer = setTimeout(() => setJustSaved(false), 2500);
+    return () => clearTimeout(timer);
+  }, [justSaved]);
   const member = memberForPerson(person.id);
 
   // Visible on every crew row even before permissions are enabled, so the
@@ -270,14 +323,18 @@ export function PersonPermissionBar({ person }: { person: Person }) {
 
   const setModuleAccess = (moduleId: string, next: ModuleAccess) => {
     if (!member) return;
-    patch({ ...member, access: { ...member.access, [moduleId]: next } });
+    patch({ ...member, access: { ...(member.access ?? {}), [moduleId]: next } });
+    setJustSaved(true);
   };
   const toggleDepartment = (deptId: string, kind: 'view' | 'edit') => {
     if (!member) return;
     const modules = departmentModules(deptId)
       .filter((moduleId) => canSetAccess(current, member, moduleId));
-    patch({ ...member, access: applyDepartmentToggle(member.access, modules, kind) });
+    patch({ ...member, access: applyDepartmentToggle(member.access ?? {}, modules, kind) });
+    setJustSaved(true);
   };
+  const stateTitle = (state: ToggleState) =>
+    t(state === 'all' ? 'perm.stateAll' : state === 'some' ? 'perm.stateSome' : 'perm.stateNone');
 
   return (
     <div data-perm-bar={person.displayName} className="rounded-xl border-2 border-sky-500/50 bg-sky-500/10 px-3 py-2">
@@ -343,29 +400,38 @@ export function PersonPermissionBar({ person }: { person: Person }) {
       )}
       {open && member && member.role !== 'producer' && (
         <div data-perm-picker={person.displayName} className="mt-3 space-y-3">
+          <p className="flex flex-wrap items-center gap-2 text-[11px] leading-relaxed text-ink-soft">
+            <span className="flex-1">{t('perm.toggleHint')}</span>
+            {justSaved && (
+              <span data-perm-saved className="rounded bg-emerald-500/20 px-1.5 py-0.5 font-bold text-emerald-600 dark:text-emerald-400">
+                ✓ {t('perm.changeSaved')}
+              </span>
+            )}
+          </p>
+          {current?.role === 'leader' && (
+            <p className="text-[11px] leading-relaxed text-ink-soft">
+              {t('perm.leaderScope')} {t('perm.onlyManageable')}
+            </p>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {DEPARTMENTS.map((dept) => {
               const modules = departmentModules(dept.id).filter((m) => canSetAccess(current, member, m));
               if (modules.length === 0) return null;
-              const viewState = departmentToggleState(member.access, modules, 'view');
-              const editState = departmentToggleState(member.access, modules, 'edit');
+              const access = member.access ?? {};
+              const viewState = departmentToggleState(access, modules, 'view');
+              const editState = departmentToggleState(access, modules, 'edit');
+              const deptName = t(`perm.dept.${dept.id}` as I18nKey);
               return (
-                <span key={dept.id} className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] text-ink">
-                  {t(`perm.dept.${dept.id}` as I18nKey)}
-                  <label className="flex items-center gap-0.5">
-                    <input type="checkbox" data-perm-dept-view={`${person.displayName}:${dept.id}`}
-                      checked={viewState === 'all'}
-                      ref={(el) => { if (el) el.indeterminate = viewState === 'some'; }}
-                      onChange={() => toggleDepartment(dept.id, 'view')} />
-                    {t('perm.canView')}
-                  </label>
-                  <label className="flex items-center gap-0.5">
-                    <input type="checkbox" data-perm-dept-edit={`${person.displayName}:${dept.id}`}
-                      checked={editState === 'all'}
-                      ref={(el) => { if (el) el.indeterminate = editState === 'some'; }}
-                      onChange={() => toggleDepartment(dept.id, 'edit')} />
-                    {t('perm.canEditShort')}
-                  </label>
+                <span key={dept.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink">
+                  <span className="font-semibold">{deptName}</span>
+                  <PermToggle state={viewState} label={t('perm.canView')}
+                    title={`${deptName} · ${t('perm.canView')}: ${stateTitle(viewState)}`}
+                    dataAttr="data-perm-dept-view" dataValue={`${person.displayName}:${dept.id}`}
+                    onClick={() => toggleDepartment(dept.id, 'view')} />
+                  <PermToggle state={editState} label={t('perm.canEditShort')}
+                    title={`${deptName} · ${t('perm.canEditShort')}: ${stateTitle(editState)}`}
+                    dataAttr="data-perm-dept-edit" dataValue={`${person.displayName}:${dept.id}`}
+                    onClick={() => toggleDepartment(dept.id, 'edit')} />
                 </span>
               );
             })}
@@ -373,24 +439,21 @@ export function PersonPermissionBar({ person }: { person: Person }) {
           <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
             {PERM_MODULES.map((moduleId) => {
               const editable = canSetAccess(current, member, moduleId);
-              const access = member.access[moduleId] ?? 'hidden';
+              const access = (member.access ?? {})[moduleId] ?? 'hidden';
+              const label = moduleLabel(t, moduleId, moduleId);
+              const viewState: ToggleState = access === 'hidden' ? 'none' : 'all';
+              const editState: ToggleState = access === 'edit' ? 'all' : 'none';
               return (
                 <div key={moduleId} className="flex items-center gap-2 border-t border-line/60 py-1 text-xs">
-                  <span className="flex-1 text-ink">{moduleLabel(t, moduleId, moduleId)}</span>
-                  <label className="flex items-center gap-0.5 text-ink-soft">
-                    <input type="checkbox" disabled={!editable}
-                      data-perm-view={`${person.displayName}:${moduleId}`}
-                      checked={access !== 'hidden'}
-                      onChange={(e) => setModuleAccess(moduleId, e.target.checked ? 'read' : 'hidden')} />
-                    {t('perm.canView')}
-                  </label>
-                  <label className="flex items-center gap-0.5 text-ink-soft">
-                    <input type="checkbox" disabled={!editable}
-                      data-perm-edit={`${person.displayName}:${moduleId}`}
-                      checked={access === 'edit'}
-                      onChange={(e) => setModuleAccess(moduleId, e.target.checked ? 'edit' : 'read')} />
-                    {t('perm.canEditShort')}
-                  </label>
+                  <span className={`flex-1 ${editable ? 'text-ink' : 'text-ink-soft'}`}>{label}</span>
+                  <PermToggle state={viewState} label={t('perm.canView')} disabled={!editable}
+                    title={editable ? `${label} · ${t('perm.canView')}: ${stateTitle(viewState)}` : t('perm.cannotSetModule')}
+                    dataAttr="data-perm-view" dataValue={`${person.displayName}:${moduleId}`}
+                    onClick={() => setModuleAccess(moduleId, access === 'hidden' ? 'read' : 'hidden')} />
+                  <PermToggle state={editState} label={t('perm.canEditShort')} disabled={!editable}
+                    title={editable ? `${label} · ${t('perm.canEditShort')}: ${stateTitle(editState)}` : t('perm.cannotSetModule')}
+                    dataAttr="data-perm-edit" dataValue={`${person.displayName}:${moduleId}`}
+                    onClick={() => setModuleAccess(moduleId, access === 'edit' ? 'read' : 'edit')} />
                 </div>
               );
             })}

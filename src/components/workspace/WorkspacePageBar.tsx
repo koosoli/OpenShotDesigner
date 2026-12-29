@@ -4,7 +4,7 @@ import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { ProductionReadiness } from '../dashboard/ProductionReadiness';
 import { ReviewNotes } from '../dashboard/ReviewNotes';
-import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { MODULE_PICKER_GROUPS, offersLayoutChoice } from '../../domain/workspace';
 import { useScheduleView } from './useScheduleView';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { writeWorkspaceLayout } from '../../utils/uiPrefs';
@@ -57,7 +57,9 @@ export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, w
       </div>
       <div className="studio-pagebar-actions">
         {fullPage && <><ProductionReadiness inline /><ReviewNotes inline /></>}
-        {!sheet && (
+        {/* 整页/页签 layout choice lives only on shoot-prep workspaces;
+            every other module is always a full page (Jamie, 2026-12-29). */}
+        {!sheet && offersLayoutChoice(activeRightTab) && (
           <div role="group" aria-label={t('nav.openWorkspacesAs')} className="studio-segmented">
             <button type="button" aria-label={t('nav.pages')} aria-pressed={layout === 'pages'} onClick={() => writeWorkspaceLayout('pages')}
               title={t('nav.pagesTitle')}><PanelTop className="size-3.5" /><span>{t('nav.pages')}</span></button>
@@ -65,7 +67,7 @@ export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, w
               title={t('nav.tabsTitle')}><PanelRight className="size-3.5" /><span>{t('nav.tabs')}</span></button>
           </div>
         )}
-        {activeRightTab !== 'inspector' && (
+        {activeRightTab !== 'inspector' && offersLayoutChoice(activeRightTab) && (
           <button type="button" className="studio-ghost-button" onClick={onToggleFullPage}
             aria-label={fullPage ? t('nav.showBesidePlan') : t('nav.fullPage')}
             title={fullPage ? t('nav.besidePlanTitle') : t('nav.fullPageTitle')}>
