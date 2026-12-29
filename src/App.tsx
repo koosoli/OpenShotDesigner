@@ -126,7 +126,7 @@ import { lazyWithRetry, prefetchLazyChunks } from './utils/lazyChunks';
 import { saveNativeProjectFile } from './utils/nativeProjectFile';
 import { DialogProvider, useDialogs } from './components/dialog/DialogProvider';
 import { PermissionsProvider, usePermissions } from './context/PermissionsContext';
-import { IdentityGate, PermissionsPanel } from './components/permissions/PermissionsPanel';
+import { IdentityGate } from './components/permissions/PersonPermissions';
 import { PanelIntro } from './components/common/PanelIntro';
 
 // Lists and forms read better in a column; boards, tables and the script use the whole page.
@@ -187,10 +187,9 @@ const MainLayout: React.FC = () => {
   const moduleAccess = (id: string) => perm.access(id === 'inspector' ? 'floorplan' : id);
   useEffect(() => {
     if (!perm.enabled || !perm.current) return;
-    if (activeRightTab === 'permissions' && !perm.canSeePermissionsPage) setActiveRightTab('overview');
-    else if (activeRightTab !== 'permissions' && moduleAccess(activeRightTab) === 'hidden') setActiveRightTab('overview');
+    if (moduleAccess(activeRightTab) === 'hidden') setActiveRightTab('overview');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRightTab, perm.enabled, perm.current, perm.canSeePermissionsPage]);
+  }, [activeRightTab, perm.enabled, perm.current]);
   /**
    * Default width of the production sidebar, as a share of the viewport.
    *
@@ -460,10 +459,10 @@ const MainLayout: React.FC = () => {
             <PanelIntro key={activeRightTab} moduleId={activeRightTab} isLight={isLight} />
             <div className="studio-page @container/workspace flex-1 overflow-hidden" data-workspace={activeRightTab}
               data-measure={readingWorkspaces.has(activeRightTab) ? 'reading' : 'wide'}>
-{activeRightTab !== 'permissions' && moduleAccess(activeRightTab) === 'read' && (
+{moduleAccess(activeRightTab) === 'read' && (
                 <div data-perm-readonly className="border-b border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">{t('perm.readOnlyBanner')}</div>
               )}
-              <fieldset disabled={activeRightTab !== 'permissions' && moduleAccess(activeRightTab) !== 'edit'} className="contents">
+              <fieldset disabled={moduleAccess(activeRightTab) !== 'edit'} className="contents">
               <Suspense fallback={<PanelFallback />}>
               {activeRightTab === 'shots' ? (
                 <ShotListPanel />
@@ -509,8 +508,6 @@ const MainLayout: React.FC = () => {
                 <TaskBoardPanel />
               ) : activeRightTab === 'budget' ? (
                 <BudgetPanel />
-              ) : activeRightTab === 'permissions' ? (
-                <PermissionsPanel />
               ) : (
                 <InspectorPanel />
               )}

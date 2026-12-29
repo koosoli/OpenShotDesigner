@@ -34,7 +34,6 @@ const MODULE_KEYS: Record<string, I18nKey> = {
   interviews: 'workspace.interviews',
   delivery: 'workspace.delivery',
   inspector: 'workspace.inspector',
-  permissions: 'workspace.permissions',
   floorplan: 'workspace.floorPlan',
 };
 

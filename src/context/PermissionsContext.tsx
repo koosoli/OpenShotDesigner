@@ -1,7 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useFloorPlan } from './FloorPlanContext';
 import {
-  accessOf, hashCode, type ModuleAccess, type PermMember, type ProjectPermissions,
+  accessOf, effectiveAccess, hashCode, linkMembersToPeople,
+  type ModuleAccess, type PermMember, type ProjectPermissions,
 } from '../domain/permissions';
 
 interface PermissionsState {
@@ -11,9 +12,15 @@ interface PermissionsState {
   current: PermMember | null;
   /** True when enabled but nobody has signed in yet in this tab. */
   needsSignIn: boolean;
+  /** Interface access (leaders can always open the crew list to manage). */
   access: (moduleId: string) => ModuleAccess;
-  canSeePermissionsPage: boolean;
-  signIn: (memberId: string, code: string) => Promise<boolean>;
+  /** Granted access with no interface overrides (sensitive-detail checks). */
+  rawAccess: (moduleId: string) => ModuleAccess;
+  /** Producer / leader (or permissions off): may see permission controls. */
+  canManagePermissions: boolean;
+  memberForPerson: (personId: string) => PermMember | undefined;
+  /** Sign in by crew-list name + password, as typed at the gate. */
+  signIn: (name: string, code: string) => Promise<boolean>;
   signOut: () => void;
   save: (next: ProjectPermissions, asMemberId?: string) => void;
 }
@@ -34,12 +41,31 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   }, [project.id]);
   const current = enabled ? members.find((m) => m.id === currentId) ?? null : null;
 
-  const signIn = useCallback(async (memberId: string, code: string) => {
-    const member = members.find((m) => m.id === memberId);
+  // One record per human: link legacy members (from the old separate members
+  // page) into the crew list, creating crew records for anyone missing, and
+  // keep member names following the crew list. Runs once per drift.
+  const migrating = useRef(false);
+  useEffect(() => {
+    if (!perms?.members.length || migrating.current) return;
+    const people = project.people ?? [];
+    const linked = linkMembersToPeople(perms, people);
+    if (!linked.changed && linked.addedPeople.length === 0) return;
+    migrating.current = true;
+    updateProjectMeta({
+      permissions: linked.permissions,
+      people: [...people, ...linked.addedPeople.map((p) => ({ ...p, kind: 'crew' as const }))],
+    }, false);
+    migrating.current = false;
+  }, [perms, project.people, updateProjectMeta]);
+
+  const signIn = useCallback(async (name: string, code: string) => {
+    const wanted = name.trim();
+    const candidates = members.filter((m) => m.name.trim() === wanted);
+    const hash = await hashCode(code);
+    const member = candidates.find((m) => m.codeHash === hash);
     if (!member) return false;
-    if ((await hashCode(code)) !== member.codeHash) return false;
-    try { sessionStorage.setItem(sessionKey(project.id), memberId); } catch { /* tab-only */ }
-    setCurrentId(memberId);
+    try { sessionStorage.setItem(sessionKey(project.id), member.id); } catch { /* tab-only */ }
+    setCurrentId(member.id);
     return true;
   }, [members, project.id]);
 
@@ -61,8 +87,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     members,
     current,
     needsSignIn: enabled && !current,
-    access: (moduleId) => (enabled ? accessOf(current, moduleId) : 'edit'),
-    canSeePermissionsPage: !enabled || (!!current && current.role !== 'crew'),
+    access: (moduleId) => (enabled ? effectiveAccess(current, moduleId) : 'edit'),
+    rawAccess: (moduleId) => (enabled ? accessOf(current, moduleId) : 'edit'),
+    canManagePermissions: !enabled || (!!current && current.role !== 'crew'),
+    memberForPerson: (personId) => members.find((m) => m.personId === personId),
     signIn, signOut, save,
   }), [enabled, members, current, signIn, signOut, save]);
 

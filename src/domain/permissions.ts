@@ -13,6 +13,9 @@ export type ModuleAccess = 'hidden' | 'read' | 'edit';
 
 export interface PermMember {
   id: string;
+  /** The crew-list person this login belongs to (one record per human). */
+  personId?: string;
+  /** Mirror of the person's display name; the crew list is the source. */
   name: string;
   role: PermRole;
   /** Department id (see DEPARTMENTS); producers use 'production'. */
@@ -94,3 +97,65 @@ export async function hashCode(code: string): Promise<string> {
 
 export const newMemberId = (): string =>
   `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * What the interface actually allows. Same as `accessOf`, except a department
+ * leader can always open the crew list — that is where they manage their own
+ * department's permissions now that there is no separate members page. This
+ * does NOT grant the sensitive contact details inside it; the panel hides
+ * phone/email unless the raw `contacts` access allows them.
+ */
+export const effectiveAccess = (member: PermMember | null, moduleId: string): ModuleAccess => {
+  if (member?.role === 'leader' && moduleId === 'contacts') return 'edit';
+  return accessOf(member, moduleId);
+};
+
+/** Crew-list department names (stored English) -> permission department ids. */
+const PERSON_DEPARTMENT_IDS: Record<string, string> = {
+  Production: 'production', Direction: 'directing', Camera: 'camera',
+  'Lighting / Electric': 'lighting', Grip: 'lighting', Sound: 'sound',
+  Art: 'art', Costume: 'art', 'Hair & Makeup': 'art', Locations: 'production',
+  Transport: 'production', Stunts: 'directing', VFX: 'post', Post: 'post',
+  Cast: 'cast', Other: 'production',
+};
+export const departmentIdForPerson = (department?: string): string =>
+  PERSON_DEPARTMENT_IDS[(department ?? '').trim()] ?? 'production';
+
+export interface LinkablePerson { id: string; displayName: string; department?: string }
+
+/**
+ * Merge the old separate member list into the crew list: every member ends up
+ * linked to exactly one person (matched by personId, then by unique name),
+ * members with no matching person get a crew-list record created for them so
+ * nobody's login is lost, and member names follow the crew list. Pure: the
+ * caller persists `permissions` and appends `addedPeople`.
+ */
+export function linkMembersToPeople(
+  perms: ProjectPermissions,
+  people: LinkablePerson[],
+): { permissions: ProjectPermissions; addedPeople: LinkablePerson[]; changed: boolean } {
+  const byId = new Map(people.map((person) => [person.id, person]));
+  const addedPeople: LinkablePerson[] = [];
+  let changed = false;
+  const members = perms.members.map((member) => {
+    let person = member.personId ? byId.get(member.personId) : undefined;
+    if (!person) {
+      const named = people.filter((p) => p.displayName.trim() === member.name.trim());
+      if (named.length === 1) person = named[0];
+    }
+    if (!person) {
+      person = {
+        id: `person-${member.id}`,
+        displayName: member.name,
+        department: { production: 'Production', directing: 'Direction', camera: 'Camera',
+          lighting: 'Lighting / Electric', art: 'Art', sound: 'Sound', post: 'Post',
+          cast: 'Cast' }[member.department],
+      };
+      addedPeople.push(person);
+      byId.set(person.id, person);
+    }
+    if (member.personId !== person.id || member.name !== person.displayName) changed = true;
+    return { ...member, personId: person.id, name: person.displayName };
+  });
+  return { permissions: { ...perms, members }, addedPeople, changed };
+}

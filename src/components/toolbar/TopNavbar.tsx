@@ -380,9 +380,9 @@ export const TopNavbar: React.FC = () => {
             {perm.current.name} · {t('perm.switchIdentity')}
           </button>
         )}
-        {perm.canSeePermissionsPage && (
+        {perm.canManagePermissions && (
           <button type="button" data-perm-open title={t('perm.title')} aria-label={t('perm.title')}
-            onClick={() => { setActiveRightTab('permissions'); setRightPanelOpen(true); }}
+            onClick={() => { setActiveRightTab('contacts'); setRightPanelOpen(true); }}
             className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
             {t('perm.title')}
           </button>

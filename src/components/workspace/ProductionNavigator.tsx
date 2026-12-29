@@ -109,7 +109,6 @@ export function ProductionNavigator() {
       </button>
       <div className="studio-rail-content studio-scroll">
         {visible('overview') && moduleLink('overview', t('workspace.overview'))}
-        {perm.canSeePermissionsPage && moduleLink('permissions', t('workspace.permissions'))}
         {pinned.length > 0 && <section aria-label={t('nav.pinnedWorkspaces')} className="studio-rail-group studio-pinned">
           {!collapsed && <h2 className="studio-rail-heading">{t('nav.pinned')}</h2>}
           {pinned.map(({ id, label }) => (

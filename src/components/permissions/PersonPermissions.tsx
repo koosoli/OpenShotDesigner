@@ -1,0 +1,284 @@
+import { useState } from 'react';
+import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import { useLanguage } from '../../i18n/LanguageContext';
+import { moduleLabel } from '../../i18n/workspaceLabels';
+import { usePermissions } from '../../context/PermissionsContext';
+import {
+  DEPARTMENTS, PERM_MODULES, canManageMember, canSetAccess, defaultAccess,
+  departmentIdForPerson, departmentModules, hashCode, newMemberId,
+  type ModuleAccess, type PermMember, type PermRole,
+} from '../../domain/permissions';
+import type { Person } from '../../domain/people';
+import type { I18nKey } from '../../i18n/dictionary';
+
+const inputCls = 'rounded-md border border-line bg-surface px-2 py-1.5 text-xs text-ink';
+const btnCls = 'rounded-md bg-sky-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-500 disabled:opacity-50';
+const smallBtnCls = 'rounded-md border border-line px-2 py-1 text-[11px] font-semibold text-ink-soft hover:text-ink disabled:opacity-40';
+
+/** Opening a permission-enabled project: name (as on the crew list) + password. */
+export function IdentityGate() {
+  const { t } = useLanguage();
+  const { signIn } = usePermissions();
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState(false);
+  const enter = () => void signIn(name, code).then((ok) => setError(!ok));
+  return (
+    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-label={t('perm.gateTitle')}>
+      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl">
+        <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.gateTitle')}</h2>
+        <p className="mt-1 text-xs text-ink-soft">{t('perm.gateHint')}</p>
+        <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
+          <input data-perm-gate-name autoFocus className={`${inputCls} mt-1 w-full`} value={name}
+            onChange={(e) => { setName(e.target.value); setError(false); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
+        </label>
+        <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
+          <input data-perm-gate-code type="password" className={`${inputCls} mt-1 w-full`} value={code}
+            onChange={(e) => { setCode(e.target.value); setError(false); }}
+            onKeyDown={(e) => { if (e.key === 'Enter') enter(); }} />
+        </label>
+        {error && <p className="mt-2 text-xs text-red-500">{t('perm.wrongCode')}</p>}
+        <button type="button" data-perm-gate-enter className={`${btnCls} mt-4 w-full`} onClick={enter}>{t('perm.enter')}</button>
+        <p className="mt-3 text-[11px] leading-relaxed text-ink-soft">{t('perm.localNote')}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Enable / disable block shown at the top of the crew list. There is no
+ * separate members page any more: logins live on each crew-list person.
+ */
+export function PermissionsSection({ people }: { people: Person[] }) {
+  const { t } = useLanguage();
+  const { enabled, members, current, save } = usePermissions();
+  const [selfId, setSelfId] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+
+  if (!enabled) {
+    const hasLogins = members.length > 0;
+    return (
+      <section data-perm-section className="rounded-xl border border-line bg-surface-sunken p-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.enableTitle')}</h3>
+        <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
+        {hasLogins ? (
+          <button type="button" data-perm-reenable className={`${btnCls} mt-3`}
+            onClick={() => save({ enabled: true, members })}>{t('perm.reenable')}</button>
+        ) : people.length === 0 ? (
+          <p className="mt-2 text-xs text-ink-soft">{t('perm.enableNoPeople')}</p>
+        ) : (
+          <>
+            <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.enableHint')}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-1.5 text-xs text-ink-soft">{t('perm.enablePickSelf')}
+                <select data-perm-producer-person aria-label={t('perm.enablePickSelf')} className={inputCls}
+                  value={selfId} onChange={(e) => setSelfId(e.target.value)}>
+                  <option value="">—</option>
+                  {people.map((p) => <option key={p.id} value={p.id}>{p.displayName}</option>)}
+                </select>
+              </label>
+              <input data-perm-producer-code aria-label={t('perm.code')} placeholder={t('perm.code')} type="password"
+                className={inputCls} value={code} onChange={(e) => setCode(e.target.value)} />
+              <button type="button" data-perm-enable className={btnCls} onClick={() => {
+                const self = people.find((p) => p.id === selfId);
+                if (!self || !code) { setError(t('perm.needNameCode')); return; }
+                void hashCode(code).then((codeHash) => {
+                  const producer: PermMember = {
+                    id: newMemberId(), personId: self.id, name: self.displayName,
+                    role: 'producer', department: 'production',
+                    codeHash, access: defaultAccess('producer', 'production'),
+                  };
+                  save({ enabled: true, members: [producer] }, producer.id);
+                  setCode(''); setError('');
+                });
+              }}>{t('perm.enable')}</button>
+            </div>
+            {error && <p className="mt-2 text-xs text-red-500">{error}</p>}
+          </>
+        )}
+        <p className="mt-3 text-[11px] leading-relaxed text-ink-soft">{t('perm.localNote')}</p>
+      </section>
+    );
+  }
+
+  if (!current || current.role === 'crew') return null;
+  return (
+    <section data-perm-section className="rounded-xl border border-line bg-surface-sunken p-3">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.title')}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
+      {current.role === 'leader' && <p className="mt-1 text-xs text-ink-soft">{t('perm.leaderScope')}</p>}
+      {current.role === 'producer' && (
+        <div className="mt-2">
+          <button type="button" data-perm-disable className={smallBtnCls}
+            onClick={() => save({ enabled: false, members })}>{t('perm.disable')}</button>
+          <span className="ml-2 text-[11px] text-ink-soft">{t('perm.disableHint')}</span>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The permission selection + password that sits behind each crew-list person.
+ * Producer manages everyone; a leader only crew in their own department;
+ * crew never see this bar at all.
+ */
+export function PersonPermissionBar({ person }: { person: Person }) {
+  const { t } = useLanguage();
+  const { enabled, members, current, memberForPerson, save } = usePermissions();
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [saved, setSaved] = useState(false);
+  const member = memberForPerson(person.id);
+
+  if (!enabled || !current || current.role === 'crew') return null;
+
+  // Who this person would be as a login: existing member, else a new crew
+  // member in the department their crew-list record says.
+  const target: PermMember = member ?? {
+    id: '', personId: person.id, name: person.displayName, role: 'crew',
+    department: departmentIdForPerson(person.department), codeHash: '',
+    access: defaultAccess('crew', departmentIdForPerson(person.department)),
+  };
+  if (!canManageMember(current, target)) return null;
+
+  const isLastProducer = member?.role === 'producer'
+    && members.filter((m) => m.role === 'producer').length <= 1;
+
+  const patch = (next: PermMember) =>
+    save({ enabled: true, members: members.map((m) => (m.id === next.id ? next : m)) });
+
+  const setPasswordFor = (base: PermMember) => {
+    if (!password) return;
+    void hashCode(password).then((codeHash) => {
+      if (base.id) patch({ ...base, codeHash });
+      else save({ enabled: true, members: [...members, { ...base, id: newMemberId(), codeHash }] });
+      setPassword(''); setSaved(true);
+    });
+  };
+
+  const setModuleAccess = (moduleId: string, next: ModuleAccess) => {
+    if (!member) return;
+    patch({ ...member, access: { ...member.access, [moduleId]: next } });
+  };
+  const setDepartmentAccess = (deptId: string, next: ModuleAccess) => {
+    if (!member) return;
+    const access = { ...member.access };
+    for (const moduleId of departmentModules(deptId)) {
+      if (canSetAccess(current, member, moduleId)) access[moduleId] = next;
+    }
+    patch({ ...member, access });
+  };
+
+  return (
+    <div data-perm-bar={person.displayName} className="rounded-xl border border-dashed border-line bg-surface-muted/40 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <ShieldCheck size={13} className="text-ink-soft" />
+        {member ? (
+          <span className="text-[11px] font-semibold text-ink">
+            {t(`perm.role.${member.role}` as I18nKey)} · {t(`perm.dept.${member.department}` as I18nKey)}
+            {current.id === member.id ? ` (${t('perm.you')})` : ''}
+          </span>
+        ) : (
+          <span className="text-[11px] text-ink-soft">{t('perm.noLogin')}</span>
+        )}
+        {current.role === 'producer' && member && (
+          <>
+            <select aria-label={t('perm.role')} data-perm-role={person.displayName} className={inputCls} value={member.role} disabled={current.id === member.id || isLastProducer}
+              onChange={(e) => {
+                const role = e.target.value as PermRole;
+                patch({ ...member, role, access: defaultAccess(role, member.department) });
+              }}>
+              <option value="producer">{t('perm.role.producer')}</option>
+              <option value="leader">{t('perm.role.leader')}</option>
+              <option value="crew">{t('perm.role.crew')}</option>
+            </select>
+            <select aria-label={t('perm.department')} data-perm-dept={person.displayName} className={inputCls} value={member.department}
+              onChange={(e) => patch({ ...member, department: e.target.value, access: defaultAccess(member.role, e.target.value) })}>
+              {DEPARTMENTS.map((d) => <option key={d.id} value={d.id}>{t(`perm.dept.${d.id}` as I18nKey)}</option>)}
+            </select>
+          </>
+        )}
+        <span className="flex-1" />
+        <input aria-label={t('perm.code')} data-perm-password={person.displayName} type="password"
+          placeholder={member ? t('perm.codeNew') : t('perm.code')} className={`${inputCls} w-36`}
+          value={password} onChange={(e) => { setPassword(e.target.value); setSaved(false); }} />
+        <button type="button" data-perm-set-password={person.displayName} className={smallBtnCls}
+          disabled={!password} onClick={() => setPasswordFor(target)}>
+          <KeyRound size={12} className="mr-1 inline" />{member ? t('perm.passwordSet') : t('perm.grantLogin')}
+        </button>
+        {saved && <span className="text-[11px] text-ok">{t('perm.passwordSaved')}</span>}
+        {member && member.role !== 'producer' && (
+          <button type="button" data-perm-select={person.displayName} aria-expanded={open}
+            className={smallBtnCls} onClick={() => setOpen(!open)}>{t('perm.select')}</button>
+        )}
+        {member && (
+          <button type="button" aria-label={t('perm.removeLogin')} data-perm-remove={person.displayName}
+            disabled={isLastProducer || current.id === member.id}
+            title={isLastProducer ? t('perm.lastProducer') : t('perm.removeLogin')}
+            className="rounded-md border border-line p-1.5 text-ink-soft hover:text-red-500 disabled:opacity-40"
+            onClick={() => save({ enabled: true, members: members.filter((m) => m.id !== member.id) })}>
+            <Trash2 size={13} />
+          </button>
+        )}
+      </div>
+
+      {open && member && member.role !== 'producer' && (
+        <div data-perm-picker={person.displayName} className="mt-3 space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {DEPARTMENTS.map((dept) => {
+              const modules = departmentModules(dept.id).filter((m) => canSetAccess(current, member, m));
+              if (modules.length === 0) return null;
+              const allRead = modules.every((m) => (member.access[m] ?? 'hidden') !== 'hidden');
+              const allEdit = modules.every((m) => member.access[m] === 'edit');
+              return (
+                <span key={dept.id} className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] text-ink">
+                  {t(`perm.dept.${dept.id}` as I18nKey)}
+                  <label className="flex items-center gap-0.5">
+                    <input type="checkbox" data-perm-dept-view={`${person.displayName}:${dept.id}`}
+                      checked={allRead}
+                      onChange={(e) => setDepartmentAccess(dept.id, e.target.checked ? 'read' : 'hidden')} />
+                    {t('perm.canView')}
+                  </label>
+                  <label className="flex items-center gap-0.5">
+                    <input type="checkbox" data-perm-dept-edit={`${person.displayName}:${dept.id}`}
+                      checked={allEdit}
+                      onChange={(e) => setDepartmentAccess(dept.id, e.target.checked ? 'edit' : 'read')} />
+                    {t('perm.canEditShort')}
+                  </label>
+                </span>
+              );
+            })}
+          </div>
+          <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            {PERM_MODULES.map((moduleId) => {
+              const editable = canSetAccess(current, member, moduleId);
+              const access = member.access[moduleId] ?? 'hidden';
+              return (
+                <div key={moduleId} className="flex items-center gap-2 border-t border-line/60 py-1 text-xs">
+                  <span className="flex-1 text-ink">{moduleLabel(t, moduleId, moduleId)}</span>
+                  <label className="flex items-center gap-0.5 text-ink-soft">
+                    <input type="checkbox" disabled={!editable}
+                      data-perm-view={`${person.displayName}:${moduleId}`}
+                      checked={access !== 'hidden'}
+                      onChange={(e) => setModuleAccess(moduleId, e.target.checked ? 'read' : 'hidden')} />
+                    {t('perm.canView')}
+                  </label>
+                  <label className="flex items-center gap-0.5 text-ink-soft">
+                    <input type="checkbox" disabled={!editable}
+                      data-perm-edit={`${person.displayName}:${moduleId}`}
+                      checked={access === 'edit'}
+                      onChange={(e) => setModuleAccess(moduleId, e.target.checked ? 'edit' : 'read')} />
+                    {t('perm.canEditShort')}
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

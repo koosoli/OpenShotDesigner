@@ -1750,6 +1750,7 @@ const zh: Record<I18nKey, string> = {
 const de: Partial<Record<I18nKey, string>> = {
   ...modelImportDe,
   ...permissionsDe,
+  'contacts.keyCrew': 'Hauptteam', // machine-translated, pending review
   'inspector.fovConeOpacity': 'Bildfeld-Deckkraft',
   'inspector.cameraFOVConeOpacity': 'Bildfeld-Deckkraft (alle Kameras)',
   'inspector.cameraFOVCones': 'Kamera-Bildfelder',

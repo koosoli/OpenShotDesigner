@@ -26,9 +26,11 @@ const kindTint: Record<PersonKind, string> = {
 };
 
 /** Contact links are independent keyboard targets, outside the edit button. */
-export function ContactRow({ person, onEdit, roles, portrait, onOpenCharacter }: {
+export function ContactRow({ person, onEdit, roles, portrait, onOpenCharacter, hideContactDetails = false }: {
   person: Person;
   onEdit: () => void;
+  /** Leader managing permissions without a contacts grant: no phone/email. */
+  hideContactDetails?: boolean;
   roles: PlayedCharacter[];
   portrait: Portrait;
   onOpenCharacter: (characterId: string) => void;
@@ -61,12 +63,12 @@ export function ContactRow({ person, onEdit, roles, portrait, onOpenCharacter }:
           <BookOpen className="size-4 text-accent-ink" />
         </button>
       ))}
-      {phone && <a href={`tel:${phone.replace(/\s+/g, '')}`} aria-label={t('contacts.callPerson', { name: person.displayName })}
+      {phone && !hideContactDetails && <a href={`tel:${phone.replace(/\s+/g, '')}`} aria-label={t('contacts.callPerson', { name: person.displayName })}
         title={production ? t('contacts.productionNumberTitle', { phone }) : phone}
         className="p-2.5 rounded-lg hover:bg-surface-hover">
         <Phone className={`size-4 ${production ? 'text-warn' : 'text-ok'}`} />
       </a>}
-      {person.email && <a href={`mailto:${person.email}`} aria-label={t('contacts.emailPerson', { name: person.displayName })}
+      {person.email && !hideContactDetails && <a href={`mailto:${person.email}`} aria-label={t('contacts.emailPerson', { name: person.displayName })}
         title={person.email} className="p-2.5 rounded-lg hover:bg-surface-hover">
         <Mail className="size-4 text-accent-ink" />
       </a>}

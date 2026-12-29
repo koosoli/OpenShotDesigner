@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  accessOf, canManageMember, canSetAccess, defaultAccess, type PermMember,
+  accessOf, canManageMember, canSetAccess, defaultAccess, effectiveAccess,
+  linkMembersToPeople, type PermMember,
 } from './permissions';
 
 const member = (role: PermMember['role'], department: string): PermMember => ({
@@ -36,6 +37,29 @@ describe('project permissions', () => {
     expect(canSetAccess(l, member('crew', 'camera'), 'shots')).toBe(true);
     expect(canSetAccess(l, member('crew', 'camera'), 'budget')).toBe(false);
     expect(canSetAccess(l, member('crew', 'camera'), 'script')).toBe(false);
+  });
+  it('leader can open the crew list to manage, raw contacts stay hidden', () => {
+    const l = member('leader', 'camera');
+    expect(effectiveAccess(l, 'contacts')).toBe('edit');
+    expect(accessOf(l, 'contacts')).toBe('hidden');
+    expect(effectiveAccess(member('crew', 'camera'), 'contacts')).toBe('hidden');
+  });
+  it('legacy members link into the crew list, nobody is lost', () => {
+    const legacy = [
+      { ...member('producer', 'production'), id: 'm1', name: '制片人甲' },
+      { ...member('crew', 'camera'), id: 'm2', name: '摄影助理丙' },
+    ];
+    const people = [{ id: 'p1', displayName: '制片人甲' }];
+    const linked = linkMembersToPeople({ enabled: true, members: legacy }, people);
+    expect(linked.changed).toBe(true);
+    expect(linked.permissions.members[0].personId).toBe('p1');
+    expect(linked.addedPeople).toHaveLength(1);
+    expect(linked.addedPeople[0].displayName).toBe('摄影助理丙');
+    expect(linked.permissions.members[1].personId).toBe(linked.addedPeople[0].id);
+    // Second pass is a no-op (migration does not loop).
+    const again = linkMembersToPeople(linked.permissions, [...people, ...linked.addedPeople]);
+    expect(again.changed).toBe(false);
+    expect(again.addedPeople).toHaveLength(0);
   });
   it('crew manages nobody; no member means legacy full access', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);

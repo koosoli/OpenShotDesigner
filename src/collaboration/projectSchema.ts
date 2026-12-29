@@ -8441,6 +8441,9 @@ export const PROJECT_SCHEMA = {
                 "id": {
                   "kind": "string"
                 },
+                "personId": {
+                  "kind": "string"
+                },
                 "name": {
                   "kind": "string"
                 },

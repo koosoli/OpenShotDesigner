@@ -49,6 +49,8 @@ import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../context/PermissionsContext';
+import { PermissionsSection, PersonPermissionBar } from '../permissions/PersonPermissions';
 import type { I18nKey } from '../../i18n/dictionary';
 
 /** Display labels for domain person kinds; stored values stay untouched. */
@@ -319,6 +321,12 @@ export const ContactsPanel: React.FC = () => {
   const { t } = useLanguage();
   const { project, runCommand, scriptLines } = useFloorPlan();
   const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord } = useWorkspaceUI();
+  const perm = usePermissions();
+  // Editing the crew list itself needs the raw contacts grant (or producer /
+  // permissions off). A leader without that grant is here only to manage
+  // their department's permissions, and does not see phone/email details.
+  const canEditPeople = !perm.enabled || perm.current?.role === 'producer' || perm.rawAccess('contacts') === 'edit';
+  const hideContactDetails = perm.enabled && perm.current?.role !== 'producer' && perm.rawAccess('contacts') === 'hidden';
   const { confirm } = useDialogs();
   const isLight = theme === 'light';
   const people = useMemo(() => project.people ?? [], [project.people]);
@@ -494,6 +502,7 @@ export const ContactsPanel: React.FC = () => {
             {t(castAssignments.length === 1 ? 'contacts.castAssignmentsOne' : 'contacts.castAssignmentsMany', { count: castAssignments.length })}
           </p>
         </div>
+        {canEditPeople && (
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => {
@@ -512,7 +521,10 @@ export const ContactsPanel: React.FC = () => {
           </button>
           <PdfExportButton onClick={() => openExportModal('crew')} disabled={people.length === 0} title={t('contacts.pdfTitle')} />
         </div>
+        )}
       </div>
+
+      <PermissionsSection people={people} />
 
       {importMessage && (
         <p className={`text-[11px] flex items-center gap-2 ${mutedCls}`}>
@@ -548,6 +560,7 @@ export const ContactsPanel: React.FC = () => {
                 <span className={`w-[42%] shrink-0 text-xs font-medium ${mutedCls}`}>{KEY_ROLE_LABEL_KEYS[role.key] ? t(KEY_ROLE_LABEL_KEYS[role.key]) : role.label}</span>
                 <select
                   value={holder?.id ?? ''}
+                  disabled={!canEditPeople}
                   onChange={(e) => assignRole(role.key, e.target.value)}
                   className={`${inputCls} flex-1 min-w-0`}
                 >
@@ -633,17 +646,21 @@ export const ContactsPanel: React.FC = () => {
                   <UsageList entries={usagesFor(usageIndex, 'person', person.id)} isLight={isLight} />
                 </div>
               ) : (
-                <ContactRow
-                  key={person.id}
-                  person={person}
-                  roles={charactersPlayedBy(project, person.id, breakdown.characters)}
-                  portrait={personPortrait(project, person.id)}
-                  onOpenCharacter={(id) => openRecord({ kind: 'character', id })}
-                  onEdit={() => {
-                    setEditing({ ...person });
-                    setIsNew(false);
-                  }}
-                />
+                <div key={person.id} className="space-y-1.5">
+                  <ContactRow
+                    person={person}
+                    hideContactDetails={hideContactDetails}
+                    roles={charactersPlayedBy(project, person.id, breakdown.characters)}
+                    portrait={personPortrait(project, person.id)}
+                    onOpenCharacter={(id) => openRecord({ kind: 'character', id })}
+                    onEdit={() => {
+                      if (!canEditPeople) return;
+                      setEditing({ ...person });
+                      setIsNew(false);
+                    }}
+                  />
+                  <PersonPermissionBar person={person} />
+                </div>
               ),
             )}
             </div>
@@ -677,14 +694,14 @@ export const ContactsPanel: React.FC = () => {
                     min={1}
                     step={1}
                     value={assignment?.castNumber ?? ''}
-                    disabled={!assignment}
+                    disabled={!canEditPeople || !assignment}
                     onChange={(e) => assignment && renumberCast(character.id, Number(e.target.value) || 1)}
                     aria-label={t('contacts.castNumberFor', { name: character.canonicalName })}
                     title={t('contacts.castNumberTitle')}
                     placeholder="#"
                     className={`${inputCls} !w-14 text-center font-mono disabled:opacity-40`}
                   />
-                  <select aria-label={t('contacts.performerFor', { name: character.canonicalName })} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
+                  <select disabled={!canEditPeople} aria-label={t('contacts.performerFor', { name: character.canonicalName })} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
                     <option value="">{t('contacts.unassigned')}</option>
                     {performers.map((person) => {
                       const hint = person.role ? displayRole(t, person.role) : person.department ? (DEPARTMENT_LABEL_KEYS[person.department] ? t(DEPARTMENT_LABEL_KEYS[person.department]) : person.department) : undefined;
