@@ -56,4 +56,20 @@ describe('workspaces', () => {
       expect(entries.length, dept.id).toBeGreaterThan(1);
     }
   });
+
+  it('中国版：同部门内同一模块只出现一次（跨部门共享可以）', () => {
+    // Jamie 2026-12-29 截图实测：导演组剧本/分镜筹备+后期各一份、
+    // 选角组演员名单筹备+实拍各一份。同部门 module+scheduleView
+    // 不许重复；跨部门共享（各部门通告单/器材）不受此限。
+    for (const dept of CN_DEPARTMENTS) {
+      const keys = CN_PHASES.flatMap((phase) => (dept.phases[phase] ?? [])
+        .map((entry) => `${entry.module}:${entry.scheduleView ?? ''}`));
+      expect(new Set(keys).size, `${dept.id}: ${keys.join(',')}`).toBe(keys.length);
+      // No empty phase is declared either: navigation hides empty
+      // phases, but an empty declaration is dead weight.
+      for (const phase of CN_PHASES) {
+        if (dept.phases[phase]) expect(dept.phases[phase]!.length, `${dept.id}/${phase}`).toBeGreaterThan(0);
+      }
+    }
+  });
 });

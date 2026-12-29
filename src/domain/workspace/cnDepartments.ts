@@ -10,8 +10,13 @@ import type { ModuleId } from './types';
  * created, renamed in storage, or dropped. A shared module may be listed
  * under several departments (each department's 器材 is the same gear
  * list; every department checks the 通告单）, exactly like the paper
- * workflow. Permission filtering still applies per module id, so a
- * hidden module is hidden from every department that lists it.
+ * workflow. Within one department, however, a module (module +
+ * scheduleView) appears exactly once, in its most natural phase
+ * (Jamie, 2026-12-29: 导演组剧本/分镜不要筹备、后期各一份）— the same
+ * entry repeated across phases of the same department reads as a bug,
+ * not as sharing. A unit test locks this in. Permission filtering
+ * still applies per module id, so a hidden module is hidden from
+ * every department that lists it.
  *
  * Department ids match the permission departments in
  * `domain/permissions.ts` (cast = 选角组， grip = 移动组，
@@ -43,8 +48,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     id: 'production', // 制片组：统筹/通告单/日报/预算/文件
     phases: {
       prep: [m('budget'), m('locations'), s('stripboard', 'cn.entry.coordination'), s('oneliner'), s('calendar'), m('tasks')],
-      shoot: [s('callsheets'), s('dpr'), s('timereport'), m('documents'), m('logistics'), m('run_of_show')],
-      post: [m('budget'), m('tasks')],
+      shoot: [s('callsheets'), s('dpr'), s('timereport'), m('logistics'), m('run_of_show')],
       delivery: [m('delivery'), m('documents'), m('interviews')],
     },
   },
@@ -53,7 +57,6 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     phases: {
       prep: [m('bible'), m('story'), m('script'), m('storyboard'), m('moodboard')],
       shoot: [s('callsheets'), m('continuity', 'cn.entry.scriptContinuity'), s('dpr'), m('run_of_show')],
-      post: [m('storyboard'), m('script')],
       delivery: [m('delivery')],
     },
   },
@@ -61,7 +64,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     id: 'cast', // 选角组：主演/跟组/群演、到场档期
     phases: {
       prep: [m('contacts', 'cn.entry.castList')],
-      shoot: [s('dood'), s('callsheets'), m('contacts', 'cn.entry.castList')],
+      shoot: [s('dood'), s('callsheets')],
     },
   },
   {
@@ -75,15 +78,14 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
   {
     id: 'grip', // 移动组：轨道摇臂/吊装
     phases: {
-      prep: [m('rigging')],
       shoot: [m('equipment', 'cn.entry.gripGear'), m('rigging'), s('callsheets')],
     },
   },
   {
     id: 'lighting', // 灯光组：灯光设计/供电
     phases: {
-      prep: [m('power'), m('equipment', 'cn.entry.lightingGear')],
-      shoot: [m('equipment', 'cn.entry.lightingGear'), m('power'), m('connections'), s('callsheets')],
+      prep: [m('equipment', 'cn.entry.lightingGear')],
+      shoot: [m('power'), m('connections'), s('callsheets')],
     },
   },
   {
@@ -112,7 +114,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     id: 'post', // 剪辑后期组：跟组剪辑/调色特效/母版
     phases: {
       shoot: [m('shots', 'cn.entry.followEdit'), m('storyboard')],
-      post: [m('delivery'), m('interviews'), m('script')],
+      post: [m('interviews'), m('script')],
       delivery: [m('delivery', 'cn.entry.archive')],
     },
   },
