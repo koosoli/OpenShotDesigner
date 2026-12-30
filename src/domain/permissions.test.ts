@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   accessOf, applyDepartmentToggle, canManageMember, canSetAccess, defaultAccess,
-  DEPARTMENTS, departmentIdForPerson, departmentModules,
+  DEPARTMENTS, PERM_MODULES, departmentIdForPerson, departmentModules, normalizeDepartmentId,
   departmentToggleState, effectiveAccess,
   generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
   memberNameMatches, normalizePassword, normalizeRecoveryCode, type PermMember,
@@ -103,18 +103,35 @@ describe('project permissions', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);
     expect(accessOf(null, 'budget')).toBe('edit');
   });
-  it('中国版 10 部门与导航对齐，旧部门 id 不变', () => {
+  it('中国版 14 部门与导航对齐，服装/造型/化妆拆分、主创与其他独立', () => {
     expect(DEPARTMENTS.map((d) => d.id)).toEqual([
-      'production', 'directing', 'cast', 'camera', 'grip',
-      'lighting', 'art', 'costume', 'sound', 'post',
+      'production', 'directing', 'keycrew', 'cast', 'camera', 'grip',
+      'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post', 'other',
     ]);
-    // 移动组管吊装、造型服化管连续性、选角管演职名单
+    // 移动组管吊装、服装/造型/化妆各管连续性、选角管演职名单
     expect(departmentModules('grip')).toContain('rigging');
-    expect(departmentModules('costume')).toContain('continuity');
+    for (const dept of ['wardrobe', 'styling', 'makeup']) {
+      expect(departmentModules(dept), dept).toContain('continuity');
+    }
     expect(departmentModules('cast')).toContain('contacts');
     expect(departmentIdForPerson('Grip')).toBe('grip');
-    expect(departmentIdForPerson('Costume')).toBe('costume');
-    expect(departmentIdForPerson('Hair & Makeup')).toBe('costume');
+    expect(departmentIdForPerson('Costume')).toBe('wardrobe');
+    expect(departmentIdForPerson('Styling')).toBe('styling');
+    expect(departmentIdForPerson('Hair & Makeup')).toBe('makeup');
+    expect(departmentIdForPerson('Clients')).toBe('other');
+    expect(departmentIdForPerson('Other')).toBe('other');
+    // 旧项目造型服化组（costume）成员落服装组，不丢不报错
+    expect(normalizeDepartmentId('costume')).toBe('wardrobe');
+    expect(departmentModules('costume')).toEqual(departmentModules('wardrobe'));
+    // 通告单/排期只归制片（主创/选角/其他只读一份），不进各部门文件清单
+    expect(departmentModules('production')).toContain('schedule');
+    for (const dept of ['directing', 'camera', 'grip', 'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post']) {
+      expect(departmentModules(dept), dept).not.toContain('schedule');
+    }
+    // 每个可授权模块至少归一个部门（权限下拉无孤儿文件）
+    for (const moduleId of PERM_MODULES) {
+      expect(DEPARTMENTS.some((d) => d.modules.includes(moduleId)), moduleId).toBe(true);
+    }
     expect(departmentIdForPerson('Camera')).toBe('camera');
     // 新部门领导/组员默认权限与旧部门同一规则
     const gripLeader = member('leader', 'grip');

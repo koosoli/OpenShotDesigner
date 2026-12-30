@@ -5,7 +5,10 @@ import {
   callSheetPhone,
   castPersonForCharacter,
   filterPeople,
+  groupPeopleByCategory,
   groupPeopleByDepartment,
+  isKeyCrew,
+  personCategory,
   parsePeopleCsv,
   peopleToCsv,
   personInitials,
@@ -208,5 +211,42 @@ describe('allPhonesFor', () => {
       { label: 'Work', number: '+1 555 0100' },
     ]);
     expect(allPhonesFor({})).toEqual([]);
+  });
+});
+
+describe('工作人员 / 演员 / 其他分类 (Jamie, 2026-12-30)', () => {
+  it('classifies by kind first, then department; old records need no migration', () => {
+    expect(personCategory({ kind: 'crew', department: 'Camera' })).toBe('staff');
+    expect(personCategory({ kind: 'crew', department: 'Costume' })).toBe('staff');
+    expect(personCategory({ kind: 'cast' })).toBe('actor');
+    expect(personCategory({ kind: 'talent', department: 'Costume' })).toBe('actor');
+    expect(personCategory({ department: 'Cast' })).toBe('actor');
+    expect(personCategory({ kind: 'client', department: 'Clients' })).toBe('other');
+    expect(personCategory({ kind: 'contact' })).toBe('other');
+    expect(personCategory({ department: 'Other' })).toBe('other');
+    expect(personCategory({})).toBe('staff');
+  });
+
+  it('groups staff / actors / other, each split by department', () => {
+    const groups = groupPeopleByCategory([
+      ...people,
+      { id: 'p6', displayName: 'Fay', kind: 'client', department: 'Clients' },
+      { id: 'p7', displayName: 'Gia', kind: 'crew', department: 'Styling' },
+      { id: 'p8', displayName: 'Han', kind: 'crew', department: 'Hair & Makeup' },
+    ]);
+    expect(groups.map((g) => [g.category, g.count])).toEqual([
+      ['staff', 5], ['actor', 1], ['other', 2],
+    ]);
+    const staffDepts = groups[0].departments.map((d) => d.department);
+    expect(staffDepts).toContain('Styling');
+    expect(staffDepts).toContain('Hair & Makeup');
+  });
+
+  it('主创 = holds a named head job', () => {
+    expect(isKeyCrew({ role: 'Director' })).toBe(true);
+    expect(isKeyCrew({ role: 'DP' })).toBe(true);
+    expect(isKeyCrew({ role: 'Focus Puller / 1st Assistant Camera' })).toBe(true);
+    expect(isKeyCrew({ role: '2nd AC' })).toBe(false);
+    expect(isKeyCrew({})).toBe(false);
   });
 });

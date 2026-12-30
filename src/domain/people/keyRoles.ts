@@ -108,6 +108,14 @@ const withoutRole = (person: Pick<Person, 'role'>, role: KeyCrewRole): string[] 
 export const keyCrewRoleByKey = (key: string): KeyCrewRole | undefined =>
   KEY_CREW_ROLES.find((role) => role.key === key);
 
+/**
+ * 主创人员 (Jamie, 2026-12-30): whoever holds one of the named head
+ * jobs. They get their own department in the China-edition navigation
+ * and are not mixed into other departments' crew lists.
+ */
+export const isKeyCrew = (person: Pick<Person, 'role'>): boolean =>
+  KEY_CREW_ROLES.some((role) => personHoldsRole(person, role));
+
 /** True when a person's stored role title resolves to the given key role. */
 export const personHoldsRole = (person: Pick<Person, 'role'>, role: KeyCrewRole): boolean => {
   return personRoleTitles(person).some((title) => titleMatchesRole(title, role));

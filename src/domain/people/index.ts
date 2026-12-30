@@ -1,4 +1,4 @@
-export type { Person, PersonKind, CastAssignment, UnavailableRange } from './types';
+export type { Person, PersonKind, PersonPhoto, CastAssignment, UnavailableRange } from './types';
 export { charactersPlayedBy, characterPortrait, personPortrait } from './castLinks';
 export type { PlayedCharacter, Portrait } from './castLinks';
 export { personUnavailableOn } from './availability';
@@ -25,7 +25,10 @@ export {
   callSheetPhone,
   castPersonForCharacter,
   filterPeople,
+  groupPeopleByCategory,
   groupPeopleByDepartment,
+  PERSON_CATEGORIES,
+  personCategory,
   parsePeopleCsv,
   peopleToCsv,
   personInitials,
@@ -36,10 +39,11 @@ export {
   upsertPerson,
   usesProductionPhone,
 } from './logic';
-export type { DepartmentGroup, PeopleFilter, PeopleReferences } from './logic';
+export type { CategoryGroup, DepartmentGroup, PeopleFilter, PeopleReferences, PersonCategory } from './logic';
 export {
   KEY_CREW_ROLES,
   assignKeyCrew,
+  isKeyCrew,
   keyCrewDisplayName,
   keyCrewMember,
   keyCrewMembers,

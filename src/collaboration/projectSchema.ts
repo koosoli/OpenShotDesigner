@@ -8820,6 +8820,27 @@ export const PROJECT_SCHEMA = {
                 "zoom"
               ]
             },
+            "photos": {
+              "kind": "array",
+              "item": {
+                "kind": "object",
+                "properties": {
+                  "id": {
+                    "kind": "string"
+                  },
+                  "assetId": {
+                    "kind": "string"
+                  },
+                  "name": {
+                    "kind": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "assetId"
+                ]
+              }
+            },
             "company": {
               "kind": "string"
             },

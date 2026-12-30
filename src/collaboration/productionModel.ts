@@ -44,7 +44,7 @@ export function productionProject(project: Project, omitMedia = true, title = `$
         for (const element of setup.elements) if (element.type === 'light') delete element.gdtfAssetId;
       }
       for (const row of value.avScriptRows ?? []) delete row.storyboardImage;
-      for (const person of value.people ?? []) delete person.headshotAssetId;
+      for (const person of value.people ?? []) { delete person.headshotAssetId; delete person.photos; }
       delete value.coverImageId;
       delete value.releaseForm;
       for (const profile of value.characterProfiles ?? []) delete profile.imageIds;
@@ -301,7 +301,7 @@ export function productionView(shared: Project, local?: Project): Project {
         canvasOffset: old?.canvasOffset ?? setup.canvasOffset, canvasScale: old?.canvasScale ?? setup.canvasScale, currentBeat: old?.currentBeat ?? setup.currentBeat };
     }),
     avScriptRows: records(shared.avScriptRows, local?.avScriptRows, (row, previous) => attachment(row, previous, ['storyboardImage'])),
-    people: records(shared.people, local?.people, (person, previous) => attachment(person, previous, ['headshotAssetId'])),
+    people: records(shared.people, local?.people, (person, previous) => attachment(person, previous, ['headshotAssetId', 'photos'])),
     locations: records(shared.locations, local?.locations, (location, previous) => ({ ...attachment(location, previous, ['referenceAssetIds']),
       ...(location.scout && previous?.scout?.photos ? { scout: { ...location.scout, photos: previous.scout.photos } } : {}),
     })),

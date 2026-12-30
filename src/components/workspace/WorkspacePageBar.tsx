@@ -4,7 +4,7 @@ import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { ProductionReadiness } from '../dashboard/ProductionReadiness';
 import { ReviewNotes } from '../dashboard/ReviewNotes';
-import { cnHomeOf, MODULE_PICKER_GROUPS, offersLayoutChoice } from '../../domain/workspace';
+import { cnHomeOf, MODULE_PICKER_GROUPS, offersLayoutChoice, type CnPhaseId } from '../../domain/workspace';
 import { useScheduleView } from './useScheduleView';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { writeWorkspaceLayout } from '../../utils/uiPrefs';
@@ -25,7 +25,7 @@ interface Props {
 /** Says where you are, and holds the one layout choice: full page or beside the plan. */
 export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, width }: Props) {
   const { t, edition } = useLanguage();
-  const { activeRightTab } = useWorkspaceUI();
+  const { activeRightTab, activeCnEntry } = useWorkspaceUI();
   const group = MODULE_PICKER_GROUPS.find(entry => entry.modules.some(module => module.id === activeRightTab));
   const module = group?.modules.find(entry => entry.id === activeRightTab);
   const scheduleView = useScheduleView();
@@ -35,7 +35,16 @@ export function WorkspacePageBar({ fullPage, onToggleFullPage, onClose, sheet, w
     : activeRightTab === 'inspector' ? t('workspace.inspector')
     : activeRightTab === 'schedule' ? scheduleViewLabel(t, scheduleView, scheduleDest?.label ?? t('workspace.short.schedule'))
       : moduleShortLabel(t, activeRightTab, module?.label ?? '');
-  const cnHome = edition === 'cn' ? cnHomeOf(activeRightTab) : undefined;
+  // Breadcrumb follows the department entry actually clicked (shared
+  // modules live under many departments); cnHomeOf is only the fallback
+  // for panels reached outside the department navigation.
+  const clicked = edition === 'cn' && activeCnEntry
+    ? (() => {
+        const [department, phase, module] = activeCnEntry.split(':');
+        return module === activeRightTab ? { department, phase: phase as CnPhaseId } : undefined;
+      })()
+    : undefined;
+  const cnHome = edition === 'cn' ? (clicked ?? cnHomeOf(activeRightTab)) : undefined;
   const section = edition === 'cn'
     ? (activeRightTab === 'overview' ? undefined
       : cnHome ? `${cnDepartmentLabel(t, cnHome.department)} · ${cnPhaseLabel(t, cnHome.phase)}` : undefined)

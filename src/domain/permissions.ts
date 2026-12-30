@@ -45,28 +45,44 @@ export const SENSITIVE_MODULES: ReadonlySet<string> = new Set(['budget', 'contac
 
 export interface Department { id: string; modules: string[] }
 /**
- * The ten departments of a mainland crew （中国版编排， Jamie 2026-12-29),
- * aligned with the China-edition navigation (`domain/workspace/
- * cnDepartments.ts`): 制片/导演/选角/摄影/移动/灯光/美术/造型服化/
- * 录音/剪辑后期. Ids that already existed keep their meaning (cast =
- * 选角组， lighting is now 灯光组 only) so stored members keep working;
- * grip （移动组） and costume （造型服化组） are new. A leader manages
- * only their own department's modules; crew see only what is granted.
+ * The departments of a mainland crew （中国版编排， Jamie 2026-12-29,
+ * split further 2026-12-30), aligned with the China-edition navigation
+ * (`domain/workspace/cnDepartments.ts`): 制片/导演/主创/选角/摄影/移动/
+ * 灯光/美术/服装/造型/化妆/录音/剪辑后期/其他. 服装/造型/化妆 used to
+ * be one 造型服化 department (`costume`); 主创人员 (the named heads)
+ * and 其他 (clients / investors) are departments of their own now.
+ * 通告单/排期 (`schedule`) belongs to 制片组 (plus 主创/选角/其他 who
+ * only read it) — there is one call sheet, not one per department.
+ * A leader manages only their own department's modules; crew see only
+ * what is granted.
  */
 export const DEPARTMENTS: Department[] = [
   { id: 'production', modules: ['overview', 'documents', 'locations', 'tasks', 'logistics', 'schedule', 'run_of_show', 'budget', 'contacts', 'delivery', 'interviews'] },
-  { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'schedule', 'run_of_show', 'delivery'] },
+  { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'delivery'] },
+  { id: 'keycrew', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'schedule', 'documents', 'contacts', 'delivery'] },
   { id: 'cast', modules: ['contacts', 'schedule', 'documents'] },
-  { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections', 'schedule', 'delivery'] },
-  { id: 'grip', modules: ['equipment', 'rigging', 'floorplan', 'schedule'] },
-  { id: 'lighting', modules: ['equipment', 'power', 'rigging', 'floorplan', 'connections', 'schedule'] },
-  { id: 'art', modules: ['moodboard', 'locations', 'floorplan', 'logistics', 'schedule', 'documents'] },
-  { id: 'costume', modules: ['continuity', 'contacts', 'moodboard', 'documents', 'schedule'] },
-  { id: 'sound', modules: ['equipment', 'connections', 'continuity', 'script', 'schedule', 'delivery'] },
+  { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections', 'delivery'] },
+  { id: 'grip', modules: ['equipment', 'rigging', 'floorplan'] },
+  { id: 'lighting', modules: ['equipment', 'power', 'rigging', 'floorplan', 'connections'] },
+  { id: 'art', modules: ['moodboard', 'locations', 'floorplan', 'logistics', 'documents'] },
+  { id: 'wardrobe', modules: ['continuity', 'contacts', 'moodboard', 'documents'] },
+  { id: 'styling', modules: ['continuity', 'contacts', 'moodboard', 'documents'] },
+  { id: 'makeup', modules: ['continuity', 'contacts', 'moodboard', 'documents'] },
+  { id: 'sound', modules: ['equipment', 'connections', 'continuity', 'script', 'delivery'] },
   { id: 'post', modules: ['storyboard', 'shots', 'delivery', 'interviews', 'script', 'continuity'] },
+  { id: 'other', modules: ['overview', 'schedule', 'documents', 'delivery'] },
 ];
+/**
+ * Department ids stored before the 2026-12-30 split. A member saved
+ * under the old 造型服化组 (`costume`) lands in 服装组 — the closest
+ * of the three new groups — instead of pointing at a department that
+ * no longer exists; the producer can move them to 造型/化妆.
+ */
+const LEGACY_DEPARTMENT_IDS: Record<string, string> = { costume: 'wardrobe' };
+export const normalizeDepartmentId = (department: string): string =>
+  LEGACY_DEPARTMENT_IDS[department] ?? department;
 export const departmentModules = (dept: string): string[] =>
-  DEPARTMENTS.find((d) => d.id === dept)?.modules ?? [];
+  DEPARTMENTS.find((d) => d.id === normalizeDepartmentId(dept))?.modules ?? [];
 
 /**
  * Department checkbox state. Departments overlap (floorplan is in four of
@@ -130,7 +146,8 @@ export const accessOf = (member: PermMember | null, moduleId: string): ModuleAcc
 export function canManageMember(actor: PermMember | null, target: PermMember): boolean {
   if (!actor) return true; // not enabled yet: whoever enables it becomes producer
   if (actor.role === 'producer') return true;
-  if (actor.role === 'leader') return target.role === 'crew' && target.department === actor.department;
+  if (actor.role === 'leader') return target.role === 'crew'
+    && normalizeDepartmentId(target.department) === normalizeDepartmentId(actor.department);
   return false;
 }
 
@@ -184,9 +201,9 @@ export const effectiveAccess = (member: PermMember | null, moduleId: string): Mo
 const PERSON_DEPARTMENT_IDS: Record<string, string> = {
   Production: 'production', Direction: 'directing', Camera: 'camera',
   'Lighting / Electric': 'lighting', Grip: 'grip', Sound: 'sound',
-  Art: 'art', Costume: 'costume', 'Hair & Makeup': 'costume', Locations: 'production',
-  Transport: 'production', Stunts: 'directing', VFX: 'post', Post: 'post',
-  Cast: 'cast', Other: 'production',
+  Art: 'art', Costume: 'wardrobe', Styling: 'styling', 'Hair & Makeup': 'makeup',
+  Locations: 'production', Transport: 'production', Stunts: 'directing',
+  VFX: 'post', Post: 'post', Cast: 'cast', Clients: 'other', Other: 'other',
 };
 export const departmentIdForPerson = (department?: string): string =>
   PERSON_DEPARTMENT_IDS[(department ?? '').trim()] ?? 'production';
@@ -219,14 +236,17 @@ export function linkMembersToPeople(
         displayName: member.name,
         department: { production: 'Production', directing: 'Direction', camera: 'Camera',
           lighting: 'Lighting / Electric', grip: 'Grip', art: 'Art',
-          costume: 'Costume', sound: 'Sound', post: 'Post',
-          cast: 'Cast' }[member.department],
+          wardrobe: 'Costume', styling: 'Styling', makeup: 'Hair & Makeup',
+          sound: 'Sound', post: 'Post', cast: 'Cast', other: 'Clients',
+        }[normalizeDepartmentId(member.department)],
       };
       addedPeople.push(person);
       byId.set(person.id, person);
     }
-    if (member.personId !== person.id || member.name !== person.displayName) changed = true;
-    return { ...member, personId: person.id, name: person.displayName };
+    const department = normalizeDepartmentId(member.department);
+    if (member.personId !== person.id || member.name !== person.displayName
+      || member.department !== department) changed = true;
+    return { ...member, personId: person.id, name: person.displayName, department };
   });
   return { permissions: { ...perms, members }, addedPeople, changed };
 }

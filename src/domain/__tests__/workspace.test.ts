@@ -31,10 +31,12 @@ describe('workspaces', () => {
       expect(offersLayoutChoice(module.id), module.id).toBe(false);
     }
   });
-  it('中国版：10 部门 × 阶段编排，全部模块融合不丢', () => {
+  it('中国版：14 部门 × 阶段编排，全部模块融合不丢', () => {
+    // Jamie 2026-12-30: 服装/造型/化妆拆三组，主创人员单独一部门，
+    // 增加「其他」（客户/投资人）。
     expect(CN_DEPARTMENTS.map((dept) => dept.id)).toEqual([
-      'production', 'directing', 'cast', 'camera', 'grip',
-      'lighting', 'art', 'costume', 'sound', 'post',
+      'production', 'directing', 'keycrew', 'cast', 'camera', 'grip',
+      'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post', 'other',
     ]);
     const reachable = cnReachableModules();
     // 首页今日总览 is the overview module; every other module is listed
@@ -61,7 +63,7 @@ describe('workspaces', () => {
   it('中国版：同部门内同一模块只出现一次（跨部门共享可以）', () => {
     // Jamie 2026-12-29 截图实测：导演组剧本/分镜筹备+后期各一份、
     // 选角组演员名单筹备+实拍各一份。同部门 module+scheduleView
-    // 不许重复；跨部门共享（各部门通告单/器材）不受此限。
+    // 不许重复；跨部门共享（各部门器材/演职）不受此限。
     for (const dept of CN_DEPARTMENTS) {
       const keys = CN_PHASES.flatMap((phase) => (dept.phases[phase] ?? [])
         .map((entry) => `${entry.module}:${entry.scheduleView ?? ''}`));
@@ -80,12 +82,26 @@ describe('workspaces', () => {
     // 恰好一个入口判为 current。
     const shared = cnSharedEntries();
     // 已知共享项都在审计清单里（视觉参考/连续性/剧本/技术连接/
-    // 通告单/演职/器材/分镜/场景/交付/日报/出勤/跟组…）。
+    // 演职/器材/分镜/场景/交付/跟组/文件…）。
     for (const id of ['moodboard:', 'continuity:', 'script:', 'connections:',
-      'schedule:callsheets', 'contacts:', 'equipment:', 'storyboard:',
-      'locations:', 'inspector:', 'delivery:', 'schedule:dpr',
-      'schedule:dood', 'logistics:', 'run_of_show:', 'shots:']) {
+      'contacts:', 'equipment:', 'storyboard:',
+      'locations:', 'inspector:', 'delivery:',
+      'logistics:', 'shots:', 'documents:']) {
       expect(shared.has(id), id).toBe(true);
+    }
+    // 通告单/排期不共享（Jamie 2026-12-30）：全导航只有制片组一处，
+    // 每个排期子视图恰好一个入口；今日总览另有直达。
+    for (const id of ['schedule:callsheets', 'schedule:dpr', 'schedule:dood',
+      'schedule:stripboard', 'schedule:coverage', 'run_of_show:']) {
+      expect(shared.has(id), id).toBe(false);
+    }
+    const scheduleEntries = cnAllEntries().filter((item) => item.entry.module === 'schedule');
+    expect(new Set(scheduleEntries.map((item) => item.department))).toEqual(new Set(['production']));
+    expect(scheduleEntries).toHaveLength(8);
+    // 每部门都有本部门演职入口（主创/演员/客户投资人各有名单入口）。
+    for (const dept of CN_DEPARTMENTS) {
+      const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
+      expect(entries.some((entry) => entry.module === 'contacts'), dept.id).toBe(true);
     }
     const all = cnAllEntries();
     // 入口键全导航唯一。

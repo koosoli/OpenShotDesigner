@@ -33,7 +33,9 @@ import {
   charactersPlayedBy,
   personPortrait,
   filterPeople,
-  groupPeopleByDepartment,
+  groupPeopleByCategory,
+  isKeyCrew,
+  personCategory,
   parsePeopleCsv,
   peopleToCsv,
 } from '../../domain/people';
@@ -42,6 +44,9 @@ import { UsageList } from '../common/UsageList';
 import { ContactRow } from './ContactRow';
 import { PersonRoles } from './PersonRoles';
 import { HeadshotField } from './HeadshotField';
+import { PersonPhotosField } from './PersonPhotosField';
+import { departmentIdForPerson } from '../../domain/permissions';
+import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { RateCardFields } from '../budget/RateCardFields';
 import { DEFAULT_BUDGET_SETTINGS } from '../../domain/budget';
 import { createId } from '../../domain/ids';
@@ -87,7 +92,8 @@ const DEPARTMENT_LABEL_KEYS: Record<string, I18nKey> = {
   Production: 'shell.contacts.dept.production', Direction: 'shell.contacts.dept.direction',
   Camera: 'shell.contacts.dept.camera', 'Lighting / Electric': 'shell.contacts.dept.lightingElectric',
   Grip: 'shell.contacts.dept.grip', Sound: 'shell.contacts.dept.sound', Art: 'shell.contacts.dept.art',
-  Costume: 'shell.contacts.dept.costume', 'Hair & Makeup': 'shell.contacts.dept.hairMakeup',
+  Costume: 'shell.contacts.dept.costume', Styling: 'shell.contacts.dept.styling',
+  'Hair & Makeup': 'shell.contacts.dept.hairMakeup', Clients: 'shell.contacts.dept.clients',
   Locations: 'shell.contacts.dept.locations', Transport: 'shell.contacts.dept.transport',
   Stunts: 'shell.contacts.dept.stunts', VFX: 'shell.contacts.dept.vfx', Post: 'shell.contacts.dept.post',
   Cast: 'shell.contacts.dept.cast', Other: 'shell.contacts.dept.other',
@@ -234,6 +240,9 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
           labelCls={labelCls}
         />
         <HeadshotField draft={draft} onChange={onChange} isLight={isLight} />
+        {(personCategory(draft) === 'actor' || (draft.photos?.length ?? 0) > 0) && (
+          <PersonPhotosField draft={draft} onChange={onChange} />
+        )}
         <LocalizedValueSelect
           label={t('contacts.rolePosition')}
           value={draft.role}
@@ -411,9 +420,9 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
  * works without a screenplay — the cast section simply stays empty.
  */
 export const ContactsPanel: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
   const { project, runCommand, scriptLines } = useFloorPlan();
-  const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord } = useWorkspaceUI();
+  const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord, activeCnEntry } = useWorkspaceUI();
   const perm = usePermissions();
   // Editing the crew list itself needs the raw contacts grant (or producer /
   // permissions off). A leader without that grant is here only to manage
@@ -446,11 +455,38 @@ export const ContactsPanel: React.FC = () => {
     () => [...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     [people],
   );
+  // 中国版 department entry （本部门演职 / 主创名单 / 演员名单 / 客户投资人）
+  // scopes this list to that department's own people (Jamie, 2026-12-30):
+  // other departments' crew and the 主创栏 do not mix in. Reached any
+  // other way (original edition, search, record focus) the whole list
+  // shows, grouped 工作人员 / 演员 / 其他.
+  const scopeDept = edition === 'cn' && activeCnEntry
+    ? (() => {
+        const [dept, , module] = activeCnEntry.split(':');
+        return module === 'contacts' ? dept : null;
+      })()
+    : null;
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => { setShowAll(false); }, [activeCnEntry]);
+  const scoped = scopeDept !== null && !showAll;
+  const inScope = (person: Person): boolean => {
+    if (!scoped) return true;
+    if (scopeDept === 'keycrew') return isKeyCrew(person);
+    if (scopeDept === 'cast') return personCategory(person) === 'actor';
+    if (scopeDept === 'other') return personCategory(person) === 'other';
+    return personCategory(person) === 'staff'
+      && departmentIdForPerson(person.department) === scopeDept;
+  };
   const visible = useMemo(
-    () => filterPeople(people, { query, kind: kindFilter, department: departmentFilter }),
-    [people, query, kindFilter, departmentFilter],
+    () => filterPeople(people.filter(inScope), {
+      query, kind: kindFilter, department: scoped ? 'all' : departmentFilter,
+    }),
+    // inScope reads scopeDept/showAll; both are deps via scoped/scopeDept.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [people, query, kindFilter, departmentFilter, scoped, scopeDept],
   );
-  const groups = useMemo(() => groupPeopleByDepartment(visible), [visible]);
+  const categoryGroups = useMemo(() => groupPeopleByCategory(visible), [visible]);
+  const groups = useMemo(() => categoryGroups.flatMap((group) => group.departments), [categoryGroups]);
   const filtering = !!query.trim() || kindFilter !== 'all' || departmentFilter !== 'all';
   // Expanded by default so every person's permission bar is directly visible.
   const [expandAll, setExpandAll] = useState(true);
@@ -600,7 +636,17 @@ export const ContactsPanel: React.FC = () => {
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => {
-              setEditing(EMPTY_DRAFT());
+              const defaults: Record<string, Partial<Person>> = {
+                production: { department: 'Production' }, directing: { department: 'Direction' },
+                camera: { department: 'Camera' }, grip: { department: 'Grip' },
+                lighting: { department: 'Lighting / Electric' }, art: { department: 'Art' },
+                wardrobe: { department: 'Costume' }, styling: { department: 'Styling' },
+                makeup: { department: 'Hair & Makeup' }, sound: { department: 'Sound' },
+                post: { department: 'Post' },
+                cast: { kind: 'cast', department: 'Cast' },
+                other: { kind: 'client', department: 'Clients' },
+              };
+              setEditing({ ...EMPTY_DRAFT(), ...(scoped && scopeDept ? defaults[scopeDept] : undefined) });
               setIsNew(true);
             }}
             className="min-h-[34px] flex items-center gap-1.5 rounded-md px-3 bg-accent hover:bg-accent-hover text-white text-xs font-bold"
@@ -619,6 +665,16 @@ export const ContactsPanel: React.FC = () => {
       </div>
 
       <PermissionsSection people={people} />
+
+      {scoped && scopeDept && (
+        <div data-contacts-scope={scopeDept} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2">
+          <span className="text-xs font-bold">{t('contacts.scopeOnly', { dept: cnDepartmentLabel(t, scopeDept) })}</span>
+          <span className={`flex-1 text-[11px] ${mutedCls}`}>{t('contacts.scopeHint')}</span>
+          <button type="button" data-contacts-show-all className={btnCls} onClick={() => setShowAll(true)}>
+            {t('contacts.showAllPeople')}
+          </button>
+        </div>
+      )}
 
       {importMessage && (
         <p className={`text-[11px] flex items-center gap-2 ${mutedCls}`}>
@@ -641,7 +697,8 @@ export const ContactsPanel: React.FC = () => {
       {/* Key crew: the named heads paperwork refers to by role. Assignments are
           stored as the person's role title (single source of truth), and the
           two legacy project fields the exports read are mirrored on change. */}
-      <details open className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
+      {(!scoped || scopeDept === 'keycrew') && (
+      <details open data-key-crew-section className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <ChevronRight className="size-4 group-open:rotate-90" /> {t('contacts.keyCrew')}
         </summary>
@@ -678,6 +735,7 @@ export const ContactsPanel: React.FC = () => {
           </p>
         )}
       </details>
+      )}
 
       <div className="flex items-center gap-1.5 flex-wrap">
         <div className="relative flex-1 min-w-[160px]">
@@ -688,10 +746,12 @@ export const ContactsPanel: React.FC = () => {
           <option value="all">{t('contacts.allTypes')}</option>
           {PERSON_KINDS.map((kind) => <option key={kind} value={kind}>{t(KIND_LABEL_KEYS[kind])}</option>)}
         </select>
+        {!scoped && (
         <select aria-label={t('contacts.filterByDepartment')} value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} className={inputCls}>
           <option value="all">{t('contacts.allDepartments')}</option>
           {departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
         </select>
+        )}
         {filtering ? (
           <button type="button" className={btnCls} onClick={() => {
             setQuery(''); setKindFilter('all'); setDepartmentFilter('all');
@@ -712,8 +772,14 @@ export const ContactsPanel: React.FC = () => {
       ) : groups.length === 0 ? (
         <p className={`text-xs ${mutedCls}`}>{t('contacts.noMatch')}</p>
       ) : (
-        groups.map((group) => (
-          <details key={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
+        categoryGroups.map((categoryGroup) => (
+          <section key={categoryGroup.category} data-people-category={categoryGroup.category} className="space-y-2">
+            <h3 className="flex items-center gap-2 px-1 pt-1 text-sm font-bold">
+              {t(`contacts.category.${categoryGroup.category}` as I18nKey)}
+              <span className="rounded-full bg-surface-muted px-1.5 font-mono text-[10px] text-ink-muted">{categoryGroup.count}</span>
+            </h3>
+            {categoryGroup.departments.map((group) => (
+          <details key={group.department} data-people-department={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold flex items-center gap-2">
               <ChevronRight className="size-4 text-ink-muted group-open:rotate-90" />
               {DEPARTMENT_LABEL_KEYS[group.department] ? t(DEPARTMENT_LABEL_KEYS[group.department]) : group.department}
@@ -761,10 +827,12 @@ export const ContactsPanel: React.FC = () => {
             )}
             </div>
           </details>
+            ))}
+          </section>
         ))
       )}
 
-      {breakdown.characters.length > 0 && (
+      {breakdown.characters.length > 0 && (!scoped || scopeDept === 'cast') && (
         <section className={`rounded-xl border p-3 space-y-2 border-line bg-surface-sunken`}>
           <h3 className="text-xs font-bold flex items-center gap-2">
             <UserRound className="w-3.5 h-3.5 text-ok" /> {t('contacts.castSection')}

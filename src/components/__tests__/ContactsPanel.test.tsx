@@ -270,6 +270,14 @@ describe('person detail: department, rate and permissions (2026-12-29 feedback)'
     );
     const q = (sel: string) => container.querySelector(sel) as HTMLButtonElement;
     fireEvent.click(q('[data-perm-select="qqq"]'));
+    // Jamie 2026-12-30: permissions are grouped by department; a
+    // department's files live in its dropdown. Own department
+    // (directing) starts open, camera/lighting open on demand.
+    expect(container.querySelector('[data-perm-dept-files="directing"]')).not.toBeNull();
+    expect(container.querySelector('[data-perm-dept-files="camera"]')).toBeNull();
+    fireEvent.click(q('[data-perm-dept-expand="qqq:camera"]'));
+    fireEvent.click(q('[data-perm-dept-expand="qqq:lighting"]'));
+    expect(container.querySelector('[data-perm-dept-files="camera"]')).not.toBeNull();
     // Directing crew: camera partly viewable, equipment hidden.
     expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('some');
     expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
@@ -284,6 +292,11 @@ describe('person detail: department, rate and permissions (2026-12-29 feedback)'
     fireEvent.click(q('[data-perm-dept-view="qqq:camera"]'));
     expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('none');
     expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    // Single file tick inside the department dropdown.
+    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]'));
+    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]').dataset.state).toBe('all');
+    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]'));
+    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
     // Persisted on the project, not just painted.
     const member = currentProject().permissions?.members.find((m) => m.name === 'qqq');
     expect(member?.access.power).toBe('edit');

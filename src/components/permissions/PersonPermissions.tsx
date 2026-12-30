@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
+import { ChevronDown, KeyRound, Lock, ShieldCheck, Trash2 } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { moduleLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import {
-  DEPARTMENTS, PERM_MODULES, applyDepartmentToggle, canManageMember, canSetAccess,
-  defaultAccess, departmentToggleState,
+  DEPARTMENTS, applyDepartmentToggle, canManageMember, canSetAccess,
+  defaultAccess, departmentToggleState, normalizeDepartmentId,
   departmentIdForPerson, departmentModules, generateRecoveryCode, hashCode,
   hashRecoveryCode, newMemberId, normalizePassword,
   type ModuleAccess, type PermMember, type PermRole,
@@ -281,6 +281,15 @@ export function PersonPermissionBar({ person }: { person: Person }) {
     return () => clearTimeout(timer);
   }, [justSaved]);
   const member = memberForPerson(person.id);
+  // 权限按部门分 (Jamie, 2026-12-30): each department row expands
+  // (dropdown) to its own files for single-file ticking; the member's
+  // own department starts open.
+  const [expandedDepts, setExpandedDepts] = useState<string[] | null>(null);
+  const expanded = expandedDepts ?? (member ? [normalizeDepartmentId(member.department)] : []);
+  const toggleExpanded = (deptId: string) =>
+    setExpandedDepts(expanded.includes(deptId)
+      ? expanded.filter((id) => id !== deptId)
+      : [...expanded, deptId]);
 
   // Visible on every crew row even before permissions are enabled, so the
   // controls can be found and pre-set; crew never see it once enabled.
@@ -288,11 +297,13 @@ export function PersonPermissionBar({ person }: { person: Person }) {
 
   // Who this person would be as a login: existing member, else a new crew
   // member in the department their crew-list record says.
-  const target: PermMember = member ?? {
-    id: '', personId: person.id, name: person.displayName, role: 'crew',
-    department: departmentIdForPerson(person.department), codeHash: '',
-    access: defaultAccess('crew', departmentIdForPerson(person.department)),
-  };
+  const target: PermMember = member
+    ? { ...member, department: normalizeDepartmentId(member.department) }
+    : {
+        id: '', personId: person.id, name: person.displayName, role: 'crew',
+        department: departmentIdForPerson(person.department), codeHash: '',
+        access: defaultAccess('crew', departmentIdForPerson(person.department)),
+      };
   if (!canManageMember(current, target)) return null;
 
   const isLastProducer = enabled && member?.role === 'producer'
@@ -348,7 +359,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
         <span className="text-xs font-bold text-ink">{t('perm.barLabel')}</span>
         {member ? (
           <span className="text-[11px] font-semibold text-ink">
-            {t(`perm.role.${member.role}` as I18nKey)} · {t(`perm.dept.${member.department}` as I18nKey)}
+            {t(`perm.role.${member.role}` as I18nKey)} · {t(`perm.dept.${normalizeDepartmentId(member.department)}` as I18nKey)}
             {current?.id === member.id ? ` (${t('perm.you')})` : ''}
           </span>
         ) : (
@@ -418,47 +429,64 @@ export function PersonPermissionBar({ person }: { person: Person }) {
               {t('perm.leaderScope')} {t('perm.onlyManageable')}
             </p>
           )}
-          <div className="flex flex-wrap gap-1.5">
+          <div className="space-y-1.5">
             {DEPARTMENTS.map((dept) => {
-              const modules = departmentModules(dept.id).filter((m) => canSetAccess(current, member, m));
-              if (modules.length === 0) return null;
+              const modules = departmentModules(dept.id);
               const access = member.access ?? {};
-              const viewState = departmentToggleState(access, modules, 'view');
-              const editState = departmentToggleState(access, modules, 'edit');
+              const manageable = modules.filter((m) => canSetAccess(current, member, m));
+              const viewState = departmentToggleState(access, manageable, 'view');
+              const editState = departmentToggleState(access, manageable, 'edit');
               const deptName = t(`perm.dept.${dept.id}` as I18nKey);
+              const isOpen = expanded.includes(dept.id);
               return (
-                <span key={dept.id} className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2 py-1.5 text-xs text-ink">
-                  <span className="font-semibold">{deptName}</span>
-                  <PermToggle state={viewState} label={t('perm.canView')}
-                    title={`${deptName} · ${t('perm.canView')}: ${stateTitle(viewState)}`}
-                    dataAttr="data-perm-dept-view" dataValue={`${person.displayName}:${dept.id}`}
-                    onClick={() => toggleDepartment(dept.id, 'view')} />
-                  <PermToggle state={editState} label={t('perm.canEditShort')}
-                    title={`${deptName} · ${t('perm.canEditShort')}: ${stateTitle(editState)}`}
-                    dataAttr="data-perm-dept-edit" dataValue={`${person.displayName}:${dept.id}`}
-                    onClick={() => toggleDepartment(dept.id, 'edit')} />
-                </span>
-              );
-            })}
-          </div>
-          <div className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-            {PERM_MODULES.map((moduleId) => {
-              const editable = canSetAccess(current, member, moduleId);
-              const access = (member.access ?? {})[moduleId] ?? 'hidden';
-              const label = moduleLabel(t, moduleId, moduleId);
-              const viewState: ToggleState = access === 'hidden' ? 'none' : 'all';
-              const editState: ToggleState = access === 'edit' ? 'all' : 'none';
-              return (
-                <div key={moduleId} className="flex items-center gap-2 border-t border-line/60 py-1 text-xs">
-                  <span className={`flex-1 ${editable ? 'text-ink' : 'text-ink-soft'}`}>{label}</span>
-                  <PermToggle state={viewState} label={t('perm.canView')} disabled={!editable}
-                    title={editable ? `${label} · ${t('perm.canView')}: ${stateTitle(viewState)}` : t('perm.cannotSetModule')}
-                    dataAttr="data-perm-view" dataValue={`${person.displayName}:${moduleId}`}
-                    onClick={() => setModuleAccess(moduleId, access === 'hidden' ? 'read' : 'hidden')} />
-                  <PermToggle state={editState} label={t('perm.canEditShort')} disabled={!editable}
-                    title={editable ? `${label} · ${t('perm.canEditShort')}: ${stateTitle(editState)}` : t('perm.cannotSetModule')}
-                    dataAttr="data-perm-edit" dataValue={`${person.displayName}:${moduleId}`}
-                    onClick={() => setModuleAccess(moduleId, access === 'edit' ? 'read' : 'edit')} />
+                <div key={dept.id} data-perm-dept-row={dept.id} className="rounded-lg border border-line bg-surface">
+                  <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 text-xs text-ink">
+                    <button
+                      type="button"
+                      data-perm-dept-expand={`${person.displayName}:${dept.id}`}
+                      aria-expanded={isOpen}
+                      aria-label={t(isOpen ? 'perm.hideDeptFiles' : 'perm.showDeptFiles', { dept: deptName })}
+                      title={t(isOpen ? 'perm.hideDeptFiles' : 'perm.showDeptFiles', { dept: deptName })}
+                      onClick={() => toggleExpanded(dept.id)}
+                      className="flex min-h-[32px] flex-1 items-center gap-1.5 text-left font-semibold hover:text-sky-500"
+                    >
+                      <ChevronDown size={14} aria-hidden className={isOpen ? 'rotate-180 transition-transform' : 'transition-transform'} />
+                      <span>{deptName}</span>
+                      <span className="font-normal text-ink-muted">{t('perm.deptFiles')} · {modules.length}</span>
+                    </button>
+                    <PermToggle state={viewState} label={t('perm.canView')} disabled={manageable.length === 0}
+                      title={`${deptName} · ${t('perm.canView')}: ${stateTitle(viewState)}`}
+                      dataAttr="data-perm-dept-view" dataValue={`${person.displayName}:${dept.id}`}
+                      onClick={() => toggleDepartment(dept.id, 'view')} />
+                    <PermToggle state={editState} label={t('perm.canEditShort')} disabled={manageable.length === 0}
+                      title={`${deptName} · ${t('perm.canEditShort')}: ${stateTitle(editState)}`}
+                      dataAttr="data-perm-dept-edit" dataValue={`${person.displayName}:${dept.id}`}
+                      onClick={() => toggleDepartment(dept.id, 'edit')} />
+                  </div>
+                  {isOpen && (
+                    <div data-perm-dept-files={dept.id} className="grid gap-x-6 border-t border-line/60 px-2 py-1 sm:grid-cols-2">
+                      {modules.map((moduleId) => {
+                        const editable = canSetAccess(current, member, moduleId);
+                        const moduleAccess = access[moduleId] ?? 'hidden';
+                        const label = moduleLabel(t, moduleId, moduleId);
+                        const view: ToggleState = moduleAccess === 'hidden' ? 'none' : 'all';
+                        const edit: ToggleState = moduleAccess === 'edit' ? 'all' : 'none';
+                        return (
+                          <div key={moduleId} className="flex items-center gap-2 border-t border-line/40 py-1 text-xs first:border-t-0 sm:[&:nth-child(2)]:border-t-0">
+                            <span className={`flex-1 ${editable ? 'text-ink' : 'text-ink-soft'}`}>{label}</span>
+                            <PermToggle state={view} label={t('perm.canView')} disabled={!editable}
+                              title={editable ? `${label} · ${t('perm.canView')}: ${stateTitle(view)}` : t('perm.cannotSetModule')}
+                              dataAttr="data-perm-view" dataValue={`${person.displayName}:${moduleId}`}
+                              onClick={() => setModuleAccess(moduleId, moduleAccess === 'hidden' ? 'read' : 'hidden')} />
+                            <PermToggle state={edit} label={t('perm.canEditShort')} disabled={!editable}
+                              title={editable ? `${label} · ${t('perm.canEditShort')}: ${stateTitle(edit)}` : t('perm.cannotSetModule')}
+                              dataAttr="data-perm-edit" dataValue={`${person.displayName}:${moduleId}`}
+                              onClick={() => setModuleAccess(moduleId, moduleAccess === 'edit' ? 'read' : 'edit')} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}
