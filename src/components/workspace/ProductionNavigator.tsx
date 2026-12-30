@@ -1,10 +1,10 @@
 import { useRef, useState, type ComponentType } from 'react';
 import {
-  ChevronDown, LayoutGrid, FolderOpen, PanelLeftClose, PanelLeftOpen,
+  ChevronDown, GripVertical, LayoutGrid, FolderOpen, PanelLeftClose, PanelLeftOpen,
   PencilRuler, Printer, Radio, Search,
 } from 'lucide-react';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, cnEntryKey, isCnEntryCurrent, type CnEntry, type CnPhaseId } from '../../domain/workspace';
+import { MODULE_PICKER_GROUPS, cnDepartmentEntries } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useMediaQuery } from '../../utils/useMediaQuery';
 import {
@@ -16,10 +16,10 @@ import { useWorkspacePins } from './useWorkspacePins';
 import { useWorkspaceLayout } from './useWorkspaceLayout';
 import { RAIL_QUERY, scheduleDestinations, workspaceIcons } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
-import type { I18nKey } from '../../i18n/dictionary';
+import { cnDepartmentLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
 import { usePermissions } from '../../context/PermissionsContext';
 import { EditionSelect } from '../common/EditionSelect';
+import { useCnDepartmentOrder } from './useCnDepartmentOrder';
 
 interface RailLinkProps {
   icon: ComponentType<{ className?: string }>;
@@ -54,6 +54,9 @@ export function ProductionNavigator() {
   const [folded, setFolded] = useState(readFoldedNavigatorGroups);
   const scheduleView = useScheduleView();
   const { pins } = useWorkspacePins();
+  const { departments: cnDepartments, reorder: reorderCnDepartment } = useCnDepartmentOrder();
+  const [dragDept, setDragDept] = useState<string | null>(null);
+  const [dropDept, setDropDept] = useState<string | null>(null);
   const perm = usePermissions();
   const visible = (id: string) => perm.access(id) !== 'hidden';
   // The panel's tab strip carries the tab ids while it is showing.
@@ -79,34 +82,6 @@ export function ProductionNavigator() {
       current={isCurrent(id)} onClick={() => choose(id)} />
   );
 
-  const cnEntryLink = (deptId: string, phase: CnPhaseId, entry: CnEntry, index: number) => {
-    const permId = entry.module === 'inspector' ? 'floorplan' : entry.module;
-    if (!visible(permId)) return null;
-    const dest = entry.scheduleView
-      ? scheduleDestinations.find((item) => item.view === entry.scheduleView)
-      : undefined;
-    const Icon = entry.module === 'inspector' ? PencilRuler
-      : dest ? dest.icon : workspaceIcons[entry.module as RightTab];
-    const label = entry.labelKey ? t(entry.labelKey as I18nKey)
-      : dest ? scheduleViewLabel(t, dest.view, dest.label)
-      : entry.module === 'inspector' ? t('workspace.floorPlan')
-      : moduleShortLabel(t, entry.module, entry.module);
-    // Only the exact department entry clicked highlights — another
-    // department's copy of the same shared module stays unlit.
-    const current = isRightPanelOpen
-      && isCnEntryCurrent(activeCnEntry, deptId, phase, entry, activeRightTab, scheduleView);
-    return (
-      <RailLink key={`${deptId}-${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`}
-        icon={Icon} label={label} name={t('common.openNamed', { name: label })}
-        current={current}
-        onClick={() => {
-          if (entry.scheduleView) requestScheduleView(entry.scheduleView);
-          openCnEntry(cnEntryKey(deptId, phase, entry), entry.module as RightTab);
-          setRightPanelOpen(true);
-          setOverview(false);
-        }} />
-    );
-  };
   const editionToggle = !collapsed && <EditionSelect className="mx-1 mb-1" />;
 
   const overviewDialog = overview && (
@@ -149,34 +124,57 @@ export function ProductionNavigator() {
               name={t('nav.pinnedNamed', { name: moduleShortLabel(t, id, label) })} onClick={() => choose(id)} />
           ))}
         </section>}
-        {edition === 'cn' && CN_DEPARTMENTS.map(dept => {
-          const foldKey = `cn:${dept.id}`;
-          const open = collapsed || !folded.includes(foldKey);
-          const phases = CN_PHASES
-            .map(phase => ({ phase, entries: (dept.phases[phase] ?? [])
-              .filter(entry => visible(entry.module === 'inspector' ? 'floorplan' : entry.module)) }))
-            .filter(item => item.entries.length);
-          if (!phases.length) return null;
-          const holdsCurrent = isRightPanelOpen && activeCnEntry !== null
-            && activeCnEntry.startsWith(`${dept.id}:`)
-            && phases.some(item => item.entries.some(entry => entry.module === activeRightTab));
-          return <section key={dept.id} aria-label={cnDepartmentLabel(t, dept.id)} className="studio-rail-group">
-            <h2>
-              <button type="button" className="studio-rail-heading" aria-expanded={open}
-                aria-label={cnDepartmentLabel(t, dept.id)}
-                data-current={holdsCurrent || undefined} onClick={() => toggleGroup(foldKey)}>
-                <span>{cnDepartmentLabel(t, dept.id)}</span>
-                <ChevronDown className="size-3.5" />
-              </button>
-            </h2>
-            {open && phases.map(({ phase, entries }) => (
-              <div key={phase}>
-                {!collapsed && <h3 className="px-2 pb-0.5 pt-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">{cnPhaseLabel(t, phase)}</h3>}
-                {entries.map((entry, index) => cnEntryLink(dept.id, phase, entry, index))}
-              </div>
-            ))}
-          </section>;
-        })}
+        {edition === 'cn' && (
+          <section aria-label={t('cn.departments')} className="studio-rail-group">
+            {cnDepartments.map(dept => {
+              const entries = cnDepartmentEntries(dept)
+                .filter(({ entry }) => visible(entry.module === 'inspector' ? 'floorplan' : entry.module));
+              if (!entries.length) return null;
+              const holdsCurrent = isRightPanelOpen && activeCnEntry !== null
+                && activeCnEntry.startsWith(`${dept.id}:`);
+              const first = entries[0];
+              return (
+                <div key={dept.id} data-cn-dept={dept.id}
+                  draggable={!collapsed}
+                  onDragStart={(event) => {
+                    setDragDept(dept.id);
+                    event.dataTransfer.setData('text/plain', dept.id);
+                    event.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragEnd={() => { setDragDept(null); setDropDept(null); }}
+                  onDragOver={(event) => {
+                    if (!dragDept || dragDept === dept.id) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setDropDept(dept.id);
+                  }}
+                  onDragLeave={() => { if (dropDept === dept.id) setDropDept(null); }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const from = event.dataTransfer.getData('text/plain') || dragDept;
+                    if (from) reorderCnDepartment(from, dept.id);
+                    setDragDept(null); setDropDept(null);
+                  }}
+                  className={`rounded-md ${dragDept === dept.id ? 'opacity-40' : ''} ${dropDept === dept.id && dragDept !== dept.id ? 'shadow-[inset_0_2px_0_var(--osd-accent)]' : ''}`}>
+                  <button type="button" data-current={holdsCurrent || undefined}
+                    aria-label={cnDepartmentLabel(t, dept.id)}
+                    title={collapsed ? cnDepartmentLabel(t, dept.id) : t('cn.deptDragHint', { name: cnDepartmentLabel(t, dept.id) })}
+                    onClick={() => {
+                      if (first.entry.scheduleView) requestScheduleView(first.entry.scheduleView);
+                      openCnEntry(first.key, first.entry.module as RightTab);
+                      setRightPanelOpen(true);
+                      setOverview(false);
+                    }}
+                    className="studio-rail-link data-[current]:bg-accent-soft data-[current]:text-accent-ink data-[current]:font-semibold">
+                    {!collapsed && <GripVertical className="size-3.5 shrink-0 cursor-grab text-ink-muted" aria-hidden="true" />}
+                    <span>{cnDepartmentLabel(t, dept.id)}</span>
+                    {collapsed && <span aria-hidden="true" className="cn-dept-initial">{cnDepartmentLabel(t, dept.id).slice(0, 1)}</span>}
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+        )}
         {edition === 'intl' && groups.map(group => {
           const open = collapsed || !folded.includes(group.label);
           const holdsCurrent = group.modules.some(module => module.id !== 'overview' && isCurrent(module.id))

@@ -455,7 +455,7 @@ export const ContactsPanel: React.FC = () => {
     () => [...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     [people],
   );
-  // 中国版 department entry （本部门演职 / 主创名单 / 演员名单 / 客户投资人）
+  // 中国版 department entry （组员 / 主创名单 / 演员名单 / 客户投资人）
   // scopes this list to that department's own people (Jamie, 2026-12-30):
   // other departments' crew and the 主创栏 do not mix in. Reached any
   // other way (original edition, search, record focus) the whole list

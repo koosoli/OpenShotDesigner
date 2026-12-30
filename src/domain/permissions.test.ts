@@ -31,6 +31,15 @@ describe('project permissions', () => {
     expect(accessOf(c, 'budget')).toBe('hidden');
     expect(accessOf(c, 'script')).toBe('hidden');
   });
+  it('shared modules still obey permissions (Jamie, 2026-12-30)', () => {
+    // 视觉参考 is shared across departments (same data, live), but a
+    // member without the module granted sees nothing of it: the
+    // department tabs filter on this same access, so no tab, no data.
+    expect(accessOf(member('crew', 'camera'), 'moodboard')).toBe('hidden');
+    expect(effectiveAccess(member('crew', 'camera'), 'moodboard')).toBe('hidden');
+    expect(accessOf(member('crew', 'art'), 'moodboard')).toBe('read');
+    expect(accessOf(member('crew', 'directing'), 'moodboard')).toBe('read');
+  });
   it('leader manages only own-department crew and own modules', () => {
     const l = member('leader', 'camera');
     expect(canManageMember(l, member('crew', 'camera'))).toBe(true);

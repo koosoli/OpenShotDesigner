@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, cnAllEntries, cnEntryKey, cnReachableModules, cnSharedEntries, isCnEntryCurrent, offersLayoutChoice } from '../workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_GUIDE, MODULE_PICKER_GROUPS, PICKABLE_MODULES, cnAllEntries, cnDepartmentEntries, cnEntryKey, cnReachableModules, cnSharedEntries, isCnEntryCurrent, offersLayoutChoice, orderCnDepartments } from '../workspace';
 import { EDITIONS } from '../../i18n/dictionary';
 
 describe('workspaces', () => {
@@ -98,7 +98,7 @@ describe('workspaces', () => {
     const scheduleEntries = cnAllEntries().filter((item) => item.entry.module === 'schedule');
     expect(new Set(scheduleEntries.map((item) => item.department))).toEqual(new Set(['production']));
     expect(scheduleEntries).toHaveLength(8);
-    // 每部门都有本部门演职入口（主创/演员/客户投资人各有名单入口）。
+    // 每部门都有组员入口（主创/演员/客户投资人各有名单入口）。
     for (const dept of CN_DEPARTMENTS) {
       const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
       expect(entries.some((entry) => entry.module === 'contacts'), dept.id).toBe(true);
@@ -122,6 +122,34 @@ describe('workspaces', () => {
     expect(isCnEntryCurrent(callSheet.key, callSheet.department, callSheet.phase,
       callSheet.entry, 'schedule', 'dpr')).toBe(false);
     expect(cnEntryKey('art', 'prep', { module: 'moodboard' })).toBe('art:prep:moodboard:');
+  });
+
+  it('中国版：部门可拖动排序，旧顺序不丢新部门（Jamie, 2026-12-30）', () => {
+    const ordered = orderCnDepartments(['camera', 'production', '不存在的部门', 'camera']);
+    expect(ordered.slice(0, 2).map((dept) => dept.id)).toEqual(['camera', 'production']);
+    // Every department still listed exactly once, missing ones keep
+    // their default relative order at the end.
+    expect(ordered.map((dept) => dept.id).sort())
+      .toEqual(CN_DEPARTMENTS.map((dept) => dept.id).sort());
+    expect(orderCnDepartments([]).map((dept) => dept.id))
+      .toEqual(CN_DEPARTMENTS.map((dept) => dept.id));
+  });
+
+  it('中国版：部门页签一字排开，阶段作标签、入口不重不漏', () => {
+    // 左侧只列部门；部门内入口在主区域顶部成页签。展开顺序 = 阶段
+    // 顺序，集合与部门声明完全一致，键唯一（高亮只亮一个的前提）。
+    for (const dept of CN_DEPARTMENTS) {
+      const flat = cnDepartmentEntries(dept);
+      const declared = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
+      expect(flat.map((item) => item.entry), dept.id).toEqual(declared);
+      expect(new Set(flat.map((item) => item.key)).size).toBe(flat.length);
+      const phaseOrder = flat.map((item) => CN_PHASES.indexOf(item.phase));
+      expect(phaseOrder).toEqual([...phaseOrder].sort((a, b) => a - b));
+    }
+    // 机位覆盖功能入口保留在制片组页签（只删排期页内的页签）。
+    const production = CN_DEPARTMENTS.find((dept) => dept.id === 'production')!;
+    expect(cnDepartmentEntries(production)
+      .some((item) => item.entry.scheduleView === 'coverage')).toBe(true);
   });
 
   it('版本切换是数据驱动清单（下拉菜单，加新国版本只加一项）', () => {

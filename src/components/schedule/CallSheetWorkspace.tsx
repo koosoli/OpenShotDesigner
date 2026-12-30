@@ -14,6 +14,7 @@ import { diffCallSheetSnapshots, parseIssuedCallSheet, resolveStandingCallSheet 
 import { buildCallSheetPdfFilename, createCallSheetPdf } from '../../utils/pdf/callSheetPdf';
 import { callSheetPdfInputFromData } from '../../utils/pdf/callSheetData';
 import { StandingCallSheetEditor } from './StandingCallSheetEditor';
+import { ScheduleFileImportButton } from './ScheduleFileImportButton';
 import { CallSheetPrintView } from '../reports/CallSheetPrintView';
 import { LocationMapCapture } from './LocationMapCapture';
 import { DayShotProgress } from './DayShotProgress';
@@ -306,6 +307,7 @@ export const CallSheetWorkspace: React.FC<CallSheetWorkspaceProps> = ({
         <div className="px-3 py-3 border-b border-inherit">
           <div className="text-[10px] font-black uppercase tracking-[0.16em] text-slate-500">{t('callsheet.callSheets')}</div>
           <div className="mt-0.5 text-sm font-black">{t('script.shootDays2')}</div>
+          <ScheduleFileImportButton className="mt-2 border border-line-strong" />
         </div>
         <div className="p-2 space-y-1">
           {days.map((day, index) => {

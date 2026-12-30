@@ -74,6 +74,8 @@
 .studio-navigator-small :is(.studio-rail-link, .studio-search-trigger) { justify-content: center; padding-inline: 0; }
 .studio-navigator-small .studio-rail-group { border-top: 1px solid var(--osd-line); padding-top: .35rem; }
 .studio-navigator-small .studio-rail-content { margin-right: 0; padding-right: 0; scrollbar-width: none; }
+/* 中国版 collapsed rail lists departments only: one character each. */
+.studio-navigator-small .studio-rail-link span.cn-dept-initial { display: block; font-weight: 650; }
 
 /* Page bar: where you are, and full page or beside the plan. */
 .studio-pagebar {

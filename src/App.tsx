@@ -115,6 +115,7 @@ import { useBreakpoint, useMediaQuery } from './utils/useMediaQuery';
 import { readBesidePlanWorkspaces, writeBesidePlanWorkspaces } from './utils/uiPrefs';
 import { RAIL_QUERY } from './components/workspace/workspaceDestinations';
 import { WorkspacePageBar } from './components/workspace/WorkspacePageBar';
+import { CnDepartmentTabs } from './components/workspace/CnDepartmentTabs';
 import { useWorkspaceLayout } from './components/workspace/useWorkspaceLayout';
 import { offersLayoutChoice } from './domain/workspace';
 import { AlertTriangle, Film, ChevronLeft, ChevronUp, X } from 'lucide-react';
@@ -453,6 +454,7 @@ const MainLayout: React.FC = () => {
               sheet={isMobile ? { shrink: () => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek')), enlarge: () => setSheetSize((prev) => (prev === 'peek' ? 'half' : 'full')) } : undefined}
               width={isMobile ? undefined : { value: sidebarWidth, cycle: toggleSidebarWidth }}
             />
+            <CnDepartmentTabs />
 
             {/* Tab Content. One Suspense boundary around the whole switch: only
                 one panel is mounted at a time, and a per-panel boundary would

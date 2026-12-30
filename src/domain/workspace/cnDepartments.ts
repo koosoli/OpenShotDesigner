@@ -9,7 +9,7 @@ import type { ModuleId } from './types';
  * view of the schedule module: 通告单/日报/出勤表/…); no module is
  * created, renamed in storage, or dropped. A shared module may be listed
  * under several departments (each department's 器材 is the same gear
- * list; each department's 本部门演职 opens the same crew list scoped to
+ * list; each department's 组员 opens the same crew list scoped to
  * that department), exactly like the paper workflow. The one exception
  * is 通告单/排期 (Jamie, 2026-12-30): one call sheet for the whole
  * production, listed only under 制片组 and reachable from 今日总览 —
@@ -221,3 +221,33 @@ export const cnHomeOf = (moduleId: string): { department: string; phase: CnPhase
   }
   return undefined;
 };
+
+/**
+ * Departments in the person's own order (Jamie, 2026-12-30: 左侧部门列表
+ * 可拖动上下排序）. `order` is the stored id list; unknown ids are
+ * dropped and departments missing from it keep their default place at
+ * the end, so a new department never vanishes from an old order.
+ */
+export const orderCnDepartments = (order: readonly string[]): CnDepartment[] => {
+  const byId = new Map(CN_DEPARTMENTS.map((dept) => [dept.id, dept]));
+  const seen = new Set<string>();
+  const ordered: CnDepartment[] = [];
+  for (const id of order) {
+    const dept = byId.get(id);
+    if (dept && !seen.has(id)) { seen.add(id); ordered.push(dept); }
+  }
+  for (const dept of CN_DEPARTMENTS) if (!seen.has(dept.id)) ordered.push(dept);
+  return ordered;
+};
+
+/**
+ * One department's entries flattened in phase order, for the tab strip
+ * across the top of the main area (Jamie, 2026-12-30: 左侧只显示部门，
+ * 点部门后部门内信息在主区域顶部一字排开成页签）. The phase rides
+ * along as a small tag on each tab instead of a second level of
+ * expansion in the rail.
+ */
+export const cnDepartmentEntries = (dept: CnDepartment): Array<{ phase: CnPhaseId; entry: CnEntry; key: string }> =>
+  CN_PHASES.flatMap((phase) => (dept.phases[phase] ?? []).map((entry) => ({
+    phase, entry, key: cnEntryKey(dept.id, phase, entry),
+  })));

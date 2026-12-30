@@ -1,24 +1,25 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, LayoutGrid, Pin, PinOff } from 'lucide-react';
-import { scheduleDestinations, workspaceIcons, tabShortcuts as shortcuts } from './workspaceDestinations';
+import { ChevronDown, GripVertical, LayoutGrid, Pin, PinOff } from 'lucide-react';
+import { workspaceIcons, tabShortcuts as shortcuts } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
-import type { I18nKey } from '../../i18n/dictionary';
+import { cnDepartmentLabel, groupLabel, moduleShortLabel } from '../../i18n/workspaceLabels';
 import { requestScheduleView } from '../../utils/uiPrefs';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
-import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS, cnEntryKey, isCnEntryCurrent } from '../../domain/workspace';
+import { MODULE_PICKER_GROUPS, cnDepartmentEntries } from '../../domain/workspace';
 import type { PickableModule } from '../../domain/workspace/moduleLabels';
 import { useWorkspacePins } from './useWorkspacePins';
 import { useDismiss } from '../common/useDismiss';
 import { usePermissions } from '../../context/PermissionsContext';
 import { EditionSelect } from '../common/EditionSelect';
-import { useScheduleView } from './useScheduleView';
+import { useCnDepartmentOrder } from './useCnDepartmentOrder';
 
 export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: number; gearCount: number }) {
   const { t, edition } = useLanguage();
   const { activeRightTab, setActiveRightTab, activeCnEntry, openCnEntry } = useWorkspaceUI();
-  const scheduleView = useScheduleView();
+  const { departments: cnDepartments, reorder: reorderCnDepartment } = useCnDepartmentOrder();
+  const [dragDept, setDragDept] = useState<string | null>(null);
+  const [dropDept, setDropDept] = useState<string | null>(null);
   const { selectedElementIds, project } = useFloorPlan();
   const perm = usePermissions();
   const [open, setOpen] = useState(false);
@@ -66,39 +67,53 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
           {open && (
             <div id="workspace-destinations" className="absolute left-0 top-full z-50 mt-1 max-h-[65dvh] w-64 overflow-y-auto rounded-lg border border-line bg-surface p-2 shadow-xl max-sm:fixed max-sm:inset-x-2 max-sm:bottom-2 max-sm:top-auto max-sm:w-auto">
               <EditionSelect className="mb-1" />
-              {edition === 'cn' && CN_DEPARTMENTS.map(dept => {
-                const phases = CN_PHASES.map(phase => ({ phase, entries: (dept.phases[phase] ?? [])
-                  .filter(entry => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden') }))
-                  .filter(item => item.entries.length);
-                if (!phases.length) return null;
-                return <section key={dept.id} aria-label={cnDepartmentLabel(t, dept.id)}>
-                  <h2 className="px-2 pb-1 pt-2 text-xs font-semibold text-ink">{cnDepartmentLabel(t, dept.id)}</h2>
-                  {phases.map(({ phase, entries }) => (
-                    <div key={phase}>
-                      <h3 className="px-2 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">{cnPhaseLabel(t, phase)}</h3>
-                      {entries.map((entry, index) => {
-                        const dest = entry.scheduleView
-                          ? scheduleDestinations.find(item => item.view === entry.scheduleView) : undefined;
-                        const Icon = dest ? dest.icon : workspaceIcons[entry.module as RightTab];
-                        const name = entry.labelKey ? t(entry.labelKey as I18nKey)
-                          : dest ? scheduleViewLabel(t, dest.view, dest.label)
-                          : entry.module === 'inspector' ? t('workspace.floorPlan')
-                          : moduleShortLabel(t, entry.module, entry.module);
-                        return <button key={`${phase}-${entry.module}-${entry.scheduleView ?? ''}-${index}`} type="button"
-                          aria-current={isCnEntryCurrent(activeCnEntry, dept.id, phase, entry, activeRightTab, scheduleView) ? 'page' : undefined}
-                          className="flex min-h-10 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-surface-hover aria-[current=page]:bg-accent-soft"
+              {edition === 'cn' && (
+                <section aria-label={t('cn.departments')}>
+                  {cnDepartments.map(dept => {
+                    const entries = cnDepartmentEntries(dept)
+                      .filter(({ entry }) => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden');
+                    if (!entries.length) return null;
+                    const first = entries[0];
+                    const holdsCurrent = activeCnEntry !== null && activeCnEntry.startsWith(`${dept.id}:`);
+                    return (
+                      <div key={dept.id} data-cn-dept={dept.id} draggable
+                        onDragStart={(event) => {
+                          setDragDept(dept.id);
+                          event.dataTransfer.setData('text/plain', dept.id);
+                          event.dataTransfer.effectAllowed = 'move';
+                        }}
+                        onDragEnd={() => { setDragDept(null); setDropDept(null); }}
+                        onDragOver={(event) => {
+                          if (!dragDept || dragDept === dept.id) return;
+                          event.preventDefault();
+                          event.dataTransfer.dropEffect = 'move';
+                          setDropDept(dept.id);
+                        }}
+                        onDragLeave={() => { if (dropDept === dept.id) setDropDept(null); }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          const from = event.dataTransfer.getData('text/plain') || dragDept;
+                          if (from) reorderCnDepartment(from, dept.id);
+                          setDragDept(null); setDropDept(null);
+                        }}
+                        className={`rounded ${dragDept === dept.id ? 'opacity-40' : ''} ${dropDept === dept.id && dragDept !== dept.id ? 'shadow-[inset_0_2px_0_var(--osd-accent)]' : ''}`}>
+                        <button type="button" data-current={holdsCurrent || undefined}
+                          aria-label={cnDepartmentLabel(t, dept.id)}
+                          title={t('cn.deptDragHint', { name: cnDepartmentLabel(t, dept.id) })}
+                          className="flex min-h-10 w-full items-center gap-2 rounded px-2 text-left text-sm text-ink hover:bg-surface-hover data-[current]:bg-accent-soft data-[current]:font-semibold"
                           onClick={() => {
-                            if (entry.scheduleView) requestScheduleView(entry.scheduleView);
-                            openCnEntry(cnEntryKey(dept.id, phase, entry), entry.module as RightTab);
+                            if (first.entry.scheduleView) requestScheduleView(first.entry.scheduleView);
+                            openCnEntry(first.key, first.entry.module as RightTab);
                             setOpen(false); trigger.current?.focus();
                           }}>
-                          <Icon className="shrink-0 size-[16px]" /> {name}
-                        </button>;
-                      })}
-                    </div>
-                  ))}
-                </section>;
-              })}
+                          <GripVertical className="size-3.5 shrink-0 cursor-grab text-ink-muted" aria-hidden="true" />
+                          {cnDepartmentLabel(t, dept.id)}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </section>
+              )}
               {edition === 'intl' && groups.map(group => {
                 const modules = group.modules.filter(module => !shortcuts.includes(module.id));
                 if (!modules.length) return null;
