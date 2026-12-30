@@ -174,11 +174,24 @@ export function IdentityGate() {
  */
 export function PermissionsSection({ people }: { people: Person[] }) {
   const { t } = useLanguage();
-  const { enabled, members, current, save, hasRecoveryCode, generateRecovery } = usePermissions();
+  const { enabled, members, current, save, hasRecoveryCode, generateRecovery, verifyProducer } = usePermissions();
   const [recoveryShown, setRecoveryShown] = useState('');
   const [selfId, setSelfId] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
+  // 关闭权限 (Jamie, 2026-12-30): three clicks, then producer name +
+  // password must verify before permissions actually turn off — one
+  // stray click must never drop the gate for everyone.
+  const [disableClicks, setDisableClicks] = useState(0);
+  const [disableAsk, setDisableAsk] = useState(false);
+  const [producerName, setProducerName] = useState('');
+  const [producerCode, setProducerCode] = useState('');
+  const [disableError, setDisableError] = useState('');
+  useEffect(() => {
+    if (!disableClicks || disableAsk) return;
+    const timer = setTimeout(() => setDisableClicks(0), 5000);
+    return () => clearTimeout(timer);
+  }, [disableClicks, disableAsk]);
 
   if (!enabled) {
     const hasLogins = members.some((m) => m.role === 'producer' && m.codeHash);
@@ -251,9 +264,43 @@ export function PermissionsSection({ people }: { people: Person[] }) {
       )}
       {current.role === 'producer' && (
         <div className="mt-2">
-          <button type="button" data-perm-disable className={smallBtnCls}
-            onClick={() => save({ enabled: false, members })}>{t('perm.disable')}</button>
-          <span className="ml-2 text-[11px] text-ink-soft">{t('perm.disableHint')}</span>
+          <button type="button" data-perm-disable data-disable-clicks={disableClicks} className={smallBtnCls}
+            onClick={() => {
+              const next = disableClicks + 1;
+              if (next >= 3) { setDisableClicks(0); setProducerName(current.name); setProducerCode(''); setDisableError(''); setDisableAsk(true); }
+              else setDisableClicks(next);
+            }}>{t('perm.disable')}</button>
+          <span className="ml-2 text-[11px] text-ink-soft">
+            {disableClicks > 0 ? t('perm.disableClicksLeft', { n: String(3 - disableClicks) }) : t('perm.disableHint')}
+          </span>
+          {disableAsk && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-label={t('perm.disableConfirmTitle')}>
+              <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl">
+                <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.disableConfirmTitle')}</h2>
+                <p className="mt-1 text-xs text-ink-soft">{t('perm.disableConfirmHint')}</p>
+                <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
+                  <input data-perm-disable-name autoComplete="username" className={`${inputCls} mt-1 w-full`} value={producerName}
+                    onChange={(e) => { setProducerName(e.target.value); setDisableError(''); }} />
+                </label>
+                <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
+                  <input data-perm-disable-code autoFocus type="password" autoComplete="current-password" className={`${inputCls} mt-1 w-full`} value={producerCode}
+                    onChange={(e) => { setProducerCode(e.target.value); setDisableError(''); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') document.querySelector<HTMLButtonElement>('[data-perm-disable-confirm]')?.click(); }} />
+                </label>
+                {disableError && <p data-perm-disable-error className="mt-2 text-xs text-red-500">{disableError}</p>}
+                <div className="mt-4 flex gap-2">
+                  <button type="button" data-perm-disable-confirm className={btnCls} onClick={() => {
+                    void verifyProducer(producerName, producerCode).then((ok) => {
+                      if (ok) { setDisableAsk(false); save({ enabled: false, members }); }
+                      else setDisableError(t('perm.wrongCode'));
+                    });
+                  }}>{t('perm.disableConfirm')}</button>
+                  <button type="button" data-perm-disable-cancel className={smallBtnCls}
+                    onClick={() => { setDisableAsk(false); setProducerCode(''); setDisableError(''); }}>{t('perm.cancel')}</button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

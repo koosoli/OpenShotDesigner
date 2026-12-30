@@ -46,6 +46,7 @@ import { PersonRoles } from './PersonRoles';
 import { HeadshotField } from './HeadshotField';
 import { PersonPhotosField } from './PersonPhotosField';
 import { departmentIdForPerson } from '../../domain/permissions';
+import { CN_DEPARTMENTS } from '../../domain/workspace';
 import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { RateCardFields } from '../budget/RateCardFields';
 import { DEFAULT_BUDGET_SETTINGS } from '../../domain/budget';
@@ -451,8 +452,14 @@ export const ContactsPanel: React.FC = () => {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Every department is listed in the filter, not only ones that already
+  // have people (Jamie, 2026-12-30: 全部部门下面把每一个部门都显示出来）;
+  // custom department names people actually carry are appended.
   const departments = useMemo(
-    () => [...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    () => [...PRODUCTION_DEPARTMENTS,
+      ...[...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))]
+        .filter((department) => !PRODUCTION_DEPARTMENTS.includes(department))
+        .sort((a, b) => a.localeCompare(b))],
     [people],
   );
   // 中国版 department entry （组员 / 主创名单 / 演员名单 / 客户投资人）
@@ -480,17 +487,31 @@ export const ContactsPanel: React.FC = () => {
     return personCategory(person) === 'staff'
       && departmentIdForPerson(person.department) === deptId;
   };
+  // 中国版 department filter values are CN department ids （制片组/导演组/…,
+  // all 14 listed); 主创/选角/其他 follow the same membership rule as the
+  // department scope above. The original edition filters by the stored
+  // department name.
+  const inCnDepartment = (person: Person, deptId: string): boolean => {
+    if (deptId === 'keycrew') return isKeyCrew(person);
+    if (deptId === 'cast') return personCategory(person) === 'actor' || departmentIdForPerson(person.department) === 'cast';
+    if (deptId === 'other') return personCategory(person) === 'other' || departmentIdForPerson(person.department) === 'other';
+    return departmentIdForPerson(person.department) === deptId;
+  };
   const visible = useMemo(
     () => filterPeople(people.filter(inScope), {
-      query, kind: kindFilter, department: scoped ? 'all' : departmentFilter,
-    }),
+      // 中国版 has no type filter (Jamie, 2026-12-30: 全部类型删掉）.
+      query,
+      kind: edition === 'cn' ? 'all' : kindFilter,
+      department: scoped || edition === 'cn' ? 'all' : departmentFilter,
+    }).filter((person) => scoped || edition !== 'cn' || departmentFilter === 'all'
+      || inCnDepartment(person, departmentFilter)),
     // inScope reads scopeDept/showAll; both are deps via scoped/scopeDept.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [people, query, kindFilter, departmentFilter, scoped, scopeDept],
+    [people, query, kindFilter, departmentFilter, scoped, scopeDept, edition],
   );
   const categoryGroups = useMemo(() => groupPeopleByCategory(visible), [visible]);
   const groups = useMemo(() => categoryGroups.flatMap((group) => group.departments), [categoryGroups]);
-  const filtering = !!query.trim() || kindFilter !== 'all' || departmentFilter !== 'all';
+  const filtering = !!query.trim() || (edition !== 'cn' && kindFilter !== 'all') || departmentFilter !== 'all';
   // Expanded by default so every person's permission bar is directly visible.
   const [expandAll, setExpandAll] = useState(true);
   const usageIndex = useMemo(() => buildUsageIndex(project), [project]);
@@ -745,14 +766,18 @@ export const ContactsPanel: React.FC = () => {
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           <input aria-label={t('contacts.searchPeople')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('contacts.searchPlaceholder')} className={`${inputCls} w-full !pl-7`} />
         </div>
+        {edition !== 'cn' && (
         <select aria-label={t('contacts.filterByType')} value={kindFilter} onChange={(e) => setKindFilter(e.target.value as PersonKind | 'all')} className={inputCls}>
           <option value="all">{t('contacts.allTypes')}</option>
           {PERSON_KINDS.map((kind) => <option key={kind} value={kind}>{t(KIND_LABEL_KEYS[kind])}</option>)}
         </select>
+        )}
         {!scoped && (
         <select aria-label={t('contacts.filterByDepartment')} value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} className={inputCls}>
           <option value="all">{t('contacts.allDepartments')}</option>
-          {departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
+          {edition === 'cn'
+            ? CN_DEPARTMENTS.map((dept) => <option key={dept.id} value={dept.id}>{cnDepartmentLabel(t, dept.id)}</option>)
+            : departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
         </select>
         )}
         {filtering ? (

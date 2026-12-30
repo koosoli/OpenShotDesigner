@@ -23,6 +23,8 @@ interface PermissionsState {
   memberForPerson: (personId: string) => PermMember | undefined;
   /** Sign in by crew-list name + password, as typed at the gate. */
   signIn: (name: string, code: string) => Promise<boolean>;
+  /** Check producer name + password without changing the signed-in identity (disabling permissions). */
+  verifyProducer: (name: string, code: string) => Promise<boolean>;
   /** Last successfully signed-in name on this device, per project (name only, never the password). */
   lastSignInName: string;
   signOut: () => void;
@@ -92,6 +94,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     setCurrentId(member.id);
     return true;
   }, [members, project.id]);
+
+  const verifyProducer = useCallback(async (name: string, code: string) => {
+    const candidates = members.filter((m) => m.role === 'producer' && memberNameMatches(m.name, name));
+    const hashes = await Promise.all([hashCode(normalizePassword(code)), hashCode(code)]);
+    return candidates.some((m) => hashes.includes(m.codeHash));
+  }, [members]);
 
   const signOut = useCallback(() => {
     try { sessionStorage.removeItem(sessionKey(project.id)); } catch { /* ignore */ }
@@ -166,10 +174,10 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     rawAccess: (moduleId) => (enabled ? accessOf(current, moduleId) : 'edit'),
     canManagePermissions: !enabled || (!!current && current.role !== 'crew'),
     memberForPerson: (personId) => members.find((m) => m.personId === personId),
-    signIn, signOut, save, lastSignInName,
+    signIn, verifyProducer, signOut, save, lastSignInName,
     hasRecoveryCode: !!perms?.recoveryCodeHash,
     resetProducerPassword, clearPermissions, generateRecovery,
-  }), [enabled, members, current, signIn, signOut, save, lastSignInName, perms?.recoveryCodeHash,
+  }), [enabled, members, current, signIn, verifyProducer, signOut, save, lastSignInName, perms?.recoveryCodeHash,
     resetProducerPassword, clearPermissions, generateRecovery]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -184,7 +192,7 @@ const PERMISSIONS_OFF: PermissionsState = {
   enabled: false, members: [], current: null, needsSignIn: false,
   access: () => 'edit', rawAccess: () => 'edit', canManagePermissions: true,
   memberForPerson: () => undefined,
-  signIn: async () => false, signOut: () => {}, save: () => {}, lastSignInName: '',
+  signIn: async () => false, verifyProducer: async () => false, signOut: () => {}, save: () => {}, lastSignInName: '',
   hasRecoveryCode: false,
   resetProducerPassword: async () => false, clearPermissions: () => {},
   generateRecovery: async () => '',
