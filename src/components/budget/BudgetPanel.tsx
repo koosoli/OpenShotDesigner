@@ -299,7 +299,14 @@ export const BudgetPanel: React.FC = () => {
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.currency')}</span>
-                <input value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value.toUpperCase().slice(0, 3) || 'EUR' })} className={`${inputCls} font-mono uppercase`} maxLength={3} />
+                {/* Dropdown, not free text (Jamie, 2026-12-30: 货币改不了）:
+                    the old input reset to EUR the moment it was cleared,
+                    so the code could never be retyped. Choosing saves at once. */}
+                <select aria-label={t('budget.currency')} value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value })} className={inputCls}>
+                  {[...new Set([budget.settings.currency, 'CNY', 'USD', 'EUR', 'GBP', 'JPY', 'HKD', 'TWD', 'KRW', 'AUD', 'CAD', 'CHF', 'SGD'])].map((code) => (
+                    <option key={code} value={code}>{code === 'CNY' ? 'CNY 人民币' : code}</option>
+                  ))}
+                </select>
               </label>
               <div className="block space-y-1">
                 <label htmlFor="budget-default-vat" className={`block ${labelCls}`}>{t('budget.defaultVat')}</label>
