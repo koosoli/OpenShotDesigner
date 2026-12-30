@@ -1,0 +1,266 @@
+import { useMemo, useState } from 'react';
+import { useFloorPlan } from '../../context/FloorPlanContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { useLanguage } from '../../i18n/LanguageContext';
+import type { I18nKey } from '../../i18n/dictionary';
+import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
+import { CN_DEPARTMENTS } from '../../domain/workspace';
+import { createId } from '../../domain/ids';
+import {
+  cnWorkflowOf, createCnBudgetRequest, markCnPublicationRead, publishCn,
+  transitionCnBudgetRequest, type CnPublicationKind,
+} from '../../domain/cnWorkflow';
+
+/**
+ * 中国版 OA 流程 panels (Jamie, 2026-12-30): 剧本/通告发布下发 and
+ * 预算申请审核， like a company OA — numbered versions, chosen
+ * recipient departments, read receipts, approval steps, all recorded.
+ * Only in the China edition; the department comes from the navigation
+ * entry clicked.
+ */
+
+const deptOfEntry = (activeCnEntry: string | null): string | null =>
+  activeCnEntry ? activeCnEntry.split(':')[0] : null;
+
+const boxCls = 'shrink-0 border-b border-line bg-surface px-3 py-2 text-xs';
+const btnCls = 'rounded-md bg-accent px-2.5 py-1 font-semibold text-white disabled:opacity-40';
+const ghostCls = 'rounded-md border border-line-strong px-2.5 py-1 font-semibold disabled:opacity-40';
+const inputCls = 'rounded-md border border-line-strong bg-field px-2 py-1';
+
+export function CnPublicationPanel({ kind }: { kind: CnPublicationKind }) {
+  const { t, edition } = useLanguage();
+  const { project, updateProjectMeta } = useFloorPlan();
+  const { activeCnEntry } = useWorkspaceUI();
+  const dept = deptOfEntry(activeCnEntry);
+  const workflow = cnWorkflowOf(project.cnWorkflow);
+  const others = CN_DEPARTMENTS.map((item) => item.id).filter((id) => id !== dept);
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [note, setNote] = useState('');
+  const chosen = selected ?? others;
+  if (edition !== 'cn') return null;
+
+  const canPublish = kind === 'script'
+    ? dept === 'directing' || dept === null
+    : dept === 'production' || dept === 'directing' || dept === null;
+  const received = workflow.publications
+    .filter((item) => item.kind === kind
+      && (dept === null || item.toDepts.includes(dept) || item.fromDept === dept))
+    .sort((a, b) => b.version - a.version);
+  const latest = received[0];
+
+  const publish = () => {
+    if (!chosen.length) return;
+    const snapshot = kind === 'script'
+      ? (project.scriptText?.trim()
+        || (project.scriptLines ?? []).map((line) => line.text).join('\n'))
+      : (project.productionDays ?? [])
+        .map((day) => [day.date, day.name, day.crewCall, day.plannedWrap, day.notes]
+          .filter(Boolean).join(' · '))
+        .join('\n');
+    updateProjectMeta((prev) => ({
+      cnWorkflow: publishCn(cnWorkflowOf(prev.cnWorkflow), {
+        id: createId('cnpub'), kind,
+        title: kind === 'script' ? (prev.scriptTitle || prev.title) : prev.title,
+        note, fromDept: dept ?? (kind === 'script' ? 'directing' : 'production'),
+        toDepts: chosen, snapshot, at: new Date().toISOString(),
+      }),
+    }));
+    setNote('');
+  };
+
+  return (
+    <section className={boxCls} data-cn-oa={kind}>
+      <div className="font-bold">
+        {t(kind === 'script' ? 'cn.oa.publishScript' : 'cn.oa.publishCallSheet')}
+      </div>
+      {canPublish && (
+        <div className="mt-1 space-y-1.5">
+          <p className="text-ink-muted">{t('cn.oa.publishHint')}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold">{t('cn.oa.publishTo')}</span>
+            <label className="flex items-center gap-1">
+              <input type="checkbox" data-cn-oa-select-all
+                checked={chosen.length === others.length}
+                onChange={(event) => setSelected(event.target.checked ? others : [])} />
+              {t('cn.oa.selectAll')}
+            </label>
+            {others.map((id) => (
+              <label key={id} className="flex items-center gap-1">
+                <input type="checkbox" data-cn-oa-dept={id} checked={chosen.includes(id)}
+                  onChange={(event) => setSelected(event.target.checked
+                    ? [...chosen, id] : chosen.filter((item) => item !== id))} />
+                {cnDepartmentLabel(t, id)}
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input className={inputCls} value={note} placeholder={t('cn.oa.note')}
+              onChange={(event) => setNote(event.target.value)} />
+            <button type="button" className={btnCls} data-cn-oa-publish
+              disabled={!chosen.length} onClick={publish}>{t('cn.oa.publish')}</button>
+          </div>
+        </div>
+      )}
+      <div className="mt-1.5">
+        <span className="font-semibold">{t('cn.oa.received')}</span>
+        {!latest && <span className="ml-2 text-ink-muted">{t('cn.oa.none')}</span>}
+        {latest && (
+          <div className="mt-1 space-y-1">
+            <div>
+              {t('cn.oa.version', { version: latest.version })}
+              {' · '}{t('cn.oa.from', { dept: cnDepartmentLabel(t, latest.fromDept) })}
+              {' · '}{new Date(latest.publishedAt).toLocaleString()}
+              {latest.note ? ` · ${latest.note}` : ''}
+              {dept && latest.toDepts.includes(dept) && !latest.readBy[dept] && (
+                <button type="button" className={`${ghostCls} ml-2`} data-cn-oa-read
+                  onClick={() => updateProjectMeta((prev) => ({
+                    cnWorkflow: markCnPublicationRead(
+                      cnWorkflowOf(prev.cnWorkflow), latest.id, dept, new Date().toISOString()),
+                  }))}>{t('cn.oa.markRead')}</button>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-x-3 text-ink-muted">
+              {latest.toDepts.map((id) => (
+                <span key={id}>{cnDepartmentLabel(t, id)}：
+                  {latest.readBy[id] ? t('cn.oa.read') : t('cn.oa.unread')}</span>
+              ))}
+            </div>
+            {received.length > 1 && (
+              <details>
+                <summary className="cursor-pointer text-ink-muted">{t('cn.oa.history')}</summary>
+                <ul className="mt-1 space-y-0.5 text-ink-muted">
+                  {received.map((item) => (
+                    <li key={item.id}>
+                      {t('cn.oa.version', { version: item.version })} ·{' '}
+                      {new Date(item.publishedAt).toLocaleString()} ·{' '}
+                      {item.toDepts.map((id) => cnDepartmentLabel(t, id)).join('、')}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function CnBudgetRequestsPanel() {
+  const { t, edition } = useLanguage();
+  const { project, updateProjectMeta } = useFloorPlan();
+  const { activeCnEntry } = useWorkspaceUI();
+  const dept = deptOfEntry(activeCnEntry);
+  const workflow = cnWorkflowOf(project.cnWorkflow);
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
+  const [review, setReview] = useState<Record<string, { note: string; amount: string }>>({});
+  const visible = useMemo(() => workflow.budgetRequests
+    .filter((item) => dept === null || dept === 'production' || item.dept === dept)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  [workflow.budgetRequests, dept]);
+  if (edition !== 'cn') return null;
+
+  const create = (submit: boolean) => {
+    const value = Number(amount);
+    if (!title.trim() || !(value > 0)) return;
+    updateProjectMeta((prev) => ({
+      cnWorkflow: createCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
+        id: createId('cnreq'), dept: dept ?? 'production', title,
+        amount: value, reason, submit, at: new Date().toISOString(),
+      }),
+    }));
+    setTitle(''); setAmount(''); setReason('');
+  };
+  const act = (id: string, action: 'submit' | 'approve' | 'reject' | 'modify', value?: number, note?: string) =>
+    updateProjectMeta((prev) => ({
+      cnWorkflow: transitionCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
+        id, action, actorDept: dept ?? 'production', amount: value, note,
+        at: new Date().toISOString(),
+      }),
+    }));
+
+  return (
+    <section className={boxCls} data-cn-oa="budget">
+      <div className="font-bold">{t('cn.oa.budgetTitle')}</div>
+      <p className="mt-0.5 text-ink-muted">{t('cn.oa.budgetHint')}</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <input className={inputCls} value={title} placeholder={t('cn.oa.requestTitle')}
+          data-cn-req-title onChange={(event) => setTitle(event.target.value)} />
+        <input className={`${inputCls} w-28`} value={amount} inputMode="decimal"
+          placeholder={t('cn.oa.amount')} data-cn-req-amount
+          onChange={(event) => setAmount(event.target.value)} />
+        <input className={inputCls} value={reason} placeholder={t('cn.oa.reason')}
+          onChange={(event) => setReason(event.target.value)} />
+        <button type="button" className={ghostCls} data-cn-req-draft
+          disabled={!title.trim() || !(Number(amount) > 0)} onClick={() => create(false)}>
+          {t('cn.oa.saveDraft')}</button>
+        <button type="button" className={btnCls} data-cn-req-submit
+          disabled={!title.trim() || !(Number(amount) > 0)} onClick={() => create(true)}>
+          {t('cn.oa.submit')}</button>
+      </div>
+      {!visible.length && <p className="mt-1.5 text-ink-muted">{t('cn.oa.noRequests')}</p>}
+      <ul className="mt-1.5 space-y-1.5">
+        {visible.map((item) => {
+          const draft = review[item.id] ?? { note: '', amount: String(item.amount) };
+          const isProduction = dept === 'production' || dept === null;
+          return (
+            <li key={item.id} className="rounded-md border border-line px-2 py-1.5" data-cn-req={item.id}>
+              <div className="flex flex-wrap items-center gap-x-2">
+                <strong>{item.title}</strong>
+                <span>{cnDepartmentLabel(t, item.dept)}</span>
+                <span className="font-mono">{item.amount}</span>
+                {item.approvedAmount !== undefined && item.approvedAmount !== item.amount && (
+                  <span className="font-mono">→ {item.approvedAmount}</span>
+                )}
+                <span className="rounded bg-surface-muted px-1 font-semibold">
+                  {t(`cn.oa.status.${item.status}` as I18nKey)}</span>
+                {item.reason && <span className="text-ink-muted">{item.reason}</span>}
+              </div>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                {!isProduction && ['draft', 'rejected', 'modified'].includes(item.status) && (
+                  <button type="button" className={btnCls} data-cn-req-resubmit
+                    onClick={() => act(item.id, 'submit',
+                      item.status === 'modified' ? item.approvedAmount : undefined)}>
+                    {item.status === 'draft' ? t('cn.oa.submit') : t('cn.oa.resubmit')}</button>
+                )}
+                {isProduction && item.status === 'submitted' && (
+                  <>
+                    <input className={inputCls} value={draft.note} placeholder={t('cn.oa.reviewNote')}
+                      data-cn-req-note
+                      onChange={(event) => setReview({ ...review, [item.id]: { ...draft, note: event.target.value } })} />
+                    <input className={`${inputCls} w-28`} value={draft.amount} inputMode="decimal"
+                      placeholder={t('cn.oa.modifiedAmount')} data-cn-req-modified-amount
+                      onChange={(event) => setReview({ ...review, [item.id]: { ...draft, amount: event.target.value } })} />
+                    <button type="button" className={btnCls} data-cn-req-approve
+                      onClick={() => act(item.id, 'approve', undefined, draft.note)}>{t('cn.oa.approve')}</button>
+                    <button type="button" className={ghostCls} data-cn-req-reject
+                      onClick={() => act(item.id, 'reject', undefined, draft.note)}>{t('cn.oa.reject')}</button>
+                    <button type="button" className={ghostCls} data-cn-req-modify
+                      disabled={!(Number(draft.amount) > 0)}
+                      onClick={() => act(item.id, 'modify', Number(draft.amount), draft.note)}>
+                      {t('cn.oa.modify')}</button>
+                  </>
+                )}
+              </div>
+              <details className="mt-1">
+                <summary className="cursor-pointer text-ink-muted">{t('cn.oa.history')}</summary>
+                <ul className="mt-0.5 space-y-0.5 text-ink-muted">
+                  {item.history.map((event, index) => (
+                    <li key={index}>
+                      {new Date(event.at).toLocaleString()} · {cnDepartmentLabel(t, event.actorDept)} ·{' '}
+                      {t(`cn.oa.action.${event.action}` as I18nKey)}
+                      {event.amount !== undefined ? ` · ${event.amount}` : ''}
+                      {event.note ? ` · ${event.note}` : ''}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

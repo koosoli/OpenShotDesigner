@@ -462,8 +462,10 @@ export const ContactsPanel: React.FC = () => {
   // shows, grouped 工作人员 / 演员 / 其他.
   const scopeDept = edition === 'cn' && activeCnEntry
     ? (() => {
-        const [dept, , module] = activeCnEntry.split(':');
-        return module === 'contacts' ? dept : null;
+        const [dept, , module, , labelKey] = activeCnEntry.split(':');
+        // 选角组 has both 组员 (its own staff) and 演员名单 (actors);
+        // the entry label tells the two contacts entries apart.
+        return module === 'contacts' ? (labelKey === 'cn.entry.deptCrew' ? `${dept}:crew` : dept) : null;
       })()
     : null;
   const [showAll, setShowAll] = useState(false);
@@ -474,8 +476,9 @@ export const ContactsPanel: React.FC = () => {
     if (scopeDept === 'keycrew') return isKeyCrew(person);
     if (scopeDept === 'cast') return personCategory(person) === 'actor';
     if (scopeDept === 'other') return personCategory(person) === 'other';
+    const deptId = scopeDept.endsWith(':crew') ? scopeDept.slice(0, -5) : scopeDept;
     return personCategory(person) === 'staff'
-      && departmentIdForPerson(person.department) === scopeDept;
+      && departmentIdForPerson(person.department) === deptId;
   };
   const visible = useMemo(
     () => filterPeople(people.filter(inScope), {
@@ -643,10 +646,10 @@ export const ContactsPanel: React.FC = () => {
                 wardrobe: { department: 'Costume' }, styling: { department: 'Styling' },
                 makeup: { department: 'Hair & Makeup' }, sound: { department: 'Sound' },
                 post: { department: 'Post' },
-                cast: { kind: 'cast', department: 'Cast' },
+                cast: { kind: 'cast', department: 'Cast' }, 'cast:crew': { kind: 'crew', department: 'Cast' },
                 other: { kind: 'client', department: 'Clients' },
               };
-              setEditing({ ...EMPTY_DRAFT(), ...(scoped && scopeDept ? defaults[scopeDept] : undefined) });
+              setEditing({ ...EMPTY_DRAFT(), ...(scoped && scopeDept ? (defaults[scopeDept] ?? defaults[scopeDept.replace(':crew', '')]) : undefined) });
               setIsNew(true);
             }}
             className="min-h-[34px] flex items-center gap-1.5 rounded-md px-3 bg-accent hover:bg-accent-hover text-white text-xs font-bold"
@@ -668,7 +671,7 @@ export const ContactsPanel: React.FC = () => {
 
       {scoped && scopeDept && (
         <div data-contacts-scope={scopeDept} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2">
-          <span className="text-xs font-bold">{t('contacts.scopeOnly', { dept: cnDepartmentLabel(t, scopeDept) })}</span>
+          <span className="text-xs font-bold">{t('contacts.scopeOnly', { dept: cnDepartmentLabel(t, scopeDept.replace(':crew', '')) })}</span>
           <span className={`flex-1 text-[11px] ${mutedCls}`}>{t('contacts.scopeHint')}</span>
           <button type="button" data-contacts-show-all className={btnCls} onClick={() => setShowAll(true)}>
             {t('contacts.showAllPeople')}

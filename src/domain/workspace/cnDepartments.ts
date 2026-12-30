@@ -10,10 +10,13 @@ import type { ModuleId } from './types';
  * created, renamed in storage, or dropped. A shared module may be listed
  * under several departments (each department's 器材 is the same gear
  * list; each department's 组员 opens the same crew list scoped to
- * that department), exactly like the paper workflow. The one exception
- * is 通告单/排期 (Jamie, 2026-12-30): one call sheet for the whole
- * production, listed only under 制片组 and reachable from 今日总览 —
- * not a copy under every department. Within one department, a module (module +
+ * that department), exactly like the paper workflow. Every department
+ * also lists 剧本 / 通告 / 预算支出 (Jamie, 2026-12-30, OA 流程）:
+ * the script and call sheet are published down to chosen departments
+ * as numbered versions (domain/cnWorkflow), and each department's
+ * budget requests go to 制片组 for approval. 任务 / 机位覆盖 /
+ * 技术连接 entries were removed from the China layout the same day
+ * (the modules themselves stay in the original edition). Within one department, a module (module +
  * scheduleView) appears exactly once, in its most natural phase
  * (Jamie, 2026-12-29: 导演组剧本/分镜不要筹备、后期各一份）— the same
  * entry repeated across phases of the same department reads as a bug,
@@ -49,105 +52,108 @@ const s = (scheduleView: NonNullable<CnEntry['scheduleView']>, labelKey?: string
 
 export const CN_DEPARTMENTS: readonly CnDepartment[] = [
   {
-    id: 'production', // 制片组：统筹/通告单/日报/预算/文件（通告单与排期全剧组只此一处）
+    id: 'production', // 制片组：统筹/通告单/日报/预算/文件
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('budget'), m('locations'), s('stripboard', 'cn.entry.coordination'), s('oneliner'), s('calendar'), m('tasks')],
-      shoot: [s('callsheets'), s('dood'), s('coverage'), s('dpr'), s('timereport'), m('logistics'), m('run_of_show')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('script'), m('budget', 'cn.entry.deptBudget'), m('locations', 'cn.entry.scene'), s('stripboard', 'cn.entry.coordination'), s('oneliner'), s('calendar')],
+      shoot: [s('callsheets'), s('dood'), s('dpr'), s('timereport'), m('logistics'), m('run_of_show')],
       delivery: [m('delivery'), m('documents'), m('interviews')],
     },
   },
   {
-    id: 'directing', // 导演组：剧本/分镜/场记
+    id: 'directing', // 导演组：剧本/分镜/场记；剧本定稿后发布下发各部门（OA）
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('bible'), m('story'), m('script'), m('storyboard'), m('moodboard')],
-      shoot: [m('continuity', 'cn.entry.scriptContinuity')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('bible'), m('story'), m('script'), m('storyboard'), m('moodboard'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('continuity', 'cn.entry.scriptContinuity')],
       delivery: [m('delivery')],
     },
   },
   {
     id: 'keycrew', // 主创人员：单独一部门，只含主创（导演/摄影指导/制片人等具名岗位）
     phases: {
-      prep: [m('contacts', 'cn.entry.keyCrewList'), m('script')],
+      prep: [m('contacts', 'cn.entry.keyCrewList'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets')],
     },
   },
   {
-    id: 'cast', // 选角组：演员名单（主演/跟组/群演）
+    id: 'cast', // 选角组：组员（选角工作人员）+ 演员名单（主演/跟组/群演）
     phases: {
-      prep: [m('contacts', 'cn.entry.castList'), m('documents')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('contacts', 'cn.entry.castList'), m('documents'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets')],
     },
   },
   {
     id: 'camera', // 摄影组：平面图/机位/镜头表
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('inspector'), m('shots'), m('storyboard')],
-      shoot: [m('equipment', 'cn.entry.cameraGear'), m('connections')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('inspector'), m('shots'), m('storyboard'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('equipment', 'cn.entry.cameraGear')],
       delivery: [m('delivery', 'cn.entry.archive')],
     },
   },
   {
     id: 'grip', // 移动组：轨道摇臂/吊装
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew')],
-      shoot: [m('equipment', 'cn.entry.gripGear'), m('rigging')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('equipment', 'cn.entry.gripGear'), m('rigging')],
     },
   },
   {
     id: 'lighting', // 灯光组：灯光设计/供电
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('equipment', 'cn.entry.lightingGear')],
-      shoot: [m('power'), m('connections')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('equipment', 'cn.entry.lightingGear'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('power')],
     },
   },
   {
     id: 'art', // 美术组：美术设计/制景道具
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.artMoodboard'), m('locations', 'cn.entry.artLocations'), m('inspector')],
-      shoot: [m('logistics')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.artMoodboard'), m('locations', 'cn.entry.artLocations'), m('inspector'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('logistics')],
     },
   },
   {
     id: 'wardrobe', // 服装组：服装设计/服装连续性
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.wardrobeMoodboard')],
-      shoot: [m('continuity', 'cn.entry.wardrobeContinuity')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.wardrobeMoodboard'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('continuity', 'cn.entry.wardrobeContinuity')],
     },
   },
   {
     id: 'styling', // 造型组：整体造型/造型连续性
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.stylingMoodboard')],
-      shoot: [m('continuity', 'cn.entry.stylingContinuity')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.stylingMoodboard'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('continuity', 'cn.entry.stylingContinuity')],
     },
   },
   {
     id: 'makeup', // 化妆组：化妆发型/化妆连续性
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.makeupMoodboard')],
-      shoot: [m('continuity', 'cn.entry.makeupContinuity')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.makeupMoodboard'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('continuity', 'cn.entry.makeupContinuity')],
     },
   },
   {
     id: 'sound', // 录音组：现场录音/后期声音
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew')],
-      shoot: [m('equipment', 'cn.entry.soundGear'), m('connections')],
-      post: [m('continuity'), m('script')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('equipment', 'cn.entry.soundGear')],
+      post: [m('continuity')],
       delivery: [m('delivery')],
     },
   },
   {
     id: 'post', // 剪辑后期组：跟组剪辑/调色特效/母版
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew')],
-      shoot: [m('shots', 'cn.entry.followEdit'), m('storyboard')],
-      post: [m('interviews'), m('script')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets'), m('shots', 'cn.entry.followEdit'), m('storyboard')],
+      post: [m('interviews')],
       delivery: [m('delivery', 'cn.entry.archive')],
     },
   },
   {
     id: 'other', // 其他：客户/投资人等剧组外联系人
     phases: {
-      prep: [m('contacts', 'cn.entry.clientList'), m('documents')],
+      prep: [m('contacts', 'cn.entry.clientList'), m('documents'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      shoot: [s('callsheets')],
     },
   },
 ];
@@ -162,7 +168,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
  * copy at once, so the active key is this full entry key.
  */
 export const cnEntryKey = (departmentId: string, phase: CnPhaseId, entry: CnEntry): string =>
-  `${departmentId}:${phase}:${entry.module}:${entry.scheduleView ?? ''}`;
+  `${departmentId}:${phase}:${entry.module}:${entry.scheduleView ?? ''}:${entry.labelKey ?? ''}`;
 
 /** Every entry in the layout, with its key (for audits and tests). */
 export const cnAllEntries = (): Array<{ department: string; phase: CnPhaseId; entry: CnEntry; key: string }> =>

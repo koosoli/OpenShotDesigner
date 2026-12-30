@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { DoodIcon, StripboardIcon, TimeSheetIcon } from '../icons/ProductionIcons';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { CnPublicationPanel } from '../workspace/CnWorkflowPanel';
 import { useDialogs } from '../dialog/DialogProvider';
 import { CoverageMatrixEditor } from './CoverageMatrixEditor';
 import { TimelineCalendar } from './TimelineCalendar';
@@ -903,6 +904,7 @@ export const SchedulePanel: React.FC = () => {
         )}
       </div>}
 
+      {workspaceView === 'callsheets' && <CnPublicationPanel kind="callsheet" />}
       {workspaceView === 'callsheets' && <div className="flex-1 min-h-0"><CallSheetWorkspace days={days} selectedDayId={selectedCallSheetDay?.id ?? null} onSelectDay={setSelectedCallSheetDayId} sheet={selectedCallSheet} updateDay={updateDay} onPrint={requestCallSheetPrint} onOpenReport={() => setWorkspaceView('dpr')} isLight={isLight} /></div>}
       {workspaceView === 'coverage' && <div className="flex-1 min-h-0"><CoverageMatrixEditor /></div>}
       {workspaceView === 'dood' && <div className="flex-1 min-h-0 overflow-auto custom-scrollbar p-3"><ScheduleDood isLight={isLight} onOpenBoard={() => setWorkspaceView('stripboard')} /></div>}

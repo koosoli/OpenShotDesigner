@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createCnBudgetRequest, emptyCnWorkflow, latestCnPublicationFor,
+  markCnPublicationRead, publishCn, transitionCnBudgetRequest,
+} from '../cnWorkflow';
+
+const at = '2026-12-30T10:00:00.000Z';
+
+describe('中国版 OA 流程', () => {
+  it('剧本发布下发：版本递增、只发选中的部门、已读留痕', () => {
+    let wf = publishCn(emptyCnWorkflow(), {
+      id: 'p1', kind: 'script', title: '剧本 v1', fromDept: 'directing',
+      toDepts: ['camera', 'art'], snapshot: '第一场', at,
+    });
+    wf = publishCn(wf, {
+      id: 'p2', kind: 'script', title: '剧本 v2', fromDept: 'directing',
+      toDepts: ['camera'], snapshot: '第一场改', at,
+    });
+    expect(wf.publications.map((item) => item.version)).toEqual([1, 2]);
+    expect(latestCnPublicationFor(wf, 'script', 'camera')?.version).toBe(2);
+    // 美术组只收到 v1，看不到没发给它的 v2。
+    expect(latestCnPublicationFor(wf, 'script', 'art')?.version).toBe(1);
+    expect(latestCnPublicationFor(wf, 'script', 'sound')).toBeUndefined();
+    wf = markCnPublicationRead(wf, 'p2', 'camera', at);
+    wf = markCnPublicationRead(wf, 'p2', 'camera', at); // 重复已读不重复留痕
+    const p2 = wf.publications.find((item) => item.id === 'p2')!;
+    expect(p2.readBy.camera).toBe(at);
+    expect(p2.history.map((event) => event.action)).toEqual(['publish', 'read']);
+  });
+
+  it('预算申请：提交→制片修改→重提→同意，全程留痕；非法流转不动', () => {
+    let wf = createCnBudgetRequest(emptyCnWorkflow(), {
+      id: 'r1', dept: 'art', title: '置景木料', amount: 50000, submit: true, at,
+    });
+    expect(wf.budgetRequests[0].status).toBe('submitted');
+    wf = transitionCnBudgetRequest(wf, {
+      id: 'r1', action: 'modify', actorDept: 'production', amount: 42000, note: '按四万二', at,
+    });
+    expect(wf.budgetRequests[0]).toMatchObject({ status: 'modified', approvedAmount: 42000 });
+    wf = transitionCnBudgetRequest(wf, {
+      id: 'r1', action: 'submit', actorDept: 'art', amount: 42000, at,
+    });
+    wf = transitionCnBudgetRequest(wf, { id: 'r1', action: 'approve', actorDept: 'production', at });
+    expect(wf.budgetRequests[0].status).toBe('approved');
+    expect(wf.budgetRequests[0].history.map((event) => event.action))
+      .toEqual(['create', 'submit', 'modify', 'submit', 'approve']);
+    // 已同意的不能再驳回。
+    const after = transitionCnBudgetRequest(wf, { id: 'r1', action: 'reject', actorDept: 'production', at });
+    expect(after.budgetRequests[0].status).toBe('approved');
+  });
+});

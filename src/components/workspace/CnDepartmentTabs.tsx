@@ -1,4 +1,5 @@
-import { PencilRuler } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Maximize2, Minimize2, PencilRuler } from 'lucide-react';
 import { useWorkspaceUI, type RightTab } from '../../context/WorkspaceUIContext';
 import {
   CN_DEPARTMENTS, cnDepartmentEntries, cnHomeOf, isCnEntryCurrent, type CnEntry,
@@ -33,12 +34,23 @@ export function cnEntryLabel(t: Translate, entry: CnEntry): string {
  * entry clicked highlights — a shared module's copy under another
  * department stays unlit (Jamie, 2026-12-29). 原版 shows nothing here.
  */
-export function CnDepartmentTabs() {
+export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sidebar' | 'plan' }) {
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
   const { t, edition } = useLanguage();
   const { activeRightTab, activeCnEntry, openCnEntry, setRightPanelOpen } = useWorkspaceUI();
   const scheduleView = useScheduleView();
   const perm = usePermissions();
   if (edition !== 'cn' || activeRightTab === 'overview') return null;
+  // 场景平面图 (inspector): the department tabs ride above the plan so
+  // the top menu never disappears into the narrow inspector column
+  // (Jamie, 2026-12-30: 摄影组/美术组选平面图不要隐藏上面的菜单）.
+  if (placement === 'plan' && activeRightTab !== 'inspector') return null;
+  if (placement === 'sidebar' && activeRightTab === 'inspector') return null;
 
   // The department actually clicked wins; a panel reached any other
   // way falls back to the first department listing its module.
@@ -46,8 +58,17 @@ export function CnDepartmentTabs() {
   const dept = CN_DEPARTMENTS.find((item) => item.id === clickedDept)
     ?? CN_DEPARTMENTS.find((item) => item.id === cnHomeOf(activeRightTab)?.department);
   if (!dept) return null;
+  // 制作排期内部已有子页签（排期板/单行表/通告单…），顶部部门页签
+  // 只留一个入口，不再把子视图重复列一遍 (Jamie, 2026-12-30).
+  let scheduleSeen = false;
   const entries = cnDepartmentEntries(dept)
-    .filter(({ entry }) => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden');
+    .filter(({ entry }) => perm.access(entry.module === 'inspector' ? 'floorplan' : entry.module) !== 'hidden')
+    .filter(({ entry }) => {
+      if (entry.module !== 'schedule') return true;
+      if (scheduleSeen) return false;
+      scheduleSeen = true;
+      return true;
+    });
   if (!entries.length) return null;
 
   return (
@@ -65,7 +86,6 @@ export function CnDepartmentTabs() {
         // view now showing. Either way at most one tab lights.
         const current = isCnEntryCurrent(activeCnEntry, dept.id, phase, entry, activeRightTab, scheduleView)
           || (entry.module === 'schedule' && activeRightTab === 'schedule'
-            && entry.scheduleView === scheduleView
             && clickedDept === dept.id);
         return (
           <button key={key} type="button" data-cn-entry={key}
@@ -77,13 +97,26 @@ export function CnDepartmentTabs() {
             }}
             className="flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink">
             <Icon className="size-[15px] shrink-0" />
-            {cnEntryLabel(t, entry)}
+            {entry.module === 'schedule'
+              ? t(dept.id === 'production' ? 'cn.entry.schedule' : 'cn.entry.callSheet')
+              : cnEntryLabel(t, entry)}
             <span className="rounded bg-surface-muted px-1 text-[9px] font-bold text-ink-muted">
               {cnPhaseLabel(t, phase)}
             </span>
           </button>
         );
       })}
+      {placement === 'plan' && (
+        <button type="button" data-cn-fullscreen
+          onClick={() => {
+            if (document.fullscreenElement) void document.exitFullscreen();
+            else void document.documentElement.requestFullscreen();
+          }}
+          className="ml-auto flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover">
+          {isFullscreen ? <Minimize2 className="size-[15px]" /> : <Maximize2 className="size-[15px]" />}
+          {t(isFullscreen ? 'cn.exitFullscreen' : 'cn.fullscreen')}
+        </button>
+      )}
     </nav>
   );
 }

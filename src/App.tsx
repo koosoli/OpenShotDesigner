@@ -364,6 +364,7 @@ const MainLayout: React.FC = () => {
           {!isSidebarFullscreen && <div className="studio-review-actions">
             <ProductionReadiness /><ReviewNotes />
           </div>}
+          <CnDepartmentTabs placement="plan" />
           <PlanCanvasWorkspace focused={planFocus} onToggleFocus={() => setPlanFocus(value => !value)} />
 
           {/* Director's Blocking Playback Timeline */}

@@ -29,6 +29,7 @@ import { useProductionNeeds } from './useProductionNeeds';
 import { DayNeedsView } from './DayNeedsView';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { CnBudgetRequestsPanel } from '../workspace/CnWorkflowPanel';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
@@ -264,6 +265,7 @@ export const BudgetPanel: React.FC = () => {
         </div>
       </header>
 
+      <CnBudgetRequestsPanel />
       {printing && createPortal(
         <div className="budget-print-host">
           <BudgetPrintView productionTitle={project.title} company={project.productionCompany} logo={project.logo} summary={summary} />

@@ -29,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { CnPublicationPanel } from '../workspace/CnWorkflowPanel';
 import { ScriptElementType, ScriptFormatMode, ScriptLine, ShotSize } from '../../types';
 import {
   formatParenthetical,
@@ -1517,6 +1518,7 @@ export const ScriptPanel: React.FC = () => {
           {t('script.dropToImportTheScreenplay')}
         </div>
       )}
+      <CnPublicationPanel kind="script" />
       <div className={`p-2 sm:p-2.5 border-b flex flex-col gap-2 border-line bg-slate-50/80 dark:bg-slate-950/60`}>
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <ViewSwitcher

@@ -1558,6 +1558,8 @@ export interface Project {
    * an old project without diagrams is not the same as one with an empty one.
    */
   connectionDiagrams?: import('../domain/connections').ConnectionDiagram[];
+  /** 中国版 OA 流程：剧本/通告发布下发 + 预算申请审核，状态留痕 (domain/cnWorkflow). Optional and absent-safe. */
+  cnWorkflow?: import('../domain/cnWorkflow').CnWorkflow;
 }
 
 export type ActiveTool =

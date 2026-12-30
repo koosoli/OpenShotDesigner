@@ -42,17 +42,20 @@ describe('workspaces', () => {
     // 首页今日总览 is the overview module; every other module is listed
     // under at least one department, plus the floor plan inspector.
     for (const module of PICKABLE_MODULES) {
-      if (module.id === 'overview') continue;
+      // 任务/技术连接入口已从中国版删掉 (Jamie, 2026-12-30)，原版保留。
+      if (['overview', 'tasks', 'connections'].includes(module.id)) continue;
       expect(reachable.has(module.id), module.id).toBe(true);
     }
+    expect(reachable.has('tasks')).toBe(false);
+    expect(reachable.has('connections')).toBe(false);
     expect(reachable.has('inspector')).toBe(true);
-    // Every schedule sub-view （排期板/通告单/时间线/单行表/出勤表/
-    // 机位覆盖/工时报表/日报） is reachable from some department.
+    // Every schedule sub-view except 机位覆盖 (deleted from the China
+    // layout, Jamie 2026-12-30) is reachable from some department.
     const views = new Set(CN_DEPARTMENTS.flatMap((dept) => CN_PHASES.flatMap(
       (phase) => (dept.phases[phase] ?? []).map((entry) => entry.scheduleView).filter(Boolean),
     )));
     expect([...views].sort()).toEqual([
-      'calendar', 'callsheets', 'coverage', 'dood', 'dpr', 'oneliner', 'stripboard', 'timereport',
+      'calendar', 'callsheets', 'dood', 'dpr', 'oneliner', 'stripboard', 'timereport',
     ]);
     for (const dept of CN_DEPARTMENTS) {
       const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
@@ -66,7 +69,7 @@ describe('workspaces', () => {
     // 不许重复；跨部门共享（各部门器材/演职）不受此限。
     for (const dept of CN_DEPARTMENTS) {
       const keys = CN_PHASES.flatMap((phase) => (dept.phases[phase] ?? [])
-        .map((entry) => `${entry.module}:${entry.scheduleView ?? ''}`));
+        .map((entry) => `${entry.module}:${entry.scheduleView ?? ''}:${entry.labelKey ?? ''}`));
       expect(new Set(keys).size, `${dept.id}: ${keys.join(',')}`).toBe(keys.length);
       // No empty phase is declared either: navigation hides empty
       // phases, but an empty declaration is dead weight.
@@ -83,21 +86,28 @@ describe('workspaces', () => {
     const shared = cnSharedEntries();
     // 已知共享项都在审计清单里（视觉参考/连续性/剧本/技术连接/
     // 演职/器材/分镜/场景/交付/跟组/文件…）。
-    for (const id of ['moodboard:', 'continuity:', 'script:', 'connections:',
+    for (const id of ['moodboard:', 'continuity:', 'script:',
       'contacts:', 'equipment:', 'storyboard:',
       'locations:', 'inspector:', 'delivery:',
-      'logistics:', 'shots:', 'documents:']) {
+      'logistics:', 'shots:', 'documents:', 'budget:',
+      'schedule:callsheets']) {
       expect(shared.has(id), id).toBe(true);
     }
-    // 通告单/排期不共享（Jamie 2026-12-30）：全导航只有制片组一处，
-    // 每个排期子视图恰好一个入口；今日总览另有直达。
-    for (const id of ['schedule:callsheets', 'schedule:dpr', 'schedule:dood',
-      'schedule:stripboard', 'schedule:coverage', 'run_of_show:']) {
+    // 每部门都有剧本/通告/预算支出（Jamie 2026-12-30，OA 流程）；
+    // 排期子视图（排期板/单行表/出勤表/日报/工时）仍只在制片组，
+    // 机位覆盖入口已删。
+    for (const dept of CN_DEPARTMENTS) {
+      const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
+      expect(entries.some((entry) => entry.module === 'script'), dept.id).toBe(true);
+      expect(entries.some((entry) => entry.scheduleView === 'callsheets'), dept.id).toBe(true);
+      expect(entries.some((entry) => entry.module === 'budget'), dept.id).toBe(true);
+      expect(entries.some((entry) => entry.scheduleView === 'coverage'), dept.id).toBe(false);
+      expect(entries.some((entry) => entry.module === 'tasks'), dept.id).toBe(false);
+      expect(entries.some((entry) => entry.module === 'connections'), dept.id).toBe(false);
+    }
+    for (const id of ['schedule:dpr', 'schedule:dood', 'schedule:stripboard', 'run_of_show:']) {
       expect(shared.has(id), id).toBe(false);
     }
-    const scheduleEntries = cnAllEntries().filter((item) => item.entry.module === 'schedule');
-    expect(new Set(scheduleEntries.map((item) => item.department))).toEqual(new Set(['production']));
-    expect(scheduleEntries).toHaveLength(8);
     // 每部门都有组员入口（主创/演员/客户投资人各有名单入口）。
     for (const dept of CN_DEPARTMENTS) {
       const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
@@ -118,10 +128,10 @@ describe('workspaces', () => {
         item.entry.module, item.entry.scheduleView)).toBe(false);
     }
     // 点了通告单入口后在模块内切到日报子视图，通告单入口不再亮。
-    const callSheet = all.find((item) => item.key === 'production:shoot:schedule:callsheets')!;
+    const callSheet = all.find((item) => item.key === 'production:shoot:schedule:callsheets:')!;
     expect(isCnEntryCurrent(callSheet.key, callSheet.department, callSheet.phase,
       callSheet.entry, 'schedule', 'dpr')).toBe(false);
-    expect(cnEntryKey('art', 'prep', { module: 'moodboard' })).toBe('art:prep:moodboard:');
+    expect(cnEntryKey('art', 'prep', { module: 'moodboard' })).toBe('art:prep:moodboard::');
   });
 
   it('中国版：部门可拖动排序，旧顺序不丢新部门（Jamie, 2026-12-30）', () => {
@@ -146,10 +156,14 @@ describe('workspaces', () => {
       const phaseOrder = flat.map((item) => CN_PHASES.indexOf(item.phase));
       expect(phaseOrder).toEqual([...phaseOrder].sort((a, b) => a - b));
     }
-    // 机位覆盖功能入口保留在制片组页签（只删排期页内的页签）。
+    // 机位覆盖入口已删（Jamie 2026-12-30）；选角组有组员+演员名单两入口。
     const production = CN_DEPARTMENTS.find((dept) => dept.id === 'production')!;
     expect(cnDepartmentEntries(production)
-      .some((item) => item.entry.scheduleView === 'coverage')).toBe(true);
+      .some((item) => item.entry.scheduleView === 'coverage')).toBe(false);
+    const cast = CN_DEPARTMENTS.find((dept) => dept.id === 'cast')!;
+    const castLabels = cnDepartmentEntries(cast).map((item) => item.entry.labelKey);
+    expect(castLabels).toContain('cn.entry.deptCrew');
+    expect(castLabels).toContain('cn.entry.castList');
   });
 
   it('版本切换是数据驱动清单（下拉菜单，加新国版本只加一项）', () => {
