@@ -1010,7 +1010,7 @@ export const planningZh: Record<keyof typeof planningEn, string> = {
   "contacts.productionNumberTitle": "{phone}——制作电话，用于通告单",
   "contacts.productionPhone": "制作电话",
   "contacts.productionPhonePlaceholder": "剧组手机 / SIM 卡",
-  "contacts.rateNotes": "费率备注",
+  "contacts.rateNotes": "费用备注",
   "contacts.rateNotesPlaceholder": "加班费、器材费、买断…",
   "contacts.reasonForUnavailability": "{date} 不可用的原因",
   "contacts.reasonOptional": "原因（可选）",

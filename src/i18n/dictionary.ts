@@ -1592,7 +1592,7 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "guide.tasks.purpose": "某天能开拍前还必须完成的事。",
   "guide.tasks.feeds": "你写的任务，可指派给某人并定在某个拍摄日到期。",
   "guide.budget.purpose": "制作的成本，预估与实际。",
-  "guide.budget.feeds": "你输入的演职费率与器材费率；天数来自排期。",
+  "guide.budget.feeds": "你输入的演职费用与器材费用；天数来自排期。",
   "guide.budget.output": "预算与成本报告。",
   "search.globalCenter": "全局命令中心",
   "search.placeholder": "搜索镜头、场次、人员、日期、拍摄地、任务、页面、命令与素材…",

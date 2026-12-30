@@ -1291,7 +1291,7 @@ export const techExportZh: Record<keyof typeof techExportEn, string> = {
   "export.sceneOrder": "场顺序",
   "export.thumbnailSize": "缩略图尺寸",
   "export.sectionSettings": "章节设置",
-  "export.includeRates": "包含费率（制片版）",
+  "export.includeRates": "包含费用（制片版）",
   "export.printNotReady": "打印尚未就绪",
   "export.pdfFailed": "PDF 导出失败",
   "export.pdfCreateFailed": "无法创建 PDF。",
