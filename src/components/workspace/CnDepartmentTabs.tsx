@@ -34,7 +34,7 @@ export function cnEntryLabel(t: Translate, entry: CnEntry): string {
  * entry clicked highlights — a shared module's copy under another
  * department stays unlit (Jamie, 2026-12-29). 原版 shows nothing here.
  */
-export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sidebar' | 'plan' }) {
+export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sidebar' | 'plan' | 'header' }) {
   const [isFullscreen, setIsFullscreen] = useState(false);
   useEffect(() => {
     const sync = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -46,9 +46,11 @@ export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sideb
   const scheduleView = useScheduleView();
   const perm = usePermissions();
   if (edition !== 'cn' || activeRightTab === 'overview') return null;
-  // 场景平面图 (inspector): the department tabs ride above the plan so
-  // the top menu never disappears into the narrow inspector column
-  // (Jamie, 2026-12-30: 摄影组/美术组选平面图不要隐藏上面的菜单）.
+  // Desktop renders this once in the fixed header above the content row
+  // (App.tsx), so the menu sits in the same place on every entry —
+  // 场景平面图 included; only the fullscreen button appears at the
+  // right end there (Jamie, 2026-12-30). The placement split remains
+  // for phones, where the panel is a bottom sheet over the plan.
   if (placement === 'plan' && activeRightTab !== 'inspector') return null;
   if (placement === 'sidebar' && activeRightTab === 'inspector') return null;
 
@@ -106,13 +108,18 @@ export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sideb
           </button>
         );
       })}
-      {placement === 'plan' && (
+      {activeRightTab === 'inspector' && (
         <button type="button" data-cn-fullscreen
           onClick={() => {
+            // 网页全屏：整页进全屏 (documentElement)，不是只把平面图
+            // 画布放大 (Jamie, 2026-12-30).
             if (document.fullscreenElement) void document.exitFullscreen();
             else void document.documentElement.requestFullscreen();
           }}
-          className="ml-auto flex min-h-9 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover">
+          // Sticky at the right edge: the button stays in the top-right
+          // corner even when the tabs row itself scrolls sideways, and
+          // appearing/disappearing never shifts the tabs (ml-auto).
+          className="sticky right-0 ml-auto flex min-h-9 shrink-0 items-center gap-1.5 rounded-md bg-surface px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover">
           {isFullscreen ? <Minimize2 className="size-[15px]" /> : <Maximize2 className="size-[15px]" />}
           {t(isFullscreen ? 'cn.exitFullscreen' : 'cn.fullscreen')}
         </button>

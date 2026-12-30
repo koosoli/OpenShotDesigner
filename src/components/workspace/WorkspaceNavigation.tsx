@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, GripVertical, LayoutGrid, Pin, PinOff } from 'lucide-react';
-import { workspaceIcons, tabShortcuts as shortcuts } from './workspaceDestinations';
+import { workspaceIcons, tabShortcuts as shortcuts, RAIL_QUERY } from './workspaceDestinations';
+import { useMediaQuery } from '../../utils/useMediaQuery';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { cnDepartmentLabel, groupLabel, moduleShortLabel } from '../../i18n/workspaceLabels';
 import { requestScheduleView } from '../../utils/uiPrefs';
@@ -51,6 +52,29 @@ export function WorkspaceNavigation({ shotCount, gearCount }: { shotCount: numbe
     shots: shotCount, equipment: gearCount, contacts: project.people?.length || undefined,
     tasks: project.tasks?.length || undefined,
   };
+  const rail = useMediaQuery(RAIL_QUERY);
+
+  // 中国版宽屏：右侧这排只留检查器 (Jamie, 2026-12-30). 工作区下拉
+  // 与总览/镜头表/分镜快捷入口和左侧部门栏、部门页签重复，删掉；
+  // 窄屏没有左侧栏，工作区菜单是切部门的唯一入口，保留整排。
+  // 原版不变。
+  if (edition === 'cn' && rail) {
+    const InspectorIcon = workspaceIcons.inspector;
+    const inspectorVisible = perm.access('floorplan') !== 'hidden';
+    return (
+      <nav aria-label={t('nav.workspaceModules')} className="flex min-w-0 items-center gap-1 border-b border-line bg-surface px-2 py-1">
+        {inspectorVisible && (
+          <button type="button" id="tab-inspector" aria-label={t('workspace.inspector')}
+            aria-current={activeRightTab === 'inspector' ? 'page' : undefined}
+            onClick={() => setActiveRightTab('inspector')}
+            className="flex min-h-10 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-muted hover:bg-surface-hover aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent-ink">
+            <InspectorIcon className="shrink-0 size-[15px]" /> {t('workspace.inspector')}
+            {selectedElementIds.length > 0 && <span className="size-1.5 rounded-full bg-accent" />}
+          </button>
+        )}
+      </nav>
+    );
+  }
 
   return (
     <nav aria-label={t('nav.workspaceModules')} className="flex min-w-0 items-center gap-1 border-b border-line bg-surface px-2 py-1">

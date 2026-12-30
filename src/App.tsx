@@ -140,7 +140,7 @@ const MainLayout: React.FC = () => {
   const { notice } = useDialogs();
   const perm = usePermissions();
   const { setActiveRightTab } = useWorkspaceUI();
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
 
 
   // Pull the bundled fixture snapshot in after first paint. It is a dynamic
@@ -297,6 +297,22 @@ const MainLayout: React.FC = () => {
     });
   };
 
+  // 中国版 desktop: the title bar and the department tabs are one fixed
+  // header above the content row, so picking 场景平面图 (摄影组/美术组)
+  // never moves the top menu — only the fullscreen button appears at its
+  // right end (Jamie, 2026-12-30). Phones keep the sheet layout, and the
+  // original edition keeps its page bar inside the sidebar.
+  const cnFixedHeader = edition === 'cn' && !isMobile;
+  const workspacePageBar = (
+    <WorkspacePageBar
+      fullPage={isSidebarFullscreen}
+      onToggleFullPage={toggleFocus}
+      onClose={() => setRightPanelOpen(false)}
+      sheet={isMobile ? { shrink: () => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek')), enlarge: () => setSheetSize((prev) => (prev === 'peek' ? 'half' : 'full')) } : undefined}
+      width={isMobile ? undefined : { value: sidebarWidth, cycle: toggleSidebarWidth }}
+    />
+  );
+
   return (
     <div id="app-root" className={`flex flex-col w-screen h-screen overflow-hidden font-sans select-none transition-colors ${
       'bg-surface-sunken text-ink'
@@ -342,6 +358,13 @@ const MainLayout: React.FC = () => {
         inert={isDashboardOpen}
         data-plan-focus={planFocus && !isMobile && !isSidebarFullscreen || undefined}>
         <ProductionNavigator />
+      <div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden relative">
+        {cnFixedHeader && isRightPanelOpen && (
+          <div className="cn-fixed-header shrink-0">
+            {workspacePageBar}
+            <CnDepartmentTabs placement="header" />
+          </div>
+        )}
       <div className="flex-1 min-h-0 min-w-0 flex overflow-hidden relative"
         style={isMobile && isRightPanelOpen && !isSidebarFullscreen && sheetSize !== 'full'
           ? { '--plan-inset': sheetHeight } as React.CSSProperties : undefined}>
@@ -364,7 +387,7 @@ const MainLayout: React.FC = () => {
           {!isSidebarFullscreen && <div className="studio-review-actions">
             <ProductionReadiness /><ReviewNotes />
           </div>}
-          <CnDepartmentTabs placement="plan" />
+          {!cnFixedHeader && <CnDepartmentTabs placement="plan" />}
           <PlanCanvasWorkspace focused={planFocus} onToggleFocus={() => setPlanFocus(value => !value)} />
 
           {/* Director's Blocking Playback Timeline */}
@@ -448,14 +471,8 @@ const MainLayout: React.FC = () => {
             )}
 
             {(!railNavigation || (tabsLayout && layoutChoice)) && <WorkspaceNavigation shotCount={activeSetup.shots.length} gearCount={sceneEquipCount} />}
-            <WorkspacePageBar
-              fullPage={isSidebarFullscreen}
-              onToggleFullPage={toggleFocus}
-              onClose={() => setRightPanelOpen(false)}
-              sheet={isMobile ? { shrink: () => setSheetSize((prev) => (prev === 'full' ? 'half' : 'peek')), enlarge: () => setSheetSize((prev) => (prev === 'peek' ? 'half' : 'full')) } : undefined}
-              width={isMobile ? undefined : { value: sidebarWidth, cycle: toggleSidebarWidth }}
-            />
-            <CnDepartmentTabs />
+            {!cnFixedHeader && workspacePageBar}
+            {!cnFixedHeader && <CnDepartmentTabs />}
 
             {/* Tab Content. One Suspense boundary around the whole switch: only
                 one panel is mounted at a time, and a per-panel boundary would
@@ -546,6 +563,7 @@ const MainLayout: React.FC = () => {
             {isMobile && <span>{t('workspace.workspaces')}</span>}
           </button>
         )}
+      </div>
       </div>
 
       {/* 3. Modals — gated so their chunks load on first open, not on boot. */}

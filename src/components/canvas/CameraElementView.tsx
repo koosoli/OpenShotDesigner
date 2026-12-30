@@ -136,8 +136,7 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
                 {displaySettings.showFovCones && (
                   <path
                     d={wpFov.pathString}
-                    fill={color}
-                    fillOpacity={0.35}
+                    fill="none"
                     stroke={color}
                     strokeWidth={1}
                     strokeDasharray="3 3"
@@ -192,24 +191,10 @@ const CameraElementViewImpl: React.FC<CameraElementViewProps> = ({
       >
         {displaySettings.showFovCones && (
           <g className="pointer-events-none camera-frame-wedge" data-frame-opacity={(displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)} opacity={(displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}>
-            <defs>
-              <radialGradient
-                id={`cam-fov-grad-${camera.id}`}
-                cx="0%"
-                cy="0%"
-                r="100%"
-                fx="0%"
-                fy="0%"
-              >
-                <stop offset="0%" stopColor={color} stopOpacity={1} />
-                <stop offset="85%" stopColor={color} stopOpacity={0.92} />
-                <stop offset="100%" stopColor={color} stopOpacity={0.8} />
-              </radialGradient>
-            </defs>
-
+            {/* 线框不要面 (Jamie, 2026-12-30): outline only, no fill. */}
             <path
               d={pathString}
-              fill={`url(#cam-fov-grad-${camera.id})`}
+              fill="none"
               stroke={color}
               strokeWidth={(isSelected || isHighlighted ? 2.5 : 1.5) + 2.5 * (displaySettings.fovConeOpacity ?? 1) * (camera.fovOpacity ?? 1)}
               strokeDasharray="none"

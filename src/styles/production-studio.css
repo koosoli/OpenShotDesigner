@@ -94,6 +94,12 @@
 .is-fullscreen .studio-pagebar { min-height: 3.5rem; padding-inline: 1.25rem; }
 .is-fullscreen .studio-breadcrumb { gap: .6rem; font-size: .8125rem; }
 .is-fullscreen .studio-breadcrumb strong { font-size: 1rem; }
+/* 中国版 fixed header (title bar + department tabs above the content row):
+   same sizing as a full page, so the menu does not move when the scene
+   floor plan opens beside the inspector column. */
+.cn-fixed-header .studio-pagebar { min-height: 3.5rem; padding-inline: 1.25rem; }
+.cn-fixed-header .studio-breadcrumb { gap: .6rem; font-size: .8125rem; }
+.cn-fixed-header .studio-breadcrumb strong { font-size: 1rem; }
 @media (max-width: 700px) {
   .studio-pagebar { flex-wrap: wrap; gap: .25rem; padding-left: .5rem; }
   .studio-pagebar-actions { margin-left: auto; }

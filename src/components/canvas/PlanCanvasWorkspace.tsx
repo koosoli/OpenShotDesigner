@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Columns2, Grid2x2, Maximize, Maximize2, Minimize, Minimize2, Square } from 'lucide-react';
+import { Columns2, Grid2x2, Maximize, Minimize, Square } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { posePlanElements } from '../../domain/plan/poseAtBeat';
 import { buildAssetPreview } from '../../domain/plan/assetPreview';
@@ -536,12 +536,7 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
                     <option key={option} value={option}>{t(`view.${option}`)}</option>
                   ))}
                 </select>
-                {layout.mode !== 'single' && <button type="button" onClick={() => setMaximized(maximized === null ? index : null)}
-                  aria-label={maximized === null ? t('view.maximize') : t('view.restore')}
-                  title={maximized === null ? t('view.maximize') : t('view.restore')}
-                  className="rounded bg-slate-950/90 p-1 text-slate-300 hover:bg-slate-700">
-                  {maximized === null ? <Maximize2 className="size-3.5" /> : <Minimize2 className="size-3.5" />}
-                </button>}
+                {/* 视图下拉旁的全屏/放大按钮删掉 (Jamie, 2026-12-30)：双击窗格仍可放大/恢复，网页全屏在右上角。 */}
               </div>
             </section>
           ))}
