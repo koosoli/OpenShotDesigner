@@ -16,7 +16,8 @@ import type { ModuleId } from './types';
  * as numbered versions (domain/cnWorkflow), and each department's
  * budget requests go to 制片组 for approval. 任务 / 机位覆盖 /
  * 技术连接 entries were removed from the China layout the same day
- * (the modules themselves stay in the original edition). Within one department, a module (module +
+ * (the modules themselves stay in the original edition). 后勤 lives
+ * only under 制片组 (moved out of 美术组 the same day). Within one department, a module (module +
  * scheduleView) appears exactly once, in its most natural phase
  * (Jamie, 2026-12-29: 导演组剧本/分镜不要筹备、后期各一份）— the same
  * entry repeated across phases of the same department reads as a bug,
@@ -62,7 +63,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
   {
     id: 'directing', // 导演组：剧本/分镜/场记；剧本定稿后发布下发各部门（OA）
     phases: {
-      prep: [m('contacts', 'cn.entry.deptCrew'), m('bible'), m('story'), m('script'), m('storyboard'), m('moodboard'), m('budget', 'cn.entry.deptBudget')],
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('bible'), m('story'), m('documents'), m('script'), m('storyboard'), m('moodboard'), m('budget', 'cn.entry.deptBudget')],
       shoot: [s('callsheets'), m('continuity', 'cn.entry.scriptContinuity')],
       delivery: [m('delivery')],
     },
@@ -107,7 +108,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     id: 'art', // 美术组：美术设计/制景道具
     phases: {
       prep: [m('contacts', 'cn.entry.deptCrew'), m('moodboard', 'cn.entry.artMoodboard'), m('locations', 'cn.entry.artLocations'), m('inspector'), m('script'), m('budget', 'cn.entry.deptBudget')],
-      shoot: [s('callsheets'), m('logistics')],
+      shoot: [s('callsheets')],
     },
   },
   {

@@ -89,7 +89,7 @@ describe('workspaces', () => {
     for (const id of ['moodboard:', 'continuity:', 'script:',
       'contacts:', 'equipment:', 'storyboard:',
       'locations:', 'inspector:', 'delivery:',
-      'logistics:', 'shots:', 'documents:', 'budget:',
+      'shots:', 'documents:', 'budget:',
       'schedule:callsheets']) {
       expect(shared.has(id), id).toBe(true);
     }
@@ -108,6 +108,11 @@ describe('workspaces', () => {
     for (const id of ['schedule:dpr', 'schedule:dood', 'schedule:stripboard', 'run_of_show:']) {
       expect(shared.has(id), id).toBe(false);
     }
+    // 后勤只在制片组（Jamie, 2026-12-30：美术组后勤归制片）。
+    const logisticsDepts = cnAllEntries()
+      .filter((item) => item.entry.module === 'logistics')
+      .map((item) => item.department);
+    expect(logisticsDepts).toEqual(['production']);
     // 每部门都有组员入口（主创/演员/客户投资人各有名单入口）。
     for (const dept of CN_DEPARTMENTS) {
       const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);

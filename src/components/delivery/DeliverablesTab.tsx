@@ -9,6 +9,7 @@ import type { Deliverable, DeliverableStatus } from '../../domain/client/types';
 import { EmptyState } from '../common/EmptyState';
 import { buttonClass, Field, inputClass, primaryButtonClass, TextField } from './shared';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import type { I18nKey } from '../../i18n/dictionary';
 
 /** Display labels for domain deliverable statuses/presets; values stay untouched. */
@@ -30,6 +31,12 @@ const CUSTOM = 'custom';
 
 export const DeliverablesTab: React.FC = () => {
   const { t } = useLanguage();
+  const { activeCnEntry } = useWorkspaceUI();
+  // 摄影组交接（Jamie, 2026-12-30): 母版/竖版剪辑版/字幕版/预告片
+  // are post deliverables, not camera handover items — hide the preset
+  // buttons when this panel was opened from the camera department.
+  // Other departments and the original edition keep them.
+  const hidePresets = activeCnEntry?.startsWith('camera:') ?? false;
   const { project, runCommand } = useFloorPlan();
   const [filter, setFilter] = useState<DeliverableStatus | 'all'>('all');
   const items = project.deliverables ?? [];
@@ -51,7 +58,7 @@ export const DeliverablesTab: React.FC = () => {
         <button type="button" className={primaryButtonClass} onClick={() => add(newDeliverable())}>
           <Plus className="size-3.5" /> {t('delivery.addDeliverable')}
         </button>
-        {DELIVERABLE_PRESETS.map((preset) => (
+        {!hidePresets && DELIVERABLE_PRESETS.map((preset) => (
           <button key={preset.id} type="button" className={buttonClass} onClick={() => add(newDeliverable(preset.values))}>
             {PRESET_LABEL_KEYS[preset.id] ? t(PRESET_LABEL_KEYS[preset.id]) : preset.label}
           </button>
