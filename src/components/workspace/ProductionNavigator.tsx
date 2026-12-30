@@ -60,7 +60,8 @@ export function ProductionNavigator() {
   const perm = usePermissions();
   const visible = (id: string) => perm.access(id) !== 'hidden';
   // The panel's tab strip carries the tab ids while it is showing.
-  const tabsLayout = useWorkspaceLayout() === 'tabs';
+  const workspaceLayout = useWorkspaceLayout();
+  const tabsLayout = edition !== 'cn' && workspaceLayout === 'tabs'; // 中国版只保留整页
 
   function choose(id: RightTab) {
     setActiveRightTab(id);

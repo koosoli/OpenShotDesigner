@@ -171,12 +171,15 @@ const MainLayout: React.FC = () => {
   // full page unless the person asked to keep it beside the plan.
   const [besidePlan, setBesidePlan] = useState(readBesidePlanWorkspaces);
   // In tabs layout everything opens beside the plan; a full page is then a choice for this session.
-  const tabsLayout = useWorkspaceLayout() === 'tabs';
+  // 中国版删页签、只保留整页 (Jamie, 2026-12-30): a stored tabs
+  // preference is ignored there and only applies to the original edition.
+  const workspaceLayout = useWorkspaceLayout();
+  const tabsLayout = edition !== 'cn' && workspaceLayout === 'tabs';
   const [fullPageTabs, setFullPageTabs] = useState<string[]>([]);
   // Only shoot-prep workspaces (floor plan / storyboard / shot list) may sit
   // beside the plan; every other module is always a full page, whatever
   // layout preference was picked there (Jamie, 2026-12-29).
-  const layoutChoice = offersLayoutChoice(activeRightTab);
+  const layoutChoice = edition !== 'cn' && offersLayoutChoice(activeRightTab);
   const isSidebarFullscreen = isRightPanelOpen && activeRightTab !== 'inspector'
     && (!layoutChoice || (tabsLayout ? fullPageTabs.includes(activeRightTab) : !besidePlan.includes(activeRightTab)));
   const toggleFocus = () => {

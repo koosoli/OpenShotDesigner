@@ -6,7 +6,7 @@ import {
 } from '../../domain/workspace';
 import { requestScheduleView } from '../../utils/uiPrefs';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { cnDepartmentLabel, cnPhaseLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
+import { cnDepartmentLabel, moduleShortLabel, scheduleViewLabel } from '../../i18n/workspaceLabels';
 import type { I18nKey } from '../../i18n/dictionary';
 import { usePermissions } from '../../context/PermissionsContext';
 import { scheduleDestinations, workspaceIcons } from './workspaceDestinations';
@@ -29,8 +29,8 @@ export function cnEntryLabel(t: Translate, entry: CnEntry): string {
  * 中国版 department tabs across the top of the main area (Jamie,
  * 2026-12-30): the left rail lists departments only; clicking one
  * opens it and its entries line up here as tabs, the way the schedule
- * views do. The phase （筹备/实拍/后期/交付） rides on each tab as a
- * small tag instead of a second level of expansion. Only the exact
+ * views do. Phase tags （筹备/实拍/交付归档） after tab names were
+ * removed (Jamie, 2026-12-30); phase only orders the entries. Only the exact
  * entry clicked highlights — a shared module's copy under another
  * department stays unlit (Jamie, 2026-12-29). 原版 shows nothing here.
  */
@@ -102,9 +102,6 @@ export function CnDepartmentTabs({ placement = 'sidebar' }: { placement?: 'sideb
             {entry.module === 'schedule'
               ? t(dept.id === 'production' ? 'cn.entry.schedule' : 'cn.entry.callSheet')
               : cnEntryLabel(t, entry)}
-            <span className="rounded bg-surface-muted px-1 text-[9px] font-bold text-ink-muted">
-              {cnPhaseLabel(t, phase)}
-            </span>
           </button>
         );
       })}
