@@ -33,7 +33,7 @@ import { useProductionNeeds } from './useProductionNeeds';
 import { DayNeedsView } from './DayNeedsView';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
-import { CnBudgetRequestsPanel } from '../workspace/CnWorkflowPanel';
+import { CnBudgetRequestsPanel, CnExpensePanel } from '../workspace/CnWorkflowPanel';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
@@ -58,7 +58,7 @@ export const BudgetPanel: React.FC = () => {
   const { project, runCommand } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const isLight = theme === 'light';
-  const [view, setView] = useState<'budget' | 'topsheet' | 'actuals' | 'needs'>('budget');
+  const [view, setView] = useState<'budget' | 'reimbursement' | 'expense' | 'topsheet' | 'actuals' | 'needs'>('budget');
   const [printing, setPrinting] = useState(false);
 
   // Mount the print document, let images decode, print, unmount — the same
@@ -255,7 +255,7 @@ export const BudgetPanel: React.FC = () => {
       <header className={`shrink-0 border-b px-4 py-2 min-h-12 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-surface border-line`}>
         <PanelTitle
           icon={<Coins />}
-          title={view === 'budget' ? t('workspace.budget') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
+          title={view === 'budget' ? t('workspace.budget') : view === 'reimbursement' ? t('cn.oa.reimbursement') : view === 'expense' ? t('cn.oa.expense') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
           subtitle={<>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>}
         />
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
@@ -265,6 +265,10 @@ export const BudgetPanel: React.FC = () => {
             onChange={setView}
             items={[
               { id: 'budget', icon: Coins, label: t('workspace.budget') },
+              ...(edition === 'cn' ? [
+                { id: 'reimbursement' as const, icon: ClipboardCheck, label: t('cn.oa.reimbursement') },
+                { id: 'expense' as const, icon: Coins, label: t('cn.oa.expense') },
+              ] : []),
               { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
               { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
               { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
@@ -281,7 +285,12 @@ export const BudgetPanel: React.FC = () => {
         </div>
       </header>
 
-      <CnBudgetRequestsPanel />
+      {view !== 'reimbursement' && view !== 'expense' && <CnBudgetRequestsPanel />}
+      {(view === 'reimbursement' || view === 'expense') && (
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <CnExpensePanel kind={view} />
+        </div>
+      )}
       {printing && createPortal(
         <div className="budget-print-host">
           <BudgetPrintView productionTitle={project.title} company={project.productionCompany} logo={project.logo} summary={summary} />
@@ -309,7 +318,8 @@ export const BudgetPanel: React.FC = () => {
       {view === 'topsheet' && <TopSheetView productionTitle={project.title} summary={summary} actuals={budget.actuals ?? []} />}
       {view === 'budget' && (
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
-          {/* Settings: currency, the VAT that applies unless a rate says otherwise, the paid week. */}
+          {/* Settings (original edition only; CN edition drops this block, Jamie 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <h3 className={`text-[10px] font-black uppercase tracking-wider mb-2 ${mutedCls}`}>{t('common.settings')}</h3>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
@@ -349,11 +359,12 @@ export const BudgetPanel: React.FC = () => {
               {shootDays === 0 && t('budget.noShootDaysNote')}
             </p>
           </section>
+          )}
 
           {/* Totals first: the figure the reader came for. */}
           <section className={`${cardCls} budget-summary`}>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
-              {([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).map(([labelKey, value]) => (
+              {(([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).filter(([k]) => edition !== 'cn' || k !== 'budget.totalInclContingency')).map(([labelKey, value]) => (
                 <div key={labelKey}>
                   <div className={labelCls}>{t(labelKey)}</div>
                   <div className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere">{money(value)}</div>
@@ -402,7 +413,7 @@ export const BudgetPanel: React.FC = () => {
             </details>
           ))}
 
-          {summary.categories.filter((category) => !['above_the_line', 'crew', 'cast'].includes(category.category)).map((category) => (
+          {summary.categories.filter((category) => !['above_the_line', 'crew', 'cast'].includes(category.category) && (edition !== 'cn' || category.category !== 'equipment')).map((category) => (
             <details key={category.category} className={`${cardCls} group`}>
               <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
                 <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t(`budget.category.${category.category}` as I18nKey)}</h3>
@@ -424,7 +435,8 @@ export const BudgetPanel: React.FC = () => {
             </details>
           ))}
 
-          {/* Equipment rates: every item on any plan, priced or not. */}
+          {/* Equipment rates (original edition only; CN edition drops 器材费用, Jamie 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <h3 className={`text-[10px] font-black uppercase tracking-wider mb-1 ${mutedCls}`}>{t('budget.equipmentRates')}</h3>
             <p className={`text-[10px] mb-2 ${mutedCls}`}>
@@ -455,6 +467,7 @@ export const BudgetPanel: React.FC = () => {
               })}
             </div>
           </section>
+          )}
 
           {/* Hand lines: everything with no other home. */}
           <section className={cardCls}>
@@ -511,7 +524,7 @@ export const BudgetPanel: React.FC = () => {
             </div>
           </section>
 
-          {(unpricedPeople.length > 0 || unpricedEquipment.length > 0) && (
+          {(unpricedPeople.length > 0 || (edition !== 'cn' && unpricedEquipment.length > 0)) && (
             <section className={`rounded-xl border p-3 border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20`}>
               <h3 className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> {t('budget.notYetPriced')}</h3>
               {unpricedPeople.length > 0 && (
@@ -520,7 +533,7 @@ export const BudgetPanel: React.FC = () => {
                   <button onClick={() => setActiveRightTab('contacts')} className="underline font-semibold">{t('budget.addRatesOnCrewTab')}</button>
                 </p>
               )}
-              {unpricedEquipment.length > 0 && (
+              {edition !== 'cn' && unpricedEquipment.length > 0 && (
                 <p className="text-[11px] mt-1">{t(unpricedEquipment.length === 1 ? 'budget.unpricedEquipmentOne' : 'budget.unpricedEquipmentMany', { count: unpricedEquipment.length })}</p>
               )}
             </section>

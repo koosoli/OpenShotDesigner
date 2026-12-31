@@ -31,11 +31,11 @@ describe('workspaces', () => {
       expect(offersLayoutChoice(module.id), module.id).toBe(false);
     }
   });
-  it('中国版：14 部门 × 阶段编排，全部模块融合不丢', () => {
+  it('中国版：15 部门 × 阶段编排，全部模块融合不丢', () => {
     // Jamie 2026-12-30: 服装/造型/化妆拆三组，主创人员单独一部门，
     // 增加「其他」（客户/投资人）。
     expect(CN_DEPARTMENTS.map((dept) => dept.id)).toEqual([
-      'production', 'directing', 'keycrew', 'cast', 'camera', 'grip',
+      'production', 'finance', 'directing', 'keycrew', 'cast', 'camera', 'grip',
       'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post', 'other',
     ]);
     const reachable = cnReachableModules();

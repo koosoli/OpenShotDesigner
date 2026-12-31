@@ -7,8 +7,9 @@ import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { CN_DEPARTMENTS } from '../../domain/workspace';
 import { createId } from '../../domain/ids';
 import {
-  cnWorkflowOf, createCnBudgetRequest, markCnPublicationRead, publishCn,
-  transitionCnBudgetRequest, type CnPublicationKind,
+  cnWorkflowOf, createCnBudgetRequest, createCnExpense, markCnPublicationRead, publishCn,
+  removeCnExpense, transitionCnBudgetRequest, transitionCnExpense,
+  type CnExpenseKind, type CnPublicationKind,
 } from '../../domain/cnWorkflow';
 
 /**
@@ -161,7 +162,7 @@ export function CnBudgetRequestsPanel() {
   const [personName, setPersonName] = useState('');
   const [review, setReview] = useState<Record<string, { note: string; amount: string }>>({});
   const visible = useMemo(() => workflow.budgetRequests
-    .filter((item) => dept === null || dept === 'production' || item.dept === dept)
+    .filter((item) => dept === null || dept === 'production' || dept === 'finance' || item.dept === dept)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   [workflow.budgetRequests, dept]);
   if (edition !== 'cn') return null;
@@ -178,7 +179,7 @@ export function CnBudgetRequestsPanel() {
     }));
     setTitle(''); setAmount(''); setReason(''); setDate(''); setQuantity(''); setDeptPosition(''); setPersonName('');
   };
-  const act = (id: string, action: 'submit' | 'approve' | 'reject' | 'modify', value?: number, note?: string) =>
+  const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'finance_done' | 'reject' | 'modify', value?: number, note?: string) =>
     updateProjectMeta((prev) => ({
       cnWorkflow: transitionCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
         id, action, actorDept: dept ?? 'production', amount: value, note,
@@ -219,6 +220,8 @@ export function CnBudgetRequestsPanel() {
         {visible.map((item) => {
           const draft = review[item.id] ?? { note: '', amount: String(item.amount) };
           const isProduction = dept === 'production' || dept === null;
+          const isFinance = dept === 'finance' || dept === null;
+          const isOwnDept = dept === null || dept === item.dept;
           return (
             <li key={item.id} className="rounded-md border border-line px-2 py-1.5" data-cn-req={item.id}>
               <div className="flex flex-wrap items-center gap-x-2">
@@ -237,13 +240,21 @@ export function CnBudgetRequestsPanel() {
                 {item.reason && <span className="text-ink-muted">{t('cn.oa.reason').replace(/（.*）/, '')}：{item.reason}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                {!isProduction && ['draft', 'rejected', 'modified'].includes(item.status) && (
+                {dept !== 'production' && dept !== 'finance' && ['draft', 'rejected', 'modified'].includes(item.status) && (
                   <button type="button" className={btnCls} data-cn-req-resubmit
                     onClick={() => act(item.id, 'submit',
                       item.status === 'modified' ? item.approvedAmount : undefined)}>
                     {item.status === 'draft' ? t('cn.oa.submit') : t('cn.oa.resubmit')}</button>
                 )}
-                {isProduction && item.status === 'submitted' && (
+                {isOwnDept && item.status === 'submitted' && (
+                  <>
+                    <button type="button" className={btnCls} data-cn-req-leader-approve
+                      onClick={() => act(item.id, 'leader_approve', undefined, draft.note)}>{t('cn.oa.leaderApprove')}</button>
+                    <button type="button" className={ghostCls} data-cn-req-reject
+                      onClick={() => act(item.id, 'reject', undefined, draft.note)}>{t('cn.oa.reject')}</button>
+                  </>
+                )}
+                {isProduction && item.status === 'leader_approved' && (
                   <>
                     <input className={inputCls} value={draft.note} placeholder={t('cn.oa.reviewNote')}
                       data-cn-req-note
@@ -252,7 +263,7 @@ export function CnBudgetRequestsPanel() {
                       placeholder={t('cn.oa.modifiedAmount')} data-cn-req-modified-amount
                       onChange={(event) => setReview({ ...review, [item.id]: { ...draft, amount: event.target.value } })} />
                     <button type="button" className={btnCls} data-cn-req-approve
-                      onClick={() => act(item.id, 'approve', undefined, draft.note)}>{t('cn.oa.approve')}</button>
+                      onClick={() => act(item.id, 'approve', undefined, draft.note)}>{t('cn.oa.productionApprove')}</button>
                     <button type="button" className={ghostCls} data-cn-req-reject
                       onClick={() => act(item.id, 'reject', undefined, draft.note)}>{t('cn.oa.reject')}</button>
                     <button type="button" className={ghostCls} data-cn-req-modify
@@ -260,6 +271,10 @@ export function CnBudgetRequestsPanel() {
                       onClick={() => act(item.id, 'modify', Number(draft.amount), draft.note)}>
                       {t('cn.oa.modify')}</button>
                   </>
+                )}
+                {isFinance && item.status === 'approved' && (
+                  <button type="button" className={btnCls} data-cn-req-finance
+                    onClick={() => act(item.id, 'finance_done')}>{t('cn.oa.financeDone')}</button>
                 )}
               </div>
               <details className="mt-1">
@@ -278,6 +293,156 @@ export function CnBudgetRequestsPanel() {
             </li>
           );
         })}
+      </ul>
+    </section>
+  );
+}
+
+
+/** 报销 / 支出 (Jamie, 2026-12-31): tabs after the budget. Reimbursement
+ *  goes through production approval then paid; expense is a plain record. */
+export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
+  const { t, edition } = useLanguage();
+  const { project, updateProjectMeta } = useFloorPlan();
+  const { activeCnEntry } = useWorkspaceUI();
+  const dept = deptOfEntry(activeCnEntry);
+  const workflow = cnWorkflowOf(project.cnWorkflow);
+  const [title, setTitle] = useState('');
+  const [amount, setAmount] = useState('');
+  const [date, setDate] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [deptPosition, setDeptPosition] = useState('');
+  const [personName, setPersonName] = useState('');
+  const [note, setNote] = useState('');
+  const visible = useMemo(() => (workflow.expenses ?? [])
+    .filter((item) => item.kind === kind
+      && (dept === null || dept === 'production' || dept === 'finance' || item.dept === dept))
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  [workflow.expenses, dept, kind]);
+  if (edition !== 'cn') return null;
+  const isProduction = dept === 'production' || dept === null;
+  const isFinance = dept === 'finance' || dept === null;
+  const total = visible.reduce((acc, item) => acc + item.amount, 0);
+
+  const create = (submit: boolean) => {
+    const value = Number(amount);
+    if (!title.trim() || !(value > 0)) return;
+    updateProjectMeta((prev) => ({
+      cnWorkflow: createCnExpense(cnWorkflowOf(prev.cnWorkflow), {
+        id: createId('cnexp'), kind, dept: dept ?? 'production', title,
+        amount: value, date, quantity: Number(quantity) || undefined,
+        deptPosition, personName, note, submit, at: new Date().toISOString(),
+      }),
+    }));
+    setTitle(''); setAmount(''); setDate(''); setQuantity('');
+    setDeptPosition(''); setPersonName(''); setNote('');
+  };
+  const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'reject' | 'pay') =>
+    updateProjectMeta((prev) => ({
+      cnWorkflow: transitionCnExpense(cnWorkflowOf(prev.cnWorkflow), {
+        id, action, actorDept: dept ?? 'production', at: new Date().toISOString(),
+      }),
+    }));
+  const remove = (id: string) =>
+    updateProjectMeta((prev) => ({
+      cnWorkflow: removeCnExpense(cnWorkflowOf(prev.cnWorkflow), id),
+    }));
+
+  return (
+    <section className={boxCls} data-cn-oa={kind}>
+      <div className="font-bold">
+        {t(kind === 'reimbursement' ? 'cn.oa.reimbursement' : 'cn.oa.expense')}
+        <span className="ml-2 font-mono">{t('cn.oa.total')} {total}</span>
+      </div>
+      <p className="mt-0.5 text-ink-muted">
+        {t(kind === 'reimbursement' ? 'cn.oa.reimbursementHint' : 'cn.oa.expenseHint')}</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <input className={inputCls} value={title} placeholder={t('cn.oa.requestTitle')}
+          data-cn-exp-title onChange={(event) => setTitle(event.target.value)} />
+        <input className={`${inputCls} w-28`} value={amount} inputMode="decimal"
+          placeholder={t('cn.oa.amount')} data-cn-exp-amount
+          onChange={(event) => setAmount(event.target.value)} />
+        <input className={inputCls} type="date" value={date} aria-label={t('cn.oa.date')}
+          data-cn-exp-date onChange={(event) => setDate(event.target.value)} />
+        <input className={`${inputCls} w-20`} value={quantity} inputMode="decimal"
+          placeholder={t('cn.oa.quantity')} data-cn-exp-quantity
+          onChange={(event) => setQuantity(event.target.value)} />
+        <input className={inputCls} value={deptPosition} placeholder={t('cn.oa.deptPosition')}
+          data-cn-exp-dept-position onChange={(event) => setDeptPosition(event.target.value)} />
+        <input className={inputCls} value={personName} placeholder={t('cn.oa.personName')}
+          data-cn-exp-person onChange={(event) => setPersonName(event.target.value)} />
+        <input className={inputCls} value={note} placeholder={t('cn.oa.reason')}
+          data-cn-exp-note onChange={(event) => setNote(event.target.value)} />
+        <button type="button" className={ghostCls} data-cn-exp-add
+          disabled={!title.trim() || !(Number(amount) > 0)} onClick={() => create(false)}>
+          {t('cn.oa.addRecord')}</button>
+        {kind === 'reimbursement' && (
+          <button type="button" className={btnCls} data-cn-exp-submit
+            disabled={!title.trim() || !(Number(amount) > 0)} onClick={() => create(true)}>
+            {t('cn.oa.submit')}</button>
+        )}
+      </div>
+      {!visible.length && <p className="mt-1.5 text-ink-muted">{t('cn.oa.noRecords')}</p>}
+      <ul className="mt-1.5 space-y-1.5">
+        {visible.map((item) => (
+          <li key={item.id} className="rounded-md border border-line px-2 py-1.5" data-cn-exp={item.id}>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <strong>{item.title}</strong>
+              <span>{cnDepartmentLabel(t, item.dept)}</span>
+              <span className="font-mono">{item.amount}</span>
+              <span className="rounded bg-surface-muted px-1 font-semibold">
+                {t(`cn.oa.status.${item.status}` as I18nKey)}</span>
+              {item.date && <span>{t('cn.oa.date')} {item.date}</span>}
+              {item.quantity !== undefined && <span>{t('cn.oa.quantity')} {item.quantity}</span>}
+              {item.deptPosition && <span>{item.deptPosition}</span>}
+              {item.personName && <span>{item.personName}</span>}
+              {item.note && <span className="text-ink-muted">{item.note}</span>}
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              {kind === 'reimbursement' && dept !== 'production' && dept !== 'finance'
+                && ['recorded', 'rejected'].includes(item.status) && (
+                <button type="button" className={btnCls} data-cn-exp-resubmit
+                  onClick={() => act(item.id, 'submit')}>{t('cn.oa.submit')}</button>
+              )}
+              {kind === 'reimbursement' && (dept === null || dept === item.dept)
+                && item.status === 'submitted' && (
+                <>
+                  <button type="button" className={btnCls} data-cn-exp-leader-approve
+                    onClick={() => act(item.id, 'leader_approve')}>{t('cn.oa.leaderApprove')}</button>
+                  <button type="button" className={ghostCls} data-cn-exp-reject
+                    onClick={() => act(item.id, 'reject')}>{t('cn.oa.reject')}</button>
+                </>
+              )}
+              {kind === 'reimbursement' && isProduction && item.status === 'leader_approved' && (
+                <>
+                  <button type="button" className={btnCls} data-cn-exp-approve
+                    onClick={() => act(item.id, 'approve')}>{t('cn.oa.productionApprove')}</button>
+                  <button type="button" className={ghostCls} data-cn-exp-reject
+                    onClick={() => act(item.id, 'reject')}>{t('cn.oa.reject')}</button>
+                </>
+              )}
+              {kind === 'reimbursement' && isFinance && item.status === 'approved' && (
+                <button type="button" className={btnCls} data-cn-exp-pay
+                  onClick={() => act(item.id, 'pay')}>{t('cn.oa.pay')}</button>
+              )}
+              <button type="button" className={ghostCls} data-cn-exp-delete
+                onClick={() => remove(item.id)}>{t('cn.oa.deleteRecord')}</button>
+            </div>
+            <details className="mt-1">
+              <summary className="cursor-pointer text-ink-muted">{t('cn.oa.history')}</summary>
+              <ul className="mt-0.5 space-y-0.5 text-ink-muted">
+                {item.history.map((event, index) => (
+                  <li key={index}>
+                    {new Date(event.at).toLocaleString()} · {cnDepartmentLabel(t, event.actorDept)} ·{' '}
+                    {t(`cn.oa.action.${event.action}` as I18nKey)}
+                    {event.amount !== undefined ? ` · ${event.amount}` : ''}
+                    {event.note ? ` · ${event.note}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </li>
+        ))}
       </ul>
     </section>
   );

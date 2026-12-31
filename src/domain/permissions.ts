@@ -58,6 +58,7 @@ export interface Department { id: string; modules: string[] }
  */
 export const DEPARTMENTS: Department[] = [
   { id: 'production', modules: ['overview', 'documents', 'locations', 'tasks', 'logistics', 'schedule', 'run_of_show', 'budget', 'contacts', 'delivery', 'interviews'] },
+  { id: 'finance', modules: ['budget', 'contacts', 'documents', 'schedule'] },
   { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'delivery'] },
   { id: 'cast', modules: ['contacts', 'schedule', 'documents'] },
   { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections', 'delivery'] },

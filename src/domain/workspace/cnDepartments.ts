@@ -61,6 +61,13 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
     },
   },
   {
+    id: 'finance', // 财务组：预算/报销三级审批最后一环（Jamie, 2026-12-31）
+    phases: {
+      prep: [m('contacts', 'cn.entry.deptCrew'), m('script'), m('budget', 'cn.entry.deptBudget'), m('documents')],
+      shoot: [s('callsheets')],
+    },
+  },
+  {
     id: 'directing', // 导演组：剧本/分镜/场记；剧本定稿后发布下发各部门（OA）
     phases: {
       prep: [m('contacts', 'cn.entry.deptCrew'), m('bible'), m('story'), m('documents'), m('script'), m('storyboard'), m('moodboard'), m('budget', 'cn.entry.deptBudget')],

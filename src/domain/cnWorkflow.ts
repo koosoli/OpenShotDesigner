@@ -46,7 +46,7 @@ export interface CnPublication {
   history: CnWorkflowEvent[];
 }
 
-export type CnBudgetRequestStatus = 'draft' | 'submitted' | 'approved' | 'rejected' | 'modified';
+export type CnBudgetRequestStatus = 'draft' | 'submitted' | 'leader_approved' | 'approved' | 'finance_done' | 'rejected' | 'modified';
 
 export interface CnBudgetRequest {
   id: string;
@@ -67,16 +67,42 @@ export interface CnBudgetRequest {
   history: CnWorkflowEvent[];
 }
 
+export type CnExpenseKind = 'reimbursement' | 'expense';
+export type CnExpenseStatus = 'recorded' | 'submitted' | 'leader_approved' | 'approved' | 'rejected' | 'paid';
+
+/** 报销 / 支出 (Jamie, 2026-12-31): after the budget, each department
+ *  records reimbursements (submitted to production for approval, then
+ *  paid) and plain expenses (actual spending). Same fields as a budget
+ *  request: 时间/名称/金额/数量/部门职位/人名/备注. */
+export interface CnExpenseRecord {
+  id: string;
+  kind: CnExpenseKind;
+  dept: string;
+  title: string;
+  amount: number;
+  date?: string;
+  quantity?: number;
+  deptPosition?: string;
+  personName?: string;
+  note?: string;
+  status: CnExpenseStatus;
+  createdAt: string;
+  updatedAt: string;
+  history: CnWorkflowEvent[];
+}
+
 export interface CnWorkflow {
   publications: CnPublication[];
   budgetRequests: CnBudgetRequest[];
+  expenses?: CnExpenseRecord[];
 }
 
-export const emptyCnWorkflow = (): CnWorkflow => ({ publications: [], budgetRequests: [] });
+export const emptyCnWorkflow = (): CnWorkflow => ({ publications: [], budgetRequests: [], expenses: [] });
 
 export const cnWorkflowOf = (value: CnWorkflow | undefined): CnWorkflow => ({
   publications: value?.publications ?? [],
   budgetRequests: value?.budgetRequests ?? [],
+  expenses: value?.expenses ?? [],
 });
 
 /** Publish a new version to the chosen departments. */
@@ -151,7 +177,7 @@ export function createCnBudgetRequest(
 export function transitionCnBudgetRequest(
   workflow: CnWorkflow,
   input: {
-    id: string; action: 'submit' | 'approve' | 'reject' | 'modify';
+    id: string; action: 'submit' | 'leader_approve' | 'approve' | 'finance_done' | 'reject' | 'modify';
     actorDept: string; note?: string; amount?: number; at: string;
   },
 ): CnWorkflow {
@@ -159,12 +185,18 @@ export function transitionCnBudgetRequest(
     ...workflow,
     budgetRequests: workflow.budgetRequests.map((item) => {
       if (item.id !== input.id) return item;
+      // 三级审批 (Jamie, 2026-12-31): 部门领导 → 制片 → 财务.
       const valid = input.action === 'submit'
         ? ['draft', 'rejected', 'modified'].includes(item.status)
-        : item.status === 'submitted';
+        : input.action === 'leader_approve' ? item.status === 'submitted'
+        : input.action === 'approve' ? item.status === 'leader_approved'
+        : input.action === 'finance_done' ? item.status === 'approved'
+        : ['submitted', 'leader_approved', 'approved'].includes(item.status);
       if (!valid) return item;
       const status: CnBudgetRequestStatus = input.action === 'submit' ? 'submitted'
+        : input.action === 'leader_approve' ? 'leader_approved'
         : input.action === 'approve' ? 'approved'
+        : input.action === 'finance_done' ? 'finance_done'
         : input.action === 'reject' ? 'rejected' : 'modified';
       return {
         ...item,
@@ -182,4 +214,57 @@ export function transitionCnBudgetRequest(
       };
     }),
   };
+}
+
+export function createCnExpense(
+  workflow: CnWorkflow,
+  input: { id: string; kind: CnExpenseKind; dept: string; title: string; amount: number; date?: string; quantity?: number; deptPosition?: string; personName?: string; note?: string; submit: boolean; at: string },
+): CnWorkflow {
+  const record: CnExpenseRecord = {
+    id: input.id, kind: input.kind, dept: input.dept, title: input.title.trim(), amount: input.amount,
+    date: input.date || undefined,
+    quantity: input.quantity !== undefined && input.quantity > 0 ? input.quantity : undefined,
+    deptPosition: input.deptPosition?.trim() || undefined,
+    personName: input.personName?.trim() || undefined,
+    note: input.note?.trim() || undefined,
+    status: input.kind === 'reimbursement' && input.submit ? 'submitted' : 'recorded',
+    createdAt: input.at, updatedAt: input.at,
+    history: [
+      { at: input.at, actorDept: input.dept, action: 'create', amount: input.amount },
+      ...(input.kind === 'reimbursement' && input.submit
+        ? [{ at: input.at, actorDept: input.dept, action: 'submit', amount: input.amount }] : []),
+    ],
+  };
+  return { ...workflow, expenses: [...(workflow.expenses ?? []), record] };
+}
+
+/** Reimbursement OA steps; plain expenses only get recorded/removed. */
+export function transitionCnExpense(
+  workflow: CnWorkflow,
+  input: { id: string; action: 'submit' | 'leader_approve' | 'approve' | 'reject' | 'pay'; actorDept: string; note?: string; at: string },
+): CnWorkflow {
+  return {
+    ...workflow,
+    expenses: (workflow.expenses ?? []).map((item) => {
+      if (item.id !== input.id || item.kind !== 'reimbursement') return item;
+      const valid = input.action === 'submit' ? ['recorded', 'rejected'].includes(item.status)
+        : input.action === 'leader_approve' ? item.status === 'submitted'
+        : input.action === 'approve' ? item.status === 'leader_approved'
+        : input.action === 'pay' ? item.status === 'approved'
+        : ['submitted', 'leader_approved', 'approved'].includes(item.status);
+      if (!valid) return item;
+      const status: CnExpenseStatus = input.action === 'submit' ? 'submitted'
+        : input.action === 'leader_approve' ? 'leader_approved'
+        : input.action === 'approve' ? 'approved'
+        : input.action === 'reject' ? 'rejected' : 'paid';
+      return {
+        ...item, status, updatedAt: input.at,
+        history: [...item.history, { at: input.at, actorDept: input.actorDept, action: input.action, note: input.note?.trim() || undefined, amount: item.amount }],
+      };
+    }),
+  };
+}
+
+export function removeCnExpense(workflow: CnWorkflow, id: string): CnWorkflow {
+  return { ...workflow, expenses: (workflow.expenses ?? []).filter((item) => item.id !== id) };
 }
