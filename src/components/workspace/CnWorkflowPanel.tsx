@@ -7,10 +7,59 @@ import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { CN_DEPARTMENTS } from '../../domain/workspace';
 import { createId } from '../../domain/ids';
 import {
-  cnWorkflowOf, createCnBudgetRequest, createCnExpense, markCnPublicationRead, publishCn,
-  removeCnExpense, transitionCnBudgetRequest, transitionCnExpense,
-  type CnExpenseKind, type CnPublicationKind,
+  addCnAttachment, cnWorkflowOf, createCnBudgetRequest, createCnExpense, markCnPublicationRead, publishCn,
+  removeCnAttachment, removeCnExpense, transitionCnBudgetRequest, transitionCnExpense,
+  type CnAttachment, type CnExpenseKind, type CnPublicationKind,
 } from '../../domain/cnWorkflow';
+
+/** 附件上传 (Jamie, 2026-12-31): each 预算/支出/报销 item gets an upload
+ *  button for invoices, images and spreadsheets; files ride in the
+ *  project as data URLs (local-first), listed with download + delete. */
+function CnAttachments({ target, itemId, attachments }: {
+  target: 'budget' | 'expense'; itemId: string; attachments?: CnAttachment[];
+}) {
+  const { t } = useLanguage();
+  const { updateProjectMeta } = useFloorPlan();
+  const onFiles = (files: FileList | null) => {
+    if (!files) return;
+    for (const file of [...files]) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result !== 'string') return;
+        const attachment: CnAttachment = {
+          id: createId('cnatt'), name: file.name, type: file.type,
+          size: file.size, dataUrl: reader.result, addedAt: new Date().toISOString(),
+        };
+        updateProjectMeta((prev) => ({
+          cnWorkflow: addCnAttachment(cnWorkflowOf(prev.cnWorkflow), target, itemId, attachment),
+        }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5" data-cn-attachments={itemId}>
+      {(attachments ?? []).map((attachment) => (
+        <span key={attachment.id} className="inline-flex items-center gap-1 rounded bg-surface-muted px-1.5 py-0.5">
+          <a href={attachment.dataUrl} download={attachment.name} data-cn-attachment-link
+            className="max-w-40 truncate underline">{attachment.name}</a>
+          <button type="button" aria-label={t('cn.oa.deleteAttachment')} data-cn-attachment-delete
+            className="text-ink-muted hover:text-red-500"
+            onClick={() => updateProjectMeta((prev) => ({
+              cnWorkflow: removeCnAttachment(cnWorkflowOf(prev.cnWorkflow), target, itemId, attachment.id),
+            }))}>×</button>
+        </span>
+      ))}
+      <label className={`${ghostCls} cursor-pointer`} data-cn-attachment-upload
+        title={t('cn.oa.attachmentHint')}>
+        {t('cn.oa.uploadAttachment')}
+        <input type="file" multiple className="hidden" data-cn-attachment-input
+          accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.xlsx,.xls,.csv,.doc,.docx,image/*,application/pdf"
+          onChange={(event) => { onFiles(event.target.files); event.target.value = ''; }} />
+      </label>
+    </span>
+  );
+}
 
 /**
  * 中国版 OA 流程 panels (Jamie, 2026-12-30): 剧本/通告发布下发 and
@@ -155,6 +204,7 @@ export function CnBudgetRequestsPanel() {
   const workflow = cnWorkflowOf(project.cnWorkflow);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [taxRate, setTaxRate] = useState('');
   const [reason, setReason] = useState('');
   const [date, setDate] = useState('');
   const [quantity, setQuantity] = useState('');
@@ -173,11 +223,11 @@ export function CnBudgetRequestsPanel() {
     updateProjectMeta((prev) => ({
       cnWorkflow: createCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
         id: createId('cnreq'), dept: dept ?? 'production', title,
-        amount: value, reason, date, quantity: Number(quantity) || undefined,
+        amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), reason, date, quantity: Number(quantity) || undefined,
         deptPosition, personName, submit, at: new Date().toISOString(),
       }),
     }));
-    setTitle(''); setAmount(''); setReason(''); setDate(''); setQuantity(''); setDeptPosition(''); setPersonName('');
+    setTitle(''); setAmount(''); setTaxRate(''); setReason(''); setDate(''); setQuantity(''); setDeptPosition(''); setPersonName('');
   };
   const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'finance_done' | 'reject' | 'modify', value?: number, note?: string) =>
     updateProjectMeta((prev) => ({
@@ -197,6 +247,9 @@ export function CnBudgetRequestsPanel() {
         <input className={`${inputCls} w-28`} value={amount} inputMode="decimal"
           placeholder={t('cn.oa.amount')} data-cn-req-amount
           onChange={(event) => setAmount(event.target.value)} />
+        <input className={`${inputCls} w-24`} value={taxRate} inputMode="decimal"
+          placeholder={t('cn.oa.taxRate')} data-cn-req-tax-rate
+          onChange={(event) => setTaxRate(event.target.value)} />
         <input className={inputCls} type="date" value={date} aria-label={t('cn.oa.date')}
           data-cn-req-date onChange={(event) => setDate(event.target.value)} />
         <input className={`${inputCls} w-20`} value={quantity} inputMode="decimal"
@@ -231,6 +284,9 @@ export function CnBudgetRequestsPanel() {
                 {item.approvedAmount !== undefined && item.approvedAmount !== item.amount && (
                   <span className="font-mono">→ {item.approvedAmount}</span>
                 )}
+                {item.taxRatePercent !== undefined && (
+                  <span>{t('cn.oa.taxRate')} {item.taxRatePercent}%</span>
+                )}
                 <span className="rounded bg-surface-muted px-1 font-semibold">
                   {t(`cn.oa.status.${item.status}` as I18nKey)}</span>
                 {item.date && <span>{t('cn.oa.date')} {item.date}</span>}
@@ -240,6 +296,7 @@ export function CnBudgetRequestsPanel() {
                 {item.reason && <span className="text-ink-muted">{t('cn.oa.reason').replace(/（.*）/, '')}：{item.reason}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
+                <CnAttachments target="budget" itemId={item.id} attachments={item.attachments} />
                 {dept !== 'production' && dept !== 'finance' && ['draft', 'rejected', 'modified'].includes(item.status) && (
                   <button type="button" className={btnCls} data-cn-req-resubmit
                     onClick={() => act(item.id, 'submit',
@@ -309,6 +366,7 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
   const workflow = cnWorkflowOf(project.cnWorkflow);
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
+  const [taxRate, setTaxRate] = useState('');
   const [date, setDate] = useState('');
   const [quantity, setQuantity] = useState('');
   const [deptPosition, setDeptPosition] = useState('');
@@ -330,11 +388,11 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
     updateProjectMeta((prev) => ({
       cnWorkflow: createCnExpense(cnWorkflowOf(prev.cnWorkflow), {
         id: createId('cnexp'), kind, dept: dept ?? 'production', title,
-        amount: value, date, quantity: Number(quantity) || undefined,
+        amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), date, quantity: Number(quantity) || undefined,
         deptPosition, personName, note, submit, at: new Date().toISOString(),
       }),
     }));
-    setTitle(''); setAmount(''); setDate(''); setQuantity('');
+    setTitle(''); setAmount(''); setTaxRate(''); setDate(''); setQuantity('');
     setDeptPosition(''); setPersonName(''); setNote('');
   };
   const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'reject' | 'pay') =>
@@ -362,6 +420,9 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
         <input className={`${inputCls} w-28`} value={amount} inputMode="decimal"
           placeholder={t('cn.oa.amount')} data-cn-exp-amount
           onChange={(event) => setAmount(event.target.value)} />
+        <input className={`${inputCls} w-24`} value={taxRate} inputMode="decimal"
+          placeholder={t('cn.oa.taxRate')} data-cn-exp-tax-rate
+          onChange={(event) => setTaxRate(event.target.value)} />
         <input className={inputCls} type="date" value={date} aria-label={t('cn.oa.date')}
           data-cn-exp-date onChange={(event) => setDate(event.target.value)} />
         <input className={`${inputCls} w-20`} value={quantity} inputMode="decimal"
@@ -390,6 +451,9 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
               <strong>{item.title}</strong>
               <span>{cnDepartmentLabel(t, item.dept)}</span>
               <span className="font-mono">{item.amount}</span>
+              {item.taxRatePercent !== undefined && (
+                <span>{t('cn.oa.taxRate')} {item.taxRatePercent}%</span>
+              )}
               <span className="rounded bg-surface-muted px-1 font-semibold">
                 {t(`cn.oa.status.${item.status}` as I18nKey)}</span>
               {item.date && <span>{t('cn.oa.date')} {item.date}</span>}
@@ -399,6 +463,7 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
               {item.note && <span className="text-ink-muted">{item.note}</span>}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
+              <CnAttachments target="expense" itemId={item.id} attachments={item.attachments} />
               {kind === 'reimbursement' && dept !== 'production' && dept !== 'finance'
                 && ['recorded', 'rejected'].includes(item.status) && (
                 <button type="button" className={btnCls} data-cn-exp-resubmit

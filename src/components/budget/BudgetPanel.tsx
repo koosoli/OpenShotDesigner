@@ -263,7 +263,8 @@ export const BudgetPanel: React.FC = () => {
     { id: 'reimbursement' as const, icon: Receipt, label: t('cn.oa.reimbursement') },
     { id: 'expense' as const, icon: Wallet, label: t('cn.oa.expense') },
     { id: 'topsheet' as const, icon: FileSpreadsheet, label: t('budget.topSheet') },
-    { id: 'actuals' as const, icon: ClipboardCheck, label: t('budget.actuals') },
+    /* 实际支出模式删掉 (Jamie, 2026-12-31): CN edition only; the
+       original edition keeps its actuals view below. */
     { id: 'needs' as const, icon: CalendarRange, label: t('budget.dayNeeds') },
   ];
   const exportButtons = view === 'budget' && (
@@ -346,7 +347,7 @@ export const BudgetPanel: React.FC = () => {
         document.body,
       )}
 
-      {view === 'actuals' && (
+      {view === 'actuals' && edition !== 'cn' && (
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
           <ActualsSection
             budget={budget}

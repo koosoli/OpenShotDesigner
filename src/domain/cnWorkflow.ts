@@ -46,6 +46,17 @@ export interface CnPublication {
   history: CnWorkflowEvent[];
 }
 
+/** 附件 (Jamie, 2026-12-31): 发票/图片/表格等文件挂在具体项目后面，
+ *  以 data URL 存进项目（本地优先，无服务器），可下载、可删。 */
+export interface CnAttachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
+  dataUrl: string;
+  addedAt: string;
+}
+
 export type CnBudgetRequestStatus = 'draft' | 'submitted' | 'leader_approved' | 'approved' | 'finance_done' | 'rejected' | 'modified';
 
 export interface CnBudgetRequest {
@@ -58,6 +69,9 @@ export interface CnBudgetRequest {
   quantity?: number;
   deptPosition?: string;
   personName?: string;
+  /** 税率 % (Jamie, 2026-12-31): 金额后面自己填写，不设预设。 */
+  taxRatePercent?: number;
+  attachments?: CnAttachment[];
   /** Set by production when it modifies （修改） the request. */
   approvedAmount?: number;
   reason?: string;
@@ -84,6 +98,8 @@ export interface CnExpenseRecord {
   quantity?: number;
   deptPosition?: string;
   personName?: string;
+  taxRatePercent?: number;
+  attachments?: CnAttachment[];
   note?: string;
   status: CnExpenseStatus;
   createdAt: string;
@@ -150,7 +166,7 @@ export const latestCnPublicationFor = (
 
 export function createCnBudgetRequest(
   workflow: CnWorkflow,
-  input: { id: string; dept: string; title: string; amount: number; reason?: string; date?: string; quantity?: number; deptPosition?: string; personName?: string; submit: boolean; at: string },
+  input: { id: string; dept: string; title: string; amount: number; reason?: string; date?: string; quantity?: number; deptPosition?: string; personName?: string; taxRatePercent?: number; submit: boolean; at: string },
 ): CnWorkflow {
   const request: CnBudgetRequest = {
     id: input.id, dept: input.dept, title: input.title.trim(), amount: input.amount,
@@ -159,6 +175,7 @@ export function createCnBudgetRequest(
     quantity: input.quantity !== undefined && input.quantity > 0 ? input.quantity : undefined,
     deptPosition: input.deptPosition?.trim() || undefined,
     personName: input.personName?.trim() || undefined,
+    taxRatePercent: input.taxRatePercent !== undefined && input.taxRatePercent >= 0 ? input.taxRatePercent : undefined,
     status: input.submit ? 'submitted' : 'draft',
     createdAt: input.at, updatedAt: input.at,
     history: [
@@ -218,7 +235,7 @@ export function transitionCnBudgetRequest(
 
 export function createCnExpense(
   workflow: CnWorkflow,
-  input: { id: string; kind: CnExpenseKind; dept: string; title: string; amount: number; date?: string; quantity?: number; deptPosition?: string; personName?: string; note?: string; submit: boolean; at: string },
+  input: { id: string; kind: CnExpenseKind; dept: string; title: string; amount: number; date?: string; quantity?: number; deptPosition?: string; personName?: string; taxRatePercent?: number; note?: string; submit: boolean; at: string },
 ): CnWorkflow {
   const record: CnExpenseRecord = {
     id: input.id, kind: input.kind, dept: input.dept, title: input.title.trim(), amount: input.amount,
@@ -226,6 +243,7 @@ export function createCnExpense(
     quantity: input.quantity !== undefined && input.quantity > 0 ? input.quantity : undefined,
     deptPosition: input.deptPosition?.trim() || undefined,
     personName: input.personName?.trim() || undefined,
+    taxRatePercent: input.taxRatePercent !== undefined && input.taxRatePercent >= 0 ? input.taxRatePercent : undefined,
     note: input.note?.trim() || undefined,
     status: input.kind === 'reimbursement' && input.submit ? 'submitted' : 'recorded',
     createdAt: input.at, updatedAt: input.at,
@@ -267,4 +285,36 @@ export function transitionCnExpense(
 
 export function removeCnExpense(workflow: CnWorkflow, id: string): CnWorkflow {
   return { ...workflow, expenses: (workflow.expenses ?? []).filter((item) => item.id !== id) };
+}
+
+/** 给预算申请 / 报销 / 支出具体项目加附件（发票、图片、表格…）。 */
+export function addCnAttachment(
+  workflow: CnWorkflow, target: 'budget' | 'expense', id: string, attachment: CnAttachment,
+): CnWorkflow {
+  if (target === 'budget') {
+    return {
+      ...workflow,
+      budgetRequests: workflow.budgetRequests.map((item) => item.id === id
+        ? { ...item, attachments: [...(item.attachments ?? []), attachment], updatedAt: attachment.addedAt }
+        : item),
+    };
+  }
+  return {
+    ...workflow,
+    expenses: (workflow.expenses ?? []).map((item) => item.id === id
+      ? { ...item, attachments: [...(item.attachments ?? []), attachment], updatedAt: attachment.addedAt }
+      : item),
+  };
+}
+
+export function removeCnAttachment(
+  workflow: CnWorkflow, target: 'budget' | 'expense', id: string, attachmentId: string,
+): CnWorkflow {
+  const strip = <T extends { attachments?: CnAttachment[] }>(item: T): T => ({
+    ...item, attachments: (item.attachments ?? []).filter((a) => a.id !== attachmentId),
+  });
+  if (target === 'budget') {
+    return { ...workflow, budgetRequests: workflow.budgetRequests.map((item) => item.id === id ? strip(item) : item) };
+  }
+  return { ...workflow, expenses: (workflow.expenses ?? []).map((item) => item.id === id ? strip(item) : item) };
 }

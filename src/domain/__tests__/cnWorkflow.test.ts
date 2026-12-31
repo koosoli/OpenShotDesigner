@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createCnBudgetRequest, createCnExpense, emptyCnWorkflow, latestCnPublicationFor,
-  markCnPublicationRead, publishCn, removeCnExpense, transitionCnBudgetRequest,
+  addCnAttachment, createCnBudgetRequest, createCnExpense, emptyCnWorkflow, latestCnPublicationFor,
+  markCnPublicationRead, publishCn, removeCnAttachment, removeCnExpense, transitionCnBudgetRequest,
   transitionCnExpense,
 } from '../cnWorkflow';
 
@@ -80,5 +80,25 @@ describe('中国版 OA 流程', () => {
     expect(wf.expenses?.[1].status).toBe('recorded');
     wf = removeCnExpense(wf, 'e2');
     expect(wf.expenses).toHaveLength(1);
+  });
+
+  it('税率自己填 + 附件挂具体项目：预算/报销都带税率，附件可加可删', () => {
+    let wf = createCnBudgetRequest(emptyCnWorkflow(), {
+      id: 'r9', dept: 'art', title: '木料', amount: 1000, taxRatePercent: 13, submit: false, at,
+    });
+    wf = createCnExpense(wf, {
+      id: 'e9', kind: 'reimbursement', dept: 'art', title: '油漆', amount: 200,
+      taxRatePercent: 6, submit: true, at,
+    });
+    expect(wf.budgetRequests[0].taxRatePercent).toBe(13);
+    expect(wf.expenses?.[0].taxRatePercent).toBe(6);
+    const att = { id: 'a1', name: '发票.pdf', type: 'application/pdf', size: 10, dataUrl: 'data:application/pdf;base64,AA==', addedAt: at };
+    wf = addCnAttachment(wf, 'budget', 'r9', att);
+    wf = addCnAttachment(wf, 'expense', 'e9', { ...att, id: 'a2', name: '清单.xlsx' });
+    expect(wf.budgetRequests[0].attachments?.map((a) => a.name)).toEqual(['发票.pdf']);
+    expect(wf.expenses?.[0].attachments?.map((a) => a.name)).toEqual(['清单.xlsx']);
+    wf = removeCnAttachment(wf, 'budget', 'r9', 'a1');
+    expect(wf.budgetRequests[0].attachments).toEqual([]);
+    expect(wf.expenses?.[0].attachments).toHaveLength(1);
   });
 });
