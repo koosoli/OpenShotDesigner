@@ -114,7 +114,7 @@ describe('project permissions', () => {
   });
   it('中国版权限部门：服装/造型/化妆拆分、其他独立、无主创人员 (Jamie 2026-12-31)', () => {
     expect(DEPARTMENTS.map((d) => d.id)).toEqual([
-      'production', 'directing', 'cast', 'camera', 'grip',
+      'production', 'finance', 'directing', 'cast', 'camera', 'grip',
       'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post', 'other',
     ]);
     // 旧存盘主创成员落导演组，不丢不报错
