@@ -155,6 +155,10 @@ export function CnBudgetRequestsPanel() {
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
+  const [date, setDate] = useState('');
+  const [quantity, setQuantity] = useState('');
+  const [deptPosition, setDeptPosition] = useState('');
+  const [personName, setPersonName] = useState('');
   const [review, setReview] = useState<Record<string, { note: string; amount: string }>>({});
   const visible = useMemo(() => workflow.budgetRequests
     .filter((item) => dept === null || dept === 'production' || item.dept === dept)
@@ -168,10 +172,11 @@ export function CnBudgetRequestsPanel() {
     updateProjectMeta((prev) => ({
       cnWorkflow: createCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
         id: createId('cnreq'), dept: dept ?? 'production', title,
-        amount: value, reason, submit, at: new Date().toISOString(),
+        amount: value, reason, date, quantity: Number(quantity) || undefined,
+        deptPosition, personName, submit, at: new Date().toISOString(),
       }),
     }));
-    setTitle(''); setAmount(''); setReason('');
+    setTitle(''); setAmount(''); setReason(''); setDate(''); setQuantity(''); setDeptPosition(''); setPersonName('');
   };
   const act = (id: string, action: 'submit' | 'approve' | 'reject' | 'modify', value?: number, note?: string) =>
     updateProjectMeta((prev) => ({
@@ -191,8 +196,17 @@ export function CnBudgetRequestsPanel() {
         <input className={`${inputCls} w-28`} value={amount} inputMode="decimal"
           placeholder={t('cn.oa.amount')} data-cn-req-amount
           onChange={(event) => setAmount(event.target.value)} />
+        <input className={inputCls} type="date" value={date} aria-label={t('cn.oa.date')}
+          data-cn-req-date onChange={(event) => setDate(event.target.value)} />
+        <input className={`${inputCls} w-20`} value={quantity} inputMode="decimal"
+          placeholder={t('cn.oa.quantity')} data-cn-req-quantity
+          onChange={(event) => setQuantity(event.target.value)} />
+        <input className={inputCls} value={deptPosition} placeholder={t('cn.oa.deptPosition')}
+          data-cn-req-dept-position onChange={(event) => setDeptPosition(event.target.value)} />
+        <input className={inputCls} value={personName} placeholder={t('cn.oa.personName')}
+          data-cn-req-person onChange={(event) => setPersonName(event.target.value)} />
         <input className={inputCls} value={reason} placeholder={t('cn.oa.reason')}
-          onChange={(event) => setReason(event.target.value)} />
+          data-cn-req-note-field onChange={(event) => setReason(event.target.value)} />
         <button type="button" className={ghostCls} data-cn-req-draft
           disabled={!title.trim() || !(Number(amount) > 0)} onClick={() => create(false)}>
           {t('cn.oa.saveDraft')}</button>
@@ -216,7 +230,11 @@ export function CnBudgetRequestsPanel() {
                 )}
                 <span className="rounded bg-surface-muted px-1 font-semibold">
                   {t(`cn.oa.status.${item.status}` as I18nKey)}</span>
-                {item.reason && <span className="text-ink-muted">{item.reason}</span>}
+                {item.date && <span>{t('cn.oa.date')} {item.date}</span>}
+                {item.quantity !== undefined && <span>{t('cn.oa.quantity')} {item.quantity}</span>}
+                {item.deptPosition && <span>{item.deptPosition}</span>}
+                {item.personName && <span>{item.personName}</span>}
+                {item.reason && <span className="text-ink-muted">{t('cn.oa.reason').replace(/（.*）/, '')}：{item.reason}</span>}
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-2">
                 {!isProduction && ['draft', 'rejected', 'modified'].includes(item.status) && (

@@ -53,6 +53,11 @@ export interface CnBudgetRequest {
   dept: string;
   title: string;
   amount: number;
+  /** 申请字段 (Jamie, 2026-12-31): 时间/名称/金额/数量/部门职位/人名/备注. */
+  date?: string;
+  quantity?: number;
+  deptPosition?: string;
+  personName?: string;
   /** Set by production when it modifies （修改） the request. */
   approvedAmount?: number;
   reason?: string;
@@ -119,11 +124,15 @@ export const latestCnPublicationFor = (
 
 export function createCnBudgetRequest(
   workflow: CnWorkflow,
-  input: { id: string; dept: string; title: string; amount: number; reason?: string; submit: boolean; at: string },
+  input: { id: string; dept: string; title: string; amount: number; reason?: string; date?: string; quantity?: number; deptPosition?: string; personName?: string; submit: boolean; at: string },
 ): CnWorkflow {
   const request: CnBudgetRequest = {
     id: input.id, dept: input.dept, title: input.title.trim(), amount: input.amount,
     reason: input.reason?.trim() || undefined,
+    date: input.date || undefined,
+    quantity: input.quantity !== undefined && input.quantity > 0 ? input.quantity : undefined,
+    deptPosition: input.deptPosition?.trim() || undefined,
+    personName: input.personName?.trim() || undefined,
     status: input.submit ? 'submitted' : 'draft',
     createdAt: input.at, updatedAt: input.at,
     history: [
