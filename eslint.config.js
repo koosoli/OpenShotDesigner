@@ -145,7 +145,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.{mjs,ts}', 'server/**/*.{mjs,ts}', '*.config.{ts,js}'],
+    files: ['scripts/**/*.{mjs,ts}', 'server/**/*.{mjs,ts}', 'server-collab/**/*.{mjs,ts}', '*.config.{ts,js}'],
     languageOptions: { globals: { ...globals.node } },
     rules: { '@typescript-eslint/no-explicit-any': 'off' },
   },

@@ -42,7 +42,7 @@ const wait = async () => { for (let i = 0; i < 50; i++) {
   try { if ((await fetch(`${base}/api/health`)).ok) return; } catch { /* retry */ }
   await new Promise((r) => setTimeout(r, 100)); } throw new Error('server did not start'); };
 let pass = 0, fail = 0;
-const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); cond ? pass++ : fail++; };
+const check = (name, cond) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${name}`); if (cond) pass++; else fail++; };
 const login = async (name, password) => {
   const res = await fetch(`${base}/api/login`, { method: 'POST',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, password }) });
