@@ -71,7 +71,7 @@ export const CN_DEPARTMENTS: readonly CnDepartment[] = [
   {
     id: 'keycrew', // 主创人员：单独一部门，只含主创（导演/摄影指导/制片人等具名岗位）
     phases: {
-      prep: [m('contacts', 'cn.entry.keyCrewList'), m('script'), m('budget', 'cn.entry.deptBudget')],
+      prep: [m('contacts', 'cn.entry.keyCrewList'), m('script')], // 主创不需要预算支出 (Jamie, 2026-12-31)
       shoot: [s('callsheets')],
     },
   },

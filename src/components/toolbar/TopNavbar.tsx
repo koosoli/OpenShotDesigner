@@ -59,6 +59,14 @@ export const TopNavbar: React.FC = () => {
   const { confirm, notice, prompt } = useDialogs();
   const { t } = useLanguage();
   const perm = usePermissions();
+  /* 权限开/关在菜单上要有区别 (Jamie, 2026-12-31): 状态徽标, 开=绿, 关=灰。 */
+  const permStateBadge = (
+    <span data-perm-state={perm.enabled ? 'on' : 'off'}
+      className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-bold ${perm.enabled ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-surface-hover text-ink-muted'}`}>
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${perm.enabled ? 'bg-emerald-500' : 'bg-ink-muted/50'}`} />
+      {t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}
+    </span>
+  );
 
   /** Transient confirmation after filling empty modules with examples. */
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
@@ -388,13 +396,16 @@ export const TopNavbar: React.FC = () => {
           /* 制片人右上角权限设置菜单 (Jamie, 2026-12-31): 关闭所有权限只在这里。 */
           <div className="relative" ref={permMenuRef}>
             <button type="button" data-perm-open aria-haspopup="menu" aria-expanded={isPermMenuOpen}
-              title={t('perm.title')} aria-label={t('perm.title')}
+              title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
               onClick={() => setIsPermMenuOpen(!isPermMenuOpen)}
               className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
-              {t('perm.title')}
+              {t('perm.title')}{permStateBadge}
             </button>
             {isPermMenuOpen && (
               <div role="menu" data-perm-menu className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-2xl">
+                <p data-perm-menu-state={perm.enabled ? 'on' : 'off'} className="flex items-center px-2.5 py-1.5 text-xs font-semibold text-ink">
+                  {t('perm.title')}{permStateBadge}
+                </p>
                 <button type="button" data-perm-open-contacts
                   onClick={() => { setIsPermMenuOpen(false); setActiveRightTab('contacts'); setRightPanelOpen(true); }}
                   className="w-full rounded px-2.5 py-1.5 text-left text-xs font-semibold text-ink hover:bg-surface-hover">
@@ -405,10 +416,10 @@ export const TopNavbar: React.FC = () => {
             )}
           </div>
         ) : perm.canManagePermissions && (
-          <button type="button" data-perm-open title={t('perm.title')} aria-label={t('perm.title')}
+          <button type="button" data-perm-open title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
             onClick={() => { setActiveRightTab('contacts'); setRightPanelOpen(true); }}
             className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
-            {t('perm.title')}
+            {t('perm.title')}{permStateBadge}
           </button>
         )}
         <CollaborationMenu />

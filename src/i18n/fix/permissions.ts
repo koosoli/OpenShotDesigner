@@ -1,5 +1,7 @@
 export const permissionsEn = {
   'perm.title': 'Permissions',
+  'perm.stateOn': 'On',
+  'perm.stateOff': 'Off',
   'perm.intro': 'Permissions live on the crew list: each person has a permission selection and a password. The producer controls everyone; department leaders manage only their own department; crew cannot change permissions.',
   'perm.localNote': 'Local protection only: passwords stop crew from seeing or editing what is not theirs, but anyone with technical access to the project file can bypass it. Real enforcement needs a server.',
   'perm.enableTitle': 'Enable permissions for this project',
@@ -104,6 +106,8 @@ export const permissionsEn = {
 
 export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
   'perm.title': '权限设置',
+  'perm.stateOn': '已开启',
+  'perm.stateOff': '未开启',
   'perm.intro': '权限就在演职名单里：每个人后面有权限选择和密码。制片人管所有人；部门领导只能管自己部门的人；组员不能改权限。',
   'perm.localNote': '这是本地保护：密码能挡住组员看到或改动不属于自己的内容，但懂技术、能拿到项目文件的人可以绕过。真要防住需要服务器版。',
   'perm.enableTitle': '为这个项目启用权限',
@@ -209,6 +213,8 @@ export const permissionsZh: Record<keyof typeof permissionsEn, string> = {
 // Machine-translated, pending review:
 export const permissionsDe: Partial<Record<keyof typeof permissionsEn, string>> = {
   'perm.title': 'Rechte',
+  'perm.stateOn': 'An',
+  'perm.stateOff': 'Aus',
   'perm.role.producer': 'Produzent',
   'perm.role.leader': 'Abteilungsleitung',
   'perm.role.crew': 'Teammitglied',

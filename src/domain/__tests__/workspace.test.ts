@@ -100,7 +100,8 @@ describe('workspaces', () => {
       const entries = CN_PHASES.flatMap((phase) => dept.phases[phase] ?? []);
       expect(entries.some((entry) => entry.module === 'script'), dept.id).toBe(true);
       expect(entries.some((entry) => entry.scheduleView === 'callsheets'), dept.id).toBe(true);
-      expect(entries.some((entry) => entry.module === 'budget'), dept.id).toBe(true);
+      // 主创人员不需要预算支出 (Jamie, 2026-12-31).
+      expect(entries.some((entry) => entry.module === 'budget'), dept.id).toBe(dept.id !== 'keycrew');
       expect(entries.some((entry) => entry.scheduleView === 'coverage'), dept.id).toBe(false);
       expect(entries.some((entry) => entry.module === 'tasks'), dept.id).toBe(false);
       expect(entries.some((entry) => entry.module === 'connections'), dept.id).toBe(false);

@@ -21,6 +21,10 @@ import {
   isAboveTheLine,
 } from '../../domain/budget';
 import type { Person } from '../../domain/people';
+import { isKeyCrew, personCategory } from '../../domain/people';
+import { CN_DEPARTMENTS } from '../../domain/workspace';
+import { departmentIdForPerson } from '../../domain/permissions';
+import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import type { BudgetCategory, BudgetEntry, BudgetLine, EquipmentRate, ProjectBudget, RateBasis, RateCard } from '../../domain/budget';
 import { RateCardFields, VatSelect } from './RateCardFields';
 import { ActualsSection } from './ActualsSection';
@@ -50,7 +54,7 @@ const downloadText = (filename: string, text: string) =>
  * follow the schedule as it changes.
  */
 export const BudgetPanel: React.FC = () => {
-  const { t, lang } = useLanguage();
+  const { t, lang, edition } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const isLight = theme === 'light';
@@ -161,6 +165,16 @@ export const BudgetPanel: React.FC = () => {
   const entryById = new Map(summary.entries.map((entry) => [entry.id, entry] as const));
   const aboveLine = people.filter((p) => isAboveTheLine(p));
   const belowLine = people.filter((p) => !isAboveTheLine(p));
+  /* 中国版预算按部门，不分线上/线下 (Jamie, 2026-12-31): people grouped
+     by their CN department (same membership rule as the crew list). */
+  const cnDeptOf = (person: Person): string =>
+    isKeyCrew(person) ? 'keycrew'
+    : personCategory(person) === 'actor' ? 'cast'
+    : personCategory(person) === 'other' ? 'other'
+    : departmentIdForPerson(person.department);
+  const cnDeptGroups = CN_DEPARTMENTS
+    .map((dept) => ({ id: dept.id, list: people.filter((person) => cnDeptOf(person) === dept.id) }))
+    .filter((group) => group.list.length > 0);
 
   /** One person: rate fields inline, the days the schedule gives them, what that costs. */
   const personRow = (person: Person) => {
@@ -172,10 +186,12 @@ export const BudgetPanel: React.FC = () => {
         <div className="min-w-0">
           <div className="text-xs font-semibold truncate">{person.displayName}</div>
           <div className={`text-[10px] ${mutedCls}`}>{[person.role, person.department, person.kind === 'crew' ? undefined : t(`budget.personKind.${person.kind}` as I18nKey)].filter(Boolean).join(' · ') || '—'} · {t(days === 1 ? 'budget.daysCountOne' : 'budget.daysCountMany', { count: days })}</div>
+          {edition !== 'cn' && (
           <label className={`mt-1 inline-flex items-center gap-1 text-[10px] ${mutedCls}`}>
             <input type="checkbox" checked={above} onChange={(e) => patchPerson(person.id, { aboveTheLine: e.target.checked })} className="accent-emerald-600" />
             {t('budget.category.above_the_line')}
           </label>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <RateCardFields value={person.rateCard} onChange={(rateCard) => patchPerson(person.id, { rateCard })} currency={currency} defaultVatPercent={defaultVatPercent} inputCls={inputCls} labelCls={labelCls} />
@@ -344,9 +360,11 @@ export const BudgetPanel: React.FC = () => {
                 </div>
               ))}
             </div>
+            {edition !== 'cn' && (
             <div className={`mt-2 text-[10px] ${mutedCls}`}>
               {t('budget.aboveBelowGross', { above: money(summary.aboveTheLine.gross), below: money(summary.belowTheLine.gross) })}
             </div>
+            )}
             {summary.vatByRate.length > 1 && (
               <div className={`mt-2 text-[10px] ${mutedCls}`}>
                 {t('budget.vatByRate', { rows: summary.vatByRate.map((bucket) => t('budget.vatByRateRow', { percent: bucket.percent, net: money(bucket.net), vat: money(bucket.vat) })).join(' · ') })}
@@ -357,7 +375,19 @@ export const BudgetPanel: React.FC = () => {
           {/* Every crew and cast member, priced or not, with the rate right
               here: a budget that only lists the people who already have one
               reads as "no cast and crew" to anyone opening it fresh. */}
-          {([
+          {edition === 'cn' ? (
+            cnDeptGroups.length === 0 ? (
+              <section className={cardCls}><p className={`text-[10px] ${mutedCls}`}>{t('budget.nobodyHere')}</p></section>
+            ) : cnDeptGroups.map(({ id, list }) => (
+              <details key={id} data-budget-dept={id} className={`${cardCls} group`}>
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
+                  <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{cnDepartmentLabel(t, id)}</h3>
+                  <div className="text-xs font-mono flex items-center gap-2"><b>{money(list.reduce((acc, person) => acc + (entryById.get(`person:${person.id}`)?.gross ?? 0), 0))}</b><span className="transition-transform group-open:rotate-90">›</span></div>
+                </summary>
+                <div className="space-y-1.5">{list.map(personRow)}</div>
+              </details>
+            ))
+          ) : ([
             { titleKey: 'budget.category.above_the_line', list: aboveLine, hintKey: 'budget.aboveLineHint', above: true },
             { titleKey: 'budget.belowLineTitle', list: belowLine, hintKey: 'budget.belowLineHint', above: false },
           ] as Array<{ titleKey: I18nKey; list: Person[]; hintKey: I18nKey; above: boolean }>).map(({ titleKey, list, hintKey, above }) => (
@@ -443,7 +473,7 @@ export const BudgetPanel: React.FC = () => {
                   <label className="block space-y-1">
                     <span className={labelCls}>{t('budget.categoryLabel')}</span>
                     <select value={line.category} onChange={(e) => patchLine(line.id, { category: e.target.value as BudgetCategory })} className={`${inputCls} !w-auto`}>
-                      {BUDGET_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{t(`budget.category.${category.key}` as I18nKey)}</option>)}
+                      {BUDGET_CATEGORIES.filter((category) => edition !== 'cn' || category.key !== 'above_the_line').map((category) => <option key={category.key} value={category.key}>{t(`budget.category.${category.key}` as I18nKey)}</option>)}
                     </select>
                   </label>
                   <label className="block space-y-1">

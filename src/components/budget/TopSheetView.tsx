@@ -20,7 +20,7 @@ interface TopSheetViewProps {
  * above and below the line, then contingency, VAT and the total.
  */
 export const TopSheetView: React.FC<TopSheetViewProps> = ({ productionTitle, summary, actuals }) => {
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
   const sheet = useMemo(() => deriveTopSheet(summary, actuals), [summary, actuals]);
   const currency = summary.settings.currency;
   const money = (value: number | undefined) => (value === undefined ? '—' : formatMoney(value, currency));
@@ -53,8 +53,12 @@ export const TopSheetView: React.FC<TopSheetViewProps> = ({ productionTitle, sum
         ...(hasActuals ? [{ header: 'Actual', widthFrac: 16, align: 'right' as const }, { header: 'Variance', widthFrac: 15, align: 'right' as const }] : []),
       ],
       sections: [
-        { heading: 'Above the line', rows: [...sheet.aboveTheLine.map(rowCells), ['', 'Total above the line', money(sheet.subtotalAbove), '', ...(hasActuals ? ['', ''] : [])]] },
-        { heading: 'Below the line', rows: [...sheet.belowTheLine.map(rowCells), ['', 'Total below the line', money(sheet.subtotalBelow), '', ...(hasActuals ? ['', ''] : [])]] },
+        ...(edition === 'cn'
+          ? [{ heading: 'Budget', rows: [...sheet.aboveTheLine, ...sheet.belowTheLine].map(rowCells) }]
+          : [
+              { heading: 'Above the line', rows: [...sheet.aboveTheLine.map(rowCells), ['', 'Total above the line', money(sheet.subtotalAbove), '', ...(hasActuals ? ['', ''] : [])]] },
+              { heading: 'Below the line', rows: [...sheet.belowTheLine.map(rowCells), ['', 'Total below the line', money(sheet.subtotalBelow), '', ...(hasActuals ? ['', ''] : [])]] },
+            ]),
         {
           heading: 'Totals',
           rows: [
@@ -116,8 +120,12 @@ export const TopSheetView: React.FC<TopSheetViewProps> = ({ productionTitle, sum
             </tr>
           </thead>
           <tbody>
-            {section('budget.category.above_the_line', 'budget.totalAboveLine', sheet.aboveTheLine, sheet.subtotalAbove)}
-            {section('budget.belowTheLine', 'budget.totalBelowLine', sheet.belowTheLine, sheet.subtotalBelow)}
+            {edition === 'cn'
+              ? section('workspace.budget', 'budget.net', [...sheet.aboveTheLine, ...sheet.belowTheLine], sheet.net)
+              : <>
+                  {section('budget.category.above_the_line', 'budget.totalAboveLine', sheet.aboveTheLine, sheet.subtotalAbove)}
+                  {section('budget.belowTheLine', 'budget.totalBelowLine', sheet.belowTheLine, sheet.subtotalBelow)}
+                </>}
             <tr className="border-t-2 border-line-strong"><td /><td className={cell}>{t('budget.net')}</td><td className={`${cell} text-right font-mono`}>{money(sheet.net)}</td><td />{hasActuals && <td className={`${cell} text-right font-mono`}>{money(sheet.actualTotal)}</td>}{hasActuals && <td />}</tr>
             <tr><td /><td className={cell}>{t('budget.contingency')}</td><td className={`${cell} text-right font-mono`}>{money(sheet.contingency)}</td><td colSpan={hasActuals ? 3 : 1} /></tr>
             <tr><td /><td className={cell}>{t('budget.vat')}</td><td className={`${cell} text-right font-mono`}>{money(sheet.vat)}</td><td colSpan={hasActuals ? 3 : 1} /></tr>

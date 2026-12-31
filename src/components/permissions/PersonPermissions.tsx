@@ -184,7 +184,9 @@ export function PermissionsSection({ people }: { people: Person[] }) {
     const hasLogins = members.some((m) => m.role === 'producer' && m.codeHash);
     return (
       <section data-perm-section className="rounded-xl border-2 border-sky-500/60 bg-sky-500/10 p-3">
-        <h3 className="flex items-center gap-2 text-base font-bold text-ink"><ShieldCheck size={17} />{t('perm.enableTitle')}</h3>
+        <h3 className="flex items-center gap-2 text-base font-bold text-ink"><ShieldCheck size={17} />{t('perm.enableTitle')}
+          <span data-perm-state="off" className="inline-flex items-center gap-1 rounded-full bg-surface-hover px-1.5 py-px text-[10px] font-bold text-ink-muted"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-ink-muted/50" />{t('perm.stateOff')}</span>
+        </h3>
         <p className="mt-1 text-xs font-medium leading-relaxed text-ink">{t('perm.notEnabledYet')}</p>
         <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
         {hasLogins ? (
@@ -235,7 +237,9 @@ export function PermissionsSection({ people }: { people: Person[] }) {
   if (!current || current.role === 'crew') return null;
   return (
     <section data-perm-section className="rounded-xl border border-line bg-surface-sunken p-3">
-      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.title')}</h3>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ShieldCheck size={15} />{t('perm.title')}
+        <span data-perm-state="on" className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-px text-[10px] font-bold text-emerald-600 dark:text-emerald-400"><span aria-hidden className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t('perm.stateOn')}</span>
+      </h3>
       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{t('perm.intro')}</p>
       {current.role === 'leader' && <p className="mt-1 text-xs text-ink-soft">{t('perm.leaderScope')}</p>}
       <p className="mt-1 text-xs text-ink-soft">{t('perm.resetMemberHint')}</p>
