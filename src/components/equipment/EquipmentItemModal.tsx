@@ -53,13 +53,15 @@ export const EquipmentItemModal: React.FC<{
   setForm: React.Dispatch<React.SetStateAction<EquipmentItemForm>>;
   editingItem: EquipmentItem | null;
   availableCameraPackages: EquipmentItem[];
+  /** 中国版 department scope: only these categories are offered. */
+  allowedCategories?: EquipmentCategory[];
   brandOptionsFor: (category: EquipmentCategory) => GearBrandOption[];
   modelOptionsFor: (category: EquipmentCategory, brand: string | undefined) => GearModelOption[];
   profileById: (id: string | undefined) => FixtureProfile | undefined;
   specsIsDerived: (specs: string | undefined, previousProfileId: string | undefined, previousModeId: string | undefined) => boolean;
   onSubmit: (event: React.FormEvent) => void;
   onClose: () => void;
-}> = ({ fieldId, isLight, sceneLabel, form, setForm, editingItem, availableCameraPackages, brandOptionsFor, modelOptionsFor, profileById, specsIsDerived, onSubmit, onClose }) => {
+}> = ({ fieldId, isLight, sceneLabel, form, setForm, editingItem, availableCameraPackages, allowedCategories, brandOptionsFor, modelOptionsFor, profileById, specsIsDerived, onSubmit, onClose }) => {
   const dialogRef = useDialogFocusTrap(true);
   const { t } = useLanguage();
   return (
@@ -154,7 +156,7 @@ export const EquipmentItemModal: React.FC<{
                 isLight ? 'bg-white text-slate-950 border-slate-300' : 'bg-slate-800 text-slate-100 dark:border-slate-700'
               }`}
             >
-              {EQUIPMENT_CATEGORIES.map((cat) => (
+              {EQUIPMENT_CATEGORIES.filter((cat) => !allowedCategories || allowedCategories.includes(cat.key)).map((cat) => (
                 <option key={cat.key} value={cat.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
                   {t(CATEGORY_LABEL_KEYS[cat.key])}
                 </option>

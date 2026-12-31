@@ -172,7 +172,10 @@ export const BudgetPanel: React.FC = () => {
     : personCategory(person) === 'actor' ? 'cast'
     : personCategory(person) === 'other' ? 'other'
     : departmentIdForPerson(person.department);
+  /* 主创人员不进预算分组 (Jamie, 2026-12-31): the keycrew fold is dropped
+     from the CN budget page; their data stays, other departments remain. */
   const cnDeptGroups = CN_DEPARTMENTS
+    .filter((dept) => dept.id !== 'keycrew')
     .map((dept) => ({ id: dept.id, list: people.filter((person) => cnDeptOf(person) === dept.id) }))
     .filter((group) => group.list.length > 0);
 
@@ -406,27 +409,28 @@ export const BudgetPanel: React.FC = () => {
           </section>
           )}
 
-          {/* Totals first: the figure the reader came for. */}
+          {/* Totals first: the figure the reader came for. CN edition drops
+              the net/VAT/gross summary card (Jamie, 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={`${cardCls} budget-summary`}>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
-              {(([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).filter(([k]) => edition !== 'cn' || k !== 'budget.totalInclContingency')).map(([labelKey, value]) => (
+              {([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).map(([labelKey, value]) => (
                 <div key={labelKey}>
                   <div className={labelCls}>{t(labelKey)}</div>
                   <div className="mt-1 text-lg font-semibold tabular-nums wrap-anywhere">{money(value)}</div>
                 </div>
               ))}
             </div>
-            {edition !== 'cn' && (
             <div className={`mt-2 text-[10px] ${mutedCls}`}>
               {t('budget.aboveBelowGross', { above: money(summary.aboveTheLine.gross), below: money(summary.belowTheLine.gross) })}
             </div>
-            )}
             {summary.vatByRate.length > 1 && (
               <div className={`mt-2 text-[10px] ${mutedCls}`}>
                 {t('budget.vatByRate', { rows: summary.vatByRate.map((bucket) => t('budget.vatByRateRow', { percent: bucket.percent, net: money(bucket.net), vat: money(bucket.vat) })).join(' · ') })}
               </div>
             )}
           </section>
+          )}
 
           {/* Every crew and cast member, priced or not, with the rate right
               here: a budget that only lists the people who already have one
@@ -514,7 +518,10 @@ export const BudgetPanel: React.FC = () => {
           </section>
           )}
 
-          {/* Hand lines: everything with no other home. */}
+          {/* Hand lines: everything with no other home. CN edition drops
+              the other-costs block; existing lines stay in the data
+              (Jamie, 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <div className="flex items-center justify-between gap-2 mb-2">
               <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t('budget.otherCosts')}</h3>
@@ -531,7 +538,7 @@ export const BudgetPanel: React.FC = () => {
                   <label className="block space-y-1">
                     <span className={labelCls}>{t('budget.categoryLabel')}</span>
                     <select value={line.category} onChange={(e) => patchLine(line.id, { category: e.target.value as BudgetCategory })} className={`${inputCls} !w-auto`}>
-                      {BUDGET_CATEGORIES.filter((category) => edition !== 'cn' || category.key !== 'above_the_line').map((category) => <option key={category.key} value={category.key}>{t(`budget.category.${category.key}` as I18nKey)}</option>)}
+                      {BUDGET_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{t(`budget.category.${category.key}` as I18nKey)}</option>)}
                     </select>
                   </label>
                   <label className="block space-y-1">
@@ -568,6 +575,7 @@ export const BudgetPanel: React.FC = () => {
               ))}
             </div>
           </section>
+          )}
 
           {(unpricedPeople.length > 0 || (edition !== 'cn' && unpricedEquipment.length > 0)) && (
             <section className={`rounded-xl border p-3 border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20`}>
