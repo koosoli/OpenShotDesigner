@@ -399,7 +399,7 @@ export const TopNavbar: React.FC = () => {
               title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
               onClick={() => setIsPermMenuOpen(!isPermMenuOpen)}
               className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
-              {t('perm.title')}{permStateBadge}
+              {!isCompact && t('perm.title')}{permStateBadge}
             </button>
             {isPermMenuOpen && (
               <div role="menu" data-perm-menu className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-2xl">
@@ -419,7 +419,7 @@ export const TopNavbar: React.FC = () => {
           <button type="button" data-perm-open title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
             onClick={() => { setActiveRightTab('contacts'); setRightPanelOpen(true); }}
             className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
-            {t('perm.title')}{permStateBadge}
+            {!isCompact && t('perm.title')}{permStateBadge}
           </button>
         )}
         <CollaborationMenu />

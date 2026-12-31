@@ -88,7 +88,7 @@ test('renders, edits and reloads a captured 3D storyboard frame', async ({ page,
   await thumb.press('Enter');
   await expect(board).toHaveCSS('object-fit', 'contain');
   await finder.getByRole('button', { name: 'Close the viewfinder', exact: true }).click();
-  await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
+  await page.getByLabel('View type for pane 1').selectOption({ label: 'Perspective View' });
   const live = page.getByRole('region', { name: 'Live 3D view' });
   await expect(live.getByLabel('Simulate lighting', { exact: true })).toBeChecked();
   const liveCanvas = live.getByRole('img', { name: '3D scene preview', exact: true });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { chooseProjectFile, openMoreMenu, openWorkspace, openFloorPlan } from './workspace';
+import { chooseProjectFile, openMoreMenu, openWorkspace, openFloorPlan, reloadAndReopen } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations';
@@ -84,7 +84,7 @@ test('creates and restores a project from browser storage', async ({ page }) => 
   await createExampleProject(page, title);
   await expect(page.getByText('Saved locally')).toBeVisible();
 
-  await page.reload();
+  await reloadAndReopen(page);
 
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(title);
   await expect(page.getByRole('button', { name: 'Open live shot tracker' })).toBeVisible();
@@ -124,7 +124,7 @@ test('GOOD take drives On-set coverage and the Continuity checklist', async ({ p
   await expectDurableSave(page);
 
   // Reload proves the take was persisted rather than only reflected in local UI state.
-  await page.reload();
+  await reloadAndReopen(page);
   await page.getByRole('button', { name: 'Open live shot tracker' }).click();
   await expect(page.getByRole('dialog', { name: 'On-set mode' }).getByText(/1 covered/)).toBeVisible();
   await page.getByRole('dialog', { name: 'On-set mode' }).getByRole('button', { name: /Exit on-set mode/ }).click();
@@ -150,7 +150,7 @@ test('imports an older project, migrates it and restores it after reload', async
 
   await importProject(page, legacy);
   await expect(page.getByText('Saved locally')).toBeVisible();
-  await page.reload();
+  await reloadAndReopen(page);
   await expect(page.locator('input[title="Click to rename project"]')).toHaveValue(legacy.title);
 
   const migrated = await exportProject(page);
@@ -268,7 +268,7 @@ test('review notes survive reload and project storage exports a native .osd pack
   await expect(page.getByRole('button', { name: /Review · 1/ })).toBeVisible();
   await expectDurableSave(page);
 
-  await page.reload();
+  await reloadAndReopen(page);
   await page.getByRole('button', { name: /Review · 1/ }).click();
   review = page.getByRole('dialog', { name: 'Review notes' });
   await expect(review.getByText(note, { exact: true })).toBeVisible();
@@ -323,7 +323,8 @@ test('dismissed readiness findings remain recoverable after reload', async ({ pa
   await readiness.getByRole('button', { name: 'Close readiness' }).click();
 
   await expectDurableSave(page);
-  await page.reload();
+  await reloadAndReopen(page);
+  await openFloorPlan(page);
   await expect(page.getByTitle('Open production readiness')).toContainText('1 hidden');
   await page.getByTitle('Open production readiness').click();
   readiness = page.getByRole('dialog', { name: 'Production readiness' });

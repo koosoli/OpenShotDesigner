@@ -46,19 +46,19 @@ test.describe('phone layout', () => {
     await createExampleProject(page, 'Phone Layout');
     expect(await unreachable(page, '#top-navbar')).toEqual([]);
 
-    await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
-    await page.getByRole('button', { name: 'CAD preview', exact: true }).click();
-    const preview = page.getByRole('dialog', { name: '3D floor plan preview' });
-    await expect(preview).toBeVisible();
-    await preview.getByRole('button', { name: 'Close 3D floor plan preview' }).click();
-    await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
+    // Live 3D is a pane view type now (multi-view), not a toggle + CAD dialog.
+    await page.getByLabel('View type for pane 1').selectOption({ label: 'Perspective View' });
+    await expect(page.getByRole('region', { name: 'Perspective View' })).toBeVisible();
+    expect(await unreachable(page, 'main')).toEqual([]);
+    await page.getByLabel('View type for pane 1').selectOption({ label: 'Top View' });
 
     const trigger = page.getByRole('button', { name: /^Production modules/ });
     await trigger.click();
     const menu = page.locator('#right-sidebar div.z-50').first();
     const menuBox = await menu.boundingBox();
     expect(menuBox && menuBox.x >= 0 && menuBox.x + menuBox.width <= 375).toBeTruthy();
-    const modules = (await menu.getByRole('button').allTextContents()).map((text) => text.trim()).filter(Boolean);
+    // The edition selector lives in this menu too; it is not a module.
+    const modules = (await menu.getByRole('button').allTextContents()).map((text) => text.trim()).filter((text) => text && !/^Edition/.test(text));
     await page.keyboard.press('Escape');
     expect(modules.length).toBeGreaterThan(5);
 

@@ -258,7 +258,7 @@ function LiveWallView({ size, viewSuffix = '', preset }: { size?: number; viewSu
           <p className="grid h-full place-items-center px-3 text-center text-xs text-slate-300">{t('canvasShot.drawWallPreview')}</p>
         )}
       </div>
-      <div className="pointer-events-none absolute bottom-1 left-1 z-10 opacity-80"><SceneLightingControls viewKey={viewKey} view={view} /></div>
+      <div className="absolute bottom-1 left-1 z-10 rounded bg-slate-950/80 opacity-90"><SceneLightingControls viewKey={viewKey} view={view} /></div>
     </section>
   );
 }
@@ -502,7 +502,7 @@ export function PlanCanvasWorkspace({ focused, onToggleFocus }: { focused: boole
     switch (type) {
       case 'top': return <TopPane />;
       case 'camera': return <CameraPane />;
-      default: return <LiveWallView viewSuffix={`:persp${index}`} />;
+      default: return <LiveWallView viewSuffix={index === 0 ? '' : `:persp${index}`} />;
     }
   };
   const layoutButtons: { mode: LayoutMode; icon: typeof Square; label: string }[] = [

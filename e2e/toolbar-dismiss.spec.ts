@@ -9,7 +9,7 @@ test('dismisses drawing-tool pickers without activating a placement tool', async
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await openFloorPlan(page);
   const drawing = page.getByRole('complementary', { name: 'Drawing tools' });
-  const architecture = drawing.getByRole('button', { name: /Architecture & Fixtures/ });
+  const architecture = drawing.getByRole('button', { name: /^Indoor/ });
   const select = drawing.getByRole('button', { name: /Select . Move/ });
   await select.click();
   await architecture.click();
