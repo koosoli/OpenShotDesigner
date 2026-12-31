@@ -3,6 +3,7 @@ import { changeGridDisplayUnit } from '../../domain/plan/gridUnits';
 import { GettingStarted } from './GettingStarted';
 import { CollaborationMenu } from './CollaborationMenu';
 import { usePermissions } from '../../context/PermissionsContext';
+import { DisablePermissionsControl } from '../permissions/PersonPermissions';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useDismiss } from '../common/useDismiss';
 import { updateProductionDetailsCommand } from '../../domain/commands';
@@ -63,6 +64,9 @@ export const TopNavbar: React.FC = () => {
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
   const [isSetupsOpen, setIsSetupsOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
+  const [isPermMenuOpen, setIsPermMenuOpen] = useState(false);
+  const permMenuRef = useRef<HTMLDivElement>(null);
+  useDismiss(isPermMenuOpen, useCallback(() => setIsPermMenuOpen(false), []), permMenuRef);
   // Every dropdown closes on Escape or a click outside it (and arrows move inside).
   const setupsMenuRef = useRef<HTMLDivElement>(null);
   const overflowMenuRef = useRef<HTMLDivElement>(null);
@@ -380,7 +384,27 @@ export const TopNavbar: React.FC = () => {
             {perm.current.name} · {t('perm.switchIdentity')}
           </button>
         )}
-        {perm.canManagePermissions && (
+        {perm.enabled && perm.current?.role === 'producer' ? (
+          /* 制片人右上角权限设置菜单 (Jamie, 2026-12-31): 关闭所有权限只在这里。 */
+          <div className="relative" ref={permMenuRef}>
+            <button type="button" data-perm-open aria-haspopup="menu" aria-expanded={isPermMenuOpen}
+              title={t('perm.title')} aria-label={t('perm.title')}
+              onClick={() => setIsPermMenuOpen(!isPermMenuOpen)}
+              className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+              {t('perm.title')}
+            </button>
+            {isPermMenuOpen && (
+              <div role="menu" data-perm-menu className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-2xl">
+                <button type="button" data-perm-open-contacts
+                  onClick={() => { setIsPermMenuOpen(false); setActiveRightTab('contacts'); setRightPanelOpen(true); }}
+                  className="w-full rounded px-2.5 py-1.5 text-left text-xs font-semibold text-ink hover:bg-surface-hover">
+                  {t('perm.title')}
+                </button>
+                <DisablePermissionsControl />
+              </div>
+            )}
+          </div>
+        ) : perm.canManagePermissions && (
           <button type="button" data-perm-open title={t('perm.title')} aria-label={t('perm.title')}
             onClick={() => { setActiveRightTab('contacts'); setRightPanelOpen(true); }}
             className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">

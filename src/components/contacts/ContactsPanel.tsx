@@ -688,7 +688,8 @@ export const ContactsPanel: React.FC = () => {
         )}
       </div>
 
-      <PermissionsSection people={people} />
+      {/* 权限设置区不在部门页显示 (Jamie, 2026-12-31); only the full list. */}
+      {!scoped && <PermissionsSection people={people} />}
 
       {scoped && scopeDept && (
         <div data-contacts-scope={scopeDept} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2">

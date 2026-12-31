@@ -278,28 +278,33 @@ describe('person detail: department, rate and permissions (2026-12-29 feedback)'
     fireEvent.click(q('[data-perm-dept-expand="qqq:camera"]'));
     fireEvent.click(q('[data-perm-dept-expand="qqq:lighting"]'));
     expect(container.querySelector('[data-perm-dept-files="camera"]')).not.toBeNull();
-    // Directing crew: camera partly viewable, equipment hidden.
-    expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('some');
-    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    // Directing crew: camera files start ungranted under camera itself
+    // (shared files no longer leak in from directing, Jamie 2026-12-31).
+    expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('none');
+    expect(q('[data-perm-view="qqq:camera:equipment"]').dataset.state).toBe('none');
     fireEvent.click(q('[data-perm-dept-view="qqq:camera"]'));
     expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('all');
-    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('all');
+    expect(q('[data-perm-view="qqq:camera:equipment"]').dataset.state).toBe('all');
     expect(container.querySelector('[data-perm-saved]')).not.toBeNull();
     // Lighting Edit grants edit on its modules; View must not downgrade them.
     fireEvent.click(q('[data-perm-dept-edit="qqq:lighting"]'));
     expect(q('[data-perm-dept-edit="qqq:lighting"]').dataset.state).toBe('all');
-    expect(q('[data-perm-edit="qqq:power"]').dataset.state).toBe('all');
+    expect(q('[data-perm-edit="qqq:lighting:power"]').dataset.state).toBe('all');
     fireEvent.click(q('[data-perm-dept-view="qqq:camera"]'));
     expect(q('[data-perm-dept-view="qqq:camera"]').dataset.state).toBe('none');
-    expect(q('[data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    expect(q('[data-perm-view="qqq:camera:equipment"]').dataset.state).toBe('none');
     // Single file tick inside the department dropdown.
-    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]'));
-    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]').dataset.state).toBe('all');
-    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]'));
-    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:equipment"]').dataset.state).toBe('none');
+    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:camera:equipment"]'));
+    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:camera:equipment"]').dataset.state).toBe('all');
+    fireEvent.click(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:camera:equipment"]'));
+    expect(q('[data-perm-dept-files="camera"] [data-perm-view="qqq:camera:equipment"]').dataset.state).toBe('none');
     // Persisted on the project, not just painted.
     const member = currentProject().permissions?.members.find((m) => m.name === 'qqq');
-    expect(member?.access.power).toBe('edit');
-    expect(member?.access.equipment).toBe('hidden');
+    // Stored per department + file (Jamie 2026-12-31): camera equipment
+    // off must not touch lighting equipment, which stayed editable.
+    expect(member?.access['lighting:power']).toBe('edit');
+    expect(member?.access['camera:equipment']).toBe('hidden');
+    expect(member?.access['lighting:equipment']).toBe('edit');
+    expect(container.querySelector('[data-perm-dept-row="keycrew"]')).toBeNull();
   });
 });

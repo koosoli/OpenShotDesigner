@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   accessOf, applyDepartmentToggle, canManageMember, canSetAccess, defaultAccess,
   DEPARTMENTS, PERM_MODULES, departmentIdForPerson, departmentModules, normalizeDepartmentId,
-  departmentToggleState, effectiveAccess,
+  departmentToggleState, deptModuleAccess, effectiveAccess, setDeptModuleAccess,
   generateRecoveryCode, hashRecoveryCode, linkMembersToPeople,
   memberNameMatches, normalizePassword, normalizeRecoveryCode, type PermMember,
 } from './permissions';
@@ -112,11 +112,13 @@ describe('project permissions', () => {
     expect(canManageMember(member('crew', 'camera'), member('crew', 'camera'))).toBe(false);
     expect(accessOf(null, 'budget')).toBe('edit');
   });
-  it('中国版 14 部门与导航对齐，服装/造型/化妆拆分、主创与其他独立', () => {
+  it('中国版权限部门：服装/造型/化妆拆分、其他独立、无主创人员 (Jamie 2026-12-31)', () => {
     expect(DEPARTMENTS.map((d) => d.id)).toEqual([
-      'production', 'directing', 'keycrew', 'cast', 'camera', 'grip',
+      'production', 'directing', 'cast', 'camera', 'grip',
       'lighting', 'art', 'wardrobe', 'styling', 'makeup', 'sound', 'post', 'other',
     ]);
+    // 旧存盘主创成员落导演组，不丢不报错
+    expect(normalizeDepartmentId('keycrew')).toBe('directing');
     // 移动组管吊装、服装/造型/化妆各管连续性、选角管演职名单
     expect(departmentModules('grip')).toContain('rigging');
     for (const dept of ['wardrobe', 'styling', 'makeup']) {
@@ -150,5 +152,41 @@ describe('project permissions', () => {
     expect(canManageMember(gripLeader, member('crew', 'lighting'))).toBe(false);
     expect(canSetAccess(gripLeader, member('crew', 'grip'), 'rigging')).toBe(true);
     expect(canSetAccess(gripLeader, member('crew', 'grip'), 'power')).toBe(false);
+  });
+  it('部门勾选互不串扰：共享文件按部门分开存 (Jamie 2026-12-31 视频)', () => {
+    // floorplan 同时在导演/摄影/移动/灯光/美术文件清单里
+    let access: Record<string, 'hidden' | 'read' | 'edit'> = {};
+    access = applyDepartmentToggle(access, departmentModules('camera'), 'view', 'camera');
+    expect(departmentToggleState(access, departmentModules('camera'), 'view', 'camera')).toBe('all');
+    // 其他部门不能跟着亮
+    for (const dept of ['directing', 'grip', 'lighting', 'art']) {
+      expect(departmentToggleState(access, departmentModules(dept), 'view', dept), dept).toBe('none');
+    }
+    // 勾改含看；取消改只降到看；取消看连改一起取消
+    access = applyDepartmentToggle(access, departmentModules('camera'), 'edit', 'camera');
+    expect(departmentToggleState(access, departmentModules('camera'), 'edit', 'camera')).toBe('all');
+    expect(departmentToggleState(access, departmentModules('camera'), 'view', 'camera')).toBe('all');
+    access = applyDepartmentToggle(access, departmentModules('camera'), 'edit', 'camera');
+    expect(departmentToggleState(access, departmentModules('camera'), 'edit', 'camera')).toBe('none');
+    expect(departmentToggleState(access, departmentModules('camera'), 'view', 'camera')).toBe('all');
+    access = applyDepartmentToggle(access, departmentModules('camera'), 'edit', 'camera');
+    access = applyDepartmentToggle(access, departmentModules('camera'), 'view', 'camera');
+    expect(departmentToggleState(access, departmentModules('camera'), 'view', 'camera')).toBe('none');
+    expect(departmentToggleState(access, departmentModules('camera'), 'edit', 'camera')).toBe('none');
+    // 单文件勾选只动本部门；部分状态正确
+    access = setDeptModuleAccess(access, 'camera', 'floorplan', 'edit');
+    expect(deptModuleAccess(access, 'camera', 'floorplan')).toBe('edit');
+    expect(deptModuleAccess(access, 'art', 'floorplan')).toBe('hidden');
+    expect(departmentToggleState(access, departmentModules('camera'), 'view', 'camera')).toBe('some');
+    expect(departmentToggleState(access, departmentModules('camera'), 'edit', 'camera')).toBe('some');
+    // 旧存盘 plain key：各部门都算已开通，首次编辑展开后互不串扰
+    const legacy = { floorplan: 'read' } as const;
+    expect(deptModuleAccess({ ...legacy }, 'art', 'floorplan')).toBe('read');
+    const migrated = setDeptModuleAccess({ ...legacy }, 'camera', 'floorplan', 'hidden');
+    expect(deptModuleAccess(migrated, 'camera', 'floorplan')).toBe('hidden');
+    expect(deptModuleAccess(migrated, 'art', 'floorplan')).toBe('read');
+    // 任一部门开通即能看该文件
+    const crew = { ...member('crew', 'camera'), access: migrated };
+    expect(accessOf(crew, 'floorplan')).toBe('read');
   });
 });

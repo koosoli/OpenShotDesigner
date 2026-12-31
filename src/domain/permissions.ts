@@ -59,7 +59,6 @@ export interface Department { id: string; modules: string[] }
 export const DEPARTMENTS: Department[] = [
   { id: 'production', modules: ['overview', 'documents', 'locations', 'tasks', 'logistics', 'schedule', 'run_of_show', 'budget', 'contacts', 'delivery', 'interviews'] },
   { id: 'directing', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'delivery'] },
-  { id: 'keycrew', modules: ['bible', 'story', 'script', 'moodboard', 'storyboard', 'shots', 'floorplan', 'continuity', 'schedule', 'documents', 'contacts', 'delivery'] },
   { id: 'cast', modules: ['contacts', 'schedule', 'documents'] },
   { id: 'camera', modules: ['shots', 'storyboard', 'floorplan', 'equipment', 'connections', 'delivery'] },
   { id: 'grip', modules: ['equipment', 'rigging', 'floorplan'] },
@@ -78,68 +77,119 @@ export const DEPARTMENTS: Department[] = [
  * of the three new groups — instead of pointing at a department that
  * no longer exists; the producer can move them to 造型/化妆.
  */
-const LEGACY_DEPARTMENT_IDS: Record<string, string> = { costume: 'wardrobe' };
+const LEGACY_DEPARTMENT_IDS: Record<string, string> = { costume: 'wardrobe', keycrew: 'directing' };
 export const normalizeDepartmentId = (department: string): string =>
   LEGACY_DEPARTMENT_IDS[department] ?? department;
 export const departmentModules = (dept: string): string[] =>
   DEPARTMENTS.find((d) => d.id === normalizeDepartmentId(dept))?.modules ?? [];
 
 /**
- * Department checkbox state. Departments overlap (floorplan is in four of
- * them), so a department is usually only partly granted: 'some' renders as
- * the indeterminate dash instead of looking simply unchecked while most of
- * its modules below are ticked.
+ * Access is stored per department + file (`camera:floorplan`), not per
+ * file alone (Jamie, 2026-12-31): the same file (floorplan, script,
+ * moodboard…) is listed under several departments, and ticking it under
+ * one department lit up every other department that lists it. Plain
+ * module keys are the pre-2026-12-31 format; they still count everywhere
+ * until the first edit expands them into per-department keys.
+ */
+export const scopedAccessKey = (dept: string, moduleId: string): string =>
+  `${normalizeDepartmentId(dept)}:${moduleId}`;
+
+export const deptModuleAccess = (
+  access: Record<string, ModuleAccess>, dept: string, moduleId: string,
+): ModuleAccess => access[scopedAccessKey(dept, moduleId)] ?? access[moduleId] ?? 'hidden';
+
+/** Expand legacy plain module keys into every department listing them. */
+export function expandLegacyAccess(
+  access: Record<string, ModuleAccess>,
+): Record<string, ModuleAccess> {
+  const next = { ...access };
+  for (const moduleId of PERM_MODULES) {
+    const plain = next[moduleId];
+    if (plain === undefined) continue;
+    for (const dept of DEPARTMENTS) {
+      if (dept.modules.includes(moduleId)) next[scopedAccessKey(dept.id, moduleId)] ??= plain;
+    }
+    delete next[moduleId];
+  }
+  return next;
+}
+
+/** Set one department's file; other departments listing it are untouched. */
+export function setDeptModuleAccess(
+  access: Record<string, ModuleAccess>, dept: string, moduleId: string, next: ModuleAccess,
+): Record<string, ModuleAccess> {
+  const expanded = expandLegacyAccess(access);
+  expanded[scopedAccessKey(dept, moduleId)] = next;
+  return expanded;
+}
+
+/**
+ * Department checkbox state, judged on that department's own files only:
+ * all granted -> check, some -> amber dash, none -> empty box.
  */
 export function departmentToggleState(
-  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit',
+  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit', deptId?: string,
 ): 'all' | 'some' | 'none' {
+  const value = (m: string) => (deptId ? deptModuleAccess(access, deptId, m) : (access[m] ?? 'hidden'));
   const granted = modules.filter((m) => (kind === 'edit'
-    ? access[m] === 'edit'
-    : (access[m] ?? 'hidden') !== 'hidden')).length;
+    ? value(m) === 'edit'
+    : value(m) !== 'hidden')).length;
   if (granted === 0) return 'none';
   return granted === modules.length ? 'all' : 'some';
 }
 
 /**
  * Clicking a department checkbox. Granting "view" must never downgrade a
- * module that is already editable to read-only (that made ticking a
- * department look like it unticked the modules below); it only lifts hidden
- * modules to read. Clicking again when everything is granted revokes:
- * view -> hidden, edit -> read.
+ * file that is already editable to read-only; it only lifts hidden files
+ * to read. Clicking again when everything is granted revokes:
+ * view -> hidden (edit goes with it), edit -> read (view stays).
+ * With a department id only that department's files change.
  */
 export function applyDepartmentToggle(
-  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit',
+  access: Record<string, ModuleAccess>, modules: string[], kind: 'view' | 'edit', deptId?: string,
 ): Record<string, ModuleAccess> {
-  const next = { ...access };
-  const state = departmentToggleState(access, modules, kind);
+  const next = deptId ? expandLegacyAccess(access) : { ...access };
+  const key = (m: string) => (deptId ? scopedAccessKey(deptId, m) : m);
+  const state = departmentToggleState(access, modules, kind, deptId);
   for (const m of modules) {
     if (kind === 'view') {
-      if (state === 'all') next[m] = 'hidden';
-      else if ((next[m] ?? 'hidden') === 'hidden') next[m] = 'read';
+      if (state === 'all') next[key(m)] = 'hidden';
+      else if ((next[key(m)] ?? 'hidden') === 'hidden') next[key(m)] = 'read';
     } else if (state === 'all') {
-      if (next[m] === 'edit') next[m] = 'read';
-    } else next[m] = 'edit';
+      if (next[key(m)] === 'edit') next[key(m)] = 'read';
+    } else next[key(m)] = 'edit';
   }
   return next;
 }
 
-/** Default access template for a new member. */
+/** Default access template for a new member, per department + file. */
 export function defaultAccess(role: PermRole, department: string): Record<string, ModuleAccess> {
   const access: Record<string, ModuleAccess> = {};
-  const own = new Set(departmentModules(department));
-  for (const m of PERM_MODULES) {
-    if (role === 'producer') access[m] = 'edit';
-    else if (SENSITIVE_MODULES.has(m)) access[m] = 'hidden';
-    else if (role === 'leader') access[m] = own.has(m) ? 'edit' : 'read';
-    else access[m] = own.has(m) || m === 'schedule' || m === 'documents' ? 'read' : 'hidden';
+  const ownDept = normalizeDepartmentId(department);
+  for (const dept of DEPARTMENTS) {
+    for (const m of dept.modules) {
+      if (role === 'producer') access[scopedAccessKey(dept.id, m)] = 'edit';
+      else if (SENSITIVE_MODULES.has(m)) access[scopedAccessKey(dept.id, m)] = 'hidden';
+      else if (role === 'leader') access[scopedAccessKey(dept.id, m)] = dept.id === ownDept ? 'edit' : 'read';
+      else access[scopedAccessKey(dept.id, m)] =
+        dept.id === ownDept || (dept.id === 'production' && (m === 'schedule' || m === 'documents'))
+          ? 'read' : 'hidden';
+    }
   }
   return access;
 }
 
+const ACCESS_RANK: Record<ModuleAccess, number> = { hidden: 0, read: 1, edit: 2 };
+
 export const accessOf = (member: PermMember | null, moduleId: string): ModuleAccess => {
   if (!member) return 'edit'; // permissions not enabled: legacy behaviour
   if (member.role === 'producer') return 'edit';
-  return member.access[moduleId] ?? 'hidden';
+  // Granted under any department counts; legacy plain keys count too.
+  let best: ModuleAccess = member.access[moduleId] ?? 'hidden';
+  for (const [key, value] of Object.entries(member.access)) {
+    if (key.endsWith(`:${moduleId}`) && ACCESS_RANK[value] > ACCESS_RANK[best]) best = value;
+  }
+  return best;
 };
 
 /** Who may add / remove / re-permission whom. */

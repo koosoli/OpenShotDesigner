@@ -7,7 +7,8 @@ import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import {
   DEPARTMENTS, applyDepartmentToggle, canManageMember, canSetAccess,
   defaultAccess, departmentToggleState, normalizeDepartmentId,
-  departmentIdForPerson, departmentModules, generateRecoveryCode, hashCode,
+  departmentIdForPerson, departmentModules, deptModuleAccess, setDeptModuleAccess,
+  generateRecoveryCode, hashCode,
   hashRecoveryCode, newMemberId, normalizePassword,
   type ModuleAccess, type PermMember, type PermRole,
 } from '../../domain/permissions';
@@ -174,25 +175,11 @@ export function IdentityGate() {
  */
 export function PermissionsSection({ people }: { people: Person[] }) {
   const { t } = useLanguage();
-  const { enabled, members, current, save, hasRecoveryCode, generateRecovery, verifyProducer } = usePermissions();
+  const { enabled, members, current, save, hasRecoveryCode, generateRecovery } = usePermissions();
   const [recoveryShown, setRecoveryShown] = useState('');
   const [selfId, setSelfId] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
-  // 关闭权限 (Jamie, 2026-12-30): three clicks, then producer name +
-  // password must verify before permissions actually turn off — one
-  // stray click must never drop the gate for everyone.
-  const [disableClicks, setDisableClicks] = useState(0);
-  const [disableAsk, setDisableAsk] = useState(false);
-  const [producerName, setProducerName] = useState('');
-  const [producerCode, setProducerCode] = useState('');
-  const [disableError, setDisableError] = useState('');
-  useEffect(() => {
-    if (!disableClicks || disableAsk) return;
-    const timer = setTimeout(() => setDisableClicks(0), 5000);
-    return () => clearTimeout(timer);
-  }, [disableClicks, disableAsk]);
-
   if (!enabled) {
     const hasLogins = members.some((m) => m.role === 'producer' && m.codeHash);
     return (
@@ -262,48 +249,72 @@ export function PermissionsSection({ people }: { people: Person[] }) {
           </button>
         </div>
       )}
-      {current.role === 'producer' && (
-        <div className="mt-2">
-          <button type="button" data-perm-disable data-disable-clicks={disableClicks} className={smallBtnCls}
-            onClick={() => {
-              const next = disableClicks + 1;
-              if (next >= 3) { setDisableClicks(0); setProducerName(current.name); setProducerCode(''); setDisableError(''); setDisableAsk(true); }
-              else setDisableClicks(next);
-            }}>{t('perm.disable')}</button>
-          <span className="ml-2 text-[11px] text-ink-soft">
-            {disableClicks > 0 ? t('perm.disableClicksLeft', { n: String(3 - disableClicks) }) : t('perm.disableHint')}
-          </span>
-          {disableAsk && (
-            <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-label={t('perm.disableConfirmTitle')}>
-              <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl">
-                <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.disableConfirmTitle')}</h2>
-                <p className="mt-1 text-xs text-ink-soft">{t('perm.disableConfirmHint')}</p>
-                <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
-                  <input data-perm-disable-name autoComplete="username" className={`${inputCls} mt-1 w-full`} value={producerName}
-                    onChange={(e) => { setProducerName(e.target.value); setDisableError(''); }} />
-                </label>
-                <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
-                  <input data-perm-disable-code autoFocus type="password" autoComplete="current-password" className={`${inputCls} mt-1 w-full`} value={producerCode}
-                    onChange={(e) => { setProducerCode(e.target.value); setDisableError(''); }}
-                    onKeyDown={(e) => { if (e.key === 'Enter') document.querySelector<HTMLButtonElement>('[data-perm-disable-confirm]')?.click(); }} />
-                </label>
-                {disableError && <p data-perm-disable-error className="mt-2 text-xs text-red-500">{disableError}</p>}
-                <div className="mt-4 flex gap-2">
-                  <button type="button" data-perm-disable-confirm className={btnCls} onClick={() => {
-                    void verifyProducer(producerName, producerCode).then((ok) => {
-                      if (ok) { setDisableAsk(false); save({ enabled: false, members }); }
-                      else setDisableError(t('perm.wrongCode'));
-                    });
-                  }}>{t('perm.disableConfirm')}</button>
-                  <button type="button" data-perm-disable-cancel className={smallBtnCls}
-                    onClick={() => { setDisableAsk(false); setProducerCode(''); setDisableError(''); }}>{t('perm.cancel')}</button>
-                </div>
-              </div>
+    </section>
+  );
+}
+
+
+/**
+ * 关闭所有权限 (Jamie, 2026-12-31): lives only in the producer's
+ * top-right 权限设置 menu — never inside a department page. Three
+ * clicks, then producer name + password must verify before permissions
+ * actually turn off.
+ */
+export function DisablePermissionsControl() {
+  const { t } = useLanguage();
+  const { enabled, members, current, save, verifyProducer } = usePermissions();
+  const [clicks, setClicks] = useState(0);
+  const [ask, setAsk] = useState(false);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    if (!clicks || ask) return;
+    const timer = setTimeout(() => setClicks(0), 5000);
+    return () => clearTimeout(timer);
+  }, [clicks, ask]);
+  if (!enabled || current?.role !== 'producer') return null;
+  return (
+    <div>
+      <button type="button" data-perm-disable data-disable-clicks={clicks}
+        className="w-full rounded px-2.5 py-1.5 text-left text-xs font-semibold text-red-500 hover:bg-red-500/10"
+        onClick={() => {
+          const next = clicks + 1;
+          if (next >= 3) { setClicks(0); setName(current.name); setCode(''); setError(''); setAsk(true); }
+          else setClicks(next);
+        }}>{t('perm.disable')}</button>
+      <p className="px-2.5 pb-1 text-[11px] leading-relaxed text-ink-soft">
+        {clicks > 0 ? t('perm.disableClicksLeft', { n: String(3 - clicks) }) : t('perm.disableHint')}
+      </p>
+      {ask && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-label={t('perm.disableConfirmTitle')}>
+          <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-2xl">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-ink"><ShieldCheck size={16} />{t('perm.disableConfirmTitle')}</h2>
+            <p className="mt-1 text-xs text-ink-soft">{t('perm.disableConfirmHint')}</p>
+            <label className="mt-4 block text-xs text-ink-soft">{t('perm.name')}
+              <input data-perm-disable-name autoComplete="username" className={`${inputCls} mt-1 w-full`} value={name}
+                onChange={(e) => { setName(e.target.value); setError(''); }} />
+            </label>
+            <label className="mt-3 block text-xs text-ink-soft">{t('perm.code')}
+              <input data-perm-disable-code autoFocus type="password" autoComplete="current-password" className={`${inputCls} mt-1 w-full`} value={code}
+                onChange={(e) => { setCode(e.target.value); setError(''); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') document.querySelector<HTMLButtonElement>('[data-perm-disable-confirm]')?.click(); }} />
+            </label>
+            {error && <p data-perm-disable-error className="mt-2 text-xs text-red-500">{error}</p>}
+            <div className="mt-4 flex gap-2">
+              <button type="button" data-perm-disable-confirm className={btnCls} onClick={() => {
+                void verifyProducer(name, code).then((ok) => {
+                  if (ok) { setAsk(false); save({ enabled: false, members }); }
+                  else setError(t('perm.wrongCode'));
+                });
+              }}>{t('perm.disableConfirm')}</button>
+              <button type="button" data-perm-disable-cancel className={smallBtnCls}
+                onClick={() => { setAsk(false); setCode(''); setError(''); }}>{t('perm.cancel')}</button>
             </div>
-          )}
+          </div>
         </div>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -384,16 +395,16 @@ export function PersonPermissionBar({ person }: { person: Person }) {
     });
   };
 
-  const setModuleAccess = (moduleId: string, next: ModuleAccess) => {
+  const setModuleAccess = (deptId: string, moduleId: string, next: ModuleAccess) => {
     if (!member) return;
-    patch({ ...member, access: { ...(member.access ?? {}), [moduleId]: next } });
+    patch({ ...member, access: setDeptModuleAccess(member.access ?? {}, deptId, moduleId, next) });
     setJustSaved(true);
   };
   const toggleDepartment = (deptId: string, kind: 'view' | 'edit') => {
     if (!member) return;
     const modules = departmentModules(deptId)
       .filter((moduleId) => canSetAccess(current, member, moduleId));
-    patch({ ...member, access: applyDepartmentToggle(member.access ?? {}, modules, kind) });
+    patch({ ...member, access: applyDepartmentToggle(member.access ?? {}, modules, kind, deptId) });
     setJustSaved(true);
   };
   const stateTitle = (state: ToggleState) =>
@@ -481,8 +492,8 @@ export function PersonPermissionBar({ person }: { person: Person }) {
               const modules = departmentModules(dept.id);
               const access = member.access ?? {};
               const manageable = modules.filter((m) => canSetAccess(current, member, m));
-              const viewState = departmentToggleState(access, manageable, 'view');
-              const editState = departmentToggleState(access, manageable, 'edit');
+              const viewState = departmentToggleState(access, manageable, 'view', dept.id);
+              const editState = departmentToggleState(access, manageable, 'edit', dept.id);
               const deptName = t(`perm.dept.${dept.id}` as I18nKey);
               const isOpen = expanded.includes(dept.id);
               return (
@@ -514,7 +525,7 @@ export function PersonPermissionBar({ person }: { person: Person }) {
                     <div data-perm-dept-files={dept.id} className="grid gap-x-6 border-t border-line/60 px-2 py-1 sm:grid-cols-2">
                       {modules.map((moduleId) => {
                         const editable = canSetAccess(current, member, moduleId);
-                        const moduleAccess = access[moduleId] ?? 'hidden';
+                        const moduleAccess = deptModuleAccess(access, dept.id, moduleId);
                         const label = moduleLabel(t, moduleId, moduleId);
                         const view: ToggleState = moduleAccess === 'hidden' ? 'none' : 'all';
                         const edit: ToggleState = moduleAccess === 'edit' ? 'all' : 'none';
@@ -523,12 +534,12 @@ export function PersonPermissionBar({ person }: { person: Person }) {
                             <span className={`flex-1 ${editable ? 'text-ink' : 'text-ink-soft'}`}>{label}</span>
                             <PermToggle state={view} label={t('perm.canView')} disabled={!editable}
                               title={editable ? `${label} · ${t('perm.canView')}: ${stateTitle(view)}` : t('perm.cannotSetModule')}
-                              dataAttr="data-perm-view" dataValue={`${person.displayName}:${moduleId}`}
-                              onClick={() => setModuleAccess(moduleId, moduleAccess === 'hidden' ? 'read' : 'hidden')} />
+                              dataAttr="data-perm-view" dataValue={`${person.displayName}:${dept.id}:${moduleId}`}
+                              onClick={() => setModuleAccess(dept.id, moduleId, moduleAccess === 'hidden' ? 'read' : 'hidden')} />
                             <PermToggle state={edit} label={t('perm.canEditShort')} disabled={!editable}
                               title={editable ? `${label} · ${t('perm.canEditShort')}: ${stateTitle(edit)}` : t('perm.cannotSetModule')}
-                              dataAttr="data-perm-edit" dataValue={`${person.displayName}:${moduleId}`}
-                              onClick={() => setModuleAccess(moduleId, moduleAccess === 'edit' ? 'read' : 'edit')} />
+                              dataAttr="data-perm-edit" dataValue={`${person.displayName}:${dept.id}:${moduleId}`}
+                              onClick={() => setModuleAccess(dept.id, moduleId, moduleAccess === 'edit' ? 'read' : 'edit')} />
                           </div>
                         );
                       })}
