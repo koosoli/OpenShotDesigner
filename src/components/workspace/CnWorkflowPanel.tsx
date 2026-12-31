@@ -6,11 +6,12 @@ import type { I18nKey } from '../../i18n/dictionary';
 import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { CN_DEPARTMENTS } from '../../domain/workspace';
 import { createId } from '../../domain/ids';
+import { cnWorkflowOf, type CnAttachment, type CnExpenseKind, type CnPublicationKind } from '../../domain/cnWorkflow';
 import {
-  addCnAttachment, cnWorkflowOf, createCnBudgetRequest, createCnExpense, markCnPublicationRead, publishCn,
-  removeCnAttachment, removeCnExpense, transitionCnBudgetRequest, transitionCnExpense,
-  type CnAttachment, type CnExpenseKind, type CnPublicationKind,
-} from '../../domain/cnWorkflow';
+  addCnAttachmentCommand, createCnBudgetRequestCommand, createCnExpenseCommand,
+  markCnPublicationReadCommand, publishCnCommand, removeCnAttachmentCommand,
+  removeCnExpenseCommand, transitionCnBudgetRequestCommand, transitionCnExpenseCommand,
+} from '../../domain/commands/cnWorkflow';
 
 /** 附件上传 (Jamie, 2026-12-31): each 预算/支出/报销 item gets an upload
  *  button for invoices, images and spreadsheets; files ride in the
@@ -19,7 +20,7 @@ function CnAttachments({ target, itemId, attachments }: {
   target: 'budget' | 'expense'; itemId: string; attachments?: CnAttachment[];
 }) {
   const { t } = useLanguage();
-  const { updateProjectMeta } = useFloorPlan();
+  const { runCommand } = useFloorPlan();
   const onFiles = (files: FileList | null) => {
     if (!files) return;
     for (const file of [...files]) {
@@ -30,9 +31,7 @@ function CnAttachments({ target, itemId, attachments }: {
           id: createId('cnatt'), name: file.name, type: file.type,
           size: file.size, dataUrl: reader.result, addedAt: new Date().toISOString(),
         };
-        updateProjectMeta((prev) => ({
-          cnWorkflow: addCnAttachment(cnWorkflowOf(prev.cnWorkflow), target, itemId, attachment),
-        }));
+        runCommand(addCnAttachmentCommand, { target, itemId, attachment });
       };
       reader.readAsDataURL(file);
     }
@@ -45,9 +44,8 @@ function CnAttachments({ target, itemId, attachments }: {
             className="max-w-40 truncate underline">{attachment.name}</a>
           <button type="button" aria-label={t('cn.oa.deleteAttachment')} data-cn-attachment-delete
             className="text-ink-muted hover:text-red-500"
-            onClick={() => updateProjectMeta((prev) => ({
-              cnWorkflow: removeCnAttachment(cnWorkflowOf(prev.cnWorkflow), target, itemId, attachment.id),
-            }))}>×</button>
+            onClick={() => runCommand(removeCnAttachmentCommand,
+              { target, itemId, attachmentId: attachment.id })}>×</button>
         </span>
       ))}
       <label className={`${ghostCls} cursor-pointer`} data-cn-attachment-upload
@@ -79,7 +77,7 @@ const inputCls = 'rounded-md border border-line-strong bg-field px-2 py-1';
 
 export function CnPublicationPanel({ kind }: { kind: CnPublicationKind }) {
   const { t, edition } = useLanguage();
-  const { project, updateProjectMeta } = useFloorPlan();
+  const { project, runCommand } = useFloorPlan();
   const { activeCnEntry } = useWorkspaceUI();
   const dept = deptOfEntry(activeCnEntry);
   const workflow = cnWorkflowOf(project.cnWorkflow);
@@ -107,14 +105,11 @@ export function CnPublicationPanel({ kind }: { kind: CnPublicationKind }) {
         .map((day) => [day.date, day.name, day.crewCall, day.plannedWrap, day.notes]
           .filter(Boolean).join(' · '))
         .join('\n');
-    updateProjectMeta((prev) => ({
-      cnWorkflow: publishCn(cnWorkflowOf(prev.cnWorkflow), {
-        id: createId('cnpub'), kind,
-        title: kind === 'script' ? (prev.scriptTitle || prev.title) : prev.title,
-        note, fromDept: dept ?? (kind === 'script' ? 'directing' : 'production'),
-        toDepts: chosen, snapshot, at: new Date().toISOString(),
-      }),
-    }));
+    runCommand(publishCnCommand, {
+      id: createId('cnpub'), kind, note,
+      fromDept: dept ?? (kind === 'script' ? 'directing' : 'production'),
+      toDepts: chosen, snapshot, at: new Date().toISOString(),
+    });
     setNote('');
   };
 
@@ -163,10 +158,9 @@ export function CnPublicationPanel({ kind }: { kind: CnPublicationKind }) {
               {latest.note ? ` · ${latest.note}` : ''}
               {dept && latest.toDepts.includes(dept) && !latest.readBy[dept] && (
                 <button type="button" className={`${ghostCls} ml-2`} data-cn-oa-read
-                  onClick={() => updateProjectMeta((prev) => ({
-                    cnWorkflow: markCnPublicationRead(
-                      cnWorkflowOf(prev.cnWorkflow), latest.id, dept, new Date().toISOString()),
-                  }))}>{t('cn.oa.markRead')}</button>
+                  onClick={() => runCommand(markCnPublicationReadCommand,
+                    { publicationId: latest.id, dept, at: new Date().toISOString() })}>
+                    {t('cn.oa.markRead')}</button>
               )}
             </div>
             <div className="flex flex-wrap gap-x-3 text-ink-muted">
@@ -198,7 +192,7 @@ export function CnPublicationPanel({ kind }: { kind: CnPublicationKind }) {
 
 export function CnBudgetRequestsPanel() {
   const { t, edition } = useLanguage();
-  const { project, updateProjectMeta } = useFloorPlan();
+  const { project, runCommand } = useFloorPlan();
   const { activeCnEntry } = useWorkspaceUI();
   const dept = deptOfEntry(activeCnEntry);
   const workflow = cnWorkflowOf(project.cnWorkflow);
@@ -220,22 +214,18 @@ export function CnBudgetRequestsPanel() {
   const create = (submit: boolean) => {
     const value = Number(amount);
     if (!title.trim() || !(value > 0)) return;
-    updateProjectMeta((prev) => ({
-      cnWorkflow: createCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
-        id: createId('cnreq'), dept: dept ?? 'production', title,
-        amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), reason, date, quantity: Number(quantity) || undefined,
-        deptPosition, personName, submit, at: new Date().toISOString(),
-      }),
-    }));
+    runCommand(createCnBudgetRequestCommand, {
+      id: createId('cnreq'), dept: dept ?? 'production', title,
+      amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), reason, date, quantity: Number(quantity) || undefined,
+      deptPosition, personName, submit, at: new Date().toISOString(),
+    });
     setTitle(''); setAmount(''); setTaxRate(''); setReason(''); setDate(''); setQuantity(''); setDeptPosition(''); setPersonName('');
   };
   const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'finance_done' | 'reject' | 'modify', value?: number, note?: string) =>
-    updateProjectMeta((prev) => ({
-      cnWorkflow: transitionCnBudgetRequest(cnWorkflowOf(prev.cnWorkflow), {
-        id, action, actorDept: dept ?? 'production', amount: value, note,
-        at: new Date().toISOString(),
-      }),
-    }));
+    runCommand(transitionCnBudgetRequestCommand, {
+      id, action, actorDept: dept ?? 'production', amount: value, note,
+      at: new Date().toISOString(),
+    });
 
   return (
     <section className={boxCls} data-cn-oa="budget">
@@ -360,7 +350,7 @@ export function CnBudgetRequestsPanel() {
  *  goes through production approval then paid; expense is a plain record. */
 export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
   const { t, edition } = useLanguage();
-  const { project, updateProjectMeta } = useFloorPlan();
+  const { project, runCommand } = useFloorPlan();
   const { activeCnEntry } = useWorkspaceUI();
   const dept = deptOfEntry(activeCnEntry);
   const workflow = cnWorkflowOf(project.cnWorkflow);
@@ -385,26 +375,20 @@ export function CnExpensePanel({ kind }: { kind: CnExpenseKind }) {
   const create = (submit: boolean) => {
     const value = Number(amount);
     if (!title.trim() || !(value > 0)) return;
-    updateProjectMeta((prev) => ({
-      cnWorkflow: createCnExpense(cnWorkflowOf(prev.cnWorkflow), {
-        id: createId('cnexp'), kind, dept: dept ?? 'production', title,
-        amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), date, quantity: Number(quantity) || undefined,
-        deptPosition, personName, note, submit, at: new Date().toISOString(),
-      }),
-    }));
+    runCommand(createCnExpenseCommand, {
+      id: createId('cnexp'), kind, dept: dept ?? 'production', title,
+      amount: value, taxRatePercent: taxRate === '' ? undefined : Number(taxRate), date, quantity: Number(quantity) || undefined,
+      deptPosition, personName, note, submit, at: new Date().toISOString(),
+    });
     setTitle(''); setAmount(''); setTaxRate(''); setDate(''); setQuantity('');
     setDeptPosition(''); setPersonName(''); setNote('');
   };
   const act = (id: string, action: 'submit' | 'leader_approve' | 'approve' | 'reject' | 'pay') =>
-    updateProjectMeta((prev) => ({
-      cnWorkflow: transitionCnExpense(cnWorkflowOf(prev.cnWorkflow), {
-        id, action, actorDept: dept ?? 'production', at: new Date().toISOString(),
-      }),
-    }));
+    runCommand(transitionCnExpenseCommand, {
+      id, action, actorDept: dept ?? 'production', at: new Date().toISOString(),
+    });
   const remove = (id: string) =>
-    updateProjectMeta((prev) => ({
-      cnWorkflow: removeCnExpense(cnWorkflowOf(prev.cnWorkflow), id),
-    }));
+    runCommand(removeCnExpenseCommand, { id });
 
   return (
     <section className={boxCls} data-cn-oa={kind}>
