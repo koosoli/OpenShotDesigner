@@ -3,7 +3,7 @@ import { ViewSwitcher } from '../common/ViewSwitcher';
 import { TopSheetView } from './TopSheetView';
 import { PanelTitle } from '../common/PanelHeader';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CalendarRange, ClipboardCheck, Coins, Download, FileSpreadsheet, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarRange, ClipboardCheck, Coins, Download, FileSpreadsheet, Plus, Receipt, Trash2, Wallet } from 'lucide-react';
 import { BudgetPrintView } from '../reports/BudgetPrintView';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { waitForImages } from '../../utils/image';
@@ -250,39 +250,84 @@ export const BudgetPanel: React.FC = () => {
     return [...lines.values()];
   }, [equipment, people, summary.entries, t]);
 
+  const headerSubtitle = <>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>;
+  /* 中国版六个模式做成顶栏左侧大图标按钮 (Jamie, 2026-12-31): each one
+     the size of the old left title block (36px icon tile + text-base label),
+     click to switch, current highlighted. 原版 keeps the title + small
+     switcher on the right, unchanged. */
+  const cnModes = [
+    { id: 'budget' as const, icon: Coins, label: t('workspace.budget') },
+    { id: 'reimbursement' as const, icon: Receipt, label: t('cn.oa.reimbursement') },
+    { id: 'expense' as const, icon: Wallet, label: t('cn.oa.expense') },
+    { id: 'topsheet' as const, icon: FileSpreadsheet, label: t('budget.topSheet') },
+    { id: 'actuals' as const, icon: ClipboardCheck, label: t('budget.actuals') },
+    { id: 'needs' as const, icon: CalendarRange, label: t('budget.dayNeeds') },
+  ];
+  const exportButtons = view === 'budget' && (
+    <>
+      <PdfExportButton onClick={() => setPrinting(true)} title={t('budget.downloadPdfTitle')} />
+      <button onClick={exportCsv} className={`h-8 px-2.5 rounded-md border text-[10px] font-black flex items-center gap-1.5 bg-field border-line-strong hover:border-emerald-500`}>
+        <Download className="w-3.5 h-3.5" /> CSV
+      </button>
+    </>
+  );
+
   return (
     <div className={`h-full flex flex-col ${isLight ? 'bg-[#f3f5f7] text-slate-900' : 'bg-slate-950 text-slate-100'}`}>
       <header className={`shrink-0 border-b px-4 py-2 min-h-12 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-surface border-line`}>
-        <PanelTitle
-          icon={<Coins />}
-          title={view === 'budget' ? t('workspace.budget') : view === 'reimbursement' ? t('cn.oa.reimbursement') : view === 'expense' ? t('cn.oa.expense') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
-          subtitle={<>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>}
-        />
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <ViewSwitcher
-            label={t('budget.viewLabel')}
-            value={view}
-            onChange={setView}
-            items={[
-              { id: 'budget', icon: Coins, label: t('workspace.budget') },
-              ...(edition === 'cn' ? [
-                { id: 'reimbursement' as const, icon: ClipboardCheck, label: t('cn.oa.reimbursement') },
-                { id: 'expense' as const, icon: Coins, label: t('cn.oa.expense') },
-              ] : []),
-              { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
-              { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
-              { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
-            ]}
-          />
-          {view === 'budget' && (
-            <PdfExportButton onClick={() => setPrinting(true)} title={t('budget.downloadPdfTitle')} />
-          )}
-          {view === 'budget' && (
-            <button onClick={exportCsv} className={`h-8 px-2.5 rounded-md border text-[10px] font-black flex items-center gap-1.5 bg-field border-line-strong hover:border-emerald-500`}>
-              <Download className="w-3.5 h-3.5" /> CSV
-            </button>
-          )}
-        </div>
+        {edition === 'cn' ? (
+          <>
+            <div role="group" aria-label={t('budget.viewLabel')} className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2">
+              {cnModes.map((mode) => {
+                const active = mode.id === view;
+                const Icon = mode.icon;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-budget-mode={mode.id}
+                    aria-pressed={active}
+                    aria-label={mode.label}
+                    title={mode.label}
+                    onClick={() => setView(mode.id)}
+                    className={`flex shrink-0 items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors ${active ? 'bg-accent-soft' : 'hover:bg-surface-hover'}`}
+                  >
+                    <span className={`grid size-9 shrink-0 place-items-center rounded-[.75rem] [&_svg]:size-[18px] ${active ? 'bg-surface text-accent-ink' : 'bg-surface-sunken text-ink-muted'}`}>
+                      <Icon />
+                    </span>
+                    <span className={`whitespace-nowrap text-base font-semibold tracking-tight ${active ? 'text-ink' : 'text-ink-muted'}`}>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+              <p className="max-w-xs text-right text-xs leading-relaxed text-ink-muted wrap-anywhere">{headerSubtitle}</p>
+              {exportButtons}
+            </div>
+          </>
+        ) : (
+          <>
+            <PanelTitle
+              icon={<Coins />}
+              title={view === 'budget' ? t('workspace.budget') : view === 'reimbursement' ? t('cn.oa.reimbursement') : view === 'expense' ? t('cn.oa.expense') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
+              subtitle={headerSubtitle}
+            />
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <ViewSwitcher
+                label={t('budget.viewLabel')}
+                value={view}
+                onChange={setView}
+                items={[
+                  { id: 'budget', icon: Coins, label: t('workspace.budget') },
+                  { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
+                  { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
+                  { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
+                ]}
+              />
+              {exportButtons}
+            </div>
+          </>
+        )}
       </header>
 
       {view !== 'reimbursement' && view !== 'expense' && <CnBudgetRequestsPanel />}
