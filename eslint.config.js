@@ -130,6 +130,12 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.serviceworker, ...globals.browser } },
   },
   {
+    // Injected into the packaged index.html by the Mac launcher, so it runs
+    // in the browser like the app code, not in Node.
+    files: ['packaging/mac/heartbeat.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
+  {
     // Tests may lean on `any` for fixtures of deliberately malformed data.
     files: ['**/__tests__/**', '**/*.test.{ts,tsx}', 'vitest.setup.ts'],
     languageOptions: { globals: { ...globals.node } },
