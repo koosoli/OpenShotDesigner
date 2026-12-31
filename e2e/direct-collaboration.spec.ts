@@ -203,8 +203,7 @@ test('the whole production synchronizes scripts, crew, tasks and all scenes whil
     await b.getByLabel('Search people').fill('Shared crew edit');
     await expect(b.getByRole('button', { name: 'Shared crew edit' })).toBeVisible();
     await module(a, 'Budget'); await module(b, 'Budget');
-    await b.getByLabel('Currency', { exact: true }).fill('USD');
-    await b.getByLabel('Currency', { exact: true }).blur();
+    await b.getByLabel('Currency', { exact: true }).selectOption('USD');
     await expect(a.getByLabel('Currency', { exact: true })).toHaveValue('USD');
     await module(a, 'Tasks'); await module(b, 'Tasks');
     await a.getByLabel('Board name', { exact: true }).fill('Shared preproduction tasks');
