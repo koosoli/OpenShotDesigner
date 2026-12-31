@@ -85,6 +85,6 @@ test('phone drawing tools remain reachable above the inspector sheet', async ({ 
   await expect(page.getByRole('button', { name: 'Zoom out', exact: true })).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'More tools', exact: true }).click();
   const drawing = page.getByRole('complementary', { name: 'Drawing tools' });
-  await drawing.getByRole('button', { name: /Architecture & Fixtures/ }).click();
+  await drawing.getByRole('button', { name: /^Indoor/ }).click();
   await expect(drawing.getByPlaceholder(/Filter props/)).toBeVisible();
 });

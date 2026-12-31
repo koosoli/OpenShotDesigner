@@ -137,3 +137,34 @@ describe('CameraElementView lens display', () => {
     expect(text).toContain('MS • 50mm • Eye Level');
   });
 });
+
+describe('CameraElementView frame opacity', () => {
+  const base = {
+    id: 'cam-a', type: 'camera', x: 10, y: 20, rotation: 0, name: 'Camera A',
+    cameraLabel: 'A', color: '#0284c7', focalLength: 35, sensorFormat: 'Super35',
+    fovAngle: 45, aspectRatio: '16:9', cameraHeight: 'Eye Level', rigType: 'Tripod',
+    throwDistance: 280, path: [],
+  } as CameraElement;
+  const settings = (fovConeOpacity: number) => ({
+    showWaypoints: false, showFovCones: true, showLabels: false, showCameraLabels: false,
+    categoryOpacity: {}, labelCategoryOpacity: {}, fovConeOpacity,
+  }) as DisplaySettings;
+  const wedge = (cam: CameraElement, ds: DisplaySettings) => {
+    const { container } = render(<svg><CameraElementView camera={cam} isSelected={false}
+      isHighlighted={false} currentBeat={1} isPlaying={false} onSelect={vi.fn()} displaySettings={ds} /></svg>);
+    return container.querySelector('.camera-frame-wedge');
+  };
+  it('0% is fully transparent, 100% fully driven, fill strong enough to see', () => {
+    expect(wedge({ ...base, fovOpacity: 0 }, settings(1))?.getAttribute('opacity')).toBe('0');
+    cleanup();
+    expect(wedge({ ...base, fovOpacity: 0.5 }, settings(1))?.getAttribute('opacity')).toBe('0.5');
+    cleanup();
+    const full = wedge({ ...base, fovOpacity: 1 }, settings(1));
+    expect(full?.getAttribute('opacity')).toBe('1');
+    const stops = [...(full?.querySelectorAll('stop') ?? [])].map((s) => Number(s.getAttribute('stop-opacity')));
+    expect(Math.min(...stops)).toBeGreaterThanOrEqual(0.8);
+    cleanup();
+    // Global (all cameras) slider multiplies in too.
+    expect(wedge({ ...base, fovOpacity: 1 }, settings(0))?.getAttribute('opacity')).toBe('0');
+  });
+});

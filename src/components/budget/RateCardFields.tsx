@@ -1,18 +1,9 @@
-import React, { useId, useState } from 'react';
-import { RATE_BASIS_LABELS, VAT_PRESETS } from '../../domain/budget';
+import React, { useId } from 'react';
+import { RATE_BASIS_LABELS } from '../../domain/budget';
 import type { RateBasis, RateCard } from '../../domain/budget';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
-
-/** Display labels for the domain's VAT preset wording; unknown labels pass through. */
-const VAT_RATE_LABEL_KEYS: Record<string, I18nKey> = {
-  Standard: 'budget.vatRateLabel.standard',
-  Intermediate: 'budget.vatRateLabel.intermediate',
-  Reduced: 'budget.vatRateLabel.reduced',
-  'Super-reduced': 'budget.vatRateLabel.superReduced',
-  Accommodation: 'budget.vatRateLabel.accommodation',
-  'No VAT': 'budget.vatRateLabel.noVat',
-};
+import { NumberField } from '../inspector/shared/NumberField';
 
 interface VatSelectProps {
   /** Absent = the production default. */
@@ -21,69 +12,32 @@ interface VatSelectProps {
   onChange: (percent: number | undefined) => void;
   className: string;
   ariaLabel?: string;
-  /** Lets a caption label the select with htmlFor. */
   id?: string;
 }
 
-const CUSTOM = '__custom__';
-const DEFAULT = '__default__';
-
 /**
- * A VAT rate picker that knows the rates a production meets — Luxembourg's
- * four, the neighbours', and none — but never refuses a number it has not
- * heard of. "Default" means the project setting, so changing that setting
- * changes every rate that did not pin its own.
+ * 税率自己填写，不要预设下拉 (Jamie, 2026-12-31): plain number input,
+ * type any percent. Clearing it falls back to the production default
+ * (shown as the placeholder).
  */
 export const VatSelect: React.FC<VatSelectProps> = ({ value, defaultPercent, onChange, className, ariaLabel, id }) => {
   const { t } = useLanguage();
-  const known = VAT_PRESETS.some((preset) => preset.rates.some((rate) => rate.percent === value));
-  const [custom, setCustom] = useState(value !== undefined && !known);
-  const selected = value === undefined ? DEFAULT : custom || !known ? CUSTOM : String(value);
   return (
     <div className="flex items-center gap-1">
-      <select
+      <NumberField
         id={id}
-        value={selected}
+        min={0}
+        max={100}
+        step={0.1}
+        live
+        allowEmpty
+        value={value}
+        placeholder={String(defaultPercent)}
         aria-label={ariaLabel ?? t('budget.vatRate')}
-        onChange={(event) => {
-          const next = event.target.value;
-          if (next === DEFAULT) {
-            setCustom(false);
-            onChange(undefined);
-          } else if (next === CUSTOM) {
-            setCustom(true);
-            onChange(value ?? defaultPercent);
-          } else {
-            setCustom(false);
-            onChange(Number(next));
-          }
-        }}
-        className={className}
-      >
-        <option value={DEFAULT}>{t('budget.vatDefault', { percent: defaultPercent })}</option>
-        {VAT_PRESETS.map((preset) => (
-          <optgroup key={preset.code} label={t(`budget.vatCountry.${preset.code === '—' ? 'exempt' : preset.code.toLowerCase()}` as I18nKey)}>
-            {preset.rates.map((rate) => (
-              <option key={`${preset.code}-${rate.percent}-${rate.label}`} value={String(rate.percent)}>
-                {rate.percent}% · {VAT_RATE_LABEL_KEYS[rate.label] ? t(VAT_RATE_LABEL_KEYS[rate.label]) : rate.label}
-              </option>
-            ))}
-          </optgroup>
-        ))}
-        <option value={CUSTOM}>{t('budget.otherEllipsis')}</option>
-      </select>
-      {selected === CUSTOM && (
-        <input
-          type="number"
-          min={0}
-          max={100}
-          step={0.1}
-          value={value ?? ''}
-          aria-label={t('budget.customVatPercent')}
-          onChange={(event) => onChange(event.target.value === '' ? 0 : Math.max(0, Number(event.target.value)))}
-          className={`${className} !w-16`}
-        />
-      )}
+        onCommit={(percent) => onChange(percent)}
+        className={`${className} !w-20`}
+      />
+      <span aria-hidden className="text-xs text-ink-muted">%</span>
     </div>
   );
 };
@@ -115,7 +69,11 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
   const { t } = useLanguage();
   const basis: RateBasis = value?.basis ?? 'day';
   const vatId = useId();
-  const patch = (updates: Partial<RateCard>, amount = value?.amount) => {
+  // Amount is an explicit argument object, never a defaulted parameter:
+  // `patch({}, undefined)` used to fall back to the old amount, so the 0 in
+  // the rate box could not be deleted — clearing it refilled itself.
+  const patch = (updates: Partial<RateCard>, amountOverride?: { amount: number | undefined }) => {
+    const amount = amountOverride ? amountOverride.amount : value?.amount;
     if (amount === undefined || !Number.isFinite(amount)) {
       onChange(undefined);
       return;
@@ -130,14 +88,15 @@ export const RateCardFields: React.FC<RateCardFieldsProps> = ({
       <label className="block space-y-1">
         <span className={labelCls}>{t('budget.rateNetLabel', { label: label ?? t('budget.rate'), currency })}</span>
         <div className="flex items-center gap-1">
-          <input
-            type="number"
+          <NumberField
             min={0}
             step={1}
-            inputMode="decimal"
-            value={value?.amount ?? ''}
+            live
+            allowEmpty
+            value={value?.amount}
             placeholder="450"
-            onChange={(event) => patch({}, event.target.value === '' ? undefined : Math.max(0, Number(event.target.value)))}
+            aria-label={t('budget.rateNetLabel', { label: label ?? t('budget.rate'), currency })}
+            onCommit={(amount) => patch({}, { amount })}
             className={inputCls}
           />
           <select

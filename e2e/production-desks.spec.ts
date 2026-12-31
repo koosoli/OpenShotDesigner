@@ -7,16 +7,16 @@ test.beforeEach(async ({ page }) => {
   await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
 });
 
-test('technical shortcuts open the right section in full and docked layouts', async ({ page }) => {
+test('technical shortcuts open the right section in full layout', async ({ page }) => {
   await openWorkspace(page, 'Power');
   await page.getByRole('button', { name: 'Go to Circuits' }).click();
   await expect(page.getByLabel('New circuit name')).toBeInViewport();
-  await page.getByRole('button', { name: 'Tabs', exact: true }).click();
+  // Technical modules always open full page (no tabs/docked choice).
   await openWorkspace(page, 'Rigging');
-  await page.getByLabel('Jump to Rigging section').selectOption({ label: 'Truss Elements' });
+  await page.getByRole('button', { name: 'Go to Truss Elements' }).click();
   await expect(page.locator('summary').filter({ hasText: 'Truss Elements' })).toBeFocused();
   await openWorkspace(page, 'Logistics');
-  await page.getByLabel('Jump to Logistics section').selectOption({ label: 'Containers' });
+  await page.getByRole('button', { name: 'Go to Containers' }).click();
   await expect(page.locator('summary').filter({ hasText: 'Containers' })).toBeFocused();
   await expect(page.locator('.technical-workspace')).toHaveJSProperty('scrollLeft', 0);
 });

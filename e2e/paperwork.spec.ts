@@ -75,16 +75,21 @@ test.describe('production paperwork', () => {
   });
 
   test('paperwork gets the workspace and can stay alongside the plan', async ({ page }) => {
+    // Only shoot-prep workspaces may sit beside the plan; paperwork modules
+    // (schedule here) always open as a full page with no layout choice.
     await openSchedule(page);
-    const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
+    const plan = page.getByRole('main', { name: 'Scene Floor Plan', exact: true });
     await expect(plan).toBeHidden();
     await expect(page.getByRole('main', { name: 'Workspace panels' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Show beside plan', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'One-liner', exact: true })).toBeVisible();
+    await openWorkspace(page, 'Storyboard');
+    await expect(plan).toBeHidden();
     await page.getByRole('button', { name: 'Show beside plan', exact: true }).click();
     await expect(plan).toBeVisible();
     await page.locator('#tab-inspector').click();
-    await openSchedule(page);
+    await openWorkspace(page, 'Storyboard');
     await expect(plan).toBeVisible();
-    await expect(page.getByRole('button', { name: 'One-liner', exact: true })).toBeVisible();
   });
 
   test('production overview finds a workspace by the task it supports', async ({ page }) => {
@@ -117,14 +122,13 @@ test.describe('production paperwork', () => {
 
   test('tabs layout opens workspaces beside the plan instead of as full pages', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    const plan = page.getByRole('main', { name: 'Floor plan', exact: true });
-    await openWorkspace(page, 'Moodboard');
+    const plan = page.getByRole('main', { name: 'Scene Floor Plan', exact: true });
+    // Tabs/pages choice lives on shoot-prep workspaces only.
+    await openWorkspace(page, 'Storyboard');
     await expect(plan).toBeHidden();
     await page.getByRole('group', { name: 'Open workspaces as' }).getByRole('button', { name: 'Tabs' }).click();
     await expect(plan).toBeVisible();
-    await page.getByRole('navigation', { name: 'Workspace modules' }).locator('#tab-script').click();
-    await expect(plan).toBeVisible();
-    await openWorkspace(page, 'Budget');
+    await openWorkspace(page, 'Shot list');
     await expect(plan).toBeVisible();
     await page.getByRole('group', { name: 'Open workspaces as' }).getByRole('button', { name: 'Pages' }).click();
     await expect(plan).toBeHidden();

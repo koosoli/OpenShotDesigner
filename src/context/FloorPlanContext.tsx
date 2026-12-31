@@ -92,8 +92,11 @@ import {
   ProjectSummary,
   blankSetup,
   cloneProject,
+  EMPTY_LIBRARY_PROJECT_ID,
   createProject as buildProject,
   getActiveProjectId,
+  hasLibraryInitialized,
+  markLibraryInitialized,
   loadLibrary,
   migrateSingleProject,
   newProjectId,
@@ -132,6 +135,7 @@ interface FloorPlanContextType {
   activePropSubtype: PropType;
   activeLightFixture: LightFixtureType;
   activeCameraRig: CameraRigType;
+  activeActorRole: import('../types').ActorRole;
   activeShapeType: ShapeType;
   activeCableType: CableType;
   historyIndex: number;
@@ -158,6 +162,7 @@ interface FloorPlanContextType {
   setPropSubtype: (type: PropType) => void;
   setLightFixture: (type: LightFixtureType) => void;
   setCameraRig: (rig: CameraRigType) => void;
+  setActorRole: (role: import('../types').ActorRole) => void;
   setShapeType: (shape: ShapeType) => void;
   setCableType: (cable: CableType) => void;
   /** Workspace profile of the open project (module visibility, plan §1.2). */
@@ -533,6 +538,14 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const mostRecent = loadLibrary()[0];
       const fallback = mostRecent ? readProject(mostRecent.id) : null;
       if (fallback) return fallback;
+
+      // The library was initialized before and is now empty because the
+      // user deleted everything: stay empty. The placeholder is in-memory
+      // only (autosave skips it), so no sample/Untitled project resurrects.
+      if (hasLibraryInitialized()) {
+        return { ...buildProject({ title: 'Untitled project', emptyStage: true }), id: EMPTY_LIBRARY_PROJECT_ID };
+      }
+      markLibraryInitialized();
     } catch {
       // ignore and start fresh
     }
@@ -563,7 +576,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // production. `FloorPlanProvider` still DRIVES some of it — selecting an
   // element on the canvas opens the inspector — which is why
   // `WorkspaceUIProvider` is mounted outside this one.
-  const { activeRightTab, setActiveRightTab, setRightPanelOpen, closeDashboard } = useWorkspaceUI();
+  const { activeRightTab, setActiveRightTab, setRightPanelOpen, closeDashboard, openDashboard } = useWorkspaceUI();
 
   const activeSetup =
     project.setups.find((s) => s.id === project.activeSetupId) || project.setups[0];
@@ -576,6 +589,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [activePropSubtype, setActivePropSubtype] = useState<PropType>('table_rect');
   const [activeLightFixture, setActiveLightFixture] = useState<LightFixtureType>('fresnel');
   const [activeCameraRig, setActiveCameraRig] = useState<CameraRigType>('Tripod');
+  const [activeActorRole, setActiveActorRole] = useState<import('../types').ActorRole>('actor');
   const [activeShapeType, setActiveShapeType] = useState<ShapeType>('rectangle');
   const [activeCableType, setActiveCableType] = useState<CableType>('sdi_12g');
   // Display / label preferences (context/useDisplaySettings).
@@ -611,7 +625,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   // Persistence lives in `useAutosave`: debounced IndexedDB writes, flush on
   // hide/unload, quota + multi-tab warnings. Extracted so the 4400-line
   // project context shrinks slice by slice instead of growing.
-  const { storageWarning, dismissStorageWarning, keepThisTabsVersion } = useAutosave(project, setProjects);
+  const { storageWarning, dismissStorageWarning, keepThisTabsVersion } = useAutosave(project, setProjects, setProjectState);
 
   // Sync history when active setup changes externally (e.g. switched setup)
   const prevSetupIdRef = useRef(project.activeSetupId);
@@ -838,6 +852,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         characterLetter: letterCode,
         color,
         isStanding: true,
+        role: activeActorRole,
         path: [],
         speechCues: [],
         ...partial,
@@ -2835,7 +2850,16 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (id === project.id) {
       const next = remaining.length ? readProject(remaining[0].id) : null;
       if (next) loadProjectIntoWorkspace(next);
-      else createNewProject({ title: 'Untitled project' });
+      else {
+        // Last project deleted: the library stays empty (no auto-created
+        // Untitled/sample). Placeholder behind the dashboard, never saved.
+        const placeholder = { ...buildProject({ title: 'Untitled project', emptyStage: true }), id: EMPTY_LIBRARY_PROJECT_ID };
+        setProject(placeholder);
+        setHistory([placeholder]);
+        setHistoryIndex(0);
+        liveProjectRef.current = placeholder;
+        openDashboard();
+      }
     }
   };
 
@@ -3172,6 +3196,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         activePropSubtype,
         activeLightFixture,
         activeCameraRig,
+        activeActorRole,
         historyIndex,
         historyLength,
         playback,
@@ -3191,6 +3216,7 @@ export const FloorPlanProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setPropSubtype: setActivePropSubtype,
         setLightFixture: setActiveLightFixture,
         setCameraRig: setActiveCameraRig,
+        setActorRole: setActiveActorRole,
         activeShapeType,
         setShapeType: setActiveShapeType,
         activeCableType,

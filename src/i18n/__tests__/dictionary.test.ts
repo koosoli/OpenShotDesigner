@@ -49,6 +49,15 @@ describe('i18n dictionary', () => {
     }
   });
 
+  it('calls a rate 费用 in Chinese, with no currency/net suffix on its label', () => {
+    // Jamie, 2026-12-30: 费率（EUR，净额）→ 费用, everywhere in the Chinese UI.
+    for (const key of I18N_KEYS) {
+      expect(translate('zh', key), `zh:${key}`).not.toContain('费率');
+    }
+    expect(translate('zh', 'budget.rate')).toBe('费用');
+    expect(translate('zh', 'budget.rateNetLabel', { label: '费用', currency: 'EUR' })).toBe('费用');
+  });
+
   it('falls back to English for keys German has not translated yet', () => {
     expect(translate('de', 'workspace.shots')).toBe(translate('en', 'workspace.shots'));
     // …while the original German chrome strings stay German.

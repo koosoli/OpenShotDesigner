@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openFloorPlan } from './workspace';
+import { openFloorPlan, reloadAndReopen } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations';
@@ -48,7 +48,8 @@ test('aims a fixture independently, supports undo/redo and retains aim after rel
   // File export reads memory; browser persistence has a separate debounce and
   // IndexedDB write. Reload only after the UI confirms that write is durable.
   await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
-  await page.reload();
+  await reloadAndReopen(page);
+  await openFloorPlan(page);
   await fixture.click();
   await expect(pan).toHaveValue('45'); await expect(tilt).toHaveValue('-30');
   await page.getByRole('button', { name: 'Use scene tilt', exact: true }).click();

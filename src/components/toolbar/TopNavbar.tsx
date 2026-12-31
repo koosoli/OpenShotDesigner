@@ -2,6 +2,9 @@ import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 
 import { changeGridDisplayUnit } from '../../domain/plan/gridUnits';
 import { GettingStarted } from './GettingStarted';
 import { CollaborationMenu } from './CollaborationMenu';
+import { usePermissions } from '../../context/PermissionsContext';
+import { DisablePermissionsControl } from '../permissions/PersonPermissions';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useDismiss } from '../common/useDismiss';
 import { updateProductionDetailsCommand } from '../../domain/commands';
 import { useFloorPlan } from '../../context/FloorPlanContext';
@@ -44,7 +47,6 @@ import {
 import { downloadBlob, downloadText, safeFileName } from '../../utils/download';
 import { exportProjectPackageV2 } from '../../utils/projectPackageV2';
 import { recordBackup } from '../../utils/cloud/backupHistory';
-import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 /** On-set mode is a full-screen tool opened on the day; it loads on demand. */
@@ -53,14 +55,26 @@ const OnSetModeOverlay = lazy(() => import('../onset/OnSetModeOverlay').then((m)
 
 export const TopNavbar: React.FC = () => {
   const { project, activeSetup, historyIndex, historyLength, undo, redo, setActiveSetupId, addSetup, duplicateCurrentSetup, deleteSetup, runCommand, saveRevision, loadTemplateScene, loadExampleProductionData, loadProjectFromJson, setGridSettings, openViewfinder } = useFloorPlan();
-  const { theme, toggleTheme, openExportModal, openDashboard } = useWorkspaceUI();
+  const { theme, toggleTheme, openExportModal, openDashboard, setActiveRightTab, setRightPanelOpen } = useWorkspaceUI();
   const { confirm, notice, prompt } = useDialogs();
   const { t } = useLanguage();
+  const perm = usePermissions();
+  /* 权限开/关在菜单上要有区别 (Jamie, 2026-12-31): 状态徽标, 开=绿, 关=灰。 */
+  const permStateBadge = (
+    <span data-perm-state={perm.enabled ? 'on' : 'off'}
+      className={`ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-bold ${perm.enabled ? 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400' : 'bg-surface-hover text-ink-muted'}`}>
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${perm.enabled ? 'bg-emerald-500' : 'bg-ink-muted/50'}`} />
+      {t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}
+    </span>
+  );
 
   /** Transient confirmation after filling empty modules with examples. */
   const [exampleFillMessage, setExampleFillMessage] = useState<string | null>(null);
   const [isSetupsOpen, setIsSetupsOpen] = useState(false);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
+  const [isPermMenuOpen, setIsPermMenuOpen] = useState(false);
+  const permMenuRef = useRef<HTMLDivElement>(null);
+  useDismiss(isPermMenuOpen, useCallback(() => setIsPermMenuOpen(false), []), permMenuRef);
   // Every dropdown closes on Escape or a click outside it (and arrows move inside).
   const setupsMenuRef = useRef<HTMLDivElement>(null);
   const overflowMenuRef = useRef<HTMLDivElement>(null);
@@ -370,6 +384,44 @@ export const TopNavbar: React.FC = () => {
         </div>
 
         {!isCompact && <ViewingOptionsMenu />}
+        {perm.enabled && perm.current && (
+          <button type="button" data-perm-identity title={t('perm.switchIdentity')}
+            aria-label={t('perm.switchIdentity')}
+            onClick={() => { perm.signOut(); openDashboard(); }}
+            className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+            {perm.current.name} · {t('perm.switchIdentity')}
+          </button>
+        )}
+        {perm.enabled && perm.current?.role === 'producer' ? (
+          /* 制片人右上角权限设置菜单 (Jamie, 2026-12-31): 关闭所有权限只在这里。 */
+          <div className="relative" ref={permMenuRef}>
+            <button type="button" data-perm-open aria-haspopup="menu" aria-expanded={isPermMenuOpen}
+              title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
+              onClick={() => setIsPermMenuOpen(!isPermMenuOpen)}
+              className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+              {!isCompact && t('perm.title')}{permStateBadge}
+            </button>
+            {isPermMenuOpen && (
+              <div role="menu" data-perm-menu className="absolute right-0 top-full z-50 mt-1.5 w-64 rounded-xl border border-line bg-surface p-1.5 shadow-2xl">
+                <p data-perm-menu-state={perm.enabled ? 'on' : 'off'} className="flex items-center px-2.5 py-1.5 text-xs font-semibold text-ink">
+                  {t('perm.title')}{permStateBadge}
+                </p>
+                <button type="button" data-perm-open-contacts
+                  onClick={() => { setIsPermMenuOpen(false); setActiveRightTab('contacts'); setRightPanelOpen(true); }}
+                  className="w-full rounded px-2.5 py-1.5 text-left text-xs font-semibold text-ink hover:bg-surface-hover">
+                  {t('perm.title')}
+                </button>
+                <DisablePermissionsControl />
+              </div>
+            )}
+          </div>
+        ) : perm.canManagePermissions && (
+          <button type="button" data-perm-open title={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`} aria-label={`${t('perm.title')} · ${t(perm.enabled ? 'perm.stateOn' : 'perm.stateOff')}`}
+            onClick={() => { setActiveRightTab('contacts'); setRightPanelOpen(true); }}
+            className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-ink-muted hover:text-ink hover:bg-surface-hover">
+            {!isCompact && t('perm.title')}{permStateBadge}
+          </button>
+        )}
         <CollaborationMenu />
 
         {!isCompact && (

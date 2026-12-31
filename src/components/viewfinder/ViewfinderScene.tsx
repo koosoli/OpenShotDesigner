@@ -6,6 +6,7 @@ import { createViewfinderRenderer } from './viewfinderWebGL';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import { useSceneView } from '../canvas/useSceneView';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useModelMeshVersion } from '../../utils/modelAssets';
 
 interface Props {
   setup: SceneSetup;
@@ -24,9 +25,11 @@ export function ViewfinderScene({ setup, camera, slotKey, aspectRatio, canvasRef
   const cameraId = camera.id;
   const beat = camera.path?.find(({ id }) => id === slotKey)?.beat ?? 1;
   const buildMesh = useMemo(createViewfinderMeshCache, []);
+  const modelMeshVersion = useModelMeshVersion();
   const mesh = useMemo(() => buildMesh({ elements, layers, gridSettings }, cameraId, beat,
-    view.lighting ? { ambient: view.ambient, lightTilt: view.lightTilt, bounce: view.bounce } : undefined),
-  [elements, layers, gridSettings, cameraId, beat, view.lighting, view.ambient, view.lightTilt, view.bounce, buildMesh]);
+    view.lighting ? { ambient: view.ambient, lightTilt: view.lightTilt, bounce: view.bounce } : undefined,
+    modelMeshVersion),
+  [elements, layers, gridSettings, cameraId, beat, view.lighting, view.ambient, view.lightTilt, view.bounce, buildMesh, modelMeshVersion]);
   const pose = useMemo(() => getViewfinderPose(camera, gridSettings, slotKey), [camera, gridSettings, slotKey]);
   const [revision, setRevision] = useState(0);
   const renderer = useRef<ReturnType<typeof createViewfinderRenderer>>(null);
@@ -53,5 +56,7 @@ export function ViewfinderScene({ setup, camera, slotKey, aspectRatio, canvasRef
     onReady(Boolean(pose && renderer.current?.draw(mesh, pose, { ground: !view.lighting })));
   }, [mesh, pose, width, height, onReady, revision, view.lighting]);
 
-  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={t('vf.scene3d')} className="block size-full" />;
+  // The buffer is the camera's aspect ratio; contain (letterbox) rather
+  // than stretch it to a pane of a different shape.
+  return <canvas ref={canvasRef} width={width} height={height} role="img" aria-label={t('vf.scene3d')} className="block size-full bg-black object-contain" />;
 }

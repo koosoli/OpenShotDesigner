@@ -43,6 +43,7 @@ import { FresnelLightIcon } from '../../icons/ProductionIcons';
 import { localizedFlagLabel, isFlagFixture } from '../../canvas/FlagFixtureIcon';
 import { FixtureProfilePicker } from '../FixtureProfilePicker';
 import { PillToggle, RubricSection, WaypointListEditor } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
 import { LightModifiersSection } from './LightModifiersSection';
 import { LightBeamThrowSection } from './LightBeamThrowSection';
 import { FixtureBeamAimControls } from './FixtureBeamAimControls';
@@ -1065,31 +1066,27 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label htmlFor={`${fieldId}-universe`} className="opacity-60 block mb-1">{t('inspector.universe')}</label>
-                <input id={`${fieldId}-universe`}
-                  type="number"
+                <NumberField id={`${fieldId}-universe`}
+                  allowEmpty
                   min={1}
-                  value={light.dmxUniverse ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === '') updateElement(light.id, { dmxUniverse: undefined });
-                    else updateElement(light.id, { dmxUniverse: Math.max(1, Math.floor(Number(v))) });
-                  }}
+                  value={light.dmxUniverse}
+                  onCommit={(dmxUniverse) =>
+                    updateElement(light.id, {
+                      dmxUniverse: dmxUniverse === undefined ? undefined : Math.floor(dmxUniverse),
+                    })
+                  }
                   placeholder="1"
                   className={`w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`}
                 />
               </div>
               <div>
                 <label htmlFor={`${fieldId}-start-address-1-512`} className="opacity-60 block mb-1">{t('inspector.startAddress1512')}</label>
-                <input id={`${fieldId}-start-address-1-512`}
-                  type="number"
+                <NumberField id={`${fieldId}-start-address-1-512`}
+                  allowEmpty
                   min={1}
                   max={512}
-                  value={light.dmxAddress ?? ''}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    if (v === '') updateElement(light.id, { dmxAddress: undefined });
-                    else updateElement(light.id, { dmxAddress: Math.max(1, Math.min(512, Number(v))) });
-                  }}
+                  value={light.dmxAddress}
+                  onCommit={(dmxAddress) => updateElement(light.id, { dmxAddress })}
                   placeholder="001"
                   className={`w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`}
                 />
@@ -1109,15 +1106,12 @@ export const LightInspector: React.FC<LightInspectorProps> = ({ light, isLight }
               </div>
               <div>
                 <label htmlFor={`${fieldId}-mode-footprint-channels`} className="opacity-60 block mb-1">{t('inspector.modeFootprintChannels')}</label>
-                <input id={`${fieldId}-mode-footprint-channels`}
-                  type="number"
+                <NumberField id={`${fieldId}-mode-footprint-channels`}
+                  allowEmpty
                   min={1}
                   max={512}
-                  value={light.dmxChannelCount ?? ''}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    updateElement(light.id, { dmxChannelCount: value === '' ? undefined : Math.max(1, Math.min(512, Number(value))) });
-                  }}
+                  value={light.dmxChannelCount}
+                  onCommit={(dmxChannelCount) => updateElement(light.id, { dmxChannelCount })}
                   placeholder={t('inspector.required')}
                   className={`w-full border rounded p-1.5 font-mono text-xs bg-field text-ink border-line-strong`}
                 />

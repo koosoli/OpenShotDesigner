@@ -30,6 +30,8 @@ export interface ImportedDay {
   name: string;
   date?: string;
   crewCall?: string;
+  plannedWrap?: string;
+  notes?: string;
   entries: ImportedEntry[];
 }
 
@@ -189,6 +191,8 @@ export const materializeScheduleImport = (
       name: day.name,
       ...(day.date ? { date: day.date } : {}),
       ...(day.crewCall ? { crewCall: day.crewCall } : {}),
+      ...(day.plannedWrap ? { plannedWrap: day.plannedWrap } : {}),
+      ...(day.notes ? { notes: day.notes } : {}),
       scheduleBlockIds: ids,
     };
   });

@@ -1,0 +1,13 @@
+services:
+  openshotdesigner:
+    build:
+      context: ..
+      dockerfile: server-collab/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      # Change this before first import; used once to upload the project.
+      OSD_ADMIN_TOKEN: "change-me-before-use"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped

@@ -2,18 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Layers, Search, X } from 'lucide-react';
 import { useFloorPlan } from '../../context/FloorPlanContext';
 import type { RightTab } from '../../context/WorkspaceUIContext';
-import { MODULE_PICKER_GROUPS } from '../../domain/workspace';
+import { CN_DEPARTMENTS, CN_PHASES, MODULE_PICKER_GROUPS } from '../../domain/workspace';
 import { moduleGuideFor } from '../../domain/workspace/moduleGuide';
 import { workspaceIcons } from './workspaceDestinations';
 import { useLanguage } from '../../i18n/LanguageContext';
-import { groupLabel, moduleLabel, moduleShortLabel } from '../../i18n/workspaceLabels';
+import { cnDepartmentLabel, cnPhaseLabel, groupLabel, moduleLabel, moduleShortLabel } from '../../i18n/workspaceLabels';
 
 export function ProductionOverview({ onChoose, onClose }: {
   onChoose: (id: RightTab) => void;
   onClose: () => void;
 }) {
   const { project, activeSetup } = useFloorPlan();
-  const { lang, t } = useLanguage();
+  const { lang, t, edition } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState('');
   useEffect(() => {
@@ -23,7 +23,27 @@ export function ProductionOverview({ onChoose, onClose }: {
     return () => element?.close();
   }, []);
 
-  const groups = [
+  const cnGroups = CN_DEPARTMENTS.flatMap(dept => CN_PHASES.flatMap(phase => {
+    const entries = dept.phases[phase] ?? [];
+    if (!entries.length) return [];
+    const seen = new Set<string>();
+    return [{
+      label: `${cnDepartmentLabel(t, dept.id)} · ${cnPhaseLabel(t, phase)}`,
+      modules: entries.filter(entry => {
+        if (seen.has(entry.module)) return false;
+        seen.add(entry.module);
+        return true;
+      }).map(entry => ({ id: entry.module as RightTab, label: entry.module })),
+    }];
+  }));
+  const groups = edition === 'cn' ? cnGroups.map(group => ({
+      label: group.label,
+      modules: group.modules.filter(({ id, label }) => {
+        const description = moduleGuideFor(id)?.purpose ?? '';
+        return `${group.label} ${label} ${moduleLabel(t, id, label)} ${moduleShortLabel(t, id, label)} ${description}`.toLowerCase().includes(query.trim().toLowerCase());
+      }),
+    })).filter(group => group.modules.length)
+  : [
     ...MODULE_PICKER_GROUPS.map(group => ({
       label: group.label,
       modules: group.label === 'Shoot prep'

@@ -44,6 +44,7 @@ import { PdfExportButton } from '../common/PdfExportButton';
 import { formatQuantity } from '../../domain/documentFormat';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /**
  * "12,500 VA" — apparent power. A supply is rated in volt-amps and a load that
@@ -855,15 +856,12 @@ export const PowerPanel: React.FC = () => {
                       className={`${inputClass} font-semibold flex-1 min-w-[100px]`}
                     />
                   )}
-                  <input
-                    type="number"
+                  <NumberField
                     min={1}
+                    integer
+                    live
                     value={consumer.quantity}
-                    onChange={(e) =>
-                      updateConsumer(consumer.id, {
-                        quantity: Math.max(1, Math.round(Number(e.target.value) || 1)),
-                      })
-                    }
+                    onCommit={(quantity) => updateConsumer(consumer.id, { quantity })}
                     aria-label={t('power.quantityFor', { name: consumer.name })}
                     title={t('power.quantity')}
                     className={`${inputClass} !w-16`}

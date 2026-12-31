@@ -3,7 +3,7 @@ import { ViewSwitcher } from '../common/ViewSwitcher';
 import { TopSheetView } from './TopSheetView';
 import { PanelTitle } from '../common/PanelHeader';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, CalendarRange, ClipboardCheck, Coins, Download, FileSpreadsheet, Plus, Trash2 } from 'lucide-react';
+import { AlertTriangle, CalendarRange, ClipboardCheck, Coins, Download, FileSpreadsheet, Plus, Receipt, Trash2, Wallet } from 'lucide-react';
 import { BudgetPrintView } from '../reports/BudgetPrintView';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { waitForImages } from '../../utils/image';
@@ -21,6 +21,10 @@ import {
   isAboveTheLine,
 } from '../../domain/budget';
 import type { Person } from '../../domain/people';
+import { isKeyCrew, personCategory } from '../../domain/people';
+import { CN_DEPARTMENTS } from '../../domain/workspace';
+import { departmentIdForPerson } from '../../domain/permissions';
+import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import type { BudgetCategory, BudgetEntry, BudgetLine, EquipmentRate, ProjectBudget, RateBasis, RateCard } from '../../domain/budget';
 import { RateCardFields, VatSelect } from './RateCardFields';
 import { ActualsSection } from './ActualsSection';
@@ -29,10 +33,12 @@ import { useProductionNeeds } from './useProductionNeeds';
 import { DayNeedsView } from './DayNeedsView';
 import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
+import { CnBudgetRequestsPanel, CnExpensePanel } from '../workspace/CnWorkflowPanel';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import { budgetDetailText, budgetLabelText, budgetWarningText, equipmentCategoryText } from './displayText';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** The budget CSV keeps its BOM: Excel guesses wrong on the euro signs without one. */
 const downloadText = (filename: string, text: string) =>
@@ -48,11 +54,11 @@ const downloadText = (filename: string, text: string) =>
  * follow the schedule as it changes.
  */
 export const BudgetPanel: React.FC = () => {
-  const { t, lang } = useLanguage();
+  const { t, lang, edition } = useLanguage();
   const { project, runCommand } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const isLight = theme === 'light';
-  const [view, setView] = useState<'budget' | 'topsheet' | 'actuals' | 'needs'>('budget');
+  const [view, setView] = useState<'budget' | 'reimbursement' | 'expense' | 'topsheet' | 'actuals' | 'needs'>('budget');
   const [printing, setPrinting] = useState(false);
 
   // Mount the print document, let images decode, print, unmount — the same
@@ -159,6 +165,19 @@ export const BudgetPanel: React.FC = () => {
   const entryById = new Map(summary.entries.map((entry) => [entry.id, entry] as const));
   const aboveLine = people.filter((p) => isAboveTheLine(p));
   const belowLine = people.filter((p) => !isAboveTheLine(p));
+  /* 中国版预算按部门，不分线上/线下 (Jamie, 2026-12-31): people grouped
+     by their CN department (same membership rule as the crew list). */
+  const cnDeptOf = (person: Person): string =>
+    isKeyCrew(person) ? 'keycrew'
+    : personCategory(person) === 'actor' ? 'cast'
+    : personCategory(person) === 'other' ? 'other'
+    : departmentIdForPerson(person.department);
+  /* 主创人员不进预算分组 (Jamie, 2026-12-31): the keycrew fold is dropped
+     from the CN budget page; their data stays, other departments remain. */
+  const cnDeptGroups = CN_DEPARTMENTS
+    .filter((dept) => dept.id !== 'keycrew')
+    .map((dept) => ({ id: dept.id, list: people.filter((person) => cnDeptOf(person) === dept.id) }))
+    .filter((group) => group.list.length > 0);
 
   /** One person: rate fields inline, the days the schedule gives them, what that costs. */
   const personRow = (person: Person) => {
@@ -170,10 +189,12 @@ export const BudgetPanel: React.FC = () => {
         <div className="min-w-0">
           <div className="text-xs font-semibold truncate">{person.displayName}</div>
           <div className={`text-[10px] ${mutedCls}`}>{[person.role, person.department, person.kind === 'crew' ? undefined : t(`budget.personKind.${person.kind}` as I18nKey)].filter(Boolean).join(' · ') || '—'} · {t(days === 1 ? 'budget.daysCountOne' : 'budget.daysCountMany', { count: days })}</div>
+          {edition !== 'cn' && (
           <label className={`mt-1 inline-flex items-center gap-1 text-[10px] ${mutedCls}`}>
             <input type="checkbox" checked={above} onChange={(e) => patchPerson(person.id, { aboveTheLine: e.target.checked })} className="accent-emerald-600" />
             {t('budget.category.above_the_line')}
           </label>
+          )}
         </div>
         <div className="grid grid-cols-2 gap-2">
           <RateCardFields value={person.rateCard} onChange={(rateCard) => patchPerson(person.id, { rateCard })} currency={currency} defaultVatPercent={defaultVatPercent} inputCls={inputCls} labelCls={labelCls} />
@@ -232,37 +253,93 @@ export const BudgetPanel: React.FC = () => {
     return [...lines.values()];
   }, [equipment, people, summary.entries, t]);
 
+  const headerSubtitle = <>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>;
+  /* 中国版六个模式做成顶栏左侧大图标按钮 (Jamie, 2026-12-31): each one
+     the size of the old left title block (36px icon tile + text-base label),
+     click to switch, current highlighted. 原版 keeps the title + small
+     switcher on the right, unchanged. */
+  const cnModes = [
+    { id: 'budget' as const, icon: Coins, label: t('workspace.budget') },
+    { id: 'reimbursement' as const, icon: Receipt, label: t('cn.oa.reimbursement') },
+    { id: 'expense' as const, icon: Wallet, label: t('cn.oa.expense') },
+    { id: 'topsheet' as const, icon: FileSpreadsheet, label: t('budget.topSheet') },
+    /* 实际支出模式删掉 (Jamie, 2026-12-31): CN edition only; the
+       original edition keeps its actuals view below. */
+    { id: 'needs' as const, icon: CalendarRange, label: t('budget.dayNeeds') },
+  ];
+  const exportButtons = view === 'budget' && (
+    <>
+      <PdfExportButton onClick={() => setPrinting(true)} title={t('budget.downloadPdfTitle')} />
+      <button onClick={exportCsv} className={`h-8 px-2.5 rounded-md border text-[10px] font-black flex items-center gap-1.5 bg-field border-line-strong hover:border-emerald-500`}>
+        <Download className="w-3.5 h-3.5" /> CSV
+      </button>
+    </>
+  );
+
   return (
     <div className={`h-full flex flex-col ${isLight ? 'bg-[#f3f5f7] text-slate-900' : 'bg-slate-950 text-slate-100'}`}>
       <header className={`shrink-0 border-b px-4 py-2 min-h-12 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-surface border-line`}>
-        <PanelTitle
-          icon={<Coins />}
-          title={view === 'budget' ? t('workspace.budget') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
-          subtitle={<>{t(shootDays === 1 ? 'budget.shootingDayOne' : 'budget.shootingDaysMany', { count: shootDays })} · {view === 'actuals' ? t(actualsLines.length === 1 ? 'budget.budgetLineOne' : 'budget.budgetLinesMany', { count: actualsLines.length }) : t(summary.entries.length === 1 ? 'budget.pricedLineOne' : 'budget.pricedLinesMany', { count: summary.entries.length })} · {t('budget.subtitleTotal', { amount: money(summary.total) })}</>}
-        />
-        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-          <ViewSwitcher
-            label={t('budget.viewLabel')}
-            value={view}
-            onChange={setView}
-            items={[
-              { id: 'budget', icon: Coins, label: t('workspace.budget') },
-              { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
-              { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
-              { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
-            ]}
-          />
-          {view === 'budget' && (
-            <PdfExportButton onClick={() => setPrinting(true)} title={t('budget.downloadPdfTitle')} />
-          )}
-          {view === 'budget' && (
-            <button onClick={exportCsv} className={`h-8 px-2.5 rounded-md border text-[10px] font-black flex items-center gap-1.5 bg-field border-line-strong hover:border-emerald-500`}>
-              <Download className="w-3.5 h-3.5" /> CSV
-            </button>
-          )}
-        </div>
+        {edition === 'cn' ? (
+          <>
+            <div role="group" aria-label={t('budget.viewLabel')} className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2">
+              {cnModes.map((mode) => {
+                const active = mode.id === view;
+                const Icon = mode.icon;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    data-budget-mode={mode.id}
+                    aria-pressed={active}
+                    aria-label={mode.label}
+                    title={mode.label}
+                    onClick={() => setView(mode.id)}
+                    className={`flex shrink-0 items-center gap-3 rounded-xl px-2 py-1 text-left transition-colors ${active ? 'bg-accent-soft' : 'hover:bg-surface-hover'}`}
+                  >
+                    <span className={`grid size-9 shrink-0 place-items-center rounded-[.75rem] [&_svg]:size-[18px] ${active ? 'bg-surface text-accent-ink' : 'bg-surface-sunken text-ink-muted'}`}>
+                      <Icon />
+                    </span>
+                    <span className={`whitespace-nowrap text-base font-semibold tracking-tight ${active ? 'text-ink' : 'text-ink-muted'}`}>{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+              <p className="max-w-xs text-right text-xs leading-relaxed text-ink-muted wrap-anywhere">{headerSubtitle}</p>
+              {exportButtons}
+            </div>
+          </>
+        ) : (
+          <>
+            <PanelTitle
+              icon={<Coins />}
+              title={view === 'budget' ? t('workspace.budget') : view === 'reimbursement' ? t('cn.oa.reimbursement') : view === 'expense' ? t('cn.oa.expense') : view === 'topsheet' ? t('budget.topSheet') : view === 'actuals' ? t('budget.actuals') : t('budget.dayNeeds')}
+              subtitle={headerSubtitle}
+            />
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+              <ViewSwitcher
+                label={t('budget.viewLabel')}
+                value={view}
+                onChange={setView}
+                items={[
+                  { id: 'budget', icon: Coins, label: t('workspace.budget') },
+                  { id: 'topsheet', icon: FileSpreadsheet, label: t('budget.topSheet') },
+                  { id: 'actuals', icon: ClipboardCheck, label: t('budget.actuals') },
+                  { id: 'needs', icon: CalendarRange, label: t('budget.dayNeeds') },
+                ]}
+              />
+              {exportButtons}
+            </div>
+          </>
+        )}
       </header>
 
+      {view !== 'reimbursement' && view !== 'expense' && <CnBudgetRequestsPanel />}
+      {(view === 'reimbursement' || view === 'expense') && (
+        <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <CnExpensePanel kind={view} />
+        </div>
+      )}
       {printing && createPortal(
         <div className="budget-print-host">
           <BudgetPrintView productionTitle={project.title} company={project.productionCompany} logo={project.logo} summary={summary} />
@@ -270,7 +347,7 @@ export const BudgetPanel: React.FC = () => {
         document.body,
       )}
 
-      {view === 'actuals' && (
+      {view === 'actuals' && edition !== 'cn' && (
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4">
           <ActualsSection
             budget={budget}
@@ -290,13 +367,21 @@ export const BudgetPanel: React.FC = () => {
       {view === 'topsheet' && <TopSheetView productionTitle={project.title} summary={summary} actuals={budget.actuals ?? []} />}
       {view === 'budget' && (
         <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-4">
-          {/* Settings: currency, the VAT that applies unless a rate says otherwise, the paid week. */}
+          {/* Settings (original edition only; CN edition drops this block, Jamie 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <h3 className={`text-[10px] font-black uppercase tracking-wider mb-2 ${mutedCls}`}>{t('common.settings')}</h3>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.currency')}</span>
-                <input value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value.toUpperCase().slice(0, 3) || 'EUR' })} className={`${inputCls} font-mono uppercase`} maxLength={3} />
+                {/* Dropdown, not free text (Jamie, 2026-12-30: 货币改不了）:
+                    the old input reset to EUR the moment it was cleared,
+                    so the code could never be retyped. Choosing saves at once. */}
+                <select aria-label={t('budget.currency')} value={budget.settings.currency} onChange={(e) => patchSettings({ currency: e.target.value })} className={inputCls}>
+                  {[...new Set([budget.settings.currency, 'CNY', 'USD', 'EUR', 'GBP', 'JPY', 'HKD', 'TWD', 'KRW', 'AUD', 'CAD', 'CHF', 'SGD'])].map((code) => (
+                    <option key={code} value={code}>{code === 'CNY' ? 'CNY 人民币' : code}</option>
+                  ))}
+                </select>
               </label>
               <div className="block space-y-1">
                 <label htmlFor="budget-default-vat" className={`block ${labelCls}`}>{t('budget.defaultVat')}</label>
@@ -311,7 +396,7 @@ export const BudgetPanel: React.FC = () => {
               </div>
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.daysPerPaidWeek')}</span>
-                <input type="number" min={1} max={7} value={budget.settings.weekDays} onChange={(e) => patchSettings({ weekDays: Math.max(1, Math.min(7, Math.round(Number(e.target.value)) || 5)) })} className={inputCls} />
+                <NumberField min={1} max={7} integer live value={budget.settings.weekDays} onCommit={(weekDays) => patchSettings({ weekDays })} className={inputCls} />
               </label>
               <label className="block space-y-1">
                 <span className={labelCls}>{t('budget.contingencyPercent')}</span>
@@ -323,8 +408,11 @@ export const BudgetPanel: React.FC = () => {
               {shootDays === 0 && t('budget.noShootDaysNote')}
             </p>
           </section>
+          )}
 
-          {/* Totals first: the figure the reader came for. */}
+          {/* Totals first: the figure the reader came for. CN edition drops
+              the net/VAT/gross summary card (Jamie, 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={`${cardCls} budget-summary`}>
             <div className="grid grid-cols-2 @2xl/workspace:grid-cols-4 gap-3">
               {([['budget.net', summary.net], ['budget.vat', summary.vat], ['budget.gross', summary.gross], ['budget.totalInclContingency', summary.total]] as Array<[I18nKey, number]>).map(([labelKey, value]) => (
@@ -343,11 +431,24 @@ export const BudgetPanel: React.FC = () => {
               </div>
             )}
           </section>
+          )}
 
           {/* Every crew and cast member, priced or not, with the rate right
               here: a budget that only lists the people who already have one
               reads as "no cast and crew" to anyone opening it fresh. */}
-          {([
+          {edition === 'cn' ? (
+            cnDeptGroups.length === 0 ? (
+              <section className={cardCls}><p className={`text-[10px] ${mutedCls}`}>{t('budget.nobodyHere')}</p></section>
+            ) : cnDeptGroups.map(({ id, list }) => (
+              <details key={id} data-budget-dept={id} className={`${cardCls} group`}>
+                <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
+                  <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{cnDepartmentLabel(t, id)}</h3>
+                  <div className="text-xs font-mono flex items-center gap-2"><b>{money(list.reduce((acc, person) => acc + (entryById.get(`person:${person.id}`)?.gross ?? 0), 0))}</b><span className="transition-transform group-open:rotate-90">›</span></div>
+                </summary>
+                <div className="space-y-1.5">{list.map(personRow)}</div>
+              </details>
+            ))
+          ) : ([
             { titleKey: 'budget.category.above_the_line', list: aboveLine, hintKey: 'budget.aboveLineHint', above: true },
             { titleKey: 'budget.belowLineTitle', list: belowLine, hintKey: 'budget.belowLineHint', above: false },
           ] as Array<{ titleKey: I18nKey; list: Person[]; hintKey: I18nKey; above: boolean }>).map(({ titleKey, list, hintKey, above }) => (
@@ -362,7 +463,7 @@ export const BudgetPanel: React.FC = () => {
             </details>
           ))}
 
-          {summary.categories.filter((category) => !['above_the_line', 'crew', 'cast'].includes(category.category)).map((category) => (
+          {summary.categories.filter((category) => !['above_the_line', 'crew', 'cast'].includes(category.category) && (edition !== 'cn' || category.category !== 'equipment')).map((category) => (
             <details key={category.category} className={`${cardCls} group`}>
               <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex items-baseline justify-between gap-2 mb-1">
                 <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t(`budget.category.${category.category}` as I18nKey)}</h3>
@@ -384,7 +485,8 @@ export const BudgetPanel: React.FC = () => {
             </details>
           ))}
 
-          {/* Equipment rates: every item on any plan, priced or not. */}
+          {/* Equipment rates (original edition only; CN edition drops 器材费用, Jamie 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <h3 className={`text-[10px] font-black uppercase tracking-wider mb-1 ${mutedCls}`}>{t('budget.equipmentRates')}</h3>
             <p className={`text-[10px] mb-2 ${mutedCls}`}>
@@ -415,8 +517,12 @@ export const BudgetPanel: React.FC = () => {
               })}
             </div>
           </section>
+          )}
 
-          {/* Hand lines: everything with no other home. */}
+          {/* Hand lines: everything with no other home. CN edition drops
+              the other-costs block; existing lines stay in the data
+              (Jamie, 2026-12-31). */}
+          {edition !== 'cn' && (
           <section className={cardCls}>
             <div className="flex items-center justify-between gap-2 mb-2">
               <h3 className={`text-[10px] font-black uppercase tracking-wider ${mutedCls}`}>{t('budget.otherCosts')}</h3>
@@ -439,7 +545,7 @@ export const BudgetPanel: React.FC = () => {
                   <label className="block space-y-1">
                     <span className={labelCls}>{t('budget.amountCurrency', { currency })}</span>
                     <div className="flex gap-1">
-                      <input type="number" min={0} value={line.amount} onChange={(e) => patchLine(line.id, { amount: Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-24`} />
+                      <NumberField min={0} live value={line.amount} onCommit={(amount) => patchLine(line.id, { amount })} className={`${inputCls} !w-24`} />
                       <select value={line.basis} aria-label={t('budget.basis')} onChange={(e) => patchLine(line.id, { basis: e.target.value as RateBasis })} className={`${inputCls} !w-auto`}>
                         {(Object.keys(RATE_BASIS_LABELS) as RateBasis[]).map((key) => <option key={key} value={key}>{t(`budget.rateBasis.${key}` as I18nKey)}</option>)}
                       </select>
@@ -456,7 +562,7 @@ export const BudgetPanel: React.FC = () => {
                           being silently put back at one. Negatives are not a
                           quantity, and a cleared field is "unspecified", which
                           the domain reads as one. */}
-                      <input type="number" min={0} value={line.quantity ?? 1} aria-label={t('budget.quantityStrikeTitle')} title={t('budget.quantityStrikeTitle')} onChange={(e) => patchLine(line.id, { quantity: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })} className={`${inputCls} !w-14`} />
+                      <NumberField min={0} live allowEmpty placeholder="1" value={line.quantity} aria-label={t('budget.quantityStrikeTitle')} title={t('budget.quantityStrikeTitle')} onCommit={(quantity) => patchLine(line.id, { quantity })} className={`${inputCls} !w-14`} />
                     </div>
                   </label>
                   <div className="flex items-end gap-1">
@@ -470,8 +576,9 @@ export const BudgetPanel: React.FC = () => {
               ))}
             </div>
           </section>
+          )}
 
-          {(unpricedPeople.length > 0 || unpricedEquipment.length > 0) && (
+          {(unpricedPeople.length > 0 || (edition !== 'cn' && unpricedEquipment.length > 0)) && (
             <section className={`rounded-xl border p-3 border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/20`}>
               <h3 className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> {t('budget.notYetPriced')}</h3>
               {unpricedPeople.length > 0 && (
@@ -480,7 +587,7 @@ export const BudgetPanel: React.FC = () => {
                   <button onClick={() => setActiveRightTab('contacts')} className="underline font-semibold">{t('budget.addRatesOnCrewTab')}</button>
                 </p>
               )}
-              {unpricedEquipment.length > 0 && (
+              {edition !== 'cn' && unpricedEquipment.length > 0 && (
                 <p className="text-[11px] mt-1">{t(unpricedEquipment.length === 1 ? 'budget.unpricedEquipmentOne' : 'budget.unpricedEquipmentMany', { count: unpricedEquipment.length })}</p>
               )}
             </section>

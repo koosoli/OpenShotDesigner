@@ -109,7 +109,7 @@ export interface DisplaySettings {
   showShotLensOnCamera: boolean;
   showShotAngleOnCamera: boolean;
   showShotNumberOnCamera: boolean;
-  fovConeOpacity?: number; // Master camera FOV cone opacity (0.05 to 1.0)
+  fovConeOpacity?: number; // Master camera frame-wedge opacity (0 to 1)
   // Category Opacity Controls
   categoryOpacity: CategoryOpacitySettings;
 }

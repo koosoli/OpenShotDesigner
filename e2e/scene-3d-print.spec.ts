@@ -12,21 +12,11 @@ test('simulates lighting, retains orbit settings and includes an optional 3D she
   await page.getByLabel(/Start with the example scenes/).check();
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await openFloorPlan(page);
-  await page.getByRole('button', { name: 'Live 3D', exact: true }).click();
+  // Live 3D is the Perspective pane type in the multi-view workspace;
+  // the old toggle, panel divider and fullscreen button are gone.
+  await page.getByLabel('View type for pane 1').selectOption({ label: 'Perspective View' });
   const live = page.getByRole('region', { name: 'Live 3D view' });
-  const divider = page.getByRole('separator', { name: 'Resize Live 3D panel' });
-  const dividerBox = (await divider.boundingBox())!;
-  await page.mouse.move(dividerBox.x + dividerBox.width / 2, dividerBox.y + dividerBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(dividerBox.x - 50, dividerBox.y + dividerBox.height / 2);
-  await page.mouse.up();
-  const resized = await divider.getAttribute('aria-valuenow');
-  expect(Number(resized)).toBeGreaterThan(40);
-  await live.getByRole('button', { name: 'Fullscreen Live 3D' }).click();
-  await expect(live).toHaveCSS('position', 'fixed');
-  await page.keyboard.press('Escape');
-  await expect(live.getByRole('button', { name: 'Fullscreen Live 3D' })).toBeVisible();
-  await expect(divider).toHaveAttribute('aria-valuenow', resized!);
+  await expect(live).toBeVisible();
   await live.getByLabel('Simulate lighting', { exact: true }).check();
   const scene = live.getByRole('img', { name: '3D scene preview', exact: true });
   await expect(scene).toBeVisible();
@@ -38,7 +28,8 @@ test('simulates lighting, retains orbit settings and includes an optional 3D she
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + 80, box.y + box.height / 2 + 20, { steps: 8 });
   await page.mouse.up();
-  const rotation = await live.getByRole('slider', { name: 'Rotate', exact: true }).inputValue();
+  // The Rotate slider sits in the hidden legacy toolbar; read it directly.
+  const rotation = await live.locator('input[type="range"]').first().inputValue();
   await page.getByRole('button', { name: 'Open the export and print studio' }).click();
   const studio = page.getByRole('dialog', { name: 'Export & Print Studio' });
   await studio.getByRole('button', { name: 'Single document', exact: true }).click();

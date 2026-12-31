@@ -15,6 +15,7 @@ import {
 } from '../../../domain/lighting';
 import { convertLength } from '../../../domain/units';
 import { RubricSection } from '../shared/InspectorPrimitives';
+import { NumberField } from '../shared/NumberField';
 import { useLanguage } from '../../../i18n/LanguageContext';
 import { photometricWarning } from '../../../i18n/catalogDisplay';
 
@@ -22,11 +23,6 @@ interface LightModifiersSectionProps {
   light: LightElement;
   isLight: boolean;
 }
-
-const positiveOrUndefined = (value: string): number | undefined => {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
-};
 
 export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ light, isLight }) => {
   const { t, lang } = useLanguage();
@@ -133,19 +129,32 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
               <div className="grid grid-cols-2 gap-2">
                 <label className="text-[10px] opacity-70">
                   {t('inspector.effectiveBeamAngle')}
-                  <input
-                    type="number" min={1} max={360} placeholder={t('inspector.unknown')}
-                    value={modifier.beamAngleDeg ?? ''}
-                    onChange={(event) => patchModifier(modifier.id, { beamAngleDeg: positiveOrUndefined(event.target.value) })}
+                  <NumberField
+                    allowEmpty clamp={false}
+                    min={1} max={360} placeholder={t('inspector.unknown')}
+                    value={modifier.beamAngleDeg}
+                    onCommit={(beamAngleDeg) =>
+                      patchModifier(modifier.id, {
+                        beamAngleDeg: beamAngleDeg !== undefined && beamAngleDeg > 0 ? beamAngleDeg : undefined,
+                      })
+                    }
                     className={fieldClass}
                   />
                 </label>
                 <label className="text-[10px] opacity-70">
                   {t('inspector.transmission')}
-                  <input
-                    type="number" min={0.1} max={100} placeholder={t('inspector.unknown')}
-                    value={modifier.transmissionPercent ?? ''}
-                    onChange={(event) => patchModifier(modifier.id, { transmissionPercent: positiveOrUndefined(event.target.value) })}
+                  <NumberField
+                    allowEmpty clamp={false}
+                    min={0.1} max={100} placeholder={t('inspector.unknown')}
+                    value={modifier.transmissionPercent}
+                    onCommit={(transmissionPercent) =>
+                      patchModifier(modifier.id, {
+                        transmissionPercent:
+                          transmissionPercent !== undefined && transmissionPercent > 0
+                            ? transmissionPercent
+                            : undefined,
+                      })
+                    }
                     className={fieldClass}
                   />
                 </label>
@@ -173,13 +182,13 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
         <div className="grid grid-cols-[1fr_auto] gap-1.5">
           <label className="text-[10px] opacity-70">
             {t('inspector.referenceIlluminance')}
-            <input
-              type="number" min={0} placeholder={t('inspector.required')}
-              value={reference ? (referenceUnit === 'lux' ? reference.illuminanceLux : Number(luxToFootCandles(reference.illuminanceLux).toFixed(2))) : ''}
-              onChange={(event) => {
-                const value = positiveOrUndefined(event.target.value);
-                if (value !== undefined) patchReference({ illuminanceLux: referenceUnit === 'lux' ? value : footCandlesToLux(value) });
-              }}
+            <NumberField
+              clamp={false} validate={(value) => value > 0}
+              min={0} placeholder={t('inspector.required')}
+              value={reference ? (referenceUnit === 'lux' ? reference.illuminanceLux : Number(luxToFootCandles(reference.illuminanceLux).toFixed(2))) : undefined}
+              onCommit={(value) =>
+                patchReference({ illuminanceLux: referenceUnit === 'lux' ? value : footCandlesToLux(value) })
+              }
               className={fieldClass}
             />
           </label>
@@ -193,22 +202,21 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
         <div className="grid grid-cols-2 gap-2">
           <label className="text-[10px] opacity-70">
             {t('inspector.referenceDistanceUnit', { unit: planUnit })}
-            <input
-              type="number" min={0} step="0.1" placeholder={t('inspector.required')}
-              value={reference ? Number(convertLength(reference.distanceMm, 'mm', planUnit).toFixed(2)) : ''}
-              onChange={(event) => {
-                const value = positiveOrUndefined(event.target.value);
-                if (value !== undefined) patchReference({ distanceMm: convertLength(value, planUnit, 'mm') });
-              }}
+            <NumberField
+              clamp={false} validate={(value) => value > 0}
+              min={0} step={0.1} placeholder={t('inspector.required')}
+              value={reference ? Number(convertLength(reference.distanceMm, 'mm', planUnit).toFixed(2)) : undefined}
+              onCommit={(value) => patchReference({ distanceMm: convertLength(value, planUnit, 'mm') })}
               className={fieldClass}
             />
           </label>
           <label className="text-[10px] opacity-70">
             {t('inspector.referenceDimmer')}
-            <input
-              type="number" min={1} max={100}
+            <NumberField
+              clamp={false} validate={(value) => value > 0}
+              min={1} max={100}
               value={reference?.referenceIntensityPercent ?? 100}
-              onChange={(event) => patchReference({ referenceIntensityPercent: positiveOrUndefined(event.target.value) ?? 100 })}
+              onCommit={(referenceIntensityPercent) => patchReference({ referenceIntensityPercent })}
               className={fieldClass}
             />
           </label>
@@ -241,7 +249,7 @@ export const LightModifiersSection: React.FC<LightModifiersSectionProps> = ({ li
           <div className="flex items-end gap-2">
             <label className="text-[10px] opacity-70 flex-1">
               {t('inspector.calculateAtUnit', { unit: planUnit })}
-              <input type="number" min={0.1} step="0.1" value={targetDistance} onChange={(event) => setTargetDistance(positiveOrUndefined(event.target.value) ?? 1)} className={fieldClass} />
+              <NumberField clamp={false} validate={(value) => value > 0} min={0.1} step={0.1} value={targetDistance} onCommit={setTargetDistance} className={fieldClass} />
             </label>
             <div className="text-right pb-1">
               <div className="text-sm font-black text-cyan-700 dark:text-cyan-400">{calculation.lux === null ? t('inspector.unknown') : `${Math.round(calculation.lux)} lux`}</div>

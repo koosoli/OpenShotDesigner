@@ -62,6 +62,41 @@ export const locationMapLinkUrl = (
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
 };
 
+export type MapPlatform = 'apple' | 'windows' | 'other';
+
+/** Detect the OS family from a user-agent string (injectable for tests). */
+export const mapPlatformOf = (userAgent: string): MapPlatform => {
+  if (/iPhone|iPad|iPod|Macintosh|Mac OS X/.test(userAgent)) return 'apple';
+  if (/Windows/.test(userAgent)) return 'windows';
+  return 'other';
+};
+
+/**
+ * Link that opens the operating system's own maps app: Apple Maps on
+ * macOS/iOS, Bing Maps (the Windows default maps experience) on Windows,
+ * Google Maps elsewhere. Pin coordinates win; otherwise the address/name
+ * is passed as a search query.
+ */
+export const systemMapLinkUrl = (
+  location: Pick<Location, 'name' | 'address' | 'lat' | 'lng'>,
+  userAgent: string = typeof navigator !== 'undefined' ? navigator.userAgent : '',
+): string => {
+  const point = locationPoint(location);
+  const query = locationQuery(location);
+  switch (mapPlatformOf(userAgent)) {
+    case 'apple':
+      return point
+        ? `https://maps.apple.com/?ll=${formatCoord(point.lat)},${formatCoord(point.lng)}&q=${encodeURIComponent(query || 'Location')}`
+        : `https://maps.apple.com/?q=${encodeURIComponent(query)}`;
+    case 'windows':
+      return point
+        ? `https://www.bing.com/maps?cp=${formatCoord(point.lat)}~${formatCoord(point.lng)}&lvl=16&sp=point.${formatCoord(point.lat)}_${formatCoord(point.lng)}_${encodeURIComponent(query || 'Location')}`
+        : `https://www.bing.com/maps?q=${encodeURIComponent(query)}`;
+    default:
+      return locationMapLinkUrl(location);
+  }
+};
+
 /** OpenStreetMap link-out centred on the pin (or the free-text search). */
 export const locationOsmLinkUrl = (
   location: Pick<Location, 'name' | 'address' | 'lat' | 'lng'>,

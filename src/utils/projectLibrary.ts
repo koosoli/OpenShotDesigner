@@ -57,6 +57,20 @@ const WRITE_STAMP_PREFIX = 'openshotdesigner_write_stamp_';
 const TAB_SESSION_ID = createId('session');
 /** Where the single-project builds of the app kept everything. */
 const SINGLE_PROJECT_KEY = 'openshotdesigner_project_v1';
+const LIBRARY_INITIALIZED_KEY = 'openshotdesigner_library_initialized_v1';
+/** In-memory placeholder shown when the library is intentionally empty.
+ *  It is never persisted: deleting every project must stay deleted. */
+export const EMPTY_LIBRARY_PROJECT_ID = 'empty-library-placeholder';
+
+export const hasLibraryInitialized = (): boolean => {
+  try { return localStorage.getItem(LIBRARY_INITIALIZED_KEY) === '1'; } catch { return false; }
+};
+const deletedProjectIds = new Set<string>();
+/** True after removeProject in this tab: autosave must not resurrect it. */
+export const wasProjectDeleted = (id: string): boolean => deletedProjectIds.has(id);
+export const markLibraryInitialized = (): void => {
+  try { localStorage.setItem(LIBRARY_INITIALIZED_KEY, '1'); } catch { /* storage unavailable */ }
+};
 
 export type { ProjectSummary };
 
@@ -412,6 +426,8 @@ export const writeProject = (project: Project, options: { touch?: boolean } = {}
   }
 
   memory.set(storable.id, storable);
+  deletedProjectIds.delete(storable.id);
+  markLibraryInitialized();
   persistProject(storable);
   pendingAutosaves.delete(storable.id);
   pendingAutosaves.delete('*');
@@ -421,6 +437,8 @@ export const writeProject = (project: Project, options: { touch?: boolean } = {}
 };
 
 export const removeProject = (id: string) => {
+  deletedProjectIds.add(id);
+  markLibraryInitialized();
   pendingAutosaves.delete(id);
   memory.delete(id);
   persistDelete(id);
@@ -499,6 +517,7 @@ const decideBackendAndHydrate = async (): Promise<void> => {
         }
         trackWrite(idbPut(STORE_META, 'lsImportedV1', true));
       }
+      if (memory.size > 0) markLibraryInitialized();
       await flushPendingWrites();
       return;
     } catch {
@@ -514,6 +533,7 @@ const decideBackendAndHydrate = async (): Promise<void> => {
     const raw = lsReadJson<Project>(`${PROJECT_PREFIX}${summary.id}`);
     if (raw?.setups?.length) memory.set(raw.id, raw);
   }
+  if (memory.size > 0) markLibraryInitialized();
 };
 
 /** A fresh scene setup starting with a first camera and an actor placed directly in front of it. */

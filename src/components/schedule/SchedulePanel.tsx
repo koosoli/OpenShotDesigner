@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { printPdfBytes } from '../../utils/printPdf';
 import { WhatIfPanel } from './WhatIfPanel';
 import { scheduleWhatIf } from '../../domain/reports/scheduleWhatIf';
@@ -29,15 +29,14 @@ import {
   ListOrdered,
   Printer,
   ClipboardCheck,
-  Upload,
 } from 'lucide-react';
 import { DoodIcon, StripboardIcon, TimeSheetIcon } from '../icons/ProductionIcons';
 import { useFloorPlan } from '../../context/FloorPlanContext';
+import { CnPublicationPanel } from '../workspace/CnWorkflowPanel';
 import { useDialogs } from '../dialog/DialogProvider';
 import { CoverageMatrixEditor } from './CoverageMatrixEditor';
 import { TimelineCalendar } from './TimelineCalendar';
 import { CalendarEventEditor, MonthCalendar } from './MonthCalendar';
-import { materializeScheduleImport, planScheduleCsvImport, type ScheduleImportPlan } from '../../domain/scheduling/scheduleCsvImport';
 import { createId } from '../../domain/ids';
 import { waitForImages } from '../../utils/image';
 import {
@@ -68,13 +67,13 @@ import type { PrintableStripboardDay } from '../reports/StripboardPrintView';
 import { CoverageMatrixPrintView } from '../reports/CoverageMatrixPrintView';
 import type { PrintableCoverageRow } from '../reports/CoverageMatrixPrintView';
 import { CallSheetWorkspace } from './CallSheetWorkspace';
+import { ScheduleFileImportButton } from './ScheduleFileImportButton';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import {
   addCalendarEventCommand,
   addProductionDayCommand,
   addScheduleBlockCommand,
-  importScheduleCommand,
   moveScheduleBlockCommand,
   removeCalendarEventCommand,
   removeProductionDayCommand,
@@ -85,7 +84,7 @@ import {
 } from '../../domain/commands';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
-import { blockKindDisplay, scheduleImportErrorDisplay, stripLabelDisplay } from './displayLabels';
+import { blockKindDisplay, stripLabelDisplay } from './displayLabels';
 import { shotSizeDisplay } from '../script/displayLabels';
 import { buildCallSheetProjectContext, callSheetForDay } from '../../domain/reports';
 
@@ -107,38 +106,10 @@ const formatMinutes = (total: number): string => {
 };
 
 export const SchedulePanel: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
   const { project, runCommand, activeSetup, scriptLines, avScriptRows, allShots } = useFloorPlan();
   const { theme, setActiveRightTab } = useWorkspaceUI();
   const { confirm, notice } = useDialogs();
-  const scheduleImportRef = useRef<HTMLInputElement>(null);
-
-  /** Read another tool's schedule export, show what it would add, then add it. */
-  const importScheduleFile = async (file: File) => {
-    let plan: ScheduleImportPlan;
-    try {
-      plan = planScheduleCsvImport(await file.text(), project.scriptScenes ?? []);
-    } catch (error) {
-      await notice({ title: t('schedule.scheduleImport'), message: error instanceof Error ? scheduleImportErrorDisplay(t, error.message) : t('schedule.theFileCouldNotBeRead') });
-      return;
-    }
-    if (plan.days.length === 0) {
-      await notice({
-        title: t('schedule.scheduleImport'),
-        message: plan.unmatchedScenes.length
-          ? t('schedule.noneOfTheScenesInFileAre', { file: file.name, scenes: plan.unmatchedScenes.slice(0, 12).join(', ') })
-          : t('schedule.noScheduledScenesFoundInFile', { file: file.name }),
-      });
-      return;
-    }
-    const ok = await confirm({
-      title: t('schedule.importSchedule'),
-      message: t('schedule.fileDaysShootingDaysWithStripsScene', { file: file.name, days: plan.days.length, strips: plan.sceneCount }) + (plan.unmatchedScenes.length ? t('schedule.notInThisScreenplaySoLeftOut', { scenes: plan.unmatchedScenes.slice(0, 20).join(', ') + (plan.unmatchedScenes.length > 20 ? '…' : '') }) : ''),
-      confirmLabel: t('script.import'),
-    });
-    if (!ok) return;
-    runCommand(importScheduleCommand, { ...materializeScheduleImport(plan, createId), source: file.name }, { domain: 'schedule' });
-  };
   const isLight = theme === 'light';
 
   // Memoised: `?? []` mints a fresh array every render, which made every memo
@@ -760,30 +731,7 @@ export const SchedulePanel: React.FC = () => {
                 <Users className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('schedule.castNumbers2')}</span>
               </button>
             )}
-            {workspaceView === 'stripboard' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => scheduleImportRef.current?.click()}
-                  title={t('schedule.importAScheduleExportedFromAnotherTool')}
-                  className="h-8 px-2.5 rounded-md text-[11px] font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors text-ink-soft hover:bg-surface-hover"
-                >
-                  <Upload className="w-3.5 h-3.5" /><span className="hidden sm:inline">{t('schedule.importCSV')}</span>
-                </button>
-                <input
-                  ref={scheduleImportRef}
-                  type="file"
-                  accept=".csv,.tsv,.txt,text/csv"
-                  aria-label={t('schedule.scheduleCSVFile')}
-                  className="hidden"
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = '';
-                    if (file) void importScheduleFile(file);
-                  }}
-                />
-              </>
-            )}
+            {workspaceView === 'stripboard' && <ScheduleFileImportButton />}
             {(pdfSection() || workspaceView === 'callsheets') && (
               <button
                 type="button"
@@ -813,7 +761,10 @@ export const SchedulePanel: React.FC = () => {
               { id: 'dood', icon: DoodIcon, label: 'DOOD' },
               { id: 'calendar', icon: CalendarRange, label: t('scheduleDest.calendar') },
               { id: 'callsheets', icon: FileCheck2, label: t('callsheet.callSheets') },
-              { id: 'coverage', icon: Users, label: t('scheduleDest.coverage') },
+              // 中国版排期页签不放机位覆盖 (Jamie, 2026-12-30); the
+              // coverage view itself stays reachable from the 制片组
+              // department tabs, and 原版 keeps its tab.
+              ...(edition === 'cn' ? [] : [{ id: 'coverage' as const, icon: Users, label: t('scheduleDest.coverage') }]),
               { id: 'timereport', icon: TimeSheetIcon, label: t('scheduleDest.timereport') },
               { id: 'dpr', icon: ClipboardCheck, label: t('scheduleDest.dpr') },
             ]}
@@ -953,6 +904,7 @@ export const SchedulePanel: React.FC = () => {
         )}
       </div>}
 
+      {workspaceView === 'callsheets' && <CnPublicationPanel kind="callsheet" />}
       {workspaceView === 'callsheets' && <div className="flex-1 min-h-0"><CallSheetWorkspace days={days} selectedDayId={selectedCallSheetDay?.id ?? null} onSelectDay={setSelectedCallSheetDayId} sheet={selectedCallSheet} updateDay={updateDay} onPrint={requestCallSheetPrint} onOpenReport={() => setWorkspaceView('dpr')} isLight={isLight} /></div>}
       {workspaceView === 'coverage' && <div className="flex-1 min-h-0"><CoverageMatrixEditor /></div>}
       {workspaceView === 'dood' && <div className="flex-1 min-h-0 overflow-auto custom-scrollbar p-3"><ScheduleDood isLight={isLight} onOpenBoard={() => setWorkspaceView('stripboard')} /></div>}

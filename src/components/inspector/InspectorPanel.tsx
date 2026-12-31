@@ -135,6 +135,7 @@ import {
   PillToggle,
   RubricSection,
 } from './shared/InspectorPrimitives';
+import { NumberField } from './shared/NumberField';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 
@@ -350,10 +351,9 @@ export const InspectorPanel: React.FC = () => {
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label htmlFor={`${fieldId}-x`} className={`block mb-1 text-ink-muted`}>X</label>
-            <input id={`${fieldId}-x`}
-              type="number"
+            <NumberField id={`${fieldId}-x`}
               value={Math.round(selectedBg.x)}
-              onChange={(e) => updateBackgroundImage(selectedBg.id, { x: Number(e.target.value) })}
+              onCommit={(x) => updateBackgroundImage(selectedBg.id, { x })}
               className={`w-full border rounded-lg p-2 focus:border-teal-500 ${
                 'bg-field text-ink border-line-strong'
               }`}
@@ -361,10 +361,9 @@ export const InspectorPanel: React.FC = () => {
           </div>
           <div>
             <label htmlFor={`${fieldId}-y`} className={`block mb-1 text-ink-muted`}>Y</label>
-            <input id={`${fieldId}-y`}
-              type="number"
+            <NumberField id={`${fieldId}-y`}
               value={Math.round(selectedBg.y)}
-              onChange={(e) => updateBackgroundImage(selectedBg.id, { y: Number(e.target.value) })}
+              onCommit={(y) => updateBackgroundImage(selectedBg.id, { y })}
               className={`w-full border rounded-lg p-2 focus:border-teal-500 ${
                 'bg-field text-ink border-line-strong'
               }`}
@@ -372,10 +371,9 @@ export const InspectorPanel: React.FC = () => {
           </div>
           <div>
             <label htmlFor={`${fieldId}-width`} className={`block mb-1 text-ink-muted`}>{t('inspector.width')}</label>
-            <input id={`${fieldId}-width`}
-              type="number"
+            <NumberField id={`${fieldId}-width`}
               value={Math.round(selectedBg.width)}
-              onChange={(e) => updateBackgroundImage(selectedBg.id, { width: Number(e.target.value) })}
+              onCommit={(width) => updateBackgroundImage(selectedBg.id, { width })}
               className={`w-full border rounded-lg p-2 focus:border-teal-500 ${
                 'bg-field text-ink border-line-strong'
               }`}
@@ -383,10 +381,9 @@ export const InspectorPanel: React.FC = () => {
           </div>
           <div>
             <label htmlFor={`${fieldId}-height`} className={`block mb-1 text-ink-muted`}>{t('inspector.height')}</label>
-            <input id={`${fieldId}-height`}
-              type="number"
+            <NumberField id={`${fieldId}-height`}
               value={Math.round(selectedBg.height)}
-              onChange={(e) => updateBackgroundImage(selectedBg.id, { height: Number(e.target.value) })}
+              onCommit={(height) => updateBackgroundImage(selectedBg.id, { height })}
               className={`w-full border rounded-lg p-2 focus:border-teal-500 ${
                 'bg-field text-ink border-line-strong'
               }`}
@@ -1487,7 +1484,7 @@ export const InspectorPanel: React.FC = () => {
               />
             </div>
 
-            {/* Camera FOV Cone Opacity Slider */}
+            {/* Frame opacity (all cameras) slider */}
             {displaySettings.showFovCones !== false && (
               <div className="pt-2.5 mt-2 border-t border-slate-700/30">
                 <div className="flex justify-between text-[11px] mb-1">
@@ -1498,7 +1495,7 @@ export const InspectorPanel: React.FC = () => {
                 </div>
                 <input
                   type="range"
-                  min={5}
+                  min={0}
                   max={100}
                   step={5}
                   value={Math.round((displaySettings.fovConeOpacity ?? 1) * 100)}
@@ -1509,6 +1506,7 @@ export const InspectorPanel: React.FC = () => {
                   }
                   className="w-full accent-sky-500 cursor-pointer h-1.5"
                 />
+                <p className="text-[10px] opacity-60 mt-1">{t('inspector.frameOpacityPlanOnly')}</p>
               </div>
             )}
           </RubricSection>
@@ -1845,19 +1843,18 @@ export const InspectorPanel: React.FC = () => {
                       }`}
                     >
                       <span className="w-6 text-[10px] font-mono font-bold text-accent-ink">B{wp.beat}</span>
-                      <input
-                        type="number"
+                      <NumberField
                         min={1}
+                        integer
                         value={wp.beat}
-                        onChange={(e) => updateGroupKeyframe(wp.id, { beat: Math.max(1, Math.round(Number(e.target.value)) || 1) })}
+                        onCommit={(beat) => updateGroupKeyframe(wp.id, { beat })}
                         title={t('inspector.beat')}
                         aria-label={t('inspector.groupKeyframeBeatCurrentlyBeat', { beat: wp.beat })}
                         className={`w-12 border rounded px-1 py-0.5 text-[10px] font-mono bg-surface border-line-strong`}
                       />
-                      <input
-                        type="number"
+                      <NumberField
                         value={Math.round(wp.rotation ?? 0)}
-                        onChange={(e) => updateGroupKeyframe(wp.id, { rotation: Number(e.target.value) || 0 })}
+                        onCommit={(rotation) => updateGroupKeyframe(wp.id, { rotation })}
                         title={t('inspector.rotationDeltaAtThisKeyframeDegrees')}
                         aria-label={t('inspector.groupKeyframeRotationDeltaInDegrees')}
                         className={`flex-1 min-w-0 border rounded px-1 py-0.5 text-[10px] font-mono bg-surface border-line-strong`}
@@ -2133,12 +2130,12 @@ export const InspectorPanel: React.FC = () => {
                   {t('inspector.rotationAngle')}
                 </span>
                 <div className="flex items-center gap-1">
-                  <input
-                    type="number"
+                  <NumberField
                     min={0}
                     max={360}
+                    clamp={false}
                     value={currentRotation}
-                    onChange={(e) => updateElement(el.id, { rotation: storedRotation(el.type, Number(e.target.value)) })}
+                    onCommit={(rotation) => updateElement(el.id, { rotation: storedRotation(el.type, rotation) })}
                     className={`w-14 text-right border rounded px-1.5 py-0.5 font-mono text-xs font-bold text-accent-ink ${
                       'bg-surface border-line-strong'
                     }`}

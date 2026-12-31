@@ -40,6 +40,56 @@ export const persistLanguage = (lang: AppLanguage): void => {
   }
 };
 
+/**
+ * Edition mode: 'cn' = 中国版 (department-first mainland crew layout),
+ * 'intl' = 原版 (upstream grouping). A per-browser preference only — it
+ * never travels with a project and switching it never touches project
+ * data. No stored choice means: Chinese interface -> China edition,
+ * anything else -> original edition. An explicit choice is remembered
+ * and wins over the language default from then on.
+ */
+export type AppEdition = 'cn' | 'intl';
+
+/**
+ * Every edition the switcher offers, in menu order (Jamie, 2026-12-29:
+ * the switch is a dropdown, not side-by-side buttons, so more country
+ * editions can join later). Adding one (e.g. a Japan edition) is: add
+ * its id to `AppEdition`, one entry here, its `edition.<id>` /
+ * `edition.<id>Hint` dictionary strings, and its navigation layout —
+ * every switcher surface renders from this list, so no picker code
+ * changes. Until a layout exists for a new id it falls back to the
+ * original grouping.
+ */
+export interface EditionOption {
+  id: AppEdition;
+  labelKey: string;
+  hintKey: string;
+}
+export const EDITIONS: readonly EditionOption[] = [
+  { id: 'cn', labelKey: 'edition.cn', hintKey: 'edition.cnHint' },
+  { id: 'intl', labelKey: 'edition.intl', hintKey: 'edition.intlHint' },
+];
+
+const EDITION_KEY = 'openshotdesigner_edition';
+export const storedEdition = (): AppEdition | null => {
+  try {
+    const value = localStorage.getItem(EDITION_KEY);
+    return EDITIONS.some((option) => option.id === value) ? (value as AppEdition) : null;
+  } catch {
+    return null;
+  }
+};
+export const defaultEditionFor = (lang: AppLanguage): AppEdition => (lang === 'zh' ? 'cn' : 'intl');
+export const detectEdition = (lang: AppLanguage = detectLanguage()): AppEdition =>
+  storedEdition() ?? defaultEditionFor(lang);
+export const persistEdition = (edition: AppEdition): void => {
+  try {
+    localStorage.setItem(EDITION_KEY, edition);
+  } catch {
+    // Preference only — never break the app over it.
+  }
+};
+
 import { overviewShotEn, overviewShotZh } from './batch2/overviewShot';
 import { scriptScheduleEn, scriptScheduleZh } from './batch2/scriptSchedule';
 import { continuityEquipmentEn, continuityEquipmentZh } from './batch2/continuityEquipment';
@@ -52,6 +102,10 @@ import { canvasShotEn, canvasShotZh } from './fix/canvasShot';
 import { scheduleScriptEn, scheduleScriptZh } from './fix/scheduleScript';
 import { opsTechEn, opsTechZh } from './fix/opsTech';
 import { shellMiscEn, shellMiscZh } from './fix/shellMisc';
+import { sceneFloorPlanEn, sceneFloorPlanZh } from './fix/sceneFloorPlan';
+import { modelImportDe, modelImportEn, modelImportZh } from './fix/modelImport';
+import { permissionsDe, permissionsEn, permissionsZh } from './fix/permissions';
+import { cnEditionDe, cnEditionEn, cnEditionZh } from './fix/cnEdition';
 
 const enBase = {
   "save.saving": "Saving…",
@@ -110,7 +164,7 @@ const enBase = {
   "workspace.interviews": "Interviews",
   "workspace.delivery": "Delivery & releases",
   "workspace.inspector": "Inspector",
-  "workspace.floorPlan": "Floor plan",
+  "workspace.floorPlan": "Scene Floor Plan",
   "workspace.floorPlanInspector": "Floor plan & Inspector",
   "workspace.workspaces": "Workspaces",
   "workspace.short.documents": "Documents",
@@ -280,8 +334,9 @@ const enBase = {
   "tool.grip": "Studio & Grip",
   "tool.architecture": "Architecture & Fixtures",
   "tool.shape": "Shape (zone / area)",
-  "tool.track": "Dolly Track",
+  "tool.track": "Camera Movement",
   "tool.road": "Street / Road",
+  "tool.markup": "Markup",
   "tool.measure": "Tape Measure",
   "tool.arrow": "Arrow / Direction",
   "tool.cable": "Cable / Patch Run",
@@ -890,6 +945,10 @@ const en = {
   ...scheduleScriptEn,
   ...opsTechEn,
   ...shellMiscEn,
+  ...sceneFloorPlanEn,
+  ...modelImportEn,
+  ...permissionsEn,
+  ...cnEditionEn,
 } as const;
 
 export type I18nKey = keyof typeof en;
@@ -939,7 +998,7 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "workspace.storyboard": "分镜",
   "workspace.shots": "镜头表",
   "workspace.documents": "制作文件",
-  "workspace.locations": "拍摄地与勘景",
+  "workspace.locations": "场景与勘景",
   "workspace.contacts": "演职人员与联系人",
   "workspace.budget": "预算",
   "workspace.tasks": "任务板",
@@ -954,14 +1013,14 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "workspace.interviews": "采访",
   "workspace.delivery": "交付与授权",
   "workspace.inspector": "检查器",
-  "workspace.floorPlan": "平面图",
+  "workspace.floorPlan": "场景平面图",
   "workspace.floorPlanInspector": "平面图与检查器",
   "workspace.workspaces": "工作区",
   "workspace.short.documents": "文件",
   "workspace.short.equipment": "器材",
   "workspace.short.schedule": "排期",
   "workspace.short.tasks": "任务",
-  "workspace.short.locations": "拍摄地",
+  "workspace.short.locations": "场景",
   "workspace.short.contacts": "演职",
   "group.develop": "开发筹备",
   "group.shootPrep": "拍摄准备",
@@ -1124,8 +1183,9 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "tool.grip": "影棚与辅助器材",
   "tool.architecture": "建筑与固定设施",
   "tool.shape": "形状（区域）",
-  "tool.track": "轨道",
+  "tool.track": "摄影移动",
   "tool.road": "街道 / 道路",
+  "tool.markup": "标注",
   "tool.measure": "卷尺测量",
   "tool.arrow": "箭头 / 方向",
   "tool.cable": "线缆 / 跳线",
@@ -1532,7 +1592,7 @@ const zhBase: Record<keyof typeof enBase, string> = {
   "guide.tasks.purpose": "某天能开拍前还必须完成的事。",
   "guide.tasks.feeds": "你写的任务，可指派给某人并定在某个拍摄日到期。",
   "guide.budget.purpose": "制作的成本，预估与实际。",
-  "guide.budget.feeds": "你输入的演职费率与器材费率；天数来自排期。",
+  "guide.budget.feeds": "你输入的演职费用与器材费用；天数来自排期。",
   "guide.budget.output": "预算与成本报告。",
   "search.globalCenter": "全局命令中心",
   "search.placeholder": "搜索镜头、场次、人员、日期、拍摄地、任务、页面、命令与素材…",
@@ -1734,9 +1794,46 @@ const zh: Record<I18nKey, string> = {
   ...scheduleScriptZh,
   ...opsTechZh,
   ...shellMiscZh,
+  ...sceneFloorPlanZh,
+  ...modelImportZh,
+  ...permissionsZh,
+  ...cnEditionZh,
 };
 
 const de: Partial<Record<I18nKey, string>> = {
+  ...modelImportDe,
+  ...permissionsDe,
+  ...cnEditionDe,
+  'contacts.keyCrew': 'Hauptteam', // machine-translated, pending review
+  // Machine-translated, pending review:
+  'contacts.noDepartment': 'Keine Abteilung', 'contacts.noRole': 'Keine Funktion',
+  'contacts.customValue': 'Benutzerdefiniert…',
+  'shell.contacts.dept.production': 'Produktion', 'shell.contacts.dept.direction': 'Regie',
+  'shell.contacts.dept.camera': 'Kamera', 'shell.contacts.dept.lightingElectric': 'Licht / Elektrik',
+  'shell.contacts.dept.grip': 'Grip', 'shell.contacts.dept.sound': 'Ton',
+  'shell.contacts.dept.art': 'Ausstattung', 'shell.contacts.dept.costume': 'Kostüm',
+  'shell.contacts.dept.hairMakeup': 'Maske & Frisur', 'shell.contacts.dept.locations': 'Locations',
+  'shell.contacts.dept.transport': 'Transport', 'shell.contacts.dept.stunts': 'Stunts',
+  'shell.contacts.dept.vfx': 'VFX', 'shell.contacts.dept.post': 'Postproduktion',
+  'shell.contacts.dept.cast': 'Besetzung', 'shell.contacts.dept.other': 'Sonstige',
+  'inspector.fovConeOpacity': 'Bildfeld-Deckkraft',
+  'inspector.cameraFOVConeOpacity': 'Bildfeld-Deckkraft (alle Kameras)',
+  'inspector.cameraFOVCones': 'Kamera-Bildfelder',
+  'inspector.frameOpacityPlanOnly': 'Wirkt nur auf das Bildfeld im Grundriss (Draufsicht); 0 % blendet es aus.',
+  'export.fovConeOpacity': 'Bildfeld-Deckkraft',
+  'export.fovCones': 'Kamera-Bildfelder',
+  'export.fovConesShort': 'Bildfelder',
+  'tool.markup': 'Markierung', // machine-translated, pending review
+  // Machine-translated, pending review:
+  'view.layout': 'Ansichtslayout', 'view.single': 'Einzelansicht', 'view.dual': 'Doppelansicht',
+  'view.quad': 'Vieransicht', 'view.top': 'Draufsicht / Grundriss', 'view.camera': 'Kameraansicht',
+  'view.perspective': '3D-Perspektive', 'view.front': 'Vorderansicht', 'view.left': 'Linksansicht',
+  'view.paneType': 'Ansichtstyp für Fenster {n}',
+  'view.maximize': 'Diese Ansicht maximieren (Doppelklick auf Kopfzeile)',
+  'view.restore': 'Mehransicht wiederherstellen (Doppelklick auf Kopfzeile)',
+  'view.selectCamera': 'Kamera wählen',
+  'view.noCamera': 'Noch keine Kamera in dieser Szene. Kamera im Grundriss hinzufügen.',
+  'view.cameraLabel': 'Kamera {label}',
   'save.saving': 'Speichert…',
   'save.saved': 'Lokal gespeichert',
   'save.error': 'Speichern fehlgeschlagen',
@@ -1754,6 +1851,140 @@ const de: Partial<Record<I18nKey, string>> = {
   'common.cancel': 'Abbrechen',
   'common.delete': 'Löschen',
   'common.save': 'Speichern',
+  // Machine-translated, pending review:
+  'storyboard.previs': 'Storyboard-Previs',
+  'storyboard.previsUpload': 'Previs-Video hochladen',
+  'storyboard.previsReplace': 'Video ersetzen',
+  'storyboard.previsRemove': 'Video entfernen',
+  'storyboard.previsHint': 'MP4 / MOV / WebM. Lokal in diesem Browser gespeichert; wird in exportierte Projektpakete aufgenommen.',
+  'storyboard.previsUnreadable': 'Das Video konnte nicht gespeichert werden. Bitte eine kleinere MP4-, MOV- oder WebM-Datei versuchen.',
+  'locations.openSystemMaps': 'In Systemkarten öffnen',
+  // Machine-translated, pending review (scene floor plan):
+  "variant.single": "Einzel",
+  "variant.double": "Doppel",
+  "variant.triple": "Drei",
+  "variant.l-shape": "L-förmig",
+  "variant.sliding": "Schiebe",
+  "variant.folding": "Falt",
+  "variant.revolving": "Dreh",
+  "variant.french": "Französisch",
+  "variant.casement": "Flügel",
+  "variant.fixed": "Fest",
+  "variant.bay": "Erker",
+  "variant.awning": "Klapp",
+  "variant.sedan": "Limousine",
+  "variant.hatchback": "Schrägheck",
+  "variant.estate": "Kombi",
+  "variant.convertible": "Cabrio",
+  "variant.taxi": "Taxi",
+  "variant.sports": "Sportwagen",
+  "variant.compact": "Kompakt",
+  "variant.full-size": "Groß",
+  "variant.offroad": "Gelände",
+  "variant.box-truck": "Koffer-LKW",
+  "variant.flatbed": "Pritsche",
+  "variant.dump": "Kipper",
+  "variant.tanker": "Tankwagen",
+  "variant.city-bus": "Stadtbus",
+  "variant.coach": "Reisebus",
+  "variant.school-bus": "Schulbus",
+  "variant.round": "Rund",
+  "variant.rectangular": "Rechteckig",
+  "variant.oval": "Oval",
+  "variant.square": "Quadratisch",
+  "variant.wood": "Holz",
+  "variant.metal": "Metall",
+  "variant.glass": "Glas",
+  "variant.stone": "Stein",
+  "variant.plastic": "Kunststoff",
+  "variant.leather": "Leder",
+  "variant.fabric": "Stoff",
+  "variant.wall-mounted": "Wandmontiert",
+  "variant.stand": "Auf Ständer",
+  "variant.projector": "Projektor",
+  "variant.residential": "Wohngebäude",
+  "variant.office": "Büro",
+  "variant.hotel": "Hotel",
+  "variant.hospital": "Krankenhaus",
+  "variant.school": "Schule",
+  "variant.mall": "Einkaufszentrum",
+  "variant.factory": "Fabrik",
+  "variant.detached": "Einfamilienhaus",
+  "variant.villa": "Villa",
+  "variant.cottage": "Hütte",
+  "variant.townhouse": "Reihenhaus",
+  "variant.dome": "Kuppelzelt",
+  "variant.ridge": "Firstzelt",
+  "variant.yurt": "Jurte",
+  "variant.military": "Militärzelt",
+  "variant.pine": "Kiefer",
+  "variant.palm": "Palme",
+  "variant.willow": "Weide",
+  "variant.bare": "Kahl",
+  "variant.broadleaf": "Laubbaum",
+  "variant.cherry": "Kirschblüte",
+  "variant.arch": "Bogenbrücke",
+  "variant.beam": "Balkenbrücke",
+  "variant.suspension": "Hängebrücke",
+  "variant.cable-stayed": "Schrägseilbrücke",
+  "variant.wooden-bridge": "Holzbrücke",
+  "variant.rowboat": "Ruderboot",
+  "variant.sailboat": "Segelboot",
+  "variant.yacht": "Yacht",
+  "variant.fishing": "Fischerboot",
+  "variant.cargo-ship": "Frachtschiff",
+  "variant.warship": "Kriegsschiff",
+  "variant.passenger": "Personenzug",
+  "variant.freight": "Güterzug",
+  "variant.subway": "U-Bahn",
+  "variant.high-speed": "Hochgeschwindigkeitszug",
+  "variant.king": "King",
+  "variant.queen": "Queen",
+  "variant.twin": "Twin",
+  "variant.child": "Kinderbett",
+  "variant.modern": "Modern",
+  "variant.classic": "Klassisch",
+  "variant.vintage": "Vintage",
+  "variant.industrial": "Industrial",
+  "variant.small": "Klein",
+  "variant.medium": "Mittel",
+  "variant.large": "Groß",
+  "variant.covered": "Überdacht",
+  "variant.open": "Offen",
+  "variant.one-way": "Einbahn",
+  "variant.two-way": "Zweirichtung",
+  "variant.vertical": "Vertikal",
+  "variant.horizontal": "Horizontal",
+  "variant.pedestrian": "Fußgänger",
+  "variant.straight": "Gerade",
+  "variant.curved": "Gebogen",
+  "variant.spiral": "Spiral",
+  "variant.free-standing": "Freistehend",
+  "variant.built-in": "Eingebaut",
+  "variant.electric": "Elektrisch",
+  "variant.gas": "Gas",
+  "tool.actorExtra": "Schauspieler & Komparsen",
+  "tool.indoor": "Innen",
+  "tool.outdoor": "Außen",
+  "actor.role": "Rolle",
+  "actor.role.actor": "Schauspieler",
+  "actor.role.extra": "Komparse",
+  "actor.gender": "Geschlecht",
+  "actor.gender.male": "Männlich",
+  "actor.gender.female": "Weiblich",
+  "actor.ageGroup": "Altersgruppe",
+  "actor.ethnicity": "Herkunft / Hautton",
+  "inspector.variant": "Typ / Variante",
+  "inspector.doorStyle": "Türtyp",
+  "inspector.windowStyle": "Fenstertyp",
+  "category.indoor": "Innen",
+  "category.outdoor": "Außen",
+  "tool.structure": "Struktur",
+  "tool.sceneElements": "Szenenelemente",
+  'workspace.floorPlan': 'Szenen-Grundriss',
+  'tool.track': 'Kamerabewegung',
+  'rig.trackingVehicle': 'Tracking-Fahrzeug / Kamerawagen',
+  'variant.passenger-van': 'Personentransporter',
 };
 
 const dictionaries: Record<AppLanguage, Partial<Record<I18nKey, string>>> = { en, zh, de };

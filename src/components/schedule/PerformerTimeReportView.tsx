@@ -23,6 +23,7 @@ import { PdfExportButton } from '../common/PdfExportButton';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { DOOD_STATUS_TITLE_KEYS, exhibitWarningDisplay } from './displayLabels';
+import { NumberField } from '../inspector/shared/NumberField';
 
 interface PerformerTimeReportViewProps {
   days: ProductionDay[];
@@ -366,14 +367,13 @@ export const PerformerTimeReportView: React.FC<PerformerTimeReportViewProps> = (
             {LIMIT_FIELDS.map((field) => (
               <label key={field.key} className="flex flex-col gap-1">
                 <span className={`text-[10px] ${muted}`}>{t(field.labelKey)}</span>
-                <input
-                  type="number"
-                  step="0.25"
-                  min="0"
-                  value={(resolveExhibitGLimits(report.limits)[field.key] / 60).toString()}
-                  onChange={(e) => {
-                    const hours = Number(e.target.value);
-                    if (!Number.isFinite(hours) || hours <= 0) return;
+                <NumberField
+                  step={0.25}
+                  min={0}
+                  live
+                  validate={(hours) => hours > 0}
+                  value={resolveExhibitGLimits(report.limits)[field.key] / 60}
+                  onCommit={(hours) => {
                     writeReport((current) => ({ ...current, limits: { ...(current.limits ?? {}), [field.key]: Math.round(hours * 60) } }), `Set ${field.labelEn.toLowerCase()} to ${hours} h`);
                   }}
                   className={`${input} !text-xs !py-1.5`}

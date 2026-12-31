@@ -57,6 +57,11 @@ const CURRENCY_LOCALES: Readonly<Record<string, string>> = {
   AUD: 'en-AU',
   NZD: 'en-NZ',
   JPY: 'ja-JP',
+  CNY: 'zh-CN',
+  HKD: 'zh-HK',
+  TWD: 'zh-TW',
+  KRW: 'ko-KR',
+  SGD: 'en-SG',
 };
 
 /** The locale a document formats `currency` in. */

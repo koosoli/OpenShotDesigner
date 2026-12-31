@@ -8,6 +8,7 @@ import { useDialogFocusTrap } from '../../utils/useDialogFocusTrap';
 import { BrandOptions, ModelOptions, usesFixtureDatabase } from './GearOptions';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 /** Display labels for equipment categories; stored category values stay English. */
 const CATEGORY_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
   camera: 'equipment.category.camera',
@@ -52,13 +53,15 @@ export const EquipmentItemModal: React.FC<{
   setForm: React.Dispatch<React.SetStateAction<EquipmentItemForm>>;
   editingItem: EquipmentItem | null;
   availableCameraPackages: EquipmentItem[];
+  /** 中国版 department scope: only these categories are offered. */
+  allowedCategories?: EquipmentCategory[];
   brandOptionsFor: (category: EquipmentCategory) => GearBrandOption[];
   modelOptionsFor: (category: EquipmentCategory, brand: string | undefined) => GearModelOption[];
   profileById: (id: string | undefined) => FixtureProfile | undefined;
   specsIsDerived: (specs: string | undefined, previousProfileId: string | undefined, previousModeId: string | undefined) => boolean;
   onSubmit: (event: React.FormEvent) => void;
   onClose: () => void;
-}> = ({ fieldId, isLight, sceneLabel, form, setForm, editingItem, availableCameraPackages, brandOptionsFor, modelOptionsFor, profileById, specsIsDerived, onSubmit, onClose }) => {
+}> = ({ fieldId, isLight, sceneLabel, form, setForm, editingItem, availableCameraPackages, allowedCategories, brandOptionsFor, modelOptionsFor, profileById, specsIsDerived, onSubmit, onClose }) => {
   const dialogRef = useDialogFocusTrap(true);
   const { t } = useLanguage();
   return (
@@ -153,7 +156,7 @@ export const EquipmentItemModal: React.FC<{
                 isLight ? 'bg-white text-slate-950 border-slate-300' : 'bg-slate-800 text-slate-100 dark:border-slate-700'
               }`}
             >
-              {EQUIPMENT_CATEGORIES.map((cat) => (
+              {EQUIPMENT_CATEGORIES.filter((cat) => !allowedCategories || allowedCategories.includes(cat.key)).map((cat) => (
                 <option key={cat.key} value={cat.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
                   {t(CATEGORY_LABEL_KEYS[cat.key])}
                 </option>
@@ -342,13 +345,12 @@ export const EquipmentItemModal: React.FC<{
               <label htmlFor={`${fieldId}-quantity`} className="block text-[11px] font-black uppercase tracking-wider mb-1 text-slate-950 dark:text-slate-300">
                 {t('equipment.quantity')}
               </label>
-              <input id={`${fieldId}-quantity`}
-                type="number"
+              <NumberField id={`${fieldId}-quantity`}
                 min={1}
+                integer
+                live
                 value={form.quantity}
-                onChange={(e) =>
-                  setForm({ ...form, quantity: Math.max(1, Number(e.target.value)) })
-                }
+                onCommit={(quantity) => setForm({ ...form, quantity })}
                 className={`w-full p-2 text-xs rounded-lg border font-mono font-black text-center focus:ring-2 focus:ring-sky-500 ${
                   'bg-raised border-line-strong text-ink'
                 }`}

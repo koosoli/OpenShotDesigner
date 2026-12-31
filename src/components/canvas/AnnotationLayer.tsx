@@ -76,7 +76,7 @@ const AnnotationLayerImpl: React.FC<AnnotationLayerProps> = ({
           ann.textAlign === 'left' ? -pillWidth / 2 + 10 : ann.textAlign === 'right' ? pillWidth / 2 - 10 : 0;
 
         return (
-          <g key={ann.id}>
+          <g key={ann.id} opacity={ann.opacity ?? 1}>
             {/* Leader line: target anchor -> text anchor. */}
             {leader && (
               <g className="pointer-events-none">

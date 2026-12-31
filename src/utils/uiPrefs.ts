@@ -100,3 +100,17 @@ export const writeWorkspaceLayout = (layout: WorkspaceLayout): void => {
   writeUiPref('workspace_layout', layout);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(WORKSPACE_LAYOUT_EVENT));
 };
+
+/** 中国版 department order in the left rail, dragged by hand; per browser. */
+export const CN_DEPT_ORDER_EVENT = 'openshotdesigner:cn-dept-order';
+export const readCnDepartmentOrder = (): string[] => {
+  try {
+    return (localStorage.getItem(PREFIX + 'cn_dept_order') ?? '').split('|').filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+export const writeCnDepartmentOrder = (ids: readonly string[]): void => {
+  writeUiPref('cn_dept_order', ids.join('|'));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CN_DEPT_ORDER_EVENT));
+};

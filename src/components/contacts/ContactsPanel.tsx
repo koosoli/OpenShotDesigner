@@ -33,7 +33,9 @@ import {
   charactersPlayedBy,
   personPortrait,
   filterPeople,
-  groupPeopleByDepartment,
+  groupPeopleByCategory,
+  isKeyCrew,
+  personCategory,
   parsePeopleCsv,
   peopleToCsv,
 } from '../../domain/people';
@@ -42,6 +44,10 @@ import { UsageList } from '../common/UsageList';
 import { ContactRow } from './ContactRow';
 import { PersonRoles } from './PersonRoles';
 import { HeadshotField } from './HeadshotField';
+import { PersonPhotosField } from './PersonPhotosField';
+import { departmentIdForPerson } from '../../domain/permissions';
+import { CN_DEPARTMENTS } from '../../domain/workspace';
+import { cnDepartmentLabel } from '../../i18n/workspaceLabels';
 import { RateCardFields } from '../budget/RateCardFields';
 import { DEFAULT_BUDGET_SETTINGS } from '../../domain/budget';
 import { createId } from '../../domain/ids';
@@ -49,7 +55,10 @@ import { downloadCsv, safeFileName } from '../../utils/download';
 import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import { PdfExportButton } from '../common/PdfExportButton';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { usePermissions } from '../../context/PermissionsContext';
+import { PermissionsSection, PersonPermissionBar } from '../permissions/PersonPermissions';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /** Display labels for domain person kinds; stored values stay untouched. */
 const KIND_LABEL_KEYS: Record<PersonKind, I18nKey> = {
@@ -84,7 +93,8 @@ const DEPARTMENT_LABEL_KEYS: Record<string, I18nKey> = {
   Production: 'shell.contacts.dept.production', Direction: 'shell.contacts.dept.direction',
   Camera: 'shell.contacts.dept.camera', 'Lighting / Electric': 'shell.contacts.dept.lightingElectric',
   Grip: 'shell.contacts.dept.grip', Sound: 'shell.contacts.dept.sound', Art: 'shell.contacts.dept.art',
-  Costume: 'shell.contacts.dept.costume', 'Hair & Makeup': 'shell.contacts.dept.hairMakeup',
+  Costume: 'shell.contacts.dept.costume', Styling: 'shell.contacts.dept.styling',
+  'Hair & Makeup': 'shell.contacts.dept.hairMakeup', Clients: 'shell.contacts.dept.clients',
   Locations: 'shell.contacts.dept.locations', Transport: 'shell.contacts.dept.transport',
   Stunts: 'shell.contacts.dept.stunts', VFX: 'shell.contacts.dept.vfx', Post: 'shell.contacts.dept.post',
   Cast: 'shell.contacts.dept.cast', Other: 'shell.contacts.dept.other',
@@ -100,9 +110,74 @@ interface PersonFormProps {
   onDelete?: () => void;
   isLight: boolean;
   playsCharacter: boolean;
+  /** The saved record being edited; permissions live on it, not on the draft.
+   *  Absent for a brand-new person, who must be saved before a login can be
+   *  attached (otherwise cancelling would leave an orphan login). */
+  savedPerson?: Person;
 }
 
-const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter }) => {
+const CUSTOM_VALUE = '__custom__';
+
+/**
+ * A stored English enum shown in the interface language. The old department
+ * field was a text input with a datalist: the box always displayed the stored
+ * value ("Production") with the Chinese label as a second suggestion, and
+ * picking from that list felt unchangeable. A real select displays the
+ * localized label while the stored value stays the domain enum; free-text
+ * values (CSV imports, multi-role titles) keep working via Custom.
+ */
+const LocalizedValueSelect: React.FC<{
+  label: string;
+  value: string | undefined;
+  options: { value: string; label: string }[];
+  emptyLabel: string;
+  customLabel: string;
+  customPlaceholder?: string;
+  onChange: (next: string | undefined) => void;
+  inputCls: string;
+  labelCls: string;
+}> = ({ label, value, options, emptyLabel, customLabel, customPlaceholder, onChange, inputCls, labelCls }) => {
+  const known = value !== undefined && options.some((option) => option.value === value);
+  const [customMode, setCustomMode] = useState(value !== undefined && !known);
+  const selected = customMode ? CUSTOM_VALUE : known ? (value as string) : '';
+  return (
+    <label className="block space-y-1">
+      <span className={labelCls}>{label}</span>
+      <select
+        aria-label={label}
+        value={selected}
+        onChange={(e) => {
+          const next = e.target.value;
+          if (next === CUSTOM_VALUE) {
+            setCustomMode(true);
+            if (known || value === undefined) onChange(undefined);
+          } else {
+            setCustomMode(false);
+            onChange(next || undefined);
+          }
+        }}
+        className={inputCls}
+      >
+        <option value="">{emptyLabel}</option>
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>{option.label}</option>
+        ))}
+        <option value={CUSTOM_VALUE}>{customLabel}</option>
+      </select>
+      {customMode && (
+        <input
+          aria-label={customLabel}
+          value={known ? '' : value ?? ''}
+          onChange={(e) => onChange(e.target.value || undefined)}
+          placeholder={customPlaceholder}
+          className={inputCls}
+        />
+      )}
+    </label>
+  );
+};
+
+const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCancel, onDelete, isLight, playsCharacter, savedPerson }) => {
   const { t } = useLanguage();
   const { project } = useFloorPlan();
   const budgetSettings = project.budget?.settings ?? DEFAULT_BUDGET_SETTINGS;
@@ -151,21 +226,38 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
             ))}
           </select>
         </label>
-        <label className="block space-y-1">
-          <span className={labelCls}>{t('continuity.department')}</span>
-          <input
-            list="contacts-departments"
-            value={draft.department ?? ''}
-            onChange={(e) => onChange({ ...draft, department: e.target.value || undefined })}
-            placeholder={t('contacts.departmentPlaceholder')}
-            className={inputCls}
-          />
-          <datalist id="contacts-departments">
-            {PRODUCTION_DEPARTMENTS.map((department) => <option key={department} value={department} label={DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department} />)}
-          </datalist>
-        </label>
+        <LocalizedValueSelect
+          label={t('continuity.department')}
+          value={draft.department}
+          options={PRODUCTION_DEPARTMENTS.map((department) => ({
+            value: department,
+            label: DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department,
+          }))}
+          emptyLabel={t('contacts.noDepartment')}
+          customLabel={t('contacts.customValue')}
+          customPlaceholder={t('contacts.departmentPlaceholder')}
+          onChange={(department) => onChange({ ...draft, department })}
+          inputCls={inputCls}
+          labelCls={labelCls}
+        />
         <HeadshotField draft={draft} onChange={onChange} isLight={isLight} />
-        {field('role', t('contacts.rolePosition'), t('contacts.rolePlaceholder'))}
+        {(personCategory(draft) === 'actor' || (draft.photos?.length ?? 0) > 0) && (
+          <PersonPhotosField draft={draft} onChange={onChange} />
+        )}
+        <LocalizedValueSelect
+          label={t('contacts.rolePosition')}
+          value={draft.role}
+          options={KEY_CREW_ROLES.map((role) => ({
+            value: role.label,
+            label: KEY_ROLE_LABEL_KEYS[role.key] ? t(KEY_ROLE_LABEL_KEYS[role.key]) : role.label,
+          }))}
+          emptyLabel={t('contacts.noRole')}
+          customLabel={t('contacts.customValue')}
+          customPlaceholder={t('contacts.rolePlaceholder')}
+          onChange={(role) => onChange({ ...draft, role })}
+          inputCls={inputCls}
+          labelCls={labelCls}
+        />
         {field('phone', t('contacts.workPhone'), '+1 555 0100', 'tel')}
         {/* Held for emergencies and deliberately never suggested for paperwork:
             a call sheet is copied, printed and left on a table. */}
@@ -293,6 +385,19 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
           placeholder={t('contacts.notesPlaceholder')}
         />
       </label>
+      {/* Permissions are edited here too, not only on the list row: opening
+          the detail used to replace the row (and its permission bar), so
+          there was nowhere in the detail to change them. Same component and
+          same data as the list bar, so the two stay in sync; changes apply
+          immediately, independently of this form's Save. */}
+      {savedPerson ? (
+        <div className="space-y-1">
+          <PersonPermissionBar person={savedPerson} />
+          <p className="text-[10px] text-ink-muted">{t('perm.detailHint')}</p>
+        </div>
+      ) : (
+        <p className="text-[11px] text-ink-muted">{t('perm.saveFirstHint')}</p>
+      )}
       <div className="flex items-center gap-2 pt-1">
         <button type="submit" disabled={!draft.displayName.trim()} className="px-3 py-1.5 rounded-lg bg-accent hover:bg-accent-hover text-white text-xs font-bold disabled:opacity-40">
           {t('common.save')}
@@ -316,9 +421,15 @@ const PersonForm: React.FC<PersonFormProps> = ({ draft, onChange, onSave, onCanc
  * works without a screenplay — the cast section simply stays empty.
  */
 export const ContactsPanel: React.FC = () => {
-  const { t } = useLanguage();
+  const { t, edition } = useLanguage();
   const { project, runCommand, scriptLines } = useFloorPlan();
-  const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord } = useWorkspaceUI();
+  const { theme, openExportModal, recordFocus, clearRecordFocus, openRecord, activeCnEntry } = useWorkspaceUI();
+  const perm = usePermissions();
+  // Editing the crew list itself needs the raw contacts grant (or producer /
+  // permissions off). A leader without that grant is here only to manage
+  // their department's permissions, and does not see phone/email details.
+  const canEditPeople = !perm.enabled || perm.current?.role === 'producer' || perm.rawAccess('contacts') === 'edit';
+  const hideContactDetails = perm.enabled && perm.current?.role !== 'producer' && perm.rawAccess('contacts') === 'hidden';
   const { confirm } = useDialogs();
   const isLight = theme === 'light';
   const people = useMemo(() => project.people ?? [], [project.people]);
@@ -341,17 +452,68 @@ export const ContactsPanel: React.FC = () => {
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Every department is listed in the filter, not only ones that already
+  // have people (Jamie, 2026-12-30: 全部部门下面把每一个部门都显示出来）;
+  // custom department names people actually carry are appended.
   const departments = useMemo(
-    () => [...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    () => [...PRODUCTION_DEPARTMENTS,
+      ...[...new Set(people.map((person) => (person.department ?? '').trim()).filter(Boolean))]
+        .filter((department) => !PRODUCTION_DEPARTMENTS.includes(department))
+        .sort((a, b) => a.localeCompare(b))],
     [people],
   );
+  // 中国版 department entry （组员 / 主创名单 / 演员名单 / 客户投资人）
+  // scopes this list to that department's own people (Jamie, 2026-12-30):
+  // other departments' crew and the 主创栏 do not mix in. Reached any
+  // other way (original edition, search, record focus) the whole list
+  // shows, grouped 工作人员 / 演员 / 其他.
+  const scopeDept = edition === 'cn' && activeCnEntry
+    ? (() => {
+        const [dept, , module, , labelKey] = activeCnEntry.split(':');
+        // 选角组 has both 组员 (its own staff) and 演员名单 (actors);
+        // the entry label tells the two contacts entries apart.
+        return module === 'contacts' ? (labelKey === 'cn.entry.deptCrew' ? `${dept}:crew` : dept) : null;
+      })()
+    : null;
+  const [showAll, setShowAll] = useState(false);
+  useEffect(() => { setShowAll(false); }, [activeCnEntry]);
+  const scoped = scopeDept !== null && !showAll;
+  const inScope = (person: Person): boolean => {
+    if (!scoped) return true;
+    if (scopeDept === 'keycrew') return isKeyCrew(person);
+    if (scopeDept === 'cast') return personCategory(person) === 'actor';
+    if (scopeDept === 'other') return personCategory(person) === 'other';
+    const deptId = scopeDept.endsWith(':crew') ? scopeDept.slice(0, -5) : scopeDept;
+    return personCategory(person) === 'staff'
+      && departmentIdForPerson(person.department) === deptId;
+  };
+  // 中国版 department filter values are CN department ids （制片组/导演组/…,
+  // all 14 listed); 主创/选角/其他 follow the same membership rule as the
+  // department scope above. The original edition filters by the stored
+  // department name.
+  const inCnDepartment = (person: Person, deptId: string): boolean => {
+    if (deptId === 'keycrew') return isKeyCrew(person);
+    if (deptId === 'cast') return personCategory(person) === 'actor' || departmentIdForPerson(person.department) === 'cast';
+    if (deptId === 'other') return personCategory(person) === 'other' || departmentIdForPerson(person.department) === 'other';
+    return departmentIdForPerson(person.department) === deptId;
+  };
   const visible = useMemo(
-    () => filterPeople(people, { query, kind: kindFilter, department: departmentFilter }),
-    [people, query, kindFilter, departmentFilter],
+    () => filterPeople(people.filter(inScope), {
+      // 中国版 has no type filter (Jamie, 2026-12-30: 全部类型删掉）.
+      query,
+      kind: edition === 'cn' ? 'all' : kindFilter,
+      department: scoped || edition === 'cn' ? 'all' : departmentFilter,
+    }).filter((person) => scoped || edition !== 'cn' || departmentFilter === 'all'
+      || inCnDepartment(person, departmentFilter)),
+    // inScope reads scopeDept/showAll; both are deps via scoped/scopeDept.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [people, query, kindFilter, departmentFilter, scoped, scopeDept, edition],
   );
-  const groups = useMemo(() => groupPeopleByDepartment(visible), [visible]);
-  const filtering = !!query.trim() || kindFilter !== 'all' || departmentFilter !== 'all';
-  const [expandAll, setExpandAll] = useState(false);
+  const categoryGroups = useMemo(() => groupPeopleByCategory(visible), [visible]);
+  const groups = useMemo(() => categoryGroups.flatMap((group) => group.departments), [categoryGroups]);
+  const filtering = !!query.trim() || (edition !== 'cn' && kindFilter !== 'all') || departmentFilter !== 'all';
+  // Expanded by default so every person's permission bar is directly visible.
+  const [expandAll, setExpandAll] = useState(true);
   const usageIndex = useMemo(() => buildUsageIndex(project), [project]);
 
   // Characters: persisted catalog merged with cues discovered in the script.
@@ -494,10 +656,21 @@ export const ContactsPanel: React.FC = () => {
             {t(castAssignments.length === 1 ? 'contacts.castAssignmentsOne' : 'contacts.castAssignmentsMany', { count: castAssignments.length })}
           </p>
         </div>
+        {canEditPeople && (
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             onClick={() => {
-              setEditing(EMPTY_DRAFT());
+              const defaults: Record<string, Partial<Person>> = {
+                production: { department: 'Production' }, directing: { department: 'Direction' },
+                camera: { department: 'Camera' }, grip: { department: 'Grip' },
+                lighting: { department: 'Lighting / Electric' }, art: { department: 'Art' },
+                wardrobe: { department: 'Costume' }, styling: { department: 'Styling' },
+                makeup: { department: 'Hair & Makeup' }, sound: { department: 'Sound' },
+                post: { department: 'Post' },
+                cast: { kind: 'cast', department: 'Cast' }, 'cast:crew': { kind: 'crew', department: 'Cast' },
+                other: { kind: 'client', department: 'Clients' },
+              };
+              setEditing({ ...EMPTY_DRAFT(), ...(scoped && scopeDept ? (defaults[scopeDept] ?? defaults[scopeDept.replace(':crew', '')]) : undefined) });
               setIsNew(true);
             }}
             className="min-h-[34px] flex items-center gap-1.5 rounded-md px-3 bg-accent hover:bg-accent-hover text-white text-xs font-bold"
@@ -512,7 +685,21 @@ export const ContactsPanel: React.FC = () => {
           </button>
           <PdfExportButton onClick={() => openExportModal('crew')} disabled={people.length === 0} title={t('contacts.pdfTitle')} />
         </div>
+        )}
       </div>
+
+      {/* 权限设置区不在部门页显示 (Jamie, 2026-12-31); only the full list. */}
+      {!scoped && <PermissionsSection people={people} />}
+
+      {scoped && scopeDept && (
+        <div data-contacts-scope={scopeDept} className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-surface-sunken px-3 py-2">
+          <span className="text-xs font-bold">{t('contacts.scopeOnly', { dept: cnDepartmentLabel(t, scopeDept.replace(':crew', '')) })}</span>
+          <span className={`flex-1 text-[11px] ${mutedCls}`}>{t('contacts.scopeHint')}</span>
+          <button type="button" data-contacts-show-all className={btnCls} onClick={() => setShowAll(true)}>
+            {t('contacts.showAllPeople')}
+          </button>
+        </div>
+      )}
 
       {importMessage && (
         <p className={`text-[11px] flex items-center gap-2 ${mutedCls}`}>
@@ -529,13 +716,14 @@ export const ContactsPanel: React.FC = () => {
       )}
 
       {editing && isNew && (
-        <PersonForm playsCharacter={false} draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
+        <PersonForm key={editing.id} playsCharacter={false} draft={editing} onChange={setEditing} onSave={savePerson} onCancel={() => { setEditing(null); setIsNew(false); }} isLight={isLight} />
       )}
 
       {/* Key crew: the named heads paperwork refers to by role. Assignments are
           stored as the person's role title (single source of truth), and the
           two legacy project fields the exports read are mirrored on change. */}
-      <details open className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
+      {(!scoped || scopeDept === 'keycrew') && (
+      <details open data-key-crew-section className="group rounded-xl border p-3 space-y-3 border-line bg-surface-sunken">
         <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
           <ChevronRight className="size-4 group-open:rotate-90" /> {t('contacts.keyCrew')}
         </summary>
@@ -548,6 +736,7 @@ export const ContactsPanel: React.FC = () => {
                 <span className={`w-[42%] shrink-0 text-xs font-medium ${mutedCls}`}>{KEY_ROLE_LABEL_KEYS[role.key] ? t(KEY_ROLE_LABEL_KEYS[role.key]) : role.label}</span>
                 <select
                   value={holder?.id ?? ''}
+                  disabled={!canEditPeople}
                   onChange={(e) => assignRole(role.key, e.target.value)}
                   className={`${inputCls} flex-1 min-w-0`}
                 >
@@ -571,20 +760,27 @@ export const ContactsPanel: React.FC = () => {
           </p>
         )}
       </details>
+      )}
 
       <div className="flex items-center gap-1.5 flex-wrap">
         <div className="relative flex-1 min-w-[160px]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           <input aria-label={t('contacts.searchPeople')} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('contacts.searchPlaceholder')} className={`${inputCls} w-full !pl-7`} />
         </div>
+        {edition !== 'cn' && (
         <select aria-label={t('contacts.filterByType')} value={kindFilter} onChange={(e) => setKindFilter(e.target.value as PersonKind | 'all')} className={inputCls}>
           <option value="all">{t('contacts.allTypes')}</option>
           {PERSON_KINDS.map((kind) => <option key={kind} value={kind}>{t(KIND_LABEL_KEYS[kind])}</option>)}
         </select>
+        )}
+        {!scoped && (
         <select aria-label={t('contacts.filterByDepartment')} value={departmentFilter} onChange={(e) => setDepartmentFilter(e.target.value)} className={inputCls}>
           <option value="all">{t('contacts.allDepartments')}</option>
-          {departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
+          {edition === 'cn'
+            ? CN_DEPARTMENTS.map((dept) => <option key={dept.id} value={dept.id}>{cnDepartmentLabel(t, dept.id)}</option>)
+            : departments.map((department) => <option key={department} value={department}>{DEPARTMENT_LABEL_KEYS[department] ? t(DEPARTMENT_LABEL_KEYS[department]) : department}</option>)}
         </select>
+        )}
         {filtering ? (
           <button type="button" className={btnCls} onClick={() => {
             setQuery(''); setKindFilter('all'); setDepartmentFilter('all');
@@ -605,8 +801,14 @@ export const ContactsPanel: React.FC = () => {
       ) : groups.length === 0 ? (
         <p className={`text-xs ${mutedCls}`}>{t('contacts.noMatch')}</p>
       ) : (
-        groups.map((group) => (
-          <details key={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
+        categoryGroups.map((categoryGroup) => (
+          <section key={categoryGroup.category} data-people-category={categoryGroup.category} className="space-y-2">
+            <h3 className="flex items-center gap-2 px-1 pt-1 text-sm font-bold">
+              {t(`contacts.category.${categoryGroup.category}` as I18nKey)}
+              <span className="rounded-full bg-surface-muted px-1.5 font-mono text-[10px] text-ink-muted">{categoryGroup.count}</span>
+            </h3>
+            {categoryGroup.departments.map((group) => (
+          <details key={group.department} data-people-department={group.department} open={filtering || expandAll || group.people.some((person) => person.id === revealedId)} className="group rounded-xl border px-3 py-3 border-line bg-surface-sunken">
             <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden text-sm font-semibold flex items-center gap-2">
               <ChevronRight className="size-4 text-ink-muted group-open:rotate-90" />
               {DEPARTMENT_LABEL_KEYS[group.department] ? t(DEPARTMENT_LABEL_KEYS[group.department]) : group.department}
@@ -620,6 +822,7 @@ export const ContactsPanel: React.FC = () => {
               editing && !isNew && editing.id === person.id ? (
                 <div key={person.id} ref={editorRef} className="space-y-1.5">
                   <PersonForm
+                    key={person.id}
                     playsCharacter={charactersPlayedBy(project, person.id, breakdown.characters).length > 0}
                     draft={editing}
                     onChange={setEditing}
@@ -627,31 +830,38 @@ export const ContactsPanel: React.FC = () => {
                     onCancel={() => setEditing(null)}
                     onDelete={() => deletePerson(person.id)}
                     isLight={isLight}
+                    savedPerson={person}
                   />
                   <PersonRoles person={person} catalog={breakdown.characters} />
                   {/* Where this person is used: days, call times, tasks, budget. */}
                   <UsageList entries={usagesFor(usageIndex, 'person', person.id)} isLight={isLight} />
                 </div>
               ) : (
-                <ContactRow
-                  key={person.id}
-                  person={person}
-                  roles={charactersPlayedBy(project, person.id, breakdown.characters)}
-                  portrait={personPortrait(project, person.id)}
-                  onOpenCharacter={(id) => openRecord({ kind: 'character', id })}
-                  onEdit={() => {
-                    setEditing({ ...person });
-                    setIsNew(false);
-                  }}
-                />
+                <div key={person.id} className="space-y-1.5">
+                  <ContactRow
+                    person={person}
+                    hideContactDetails={hideContactDetails}
+                    roles={charactersPlayedBy(project, person.id, breakdown.characters)}
+                    portrait={personPortrait(project, person.id)}
+                    onOpenCharacter={(id) => openRecord({ kind: 'character', id })}
+                    onEdit={() => {
+                      if (!canEditPeople) return;
+                      setEditing({ ...person });
+                      setIsNew(false);
+                    }}
+                  />
+                  <PersonPermissionBar person={person} />
+                </div>
               ),
             )}
             </div>
           </details>
+            ))}
+          </section>
         ))
       )}
 
-      {breakdown.characters.length > 0 && (
+      {breakdown.characters.length > 0 && (!scoped || scopeDept === 'cast') && (
         <section className={`rounded-xl border p-3 space-y-2 border-line bg-surface-sunken`}>
           <h3 className="text-xs font-bold flex items-center gap-2">
             <UserRound className="w-3.5 h-3.5 text-ok" /> {t('contacts.castSection')}
@@ -672,19 +882,20 @@ export const ContactsPanel: React.FC = () => {
               return (
                 <label key={character.id} className="flex items-center gap-2 text-xs">
                   <span className="font-bold uppercase tracking-wide truncate min-w-0 flex-1">{character.canonicalName}</span>
-                  <input
-                    type="number"
+                  <NumberField
                     min={1}
                     step={1}
-                    value={assignment?.castNumber ?? ''}
-                    disabled={!assignment}
-                    onChange={(e) => assignment && renumberCast(character.id, Number(e.target.value) || 1)}
+                    integer
+                    live
+                    value={assignment?.castNumber}
+                    disabled={!canEditPeople || !assignment}
+                    onCommit={(castNumber) => assignment && renumberCast(character.id, castNumber)}
                     aria-label={t('contacts.castNumberFor', { name: character.canonicalName })}
                     title={t('contacts.castNumberTitle')}
                     placeholder="#"
                     className={`${inputCls} !w-14 text-center font-mono disabled:opacity-40`}
                   />
-                  <select aria-label={t('contacts.performerFor', { name: character.canonicalName })} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
+                  <select disabled={!canEditPeople} aria-label={t('contacts.performerFor', { name: character.canonicalName })} value={assigned?.id ?? ''} onChange={(e) => setCast(character.id, e.target.value)} className={`${inputCls} w-40`}>
                     <option value="">{t('contacts.unassigned')}</option>
                     {performers.map((person) => {
                       const hint = person.role ? displayRole(t, person.role) : person.department ? (DEPARTMENT_LABEL_KEYS[person.department] ? t(DEPARTMENT_LABEL_KEYS[person.department]) : person.department) : undefined;

@@ -9,6 +9,20 @@
 
 export type PersonKind = 'crew' | 'cast' | 'talent' | 'contact' | 'client' | 'artist' | 'other';
 
+/**
+ * One named photo on a person (Jamie, 2026-12-30): an actor's 定妆照 /
+ * 造型参考 / 生活照， each with the caption written under it. The bytes
+ * live in the asset store like the headshot (rule 26); only the id and
+ * the caption are on the person, so project packages carry the images
+ * through the same asset inventory as every other picture.
+ */
+export interface PersonPhoto {
+  id: string;
+  assetId: string;
+  /** Caption shown under the photo; absent = not captioned yet. */
+  name?: string;
+}
+
 export interface Person {
   id: string;
   displayName: string;
@@ -64,6 +78,11 @@ export interface Person {
    * see `domain/people/headshot.ts` for why.
    */
   headshotFraming?: import('./headshot').HeadshotFraming;
+  /**
+   * Named photos beyond the headshot （定妆照/造型参考…), mainly for
+   * actors. Absent on every older project; never blank-filled.
+   */
+  photos?: PersonPhoto[];
   /** Optional contact-sheet fields (plan §4.5); absent = unknown, never blank-filled. */
   company?: string;
   address?: string;

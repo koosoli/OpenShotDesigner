@@ -3,6 +3,7 @@ import type { BudgetSummary } from '../../domain/budget';
 import { RATE_BASIS_LABELS } from '../../domain/budget';
 import { formatDocumentMoney } from '../../domain/documentFormat';
 import { ProjectImage } from '../common/ProjectImage';
+import { useLanguage } from '../../i18n/LanguageContext';
 
 interface BudgetPrintViewProps {
   productionTitle: string;
@@ -20,6 +21,7 @@ interface BudgetPrintViewProps {
  * table the accountant wants and the one nobody prints by hand.
  */
 export const BudgetPrintView: React.FC<BudgetPrintViewProps> = ({ productionTitle, company, logo, summary }) => {
+  const { edition } = useLanguage();
   const generatedAt = new Intl.DateTimeFormat('en-CA').format(new Date());
   // Printed paperwork, not screen: pinned locale so every reader sees the
   // same grouping and symbol placement.
@@ -84,8 +86,8 @@ export const BudgetPrintView: React.FC<BudgetPrintViewProps> = ({ productionTitl
           <div><b>Total{summary.contingency > 0 ? ` incl. ${summary.settings.contingencyPercent}% contingency` : ''}</b><span>{money(summary.total)}</span></div>
         </div>
         <div className="bu-totals" style={{ marginTop: 1 }}>
-          <div><b>Above the line (gross)</b><span>{money(summary.aboveTheLine.gross)}</span></div>
-          <div><b>Below the line (gross)</b><span>{money(summary.belowTheLine.gross)}</span></div>
+          {edition !== 'cn' && <><div><b>Above the line (gross)</b><span>{money(summary.aboveTheLine.gross)}</span></div>
+          <div><b>Below the line (gross)</b><span>{money(summary.belowTheLine.gross)}</span></div></>}
           <div><b>Priced lines</b><span>{summary.entries.length}</span></div>
           <div><b>Unpriced</b><span>{summary.unpriced.length}</span></div>
         </div>

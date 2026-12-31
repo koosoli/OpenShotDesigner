@@ -13,10 +13,18 @@ export interface SceneLightingOptions { lights: PreviewLight[]; blockers: LightB
  * and reports the rest through `dropped`, so the caller can say so instead of mis-lighting silently.
  */
 export const LIT_LIMITS = { lights: 8, blockers: 12, planes: 10 } as const;
-/** Lit vertex: position, normal, tint, surface index, emission (floats). */
-export const LIT_STRIDE = 13;
-/** Unlit vertex: position, pre-shaded tint (floats). */
-export const UNLIT_STRIDE = 6;
+/** Lit vertex: position, normal, tint, surface index, uv, material (roughness, metalness), emission (floats). */
+export const LIT_STRIDE = 17;
+/** Unlit vertex: position, pre-shaded tint, uv, material (roughness, metalness) (floats). */
+export const UNLIT_STRIDE = 10;
+/**
+ * Imported-model textures share one atlas (WebGL1 has no texture arrays):
+ * up to 16 images in a 4x4 grid, UVs remapped into their slot here and the
+ * renderer uploads the images. uv = (-1, -1) means untextured.
+ */
+export const TEXTURE_ATLAS_COLS = 4;
+export const TEXTURE_ATLAS_ROWS = 4;
+export const MAX_PREVIEW_TEXTURES = TEXTURE_ATLAS_COLS * TEXTURE_ATLAS_ROWS;
 
 /** Packed lighting, ready for the fragment shader. Layout is mirrored by viewfinderWebGL.ts. */
 export interface LitScene {
@@ -30,7 +38,38 @@ export interface LitScene {
   dropped: { lights: number; blockers: number };
   tiled?: TiledPreviewLighting;
 }
-export interface ScenePreviewMesh { vertices: Float32Array; lit: LitScene | null }
+export interface ScenePreviewMesh {
+  vertices: Float32Array;
+  lit: LitScene | null;
+  /** Texture asset ids by atlas slot (see TEXTURE_ATLAS_COLS). */
+  textures: string[];
+}
+
+/** Atlas slot assignment shared by every mesh builder (scene + viewfinder). */
+export function textureSlotMap(solids: readonly PreviewSolid[]): { textures: string[]; slots: Map<string, number> } {
+  const textures: string[] = [];
+  const slots = new Map<string, number>();
+  for (const solid of solids) {
+    if (solid.textureAssetId && solid.smooth?.uvs && !slots.has(solid.textureAssetId)
+      && textures.length < MAX_PREVIEW_TEXTURES) {
+      slots.set(solid.textureAssetId, textures.length);
+      textures.push(solid.textureAssetId);
+    }
+  }
+  return { textures, slots };
+}
+
+/** Remap a model UV into its atlas slot; (-1, -1) when untextured. */
+export function atlasUvFor(slot: number | undefined, uv: { u: number; v: number } | undefined): [number, number] {
+  if (slot === undefined || !uv) return [-1, -1];
+  const col = slot % TEXTURE_ATLAS_COLS;
+  const row = Math.floor(slot / TEXTURE_ATLAS_COLS);
+  // UVs clamp into the slot (no wrap: tiling past 0..1 would bleed into
+  // neighbouring atlas images). v flips because canvas rows run top-down.
+  const u = Math.max(0, Math.min(1, uv.u));
+  const v = Math.max(0, Math.min(1, uv.v));
+  return [(col + u) / TEXTURE_ATLAS_COLS, 1 - (row + v) / TEXTURE_ATLAS_ROWS];
+}
 
 const FLOOR_SURFACE = -1;
 const UNKNOWN_SURFACE = -2;
@@ -82,6 +121,13 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
   const stride = lighting ? LIT_STRIDE : UNLIT_STRIDE;
   const vertices = new Float32Array(triangleCount * 3 * stride);
   let at = 0;
+  // Atlas slots in first-appearance order, so the mapping is stable per scene.
+  const { textures, slots: textureSlots } = textureSlotMap(solids);
+  const atlasUv = atlasUvFor;
+  const materialOf = (solid: PreviewSolid): [number, number] => [
+    Math.max(0, Math.min(1, solid.roughness ?? .85)),
+    Math.max(0, Math.min(1, solid.metalness ?? 0)),
+  ];
   const addTriangle = (a: Vec3, b: Vec3, c: Vec3, tint: Vec3, surface: number, normal: Vec3, emission = dark) => {
     const shade = .72 + .28 * Math.max(0, -normal[0] * .36 - normal[1] * .48 + normal[2] * .8);
     for (const vertex of [a, b, c]) {
@@ -90,9 +136,13 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
         vertices[at++] = normal[0]; vertices[at++] = normal[1]; vertices[at++] = normal[2];
         vertices[at++] = tint[0]; vertices[at++] = tint[1]; vertices[at++] = tint[2];
         vertices[at++] = surface;
+        vertices[at++] = -1; vertices[at++] = -1;
+        vertices[at++] = .85; vertices[at++] = 0;
         vertices[at++] = emission[0]; vertices[at++] = emission[1]; vertices[at++] = emission[2];
       } else {
         vertices[at++] = tint[0] * shade; vertices[at++] = tint[1] * shade; vertices[at++] = tint[2] * shade;
+        vertices[at++] = -1; vertices[at++] = -1;
+        vertices[at++] = .85; vertices[at++] = 0;
       }
     }
   };
@@ -105,18 +155,27 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
     const emission = source ? source.color.map(channel => channel * source.intensity * 4) as Vec3 : dark;
     const surface = surfaces.get(solid.wallId) ?? UNKNOWN_SURFACE;
     if (solid.smooth) {
-      const { normals, triangles } = solid.smooth;
+      const { normals, triangles, uvs } = solid.smooth;
+      const slot = solid.textureAssetId ? textureSlots.get(solid.textureAssetId) : undefined;
+      const [roughness, metalness] = materialOf(solid);
       for (const i of triangles) {
         const p = points[i], n = normals[i];
+        const [u, v] = atlasUv(slot, uvs?.[i]);
         vertices[at++] = p[0]; vertices[at++] = p[1]; vertices[at++] = p[2];
         if (lighting) {
           vertices[at++] = n.x; vertices[at++] = n.y; vertices[at++] = n.z;
           vertices[at++] = tint[0]; vertices[at++] = tint[1]; vertices[at++] = tint[2];
           vertices[at++] = surface;
+          vertices[at++] = u; vertices[at++] = v;
+          vertices[at++] = roughness; vertices[at++] = metalness;
           at += 3; // No emission: the array starts zeroed.
         } else {
           const shade = smoothShade(n.x, n.y, n.z);
-          vertices[at++] = tint[0] * shade; vertices[at++] = tint[1] * shade; vertices[at++] = tint[2] * shade;
+          // Unlit approximation: smooth/metallic surfaces read brighter.
+          const gloss = 1 + (1 - roughness) * .18 + metalness * .12;
+          vertices[at++] = tint[0] * shade * gloss; vertices[at++] = tint[1] * shade * gloss; vertices[at++] = tint[2] * shade * gloss;
+          vertices[at++] = u; vertices[at++] = v;
+          vertices[at++] = roughness; vertices[at++] = metalness;
         }
       }
       continue;
@@ -148,6 +207,7 @@ export function buildScenePreviewMesh(solids: readonly PreviewSolid[], lighting?
   return {
     vertices: at === vertices.length ? vertices : vertices.slice(0, at),
     lit,
+    textures,
   };
 }
 

@@ -715,7 +715,7 @@ export const ViewfinderModal: React.FC = () => {
         className="relative w-full max-w-5xl bg-slate-950 border border-slate-800 rounded-2xl shadow-2xl overflow-x-hidden overflow-y-auto flex flex-col max-h-[95dvh]"
       >
         {/* 1. Modal Header Bar */}
-        <div className="flex items-center justify-between px-5 py-3 bg-slate-900 border-b border-slate-800">
+        <div className="sticky top-0 z-10 flex items-center justify-between px-5 py-3 bg-slate-900 border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-sky-500/20 text-sky-400 border border-sky-500/30">
               <Camera className="w-5 h-5" />

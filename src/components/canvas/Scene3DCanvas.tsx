@@ -9,6 +9,7 @@ import { aimFromDirection, directionFromScreen, lightAimTargets, projectOrthogra
 import { buildScenePreviewMesh, litLimitNote, sceneOrbitPose, sceneFallbackViewBox } from '../../domain/plan/scenePreviewMesh';
 import { createViewfinderRenderer } from '../viewfinder/viewfinderWebGL';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useModelMeshVersion } from '../../utils/modelAssets';
 
 type Vec3 = [number, number, number];
 const NO_IDS: readonly string[] = [];
@@ -29,9 +30,12 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
   const [available, setAvailable] = useState(true);
   // The SVG fallback draws one node per triangle, so it takes the lightest people.
   const personDetail = available ? undefined : 'low';
+  // Imported-model meshes load async; rebuild when one lands.
+  const modelMeshVersion = useModelMeshVersion();
   const solids = useMemo(() => [...buildWallPreview(elements, layers, gridSettings, true),
     ...buildAssetPreview(elements, layers, gridSettings, { lightTiltDeg: view.lightTilt, personDetail })],
-  [elements, layers, gridSettings, view.lightTilt, personDetail]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- modelMeshVersion is the async invalidation signal
+  [elements, layers, gridSettings, view.lightTilt, personDetail, modelMeshVersion]);
   const lights = useMemo(() => buildPreviewLights(elements, layers, gridSettings, view.lightTilt), [elements, layers, gridSettings, view.lightTilt]);
   const blockers = useMemo(() => view.lighting ? buildLightBlockers(solids, elements) : [], [solids, elements, view.lighting]);
   const mesh = useMemo(() => buildScenePreviewMesh(solids, view.lighting ? { lights, blockers, ambient: view.ambient, bounce: view.bounce } : undefined),
@@ -53,6 +57,39 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
   [elements, layers, gridSettings, selectedIds, view.lighting, view.lightTilt, available]);
   // The handle reaches across the whole view, so the pointer can always land on it at any zoom.
   const handleLength = (pose.orthographicSpan || 1) * .4;
+  // Footprint outline of the selected elements on the ground plane, so the
+  // 3D position can be checked against the floor plan even when a tall
+  // facade covers the ground behind it.
+  const footprints = solids.filter((solid) => selectedIds.includes(solid.wallId) && !solid.smooth)
+    .map((solid) => {
+      const minZ = Math.min(...solid.corners.map((c) => c.z));
+      const base = solid.corners.filter((c) => c.z === minZ);
+      return base.map((c) => projectOrthographic(pose, width, height, [c.x, c.y, 0] as Vec3));
+    }).filter((points) => points.length >= 3);
+  // Bright 3D bounding-box edges of the selection, matching the camera
+  // view outline, so the picked element stands out in perspective too.
+  const selectionEdges = (() => {
+    const byId = new Map<string, { lo: number[]; hi: number[] }>();
+    for (const solid of solids) {
+      if (!selectedIds.includes(solid.wallId)) continue;
+      const box = byId.get(solid.wallId) ?? { lo: [Infinity, Infinity, Infinity], hi: [-Infinity, -Infinity, -Infinity] };
+      for (const c of solid.corners) {
+        [c.x, c.y, c.z].forEach((v, i) => { box.lo[i] = Math.min(box.lo[i], v); box.hi[i] = Math.max(box.hi[i], v); });
+      }
+      byId.set(solid.wallId, box);
+    }
+    const edges: { key: string; from: [number, number]; to: [number, number] }[] = [];
+    for (const [id, box] of byId) {
+      const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((n) => projectOrthographic(pose, width, height, [
+        n & 1 ? box.hi[0] : box.lo[0], n & 2 ? box.hi[1] : box.lo[1], n & 4 ? box.hi[2] : box.lo[2],
+      ] as Vec3));
+      for (let a = 0; a < 8; a++) for (const bit of [1, 2, 4]) {
+        const b = a | bit;
+        if (b !== a) edges.push({ key: `${id}-${a}-${b}`, from: corners[a], to: corners[b] });
+      }
+    }
+    return edges;
+  })();
   const handles = aimTargets.map((target: LightAimTarget) => {
     const tip = target.pivot.map((v, i) => v + handleLength * target.direction[i]) as Vec3;
     return { ...target, from: projectOrthographic(pose, width, height, target.pivot), to: projectOrthographic(pose, width, height, tip) };
@@ -140,6 +177,17 @@ export function Scene3DCanvas({ setup, view, width, height, onSnapshot, selected
       {fallback.faces.map(face => <g key={face.key}><polygon points={face.points} fill={face.color}
         stroke={face.seam ? face.color : undefined} strokeWidth={face.seam ? 1.5 : undefined} />
         {face.shade > 0 && <polygon points={face.points} fill="black" fillOpacity={face.shade} />}</g>)}
+    </svg>}
+    {(footprints.length > 0 || selectionEdges.length > 0) && <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true"
+      data-testid="perspective-selection-outline"
+      className="pointer-events-none absolute inset-0 size-full print:hidden">
+      {footprints.map((points, i) => <polygon key={i}
+        points={points.map(([x, y]) => `${x},${y}`).join(' ')}
+        fill="rgba(250,204,21,0.16)" stroke="#facc15" strokeWidth={3.5} strokeDasharray="9 5" />)}
+      {selectionEdges.map((e) => <g key={e.key}>
+        <line x1={e.from[0]} y1={e.from[1]} x2={e.to[0]} y2={e.to[1]} stroke="#0f172a" strokeWidth={6} strokeLinecap="round" />
+        <line x1={e.from[0]} y1={e.from[1]} x2={e.to[0]} y2={e.to[1]} stroke="#facc15" strokeWidth={3} strokeLinecap="round" />
+      </g>)}
     </svg>}
     {handles.length > 0 && <svg ref={overlay} viewBox={`0 0 ${width} ${height}`} aria-label={t('canvasShot.beamAimHandles')}
       className="pointer-events-none absolute inset-0 size-full print:hidden">

@@ -51,7 +51,11 @@ export const collectProjectAssetReferences = (project: Project): ProjectAssetRef
     });
   });
   (project.avScriptRows ?? []).forEach((row, index) => add(row.storyboardImage, `avScriptRows[${index}].storyboardImage`, 'image'));
-  (project.people ?? []).forEach((person, index) => add(person.headshotAssetId, `people[${index}].headshotAssetId`, 'headshot'));
+  (project.people ?? []).forEach((person, index) => {
+    add(person.headshotAssetId, `people[${index}].headshotAssetId`, 'headshot');
+    (person.photos ?? []).forEach((photo, photoIndex) =>
+      add(photo.assetId, `people[${index}].photos[${photoIndex}].assetId`, 'image'));
+  });
   (project.locations ?? []).forEach((location, locationIndex) => (location.referenceAssetIds ?? []).forEach((id, index) => add(id, `locations[${locationIndex}].referenceAssetIds[${index}]`, 'location')));
   (project.moodBoards ?? []).forEach((board, boardIndex) => board.cards.forEach((card, cardIndex) => add(card.assetId, `moodBoards[${boardIndex}].cards[${cardIndex}].assetId`, 'moodboard')));
   (project.productionDays ?? []).forEach((day, dayIndex) => {
@@ -142,6 +146,9 @@ export const remapProjectAssetIds = (
   for (const person of working.people ?? []) {
     if (person.headshotAssetId) {
       rewrite(person.headshotAssetId, (next) => { person.headshotAssetId = next; });
+    }
+    for (const photo of person.photos ?? []) {
+      rewrite(photo.assetId, (next) => { photo.assetId = next; });
     }
   }
   for (const location of working.locations ?? []) {

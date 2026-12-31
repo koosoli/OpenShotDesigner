@@ -3,6 +3,8 @@ import { ArrowElement, MeasurementElement, PropElement, TextElement, TrackElemen
 import { getDistance, getInterpolatedPositionAndRotation, getSmoothSplinePath } from '../../utils/geometry';
 import type { DisplaySettings } from '../../context/FloorPlanContext';
 import { ArrowGlyph } from './ArrowGlyph';
+import { ScenePropGlyph } from './ScenePropGlyph';
+import { PROP_GLYPH_FAMILY } from '../../constants/presets';
 import { useLanguage } from '../../i18n/LanguageContext';
 
 interface PropsLayerProps {
@@ -1297,6 +1299,24 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
                 <circle cx={45} cy={110} r={4} fill="#64748b" />
                 <circle cx={81} cy={110} r={4} fill="#64748b" />
               </g>
+            ) : prop.propType === 'imported_model' ? (
+              /* Imported 3D model: top-down footprint placeholder + name. */
+              <g className="prop-imported-model">
+                <rect x={-w / 2} y={-h / 2} width={w} height={h} fill={prop.materialColor || color} fillOpacity={0.35}
+                  stroke={prop.materialColor || color} strokeWidth={2} strokeDasharray="6 4" rx={4} />
+                <line x1={-w / 2} y1={-h / 2} x2={w / 2} y2={h / 2} stroke={prop.materialColor || color} strokeWidth={1} opacity={0.5} />
+                <line x1={w / 2} y1={-h / 2} x2={-w / 2} y2={h / 2} stroke={prop.materialColor || color} strokeWidth={1} opacity={0.5} />
+                <text x={0} y={-4} fill="#ffffff" stroke="rgba(15, 23, 42, 0.9)" strokeWidth={2.5} paintOrder="stroke fill"
+                  fontSize={11} fontWeight="700" textAnchor="middle" className="select-none pointer-events-none">
+                  3D
+                </text>
+                <text x={0} y={10} fill="#ffffff" stroke="rgba(15, 23, 42, 0.9)" strokeWidth={2.5} paintOrder="stroke fill"
+                  fontSize={9} fontWeight="600" textAnchor="middle" className="select-none pointer-events-none">
+                  {(prop.modelName || prop.name || '').slice(0, 28)}
+                </text>
+              </g>
+            ) : PROP_GLYPH_FAMILY[prop.propType] ? (
+              <ScenePropGlyph prop={prop} w={w} h={h} color={color} />
             ) : (
               /* Default rectangular prop */
               <rect
@@ -1311,6 +1331,10 @@ const measurementLabelScale = baseLabelScale * (catLabelScale.measurements ?? 1)
               />
             )}
 
+            {prop.variant && !PROP_GLYPH_FAMILY[prop.propType] && (
+              <g opacity={0.85}><rect x={-w / 2} y={h / 2 - 6} width={w} height={6} fill="#0f172a" opacity={0.35} />
+              {prop.variant.length % 2 === 0 && <line x1={-w / 2} y1={-h / 2} x2={w / 2} y2={h / 2} stroke="rgba(255,255,255,0.55)" strokeWidth={2} />}</g>
+            )}
             {/* Prop Label (always upright, positioned cleanly below the icon) */}
             {showPropLabel && prop.showLabel !== false && (
               <g

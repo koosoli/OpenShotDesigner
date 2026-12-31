@@ -17,6 +17,10 @@ export function lightingFragment(tiled: boolean) {
   varying vec3 worldPosition;
   varying float surfaceId;
   varying vec3 surfaceEmission;
+  varying vec2 textureUv;
+  varying vec2 materialParams;
+  uniform vec3 eye;
+  uniform sampler2D textureAtlas;
   uniform float ambient;
   uniform float lightCount;
   uniform float blockerCount;
@@ -77,6 +81,12 @@ export function lightingFragment(tiled: boolean) {
 
   void main() {
     vec3 normal = normalize(worldNormal);
+    vec3 base = color;
+    if (textureUv.x >= 0.0) base *= texture2D(textureAtlas, textureUv).rgb;
+    float roughness = clamp(materialParams.x, 0.0, 1.0);
+    float metalness = clamp(materialParams.y, 0.0, 1.0);
+    vec3 viewDir = normalize(eye - worldPosition);
+    vec3 specular = vec3(0.0);
     vec3 light = vec3(ambient);
     ${tiled ? `
     vec2 tile = clamp(floor((worldPosition.xy - lightingGrid.xy) / lightingGrid.zw),
@@ -106,9 +116,18 @@ export function lightingFragment(tiled: boolean) {
       float incidence = max(0.0, -dot(normal, direction));
       if (cone <= 0.0 || incidence <= 0.0) continue;
       if (blocked(origin.xyz, worldPosition, identity.x, surfaceId${tiled ? ', header.zw' : ''})) continue;
-      light += emission.rgb * cone * incidence / (1.0 + pow(span / 2000.0, 2.0));
+      float falloff = cone / (1.0 + pow(span / 2000.0, 2.0));
+      light += emission.rgb * falloff * incidence;
+      // Blinn-Phong highlight: roughness sets the lobe width, metalness the
+      // strength (and tints it with the base colour below).
+      vec3 halfDir = normalize(viewDir - direction);
+      float shininess = mix(8.0, 256.0, (1.0 - roughness) * (1.0 - roughness));
+      specular += emission.rgb * falloff
+        * pow(max(dot(normal, halfDir), 0.0), shininess)
+        * (0.04 + 0.96 * metalness);
     }
-    gl_FragColor = vec4(1.0 - exp(-(color * light + surfaceEmission)), 1.0);
+    vec3 specTint = mix(vec3(1.0), base, metalness);
+    gl_FragColor = vec4(1.0 - exp(-(base * light + specular * specTint + surfaceEmission)), 1.0);
   }
 `;
 }

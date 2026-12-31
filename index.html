@@ -22,6 +22,37 @@
         document.documentElement.classList.add('dark');
       }
     </script>
+    <script>
+      // Boot watchdog: a stale cached shell can reference hashed chunks that a
+      // newer local package no longer contains, leaving a blank page before
+      // React (and its error boundary) ever runs. Reload once with a cache
+      // bust; if it still fails, say so instead of staying white.
+      (function () {
+        var KEY = 'osd-boot-reload';
+        function recover() {
+          var root = document.getElementById('root');
+          if (root && root.childNodes.length) return;
+          try {
+            if (!sessionStorage.getItem(KEY)) {
+              sessionStorage.setItem(KEY, '1');
+              var url = new URL(window.location.href);
+              url.searchParams.set('v', Date.now().toString(36));
+              window.location.replace(url.toString());
+              return;
+            }
+          } catch (_) {}
+          document.body.innerHTML =
+            '<div style="font-family:system-ui;padding:40px;text-align:center">' +
+            '<p>Open Shot Designer failed to start / 启动失败</p>' +
+            '<button onclick="location.reload()" style="padding:10px 22px;font-size:15px">Reload / 重新加载</button></div>';
+        }
+        window.addEventListener('error', function (e) {
+          var t = e && e.target;
+          if (t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) setTimeout(recover, 300);
+        }, true);
+        setTimeout(recover, 8000);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

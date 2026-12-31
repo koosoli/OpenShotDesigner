@@ -175,7 +175,7 @@ export const opsTechZh: Record<keyof typeof opsTechEn, string> = {
   "opsTech.budget.warningNoShootDays": "尚未排拍摄日",
   "opsTech.budget.warningNotNeededDay": "已排的任何一天都不需要",
   "opsTech.budget.warningSetupsNotScheduled": "其场次未排在任何一天",
-  "opsTech.budget.warningGearNoLonger": "该器材已不在任何计划中；如不再进场，请删除其费率",
+  "opsTech.budget.warningGearNoLonger": "该器材已不在任何计划中；如不再进场，请删除其费用",
   "opsTech.budget.warningPricedNoDays": "按拍摄日计价，但尚未排拍摄日",
   "opsTech.budget.detailNoLonger": "已不在任何计划中",
   "opsTech.budget.untitledLine": "未命名行",

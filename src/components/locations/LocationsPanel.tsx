@@ -16,6 +16,7 @@ import { createId } from '../../domain/ids';
 import {
   geocodeLocation,
   locationMapLinkUrl,
+  systemMapLinkUrl,
   locationOsmLinkUrl,
   locationPoint,
   locationQuery,
@@ -443,6 +444,16 @@ export const LocationsPanel: React.FC = () => {
                       >
                         {geocodingId === loc.id ? t('locations.locating') : t('locations.findOnMap')}
                       </button>
+                      <a
+                        href={systemMapLinkUrl(loc)}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={t('locations.openSystemMaps')}
+                        aria-label={t('locations.openSystemMaps')}
+                        className={`${secondaryBtnClass} !min-h-[28px] !px-2 !text-[10px]`}
+                      >
+                        {t('locations.openSystemMaps')}
+                      </a>
                       {point && (
                         <>
                           <a

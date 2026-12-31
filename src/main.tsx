@@ -6,6 +6,18 @@ import { initProjectLibrary } from './utils/projectLibrary';
 import { loadStoredOflSnapshot, refreshOflSnapshotOnline } from './domain/fixtures';
 import { hydrateCustomFixtureProfiles } from './domain/fixtures/customProfiles';
 
+// A deploy that replaces hashed chunks while a tab is open makes lazy
+// imports fail; reload once onto the new shell instead of blanking.
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  const KEY = 'osd-preload-reload';
+  try {
+    if (sessionStorage.getItem(KEY)) return;
+    sessionStorage.setItem(KEY, '1');
+  } catch { /* reload anyway below */ }
+  window.location.reload();
+});
+
 // Hydrate the project library (IndexedDB, with a localStorage fallback and a
 // one-time import of pre-IndexedDB data) before the first render so every
 // synchronous read in the app sees a complete library.
@@ -19,6 +31,7 @@ void initProjectLibrary()
     hydrateCustomFixtureProfiles();
     void loadStoredOflSnapshot().then(() => refreshOflSnapshotOnline());
 
+    try { sessionStorage.removeItem('osd-boot-reload'); } catch { /* non-fatal */ }
     createRoot(document.getElementById('root')!).render(
       <StrictMode>
         <App />
@@ -30,7 +43,7 @@ void initProjectLibrary()
     if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       const registerServiceWorker = () => {
         navigator.serviceWorker
-          .register(`${import.meta.env.BASE_URL}sw.js`)
+          .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' })
           .then((registration) => {
             // Check for a newer deploy on every load; the new worker takes
             // over silently and the next navigation serves the new bundle.

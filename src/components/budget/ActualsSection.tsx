@@ -17,6 +17,7 @@ import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import { budgetDetailText, budgetLabelText } from './displayText';
+import { NumberField } from '../inspector/shared/NumberField';
 
 /**
  * Actuals — money that actually left the account, logged as it is paid.
@@ -267,17 +268,17 @@ export const ActualsSection: React.FC<ActualsSectionProps> = ({
               placeholder={t('budget.whatItWas')}
               className={inputCls}
             />
-            <input
-              type="number"
+            <NumberField
               min={0}
-              step="0.01"
+              step={0.01}
+              live
               value={entry.amount}
               aria-label={t('budget.amountFor', { name: entry.label })}
-              onChange={(e) =>
+              onCommit={(amount) =>
                 patchActuals(
                   actuals.map((existing) =>
                     existing.id === entry.id
-                      ? { ...existing, amount: roundMoney(Math.max(0, Number(e.target.value) || 0)) }
+                      ? { ...existing, amount: roundMoney(amount) }
                       : existing,
                   ),
                 )

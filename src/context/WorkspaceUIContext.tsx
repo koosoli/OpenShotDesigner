@@ -42,6 +42,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { detectEdition } from '../i18n/dictionary';
 
 /** The panel showing in the right-hand dock. */
 export type RightTab =
@@ -92,6 +93,18 @@ export interface WorkspaceUIContextType {
 
   activeRightTab: RightTab;
   setActiveRightTab: (tab: RightTab) => void;
+
+  /**
+   * The exact 中国版 navigation entry last clicked (`cnEntryKey`:
+   * department + phase + module + schedule view), or null when the
+   * open panel was reached any other way. Shared modules appear under
+   * several departments; only the clicked entry highlights, so the
+   * highlight key is the entry, never the module id alone (Jamie,
+   * 2026-12-29). Any plain `setActiveRightTab` clears it.
+   */
+  activeCnEntry: string | null;
+  /** Open a panel from a 中国版 department entry, remembering which one. */
+  openCnEntry: (entryKey: string, tab: RightTab) => void;
 
   /**
    * Whether the right panel is expanded. It lives here rather than in `App`
@@ -188,7 +201,20 @@ export const WorkspaceUIProvider = ({
   // Inspector is the landing tab: every project opens on the plan, and it
   // hide, so it is the single choice that is valid for every project — a
   // Blank Floor Plan has no shot list to open onto.
-  const [activeRightTab, setActiveRightTab] = useState<RightTab>('inspector');
+  // 中国版 lands on 今日总览 (today's call sheet / scenes / attendance /
+  // day report); 原版 keeps opening on the floor plan.
+  const [activeRightTab, setActiveRightTabState] = useState<RightTab>(
+    () => (detectEdition() === 'cn' ? 'overview' : 'inspector'),
+  );
+  const [activeCnEntry, setActiveCnEntry] = useState<string | null>(null);
+  const setActiveRightTab = useCallback((tab: RightTab) => {
+    setActiveCnEntry(null);
+    setActiveRightTabState(tab);
+  }, []);
+  const openCnEntry = useCallback((entryKey: string, tab: RightTab) => {
+    setActiveCnEntry(entryKey);
+    setActiveRightTabState(tab);
+  }, []);
   const [isRightPanelOpen, setRightPanelOpen] = useState(true);
   const [quickSearchOpen, setQuickSearchOpen] = useState(false);
   const [isDashboardOpen, setIsDashboardOpen] = useState(startOnDashboard);
@@ -203,7 +229,7 @@ export const WorkspaceUIProvider = ({
     setRecordFocus(focus);
     setActiveRightTab(focus.kind === 'character' ? 'bible' : 'contacts');
     setRightPanelOpen(true);
-  }, []);
+  }, [setActiveRightTab]);
   const clearRecordFocus = useCallback(() => setRecordFocus(null), []);
 
   const openDashboard = useCallback(() => setIsDashboardOpen(true), []);
@@ -226,6 +252,8 @@ export const WorkspaceUIProvider = ({
       toggleTheme,
       activeRightTab,
       setActiveRightTab,
+      activeCnEntry,
+      openCnEntry,
       isRightPanelOpen,
       setRightPanelOpen,
       recordFocus,
@@ -250,6 +278,9 @@ export const WorkspaceUIProvider = ({
       setTheme,
       toggleTheme,
       activeRightTab,
+      setActiveRightTab,
+      activeCnEntry,
+      openCnEntry,
       isRightPanelOpen,
       recordFocus,
       openRecord,

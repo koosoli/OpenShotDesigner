@@ -32,7 +32,7 @@ test('append editable Word text without replacing the existing draft', async ({ 
   const editor = page.getByRole('textbox', { name: 'Synopsis' });
   await editor.fill('Scene 1');
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Append Word' }).click();
+  await page.getByRole('button', { name: 'Upload file' }).click();
   await (await chooser).setFiles(word);
   await expect(editor).toContainText('Arrive before dawn');
   await expect(editor).toContainText('Scene 1');
@@ -43,10 +43,10 @@ test('merge selected pages and restore Word, Canvas and merged PDFs from a porta
   await openWorkspace(page, 'Documents');
   await page.getByRole('button', { name: 'Synopsis', exact: true }).click();
   const append = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: 'Append Word' }).click();
+  await page.getByRole('button', { name: 'Upload file' }).click();
   await (await append).setFiles(word);
   await expect(page.getByRole('textbox', { name: 'Synopsis' })).toContainText('Arrive before dawn');
-  await openWorkspace(page, 'Floor plan');
+  await openFloorPlan(page);
   await page.getByRole('button', { name: 'Open the export and print studio' }).click();
   const studio = page.getByRole('dialog', { name: 'Export & Print Studio' });
   const chooser = page.waitForEvent('filechooser');

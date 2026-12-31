@@ -22,7 +22,14 @@ export const PERSON_KIND_LABELS: Record<PersonKind, string> = {
   other: 'Other',
 };
 
-/** Common departments offered as suggestions; free text is always allowed. */
+/**
+ * Common departments offered as suggestions; free text is always allowed.
+ * 服装 (Costume) / 造型 (Styling) / 化妆 (Hair & Makeup) are three
+ * separate departments (Jamie, 2026-12-30) — they used to be one
+ * 造型服化 bucket. Stored values are unchanged for the two that already
+ * existed, so old projects keep their people where they were; Styling
+ * and Clients （客户/投资人） are new.
+ */
 export const PRODUCTION_DEPARTMENTS = [
   'Production',
   'Direction',
@@ -32,6 +39,7 @@ export const PRODUCTION_DEPARTMENTS = [
   'Sound',
   'Art',
   'Costume',
+  'Styling',
   'Hair & Makeup',
   'Locations',
   'Transport',
@@ -39,6 +47,7 @@ export const PRODUCTION_DEPARTMENTS = [
   'VFX',
   'Post',
   'Cast',
+  'Clients',
   'Other',
 ];
 
@@ -217,6 +226,44 @@ export const groupPeopleByDepartment = (people: readonly Person[]): DepartmentGr
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([department, members]) => ({ department, people: members }));
 };
+
+/**
+ * The three big classes the crew list is read in (Jamie, 2026-12-30):
+ * 工作人员 (staff), 演员 (actors), 其他 (clients / investors / outside
+ * contacts). Derived from the stored kind + department, never persisted
+ * separately, so old projects classify themselves with no migration.
+ * An actor is whoever performs (cast/talent/artist, or filed under the
+ * Cast department); 其他 is whoever is not on the crew at all
+ * (client/contact/other, or filed under Clients/Other); everyone else
+ * is staff. Kind wins over department for performers, so an actor
+ * temporarily filed under Costume for a fitting still reads as an actor.
+ */
+export type PersonCategory = 'staff' | 'actor' | 'other';
+export const PERSON_CATEGORIES: readonly PersonCategory[] = ['staff', 'actor', 'other'];
+
+export const personCategory = (person: Pick<Person, 'kind' | 'department'>): PersonCategory => {
+  const department = normalize(person.department).toLowerCase();
+  if (person.kind === 'cast' || person.kind === 'talent' || person.kind === 'artist'
+    || department === 'cast') return 'actor';
+  if (person.kind === 'client' || person.kind === 'contact' || person.kind === 'other'
+    || department === 'clients' || department === 'other') return 'other';
+  return 'staff';
+};
+
+export interface CategoryGroup {
+  category: PersonCategory;
+  departments: DepartmentGroup[];
+  count: number;
+}
+
+/** Staff / actors / other, each split by department; empty classes omitted. */
+export const groupPeopleByCategory = (people: readonly Person[]): CategoryGroup[] =>
+  PERSON_CATEGORIES
+    .map((category) => {
+      const members = people.filter((person) => personCategory(person) === category);
+      return { category, departments: groupPeopleByDepartment(members), count: members.length };
+    })
+    .filter((group) => group.count > 0);
 
 // ---------------------------------------------------------------------------
 // CSV round-trip

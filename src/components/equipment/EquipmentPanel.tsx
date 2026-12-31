@@ -80,6 +80,7 @@ import { formatQuantity } from '../../domain/documentFormat';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { catalogNameByEnglish } from '../../i18n/catalogDisplay';
 import type { I18nKey } from '../../i18n/dictionary';
+import { NumberField } from '../inspector/shared/NumberField';
 /** Display labels for equipment categories; stored category values stay English. */
 const CATEGORY_LABEL_KEYS: Record<EquipmentCategory, I18nKey> = {
   camera: 'equipment.category.camera',
@@ -113,8 +114,19 @@ export const EquipmentPanel: React.FC = () => {
   // readers announced every one of these inputs unlabelled.
   const fieldId = useId();
   const { activeSetup, project, addCustomEquipmentItem, updateEquipmentItem, deleteEquipmentItem, resetSceneEquipment, addPackageItem, updatePackageItem, deletePackageItem, updateElement, quickAddElement, selectElement, selectedElementIds, setHighlightedElement } = useFloorPlan();
-  const { openExportModal, theme } = useWorkspaceUI();
-  const { t, lang } = useLanguage();
+  const { openExportModal, theme, activeCnEntry } = useWorkspaceUI();
+  const { t, lang, edition } = useLanguage();
+  /* 中国版各部门器材只显示本部门分类 (Jamie, 2026-12-31): entering via
+     灯光组器材 shows lighting gear only — 摄影/录音/移动等其他部门分类
+     are dropped from list, chips, presets and the add form. Data stays;
+     the original edition (and any non-department entry) shows all. */
+  const cnGearCategory: EquipmentCategory | null = edition === 'cn' && activeCnEntry
+    ? ({ camera: 'camera', grip: 'grip', lighting: 'lighting', sound: 'audio' } as Record<string, EquipmentCategory>)[
+        activeCnEntry.split(':')[2] === 'equipment' ? activeCnEntry.split(':')[0] : ''] ?? null
+    : null;
+  const visibleCategories = cnGearCategory
+    ? EQUIPMENT_CATEGORIES.filter((cat) => cat.key === cnGearCategory)
+    : EQUIPMENT_CATEGORIES;
   const { confirm } = useDialogs();
   // Re-render when the fixture catalog changes: the bundled snapshot arrives
   // asynchronously and an online refresh can replace it, and both change the
@@ -202,6 +214,7 @@ export const EquipmentPanel: React.FC = () => {
   const [viewStyle, setViewStyle] = usePersistentUiState<'manifest' | 'spreadsheet' | 'cards'>('gear.layout', 'manifest');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<EquipmentCategory | 'all'>('all');
+  useEffect(() => { setSelectedCategory(cnGearCategory ?? 'all'); }, [cnGearCategory]);
   const [isPresetDrawerOpen, setIsPresetDrawerOpen] = useState(false);
   const [isGearActionsOpen, setIsGearActionsOpen] = useState(false);
   const gearActionsRef = useRef<HTMLDivElement>(null);
@@ -383,7 +396,8 @@ export const EquipmentPanel: React.FC = () => {
 
   // Active dataset based on scope
   const activeItems: (EquipmentItem | MasterEquipmentItem)[] =
-    scope === 'current' ? currentSceneEquipment : allScenesEquipment;
+    (scope === 'current' ? currentSceneEquipment : allScenesEquipment)
+      .filter((item) => !cnGearCategory || item.category === cnGearCategory);
 
   // Filtered by category & search query
   const filteredItems = useMemo(() => {
@@ -498,7 +512,7 @@ export const EquipmentPanel: React.FC = () => {
   };
 
   const openAddModal = (presetCategory?: EquipmentCategory) => {
-    const cat = presetCategory || (selectedCategory !== 'all' ? selectedCategory : 'lighting');
+    const cat = cnGearCategory || presetCategory || (selectedCategory !== 'all' ? selectedCategory : 'lighting');
     const defaultBrand = getBrandsForCategory(cat)[0] || '';
     const defaultOption = modelOptionsFor(cat, defaultBrand)[0];
     const linked = defaultOption && defaultOption.profile ? gearProfileUpdates(defaultOption.profile) : undefined;
@@ -828,7 +842,7 @@ export const EquipmentPanel: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto custom-scrollbar pr-0.5">
-              {QUICK_EQUIPMENT_PRESETS.map((preset, idx) => {
+              {QUICK_EQUIPMENT_PRESETS.filter((preset) => !cnGearCategory || preset.category === cnGearCategory).map((preset, idx) => {
                 return (
                   <button
                     key={idx}
@@ -864,12 +878,12 @@ export const EquipmentPanel: React.FC = () => {
             <select value={selectedCategory}
               onChange={(event) => setSelectedCategory(event.target.value as EquipmentCategory | 'all')}
               className="rounded border border-line-strong bg-field px-2 py-1.5">
-              <option value="all">{t('continuity.allDepartments')}</option>
-              {EQUIPMENT_CATEGORIES.map((category) => <option key={category.key} value={category.key}>{t(CATEGORY_LABEL_KEYS[category.key])}</option>)}
+              {!cnGearCategory && <option value="all">{t('continuity.allDepartments')}</option>}
+              {visibleCategories.map((category) => <option key={category.key} value={category.key}>{t(CATEGORY_LABEL_KEYS[category.key])}</option>)}
             </select>
           </label>
         ) : <div className="flex items-center gap-1.5 overflow-x-auto custom-scrollbar pb-1 pt-0.5">
-          <button
+          {!cnGearCategory && <button
             onClick={() => setSelectedCategory('all')}
             aria-pressed={selectedCategory === 'all'}
             className={`px-2.5 py-1 rounded-full text-[11px] font-black whitespace-nowrap transition-colors flex items-center gap-1 ${
@@ -884,9 +898,9 @@ export const EquipmentPanel: React.FC = () => {
           >
             <span>{t('equipment.allDepartmentsCap')}</span>
             <span className="font-mono text-[10px] opacity-80">({totalItemCount})</span>
-          </button>
+          </button>}
 
-          {EQUIPMENT_CATEGORIES.map((cat) => {
+          {visibleCategories.map((cat) => {
             const count = (groupedItems.get(cat.key) || []).reduce((sum, item) => {
               const subSum = (item.packageItems || []).filter((p) => p.category === cat.key).reduce((s, p) => s + p.quantity, 0);
               return sum + (item.category === cat.key ? item.quantity : 0) + subSum;
@@ -1097,22 +1111,24 @@ export const EquipmentPanel: React.FC = () => {
                 <div className="flex flex-wrap items-end gap-2">
                   <div>
                     <label htmlFor={`${fieldId}-start-universe`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startUniverse')}</label>
-                    <input id={`${fieldId}-start-universe`}
-                      type="number"
+                    <NumberField id={`${fieldId}-start-universe`}
                       min={1}
+                      integer
+                      live
                       value={dmxPatchStart.universe}
-                      onChange={(e) => setDmxPatchStart((s) => ({ ...s, universe: Math.max(1, Math.floor(Number(e.target.value) || 1)) }))}
+                      onCommit={(universe) => setDmxPatchStart((s) => ({ ...s, universe }))}
                       className={`w-16 border rounded px-1.5 py-1 font-mono text-xs bg-field text-ink border-line-strong`}
                     />
                   </div>
                   <div>
                     <label htmlFor={`${fieldId}-start-address`} className="opacity-60 block mb-1 text-[10px]">{t('equipment.startAddress')}</label>
-                    <input id={`${fieldId}-start-address`}
-                      type="number"
+                    <NumberField id={`${fieldId}-start-address`}
                       min={1}
                       max={512}
+                      integer
+                      live
                       value={dmxPatchStart.address}
-                      onChange={(e) => setDmxPatchStart((s) => ({ ...s, address: Math.max(1, Math.min(512, Number(e.target.value) || 1)) }))}
+                      onCommit={(address) => setDmxPatchStart((s) => ({ ...s, address }))}
                       className={`w-20 border rounded px-1.5 py-1 font-mono text-xs bg-field text-ink border-line-strong`}
                     />
                   </div>
@@ -1310,7 +1326,7 @@ export const EquipmentPanel: React.FC = () => {
                                   borderColor: isLight ? meta.accentColor : undefined,
                                 }}
                               >
-                                {EQUIPMENT_CATEGORIES.map((c) => (
+                                {visibleCategories.map((c) => (
                                   <option key={c.key} value={c.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
                                     {t(CATEGORY_SHORT_LABEL_KEYS[c.key])}
                                   </option>
@@ -1519,16 +1535,13 @@ export const EquipmentPanel: React.FC = () => {
                                 </button>
                               )}
                               {isEditable ? (
-                                <input
-                                  type="number"
+                                <NumberField
                                   min={1}
+                                  integer
+                                  live
                                   value={item.quantity}
                                   aria-label={t('equipment.qtyNamed', { name: item.name })}
-                                  onChange={(e) =>
-                                    updateEquipmentItem(item.id, {
-                                      quantity: Math.max(1, Number(e.target.value) || 1),
-                                    })
-                                  }
+                                  onCommit={(quantity) => updateEquipmentItem(item.id, { quantity })}
                                   className="w-10 bg-transparent text-center font-mono font-black py-0.5 focus:outline-hidden text-slate-950 dark:text-slate-100"
                                 />
                               ) : (
@@ -1825,7 +1838,7 @@ export const EquipmentPanel: React.FC = () => {
                                                       borderColor: isLight ? subMeta.accentColor : undefined,
                                                     }}
                                                   >
-                                                    {EQUIPMENT_CATEGORIES.map((c) => (
+                                                    {visibleCategories.map((c) => (
                                                       <option key={c.key} value={c.key} className="bg-white text-slate-950 dark:bg-slate-800 dark:text-slate-100 font-bold">
                                                         {t(CATEGORY_SHORT_LABEL_KEYS[c.key])}
                                                       </option>
@@ -1930,16 +1943,13 @@ export const EquipmentPanel: React.FC = () => {
                                                     </button>
                                                   )}
                                                   {isEditable ? (
-                                                    <input
-                                                      type="number"
+                                                    <NumberField
                                                       min={1}
+                                                      integer
+                                                      live
                                                       value={subItem.quantity}
                                                       aria-label={t('equipment.qtyNamed', { name: subItem.name })}
-                                                      onChange={(e) =>
-                                                        updatePackageItem(item.id, subItem.id, {
-                                                          quantity: Math.max(1, Number(e.target.value) || 1),
-                                                        })
-                                                      }
+                                                      onCommit={(quantity) => updatePackageItem(item.id, subItem.id, { quantity })}
                                                       className="w-10 bg-transparent text-center font-mono font-black py-0.5 focus:outline-hidden text-slate-950 dark:text-slate-100"
                                                     />
                                                   ) : (
@@ -2070,7 +2080,7 @@ export const EquipmentPanel: React.FC = () => {
           /* DEPARTMENT RUBRIC CARDS VIEW                                             */
           /* ========================================================================= */
           <div className="flex flex-col gap-3">
-            {EQUIPMENT_CATEGORIES.map((cat) => {
+            {visibleCategories.map((cat) => {
               const items = groupedItems.get(cat.key) || [];
               if (items.length === 0) return null;
 
@@ -2366,6 +2376,7 @@ export const EquipmentPanel: React.FC = () => {
           setForm={setFormData}
           editingItem={editingItem}
           availableCameraPackages={availableCameraPackages}
+          allowedCategories={visibleCategories.map((cat) => cat.key)}
           brandOptionsFor={brandOptionsFor}
           modelOptionsFor={modelOptionsFor}
           profileById={profileById}

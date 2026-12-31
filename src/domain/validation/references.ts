@@ -268,9 +268,11 @@ export const validateAssetShapes = (project: Project): ValidationIssue[] => {
   (project.avScriptRows ?? []).forEach((row, index) =>
     check(row.storyboardImage, `avScriptRows[${index}].storyboardImage`),
   );
-  (project.people ?? []).forEach((person, index) =>
-    check(person.headshotAssetId, `people[${index}].headshotAssetId`),
-  );
+  (project.people ?? []).forEach((person, index) => {
+    check(person.headshotAssetId, `people[${index}].headshotAssetId`);
+    (person.photos ?? []).forEach((photo, photoIndex) =>
+      check(photo.assetId, `people[${index}].photos[${photoIndex}].assetId`));
+  });
   (project.locations ?? []).forEach((location, locationIndex) =>
     (location.referenceAssetIds ?? []).forEach((id, index) =>
       check(id, `locations[${locationIndex}].referenceAssetIds[${index}]`),

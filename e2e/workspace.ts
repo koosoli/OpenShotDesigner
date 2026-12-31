@@ -37,3 +37,13 @@ export const chooseProjectFile = async (page: Page) => {
   await openMoreMenu(page);
   await page.getByRole('button', { name: 'Open project file', exact: true }).click();
 };
+
+/**
+ * Reload lands on the project library (sign-in flow: pick a project first,
+ * then credentials if that project has permissions). Continue reopens the
+ * active project so a persistence test can keep driving the workspace.
+ */
+export const reloadAndReopen = async (page: Page) => {
+  await page.reload();
+  await page.locator('#project-dashboard').getByText('Continue', { exact: true }).click();
+};

@@ -49,6 +49,9 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
   const { position, rotation } = dynamicState;
   const color = actor.color || '#3b82f6';
   const isStanding = actor.isStanding !== false;
+  const skinTone = { black: '#6b4423', white: '#f1c27d', 'east-asian': '#e8b88a', 'south-asian': '#a0663a', latino: '#c68642', 'middle-eastern': '#d9a066', other: '#e0ac69' }[actor.ethnicity ?? 'other'];
+  const ageScale = { child: 0.68, teen: 0.85, adult: 1, 'middle-aged': 1.05, elderly: 0.95 }[actor.ageGroup ?? 'adult'];
+  const hairColor = actor.ageGroup === 'elderly' ? '#d1d5db' : '#292524';
 
   const waypoints = actor.path || [];
   const hasPath = waypoints.length > 0;
@@ -120,7 +123,7 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
 
       {/* 2. Main Actor Human Figure */}
       <g
-        transform={`translate(${position.x}, ${position.y}) rotate(${rotation})`}
+        transform={`translate(${position.x}, ${position.y}) rotate(${rotation}) scale(${ageScale})`}
         className="cursor-pointer"
         onPointerDown={(e) => onSelect(actor.id, e)}
         onDoubleClick={(e) => {
@@ -173,7 +176,19 @@ const ActorElementViewImpl: React.FC<ActorElementViewProps> = ({
           </g>
         )}
 
-        <circle cx={0} cy={0} r={13} fill={color} stroke="#0f172a" strokeWidth={2} className="drop-shadow-md" />
+        <circle cx={0} cy={0} r={13} fill={actor.ethnicity ? skinTone : color} stroke={color} strokeWidth={3} className="drop-shadow-md" />
+        {actor.gender === 'female' ? (
+          <path d="M -13 0 A 13 13 0 0 1 13 0 L 15 12 A 15 15 0 0 1 -15 12 Z" fill={hairColor} opacity={0.9} />
+        ) : actor.gender === 'male' ? (
+          <path d="M -13 0 A 13 13 0 0 1 13 0 L 13 -4 A 13 13 0 0 0 -13 -4 Z" fill={hairColor} opacity={0.9} />
+        ) : null}
+        {actor.ageGroup === 'elderly' && <line x1={14} y1={8} x2={22} y2={22} stroke="#92400e" strokeWidth={3} strokeLinecap="round" />}
+        {actor.role === 'extra' && (
+          <g transform={`rotate(${-rotation}) translate(16, -16)`}>
+            <rect x={-11} y={-6} width={22} height={12} rx={3} fill="#475569" stroke="#0f172a" />
+            <text x={0} y={3.5} fill="#fff" fontSize="7" fontWeight="bold" textAnchor="middle" className="select-none">{t('actor.role.extra')}</text>
+          </g>
+        )}
         <polygon points="13,-3.5 19,0 13,3.5" fill="#ffffff" stroke="#0f172a" strokeWidth={1} />
 
         <g transform={`rotate(${-rotation})`}>

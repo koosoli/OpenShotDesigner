@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openFloorPlan } from './workspace';
+import { openFloorPlan, reloadAndReopen } from './workspace';
 import { readFile } from 'node:fs/promises';
 import { createProject } from '../src/utils/projectLibrary';
 
@@ -62,7 +62,7 @@ test('saves formatted production documents locally and round-trips them through 
   await writer.getByRole('button', { name: 'Close document editor' }).click();
 
   await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
-  await page.reload();
+  await reloadAndReopen(page);
   const reopened = await openWriter(page);
   await expect(reopened.getByRole('textbox', { name: 'Note of intent' }).locator('h1')).toHaveText('Why this film');
   await expect(reopened.getByRole('textbox', { name: 'Note of intent' }).locator('strong')).toHaveText('The take begins in silence.');

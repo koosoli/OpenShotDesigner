@@ -3,6 +3,7 @@ import { Check, ChevronDown, Globe } from 'lucide-react';
 import { useLanguage } from '../../i18n/LanguageContext';
 import { LANGUAGE_LABELS, SUPPORTED_LANGUAGES } from '../../i18n/dictionary';
 import { useDismiss } from './useDismiss';
+import { EditionSelect } from './EditionSelect';
 
 /**
  * Interface-language picker: a "Language / 语言" button that opens a small
@@ -38,6 +39,9 @@ export const LanguageMenu: React.FC<{ compact?: boolean }> = ({ compact = false 
           aria-label={t('nav.language')}
           className="absolute right-0 top-full z-50 mt-1.5 min-w-36 rounded-xl border border-line bg-surface p-1 shadow-xl"
         >
+          <div className="mb-1 border-b border-line pb-1.5 pt-0.5">
+            <EditionSelect align="right" />
+          </div>
           {SUPPORTED_LANGUAGES.map((code) => (
             <button
               key={code}

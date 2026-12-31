@@ -1,5 +1,8 @@
 import { VIEWFINDER_FLOOR, VIEWFINDER_SKY, type ViewfinderPose } from '../../domain/camera/viewfinderScene';
-import { LIT_STRIDE, UNLIT_STRIDE, type ScenePreviewMesh } from '../../domain/plan/scenePreviewMesh';
+import {
+  LIT_STRIDE, TEXTURE_ATLAS_COLS, TEXTURE_ATLAS_ROWS, UNLIT_STRIDE, type ScenePreviewMesh,
+} from '../../domain/plan/scenePreviewMesh';
+import { assetImageUrl } from '../../utils/assetImages';
 
 import { LIGHT_TEXTURE_WIDTH, type TiledPreviewLighting } from '../../domain/plan/tiledPreviewLighting';
 import { lightingFragment } from './previewLightingShader';
@@ -9,6 +12,8 @@ const vertex = `
   attribute vec3 normal;
   attribute vec3 tint;
   attribute float surface;
+  attribute vec2 uv;
+  attribute vec2 material;
   attribute vec3 emission;
   uniform vec3 eye, right, up, forward;
   uniform vec2 lens;
@@ -20,6 +25,8 @@ const vertex = `
   varying float surfaceId;
   varying vec3 surfaceEmission;
   varying float distanceMetres;
+  varying vec2 textureUv;
+  varying vec2 materialParams;
   void main() {
     vec3 p = position + vec3(eye.xy * ground, 0.0) - eye;
     float depth = dot(p, forward);
@@ -33,6 +40,8 @@ const vertex = `
     worldPosition = position;
     surfaceId = surface;
     surfaceEmission = emission;
+    textureUv = uv;
+    materialParams = material;
     // Fade the ground into the horizon while retaining the contrast of objects.
     distanceMetres = depth * 0.001 * ground;
   }
@@ -41,9 +50,13 @@ const fragment = `
   precision mediump float;
   varying vec3 color;
   varying float distanceMetres;
+  varying vec2 textureUv;
   uniform vec3 sky;
+  uniform sampler2D textureAtlas;
   void main() {
-    gl_FragColor = vec4(mix(color, sky, smoothstep(9.0, 65.0, distanceMetres)), 1.0);
+    vec3 base = color;
+    if (textureUv.x >= 0.0) base *= texture2D(textureAtlas, textureUv).rgb;
+    gl_FragColor = vec4(mix(base, sky, smoothstep(9.0, 65.0, distanceMetres)), 1.0);
   }
 `;
 
@@ -71,11 +84,11 @@ const barrelFragment = `
 const groundVertices = new Float32Array([
   [-300000, -300000], [300000, -300000], [300000, 300000],
   [-300000, -300000], [300000, 300000], [-300000, 300000],
-].flatMap(([x, y]) => [x, y, -1, ...VIEWFINDER_FLOOR]));
+].flatMap(([x, y]) => [x, y, -1, ...VIEWFINDER_FLOOR, -1, -1, 0.85, 0]));
 
 const UNIFORMS = ['eye', 'right', 'up', 'forward', 'lens', 'ground', 'orthographic', 'sky',
   'ambient', 'lightCount', 'blockerCount', 'lightData', 'blockerData',
-  'lightingData', 'lightingHeight', 'lightingGrid', 'blockerStart'] as const;
+  'lightingData', 'lightingHeight', 'lightingGrid', 'blockerStart', 'textureAtlas'] as const;
 type Uniform = typeof UNIFORMS[number];
 
 function compile(gl: WebGLRenderingContext, type: number, source: string) {
@@ -112,6 +125,8 @@ interface SceneProgram {
   normal: number;
   tint: number;
   surface: number;
+  uv: number;
+  material: number;
   emission: number;
   uniforms: Record<Uniform, WebGLUniformLocation | null>;
 }
@@ -126,6 +141,8 @@ function createSceneProgram(gl: WebGLRenderingContext, fragmentSource: string): 
     normal: gl.getAttribLocation(program, 'normal'),
     tint: gl.getAttribLocation(program, 'tint'),
     surface: gl.getAttribLocation(program, 'surface'),
+    uv: gl.getAttribLocation(program, 'uv'),
+    material: gl.getAttribLocation(program, 'material'),
     emission: gl.getAttribLocation(program, 'emission'),
     uniforms,
   };
@@ -217,6 +234,77 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
   gl.bindBuffer(gl.ARRAY_BUFFER, ground);
   gl.bufferData(gl.ARRAY_BUFFER, groundVertices, gl.STATIC_DRAW);
 
+  // Imported-model texture atlas (unit 2; 0 is the barrel pass, 1 tiled
+  // lighting). Slots start white, so a texture that is still loading simply
+  // shows the material tint; when the image lands the last frame redraws.
+  const atlasTexture = gl.createTexture();
+  const atlasCanvas = typeof document !== 'undefined' ? document.createElement('canvas') : null;
+  const ATLAS_SIZE = 2048;
+  if (atlasCanvas) { atlasCanvas.width = ATLAS_SIZE; atlasCanvas.height = ATLAS_SIZE; }
+  const atlasImages = new Map<string, HTMLImageElement | 'loading' | 'error'>();
+  let atlasKey = '';
+  let atlasDirty = true;
+  let lastDraw: { mesh: ScenePreviewMesh; pose: ViewfinderPose; options: { ground?: boolean } } | null = null;
+  let redrawing = false;
+  const paintAtlas = (textures: string[]) => {
+    const ctx = atlasCanvas?.getContext('2d');
+    if (!ctx || !atlasCanvas) return;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, ATLAS_SIZE, ATLAS_SIZE);
+    const slotW = ATLAS_SIZE / TEXTURE_ATLAS_COLS;
+    const slotH = ATLAS_SIZE / TEXTURE_ATLAS_ROWS;
+    textures.forEach((assetId, slot) => {
+      const image = atlasImages.get(assetId);
+      if (image && image !== 'loading' && image !== 'error') {
+        ctx.drawImage(image, (slot % TEXTURE_ATLAS_COLS) * slotW,
+          Math.floor(slot / TEXTURE_ATLAS_COLS) * slotH, slotW, slotH);
+      }
+    });
+    atlasDirty = true;
+  };
+  const ensureTextures = (textures: string[]) => {
+    const key = textures.join('|');
+    if (key !== atlasKey) {
+      atlasKey = key;
+      paintAtlas(textures);
+    }
+    for (const assetId of textures) {
+      if (atlasImages.has(assetId)) continue;
+      atlasImages.set(assetId, 'loading');
+      void assetImageUrl(assetId).then((url) => {
+        if (!url) { atlasImages.set(assetId, 'error'); return; }
+        const image = new Image();
+        image.onload = () => {
+          atlasImages.set(assetId, image);
+          if (atlasKey.split('|').includes(assetId)) {
+            paintAtlas(atlasKey ? atlasKey.split('|') : []);
+            if (lastDraw && !redrawing) {
+              redrawing = true;
+              try { renderer.draw(lastDraw.mesh, lastDraw.pose, lastDraw.options); }
+              finally { redrawing = false; }
+            }
+          }
+        };
+        image.onerror = () => atlasImages.set(assetId, 'error');
+        image.src = url;
+      });
+    }
+  };
+  const bindAtlas = (program: SceneProgram) => {
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, atlasTexture);
+    if (atlasDirty && atlasCanvas) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, atlasCanvas);
+      atlasDirty = false;
+    }
+    gl.uniform1i(program.uniforms.textureAtlas, 2);
+    gl.activeTexture(gl.TEXTURE0);
+  };
+
   let currentMesh: Float32Array | undefined;
   let currentLighting: TiledPreviewLighting | undefined;
   const setTiledLighting = (lighting: TiledPreviewLighting, u: SceneProgram['uniforms']) => {
@@ -246,13 +334,21 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
     gl.vertexAttribPointer(program.position, 3, gl.FLOAT, false, stride, 0);
     gl.enableVertexAttribArray(program.tint);
     gl.vertexAttribPointer(program.tint, 3, gl.FLOAT, false, stride, litLayout ? 24 : 12);
+    if (program.uv >= 0) {
+      gl.enableVertexAttribArray(program.uv);
+      gl.vertexAttribPointer(program.uv, 2, gl.FLOAT, false, stride, litLayout ? 40 : 24);
+    }
+    if (program.material >= 0) {
+      gl.enableVertexAttribArray(program.material);
+      gl.vertexAttribPointer(program.material, 2, gl.FLOAT, false, stride, litLayout ? 48 : 32);
+    }
     if (litLayout) {
       gl.enableVertexAttribArray(program.normal);
       gl.vertexAttribPointer(program.normal, 3, gl.FLOAT, false, stride, 12);
       gl.enableVertexAttribArray(program.surface);
       gl.vertexAttribPointer(program.surface, 1, gl.FLOAT, false, stride, 36);
       gl.enableVertexAttribArray(program.emission);
-      gl.vertexAttribPointer(program.emission, 3, gl.FLOAT, false, stride, 40);
+      gl.vertexAttribPointer(program.emission, 3, gl.FLOAT, false, stride, 56);
     }
   };
   const unbindVertices = (program: SceneProgram) => {
@@ -260,6 +356,8 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
     gl.disableVertexAttribArray(program.tint);
     if (program.normal >= 0) gl.disableVertexAttribArray(program.normal);
     if (program.surface >= 0) gl.disableVertexAttribArray(program.surface);
+    if (program.uv >= 0) gl.disableVertexAttribArray(program.uv);
+    if (program.material >= 0) gl.disableVertexAttribArray(program.material);
     if (program.emission >= 0) gl.disableVertexAttribArray(program.emission);
   };
   const setPose = (program: SceneProgram, pose: ViewfinderPose, aspect: number, overscan: number, groundMode: number) => {
@@ -276,10 +374,12 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
     gl.uniform1f(u.ground, groundMode);
   };
 
-  return {
+  const renderer = {
     get supportsTiledLighting() { return Boolean(tiled && lightingTexture); },
     draw(mesh: ScenePreviewMesh, pose: ViewfinderPose, options: { ground?: boolean } = {}) {
       if (gl.isContextLost()) return false;
+      lastDraw = { mesh, pose, options };
+      ensureTextures(mesh.textures ?? []);
       // Only compile the larger shader when a rig actually needs it.
       if (mesh.lit?.tiled && tiled === undefined) {
         const supported = gl.getExtension('OES_texture_float')
@@ -309,6 +409,7 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
       // The infinite ground is only for unlit views: lit floor tiles sit below it.
       if (!pose.orthographicSpan && !mesh.lit && options.ground !== false) {
         setPose(unlit, pose, aspect, overscan, 1);
+        bindAtlas(unlit);
         bindVertices(unlit, ground, false);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
         unbindVertices(unlit);
@@ -325,6 +426,7 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
           gl.uniform4fv(u.blockerData, mesh.lit.blockerData);
         }
       }
+      bindAtlas(target);
       bindVertices(target, scene, Boolean(mesh.lit));
       gl.drawArrays(gl.TRIANGLES, 0, mesh.vertices.length / (mesh.lit ? LIT_STRIDE : UNLIT_STRIDE));
       unbindVertices(target);
@@ -339,6 +441,9 @@ export function createViewfinderRenderer(canvas: HTMLCanvasElement) {
       if (lit) gl.deleteProgram(lit.program);
       if (tiled) gl.deleteProgram(tiled.program);
       gl.deleteTexture(lightingTexture);
+      gl.deleteTexture(atlasTexture);
+      lastDraw = null;
     },
   };
+  return renderer;
 }

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openFloorPlan } from './workspace';
+import { openFloorPlan, reloadAndReopen } from './workspace';
 import { readFile } from 'node:fs/promises';
 import type { Project } from '../src/types';
 import { CURRENT_PROJECT_SCHEMA_VERSION } from '../src/domain/migrations/types';
@@ -84,7 +84,7 @@ test('writing tools preserve styles, anchors, variants, IDs and scene structure 
   expect(after.scriptLines?.find((l) => l.structure?.length)?.structure?.[0]).toMatchObject({ level: 1, title: 'ACT ONE' });
   // A file download and browser autosave are separate operations. Reload after the durable-save indicator.
   await expect(page.getByText('Saved locally', { exact: true })).toBeVisible();
-  await page.reload();
+  await reloadAndReopen(page);
   await page.locator('#tab-script').click();
   await page.getByText('Screenplay', { exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Dialogue', exact: true })).toHaveValue('Другой вариант.');

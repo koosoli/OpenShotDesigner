@@ -17,6 +17,7 @@ import {
   upsertCustomFixtureProfile,
 } from '../../domain/fixtures/customProfiles';
 import { useFixtureCatalog } from './useFixtureCatalog';
+import { NumberField } from './shared/NumberField';
 import { useLanguage } from '../../i18n/LanguageContext';
 import type { I18nKey } from '../../i18n/dictionary';
 
@@ -74,15 +75,25 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
   const [refreshResult, setRefreshResult] = useState<RefreshResult | null>(null);
   const [query, setQuery] = useState('');
   const [showCustomForm, setShowCustomForm] = useState(false);
-  const [draft, setDraft] = useState({
+  const [draft, setDraft] = useState<{
+    manufacturer: string;
+    model: string;
+    categories: string;
+    weightKg: number | undefined;
+    powerWatts: number | undefined;
+    widthMm: number | undefined;
+    heightMm: number | undefined;
+    depthMm: number | undefined;
+    modesText: string;
+  }>({
     manufacturer: '',
     model: '',
     categories: '',
-    weightKg: '',
-    powerWatts: '',
-    widthMm: '',
-    heightMm: '',
-    depthMm: '',
+    weightKg: undefined,
+    powerWatts: undefined,
+    widthMm: undefined,
+    heightMm: undefined,
+    depthMm: undefined,
     modesText: '',
   });
 
@@ -140,11 +151,11 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
       manufacturer: draft.manufacturer,
       model: draft.model,
       categories: draft.categories,
-      weightKg: Number(draft.weightKg) || undefined,
-      powerWatts: Number(draft.powerWatts) || undefined,
-      widthMm: Number(draft.widthMm) || undefined,
-      heightMm: Number(draft.heightMm) || undefined,
-      depthMm: Number(draft.depthMm) || undefined,
+      weightKg: draft.weightKg || undefined,
+      powerWatts: draft.powerWatts || undefined,
+      widthMm: draft.widthMm || undefined,
+      heightMm: draft.heightMm || undefined,
+      depthMm: draft.depthMm || undefined,
       modesText: draft.modesText,
     });
     if (!built) return;
@@ -344,11 +355,11 @@ export const FixtureProfilePicker: React.FC<FixtureProfilePickerProps> = ({ ligh
           <div className="grid grid-cols-2 gap-1.5">
             <input value={draft.manufacturer} onChange={(e) => setDraft({ ...draft, manufacturer: e.target.value })} placeholder={t('inspector.manufacturer2')} className={inputCls} />
             <input value={draft.model} onChange={(e) => setDraft({ ...draft, model: e.target.value })} placeholder={t('inspector.model')} className={inputCls} />
-            <input value={draft.weightKg} onChange={(e) => setDraft({ ...draft, weightKg: e.target.value })} placeholder={t('inspector.weightKg')} type="number" min="0" step="0.1" className={inputCls} />
-            <input value={draft.powerWatts} onChange={(e) => setDraft({ ...draft, powerWatts: e.target.value })} placeholder={t('inspector.powerW')} type="number" min="0" step="1" className={inputCls} />
-            <input value={draft.widthMm} onChange={(e) => setDraft({ ...draft, widthMm: e.target.value })} placeholder={t('inspector.widthMm')} type="number" min="0" className={inputCls} />
-            <input value={draft.heightMm} onChange={(e) => setDraft({ ...draft, heightMm: e.target.value })} placeholder={t('inspector.heightMm')} type="number" min="0" className={inputCls} />
-            <input value={draft.depthMm} onChange={(e) => setDraft({ ...draft, depthMm: e.target.value })} placeholder={t('inspector.depthMm')} type="number" min="0" className={inputCls} />
+            <NumberField value={draft.weightKg} onCommit={(weightKg) => setDraft({ ...draft, weightKg })} allowEmpty aria-label={t('inspector.weightKg')} placeholder={t('inspector.weightKg')} min={0} step={0.1} className={inputCls} />
+            <NumberField value={draft.powerWatts} onCommit={(powerWatts) => setDraft({ ...draft, powerWatts })} allowEmpty aria-label={t('inspector.powerW')} placeholder={t('inspector.powerW')} min={0} step={1} className={inputCls} />
+            <NumberField value={draft.widthMm} onCommit={(widthMm) => setDraft({ ...draft, widthMm })} allowEmpty aria-label={t('inspector.widthMm')} placeholder={t('inspector.widthMm')} min={0} className={inputCls} />
+            <NumberField value={draft.heightMm} onCommit={(heightMm) => setDraft({ ...draft, heightMm })} allowEmpty aria-label={t('inspector.heightMm')} placeholder={t('inspector.heightMm')} min={0} className={inputCls} />
+            <NumberField value={draft.depthMm} onCommit={(depthMm) => setDraft({ ...draft, depthMm })} allowEmpty aria-label={t('inspector.depthMm')} placeholder={t('inspector.depthMm')} min={0} className={inputCls} />
             <input value={draft.categories} onChange={(e) => setDraft({ ...draft, categories: e.target.value })} placeholder={t('inspector.categoriesComma')} className={inputCls} />
           </div>
           <textarea

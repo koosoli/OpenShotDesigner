@@ -3,6 +3,7 @@ import type { ActorElement, CameraElement, GridSettings, LightElement, WallEleme
 import { migrateProject } from '../migrations';
 import { buildViewfinderMesh, getViewfinderPose, getViewfinderTilt, VIEWFINDER_FLOOR, VIEWFINDER_SKY } from './viewfinderScene';
 import { createViewfinderMeshCache } from './viewfinderMeshCache';
+import { UNLIT_STRIDE } from '../plan/scenePreviewMesh';
 
 const grid: GridSettings = { unit: 'm', pixelsPerUnit: 100, size: 20, snap: true, showGrid: true };
 const camera: CameraElement = {
@@ -124,7 +125,7 @@ describe('3D viewfinder scene', () => {
       return .2126 * linear(r) + .7152 * linear(g) + .0722 * linear(b);
     };
     const backdrop = Math.max(luminance(...VIEWFINDER_SKY), luminance(...VIEWFINDER_FLOOR));
-    for (let i = 0; i < mesh.vertices.length; i += 6) {
+    for (let i = 0; i < mesh.vertices.length; i += UNLIT_STRIDE) {
       expect((luminance(mesh.vertices[i + 3], mesh.vertices[i + 4], mesh.vertices[i + 5]) + .05) / (backdrop + .05)).toBeGreaterThanOrEqual(3);
     }
   });

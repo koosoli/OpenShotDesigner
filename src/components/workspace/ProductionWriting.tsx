@@ -12,6 +12,7 @@ import type { CoverTemplate } from '../../domain/productionWriting/coverTemplate
 import { DEFAULT_PHOTO_COVER, photoCoverTitle, splitPhotoCover, type PhotoCover } from '../../domain/productionWriting/photoCover';
 import { PhotoCoverEditor, type PhotoCoverPageLayout } from '../productionWriting/PhotoCoverEditor';
 import { useLanguage } from '../../i18n/LanguageContext';
+import { useWorkspaceUI } from '../../context/WorkspaceUIContext';
 import type { I18nKey } from '../../i18n/dictionary';
 
 /** Writing document names for display; domain titles stay English for exports/history. */
@@ -30,9 +31,20 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
   printHost?: React.RefObject<HTMLDialogElement | null>;
 }) {
   const { project, commitProject, commitCurrentState } = useFloorPlan();
+  const { activeCnEntry } = useWorkspaceUI();
+  // 中国版 (Jamie, 2026-12-30): 梗概/故事大纲/创作意图说明/制作笔记
+  // 只导演组保留，其他部门的文件只剩封面。原版不受影响。
+  const cnDept = activeCnEntry?.split(':')[0];
+  const visibleKinds: readonly WritingKind[] = cnDept && cnDept !== 'directing'
+    ? productionWritingKinds.filter((doc) => doc === 'cover')
+    : productionWritingKinds;
   const { t } = useLanguage();
   const { confirm } = useDialogs();
   const [kind, setKind] = useState(initialKind);
+  useEffect(() => {
+    if (!visibleKinds.includes(kind)) setKind('cover');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cnDept]);
   const [focused, setFocused] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -61,8 +73,8 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
     setImporting(true);
     setError('');
     try {
-      const { readWordFile } = await import('../../domain/productionWriting/wordImport');
-      const blocks = await readWordFile(file);
+      const { readProductionFile } = await import('../../utils/productionFileRead');
+      const blocks = await readProductionFile(file);
       commitProject(previous => {
         if (previous.id !== project.id) return {};
         const documents = previous.productionDocuments;
@@ -143,7 +155,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
         <header className="flex flex-wrap items-center gap-2 border-b border-line p-3">
           <PanelTitle icon={<NotebookPen />} title={focused ? t(WRITING_TITLE_KEYS[kind]) : t('writing.productionDocuments')} className="mr-auto" />
           {!focused && !isPhoto && <>
-            <input ref={wordInput} hidden type="file" accept=".docx" onChange={event => {
+            <input ref={wordInput} hidden type="file" accept=".docx,.xlsx,.xls,.csv,.tsv,.pdf" onChange={event => {
               const file = event.target.files?.[0];
               event.target.value = '';
               if (file) void appendWord(file);
@@ -171,7 +183,7 @@ export function ProductionWriter({ initialKind = 'cover', onClose, printHost }: 
         </header>
         {error && <p role="alert" className="border-b border-line bg-warn-soft px-4 py-2 text-sm text-ink">{error}</p>}
         <div role="group" aria-label={t('writing.dossierDocument')} className="writing-kinds flex gap-1 border-b border-line px-3 py-2">
-          {productionWritingKinds.map((doc) => {
+          {visibleKinds.map((doc) => {
             const Icon = documentIcons[doc];
             return (
             <button type="button" key={doc} aria-pressed={kind === doc} onClick={() => { finish(); setKind(doc); setError(''); }}
